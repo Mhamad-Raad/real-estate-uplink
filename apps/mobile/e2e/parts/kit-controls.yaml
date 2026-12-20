@@ -1,0 +1,30 @@
+appId: com.uplinkstudio.realestate
+---
+- tapOn:
+    text: '${SAVE}'
+    waitToSettleTimeoutMs: 500
+# On Android the tool waits for the blinking loaders to stop, and the toast is gone by then.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: { id: toast }
+      - takeScreenshot: '${LOCALE}-toast'
+- tapOn: '${RENT}'
+# Right-to-left only: drags the lower end as far as it goes. It must stop at the upper end.
+- scrollUntilVisible:
+    element: '${RANGE}'
+    timeout: 120000
+- swipe:
+    from: '${RANGE}'
+    direction: LEFT
+    duration: 1200
+- assertVisible: '.*320,000.*320,000.*'
+- scrollUntilVisible:
+    element: 'Sheet'
+    timeout: 120000
+- tapOn: 'Sheet'
+- waitForAnimationToEnd
+- takeScreenshot: '${LOCALE}-sheet'
+- tapOn: '${CLOSE}'
+- waitForAnimationToEnd
+- takeScreenshot: '${LOCALE}-controls'

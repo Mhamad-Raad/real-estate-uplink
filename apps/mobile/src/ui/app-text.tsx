@@ -39,6 +39,8 @@ export const AppText = ({
           lineHeight,
           fontWeight: weight,
           letterSpacing,
+          // Without this iOS guesses, and a line of only numbers can come out backwards.
+          writingDirection: directionOf(appLanguage),
           textTransform: uppercase ? 'uppercase' : 'none',
         },
         style,

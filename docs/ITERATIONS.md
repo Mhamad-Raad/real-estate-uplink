@@ -53,7 +53,7 @@ Estimates are working days for one developer with coding agents.
       normalizer; search text normalizer; tests for all of them.
 - [x] `apps/mobile`: Expo (latest stable SDK), Expo Router with native tabs, dev builds for iOS and Android,
       language picker on first launch with RTL restart.
-- [ ] Mobile UI kit (`src/ui`): Glass, Button (primary/secondary/ghost, loading), IconButton, Chip,
+- [x] Mobile UI kit (`src/ui`): Glass, Button (primary/secondary/ghost, loading), IconButton, Chip,
       SegmentedControl, RangeSlider, TextField, PhoneField, Card, ListingCard (large/compact), PriceTag,
       SavingsChip, Badge360, Sheet, TopBar (glass on scroll), Skeleton, EmptyState, ErrorState,
       OfflineBanner, Toast, LogoGridLoader. Each with RTL and Reduce Motion/Transparency handling.

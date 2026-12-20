@@ -1,0 +1,39 @@
+# Walks through every component in each language. Needs a build with EXPO_PUBLIC_SHOW_KIT=1.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'ڕێکخستن'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-controls.yaml
+    env:
+      LOCALE: ckb
+      SAVE: 'هەڵگرتن'
+      CLOSE: 'داخستن'
+      RENT: 'کرێ'
+      # Android adds the value to the label.
+      RANGE: 'نرخ لە ڕێگەی ئێمەوە, لە.*'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: ckb }
+- tapOn: 'گەڕانەوە'
+- tapOn: 'عربي'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: ar }
+- tapOn: 'رجوع'
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'List your house'
+    timeout: 20000
+- tapOn: 'Settings'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: en }

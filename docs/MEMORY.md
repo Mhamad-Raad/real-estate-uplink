@@ -9,8 +9,9 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** fonts in the mobile app. Issue #5 stays open until the dashboard has them too
-- **Next task:** the mobile kit (issue #8), then the dashboard shell and kit (#9) with its fonts
+- **Last finished task:** the mobile kit (#8) and its kit screen. Issues #5 (fonts) and #10 (kit screens)
+  stay open until the dashboard has its half
+- **Next task:** the dashboard shell and kit (#9), with its fonts and kit screen
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -38,6 +39,12 @@ Facts only. No secrets, keys, passwords or personal data.
   Maestro flows on both platforms before every mobile pull request.
 - 2026-12-20: long emulator runs stall when the Mac sleeps. Prefix them with `caffeinate -i`.
 - 2026-12-20: `app.config.ts` can import local TypeScript only with the `.ts` ending.
+- 2026-12-20: neither platform mirrors direction icons after `forceRTL`. `Icon` does it (`DIRECTIONAL`).
+- 2026-12-20: `BlurView` blurs on Android only with a `BlurTargetView`. Without one `Glass` shows its tint
+  and the dark layer under text.
+- 2026-12-20: reanimated needs its Jest resolver and `setUpTests()`, or component tests fail to load.
+- 2026-12-20: after adding a route, run `CI=1 pnpm exec expo customize tsconfig.json` in `apps/mobile` to
+  refresh the route types.
 - 2026-12-20: on iOS, screens use automatic scroll insets. Adding the top safe area by hand doubles it.
 - 2026-12-20: Android builds need Java. Android Studio brings one: set `JAVA_HOME` to
   `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
@@ -67,6 +74,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Only Vazirmatn has Kurdish and Arabic letters. Text in another language than the app's, such as a
   language name, passes `language` to `AppText` so it gets the right font.
 - Fonts are built into the app (`apps/mobile/fonts.config.ts`). Changing them needs a new native build.
+- Mobile kit screen: Settings → Kit, in dev builds and builds made with `EXPO_PUBLIC_SHOW_KIT=1`. Store
+  builds must not set it. `e2e/kit.yaml` walks through it in all three languages.
+- Prices come ready from the API (`Price` in `src/ui/price.ts`), savings included. The app never works
+  them out.
 - Mobile: all text goes through `AppText`, and every language change goes through `changeLocale`.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that

@@ -1,0 +1,76 @@
+import { duration, minTouchTarget, space } from '@uplink/design-tokens';
+import { useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Platform, StyleSheet, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedReaction,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
+import { AppText } from './app-text';
+import { Glass } from './glass';
+import { IconButton } from './icon-button';
+
+const GLASS_AFTER = 120;
+/** Without blur, text passing under a see-through bar would mix with the title. */
+const LEVEL = Platform.OS === 'android' ? 'sheet' : 'bar';
+
+type TopBarProps = {
+  readonly title: string;
+  readonly scrollY: SharedValue<number>;
+  readonly onBack: () => void;
+  readonly actions?: ReactNode;
+};
+
+/** Clear over a photo. Turns to glass and shows its title once the page has scrolled. */
+export const TopBar = ({ title, scrollY, onBack, actions }: TopBarProps) => {
+  const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
+  const [isRaised, setIsRaised] = useState(false);
+  useAnimatedReaction(
+    () => scrollY.get() > GLASS_AFTER,
+    (isPast, wasPast) => {
+      if (isPast !== wasPast) scheduleOnRN(setIsRaised, isPast);
+    },
+  );
+  return (
+    <Glass level={LEVEL} hasText isVisible={isRaised} style={styles.bar}>
+      <View style={[styles.row, { marginTop: insets.top }]}>
+        <IconButton
+          icon="back"
+          label={t('actions.back')}
+          onPress={onBack}
+          surface={isRaised ? 'none' : 'glass'}
+        />
+        <View style={styles.title}>
+          {isRaised && (
+            <Animated.View
+              entering={FadeIn.duration(duration.fast)}
+              exiting={FadeOut.duration(duration.fast)}
+            >
+              <AppText variant="title3" numberOfLines={1} accessibilityRole="header">
+                {title}
+              </AppText>
+            </Animated.View>
+          )}
+        </View>
+        {actions}
+      </View>
+    </Glass>
+  );
+};
+
+const styles = StyleSheet.create({
+  bar: { position: 'absolute', top: 0, start: 0, end: 0 },
+  row: {
+    minHeight: minTouchTarget + space[3],
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    paddingHorizontal: space[4],
+  },
+  title: { flex: 1 },
+});

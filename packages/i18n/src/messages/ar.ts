@@ -28,6 +28,14 @@ export const ar = {
     perMonth: '{{amount}} شهرياً',
     perYear: '{{amount}} سنوياً',
   },
+  card: {
+    save: 'احفظ هذا البيت',
+    unsave: 'احذفه من المحفوظات',
+    hasTour: 'فيه جولة 360°',
+    tourBadge: '360°',
+  },
+  range: { from: 'من', to: 'إلى' },
+  phone: { label: 'رقم الموبايل', invalid: 'الرقم ناقص أو غير صحيح.' },
   units: {
     houses_zero: 'لا بيوت',
     houses_one: 'بيت واحد',
