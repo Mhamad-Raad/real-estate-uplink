@@ -36,7 +36,7 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 | 2026-12-20 | `lucide-react` icons, `sonner` toasts in the dashboard | Small, accessible, right-to-left aware | Heroicons, react-hot-toast |
 | 2026-12-20 | Dashboard fonts through `next/font/google` | Self-hosted at build time, preloaded, no package to add | `@fontsource` packages |
 | 2026-12-20 | Dashboard language and theme are kept in cookies and read on the server | The page arrives in the right language, direction and theme, with no flash | localStorage with a script before paint |
-| 2026-12-20 | Playwright with `@axe-core/playwright` for the dashboard; Vitest with jsdom and Testing Library for components | Real-browser flows plus automatic accessibility and contrast checks in every language and theme | Cypress |
+| 2026-12-20 | Playwright with `@axe-core/playwright` for the dashboard; Vitest with jsdom, Testing Library and `@vitejs/plugin-react` (JSX in tests) for components | Real-browser flows plus automatic accessibility and contrast checks in every language and theme | Cypress |
 | 2026-12-20 | `@next/eslint-plugin-next` (core web vitals rules), `server-only` | Next's own lint rules; server code fails to build if a client file imports it | Full `eslint-config-next` (duplicates our React rules) |
 | 2026-12-20 | i18next and react-i18next versions live in the pnpm catalog | Two copies clash in types | Per-package versions |
 | 2026-12-20 | In light mode the accent is the deeper brand purple `#6D28D9` | The dark-mode violet `#A78BFA` is below 4.5:1 on white | Same accent in both modes |

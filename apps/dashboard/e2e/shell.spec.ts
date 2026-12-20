@@ -25,7 +25,11 @@ test('remembers the theme', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/houses');
   await page.getByRole('button', { name: 'Your account' }).click();
-  await page.getByRole('menuitemradio', { name: 'Light' }).click();
+  // The page switches at once; wait for the save itself before reloading.
+  await Promise.all([
+    page.waitForResponse((response) => response.request().method() === 'POST'),
+    page.getByRole('menuitemradio', { name: 'Light' }).click(),
+  ]);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -86,12 +90,43 @@ test('sends the security headers', async ({ request }) => {
   expect(headers['x-robots-tag']).toBe('noindex, nofollow');
 });
 
-test('settings apply a language only when it is chosen', async ({ page, context }) => {
+test('settings apply a language only when it is pressed', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/settings');
-  const english = page.getByRole('button', { name: 'English', exact: true });
-  await expect(english).toHaveAttribute('aria-pressed', 'true');
-  await english.focus();
-  await page.keyboard.press('Tab');
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') saves.push(request.url());
+  });
+  await page.getByRole('button', { name: 'English', exact: true }).focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowRight');
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  expect(saves).toEqual([]);
+  await page.getByRole('button', { name: 'عربي', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page.getByRole('button', { name: 'عربي', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
+test('a failed language save keeps the language', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/settings');
+  await page.route('**/settings', async (route) => {
+    await (route.request().method() === 'POST' ? route.abort() : route.continue());
+  });
+  await page.getByRole('button', { name: 'کوردی', exact: true }).click();
+  await expect(page.locator('[data-sonner-toast]').getByText('That did not work')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+});
+
+test('the skip link moves focus to the content', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/houses');
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'Skip to content' });
+  await expect(skip).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
 });

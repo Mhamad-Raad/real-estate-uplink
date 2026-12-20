@@ -7,7 +7,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { THEMES } from '@/lib/preferences';
 import { usePreferences } from '@/lib/use-preferences';
-import { Button, Menu, MenuChoice, MenuItem, MenuLabel, MenuSeparator, Sheet } from '@/ui';
+import {
+  Button,
+  LogoGrid,
+  Menu,
+  MenuChoice,
+  MenuItem,
+  MenuLabel,
+  MenuSeparator,
+  Sheet,
+} from '@/ui';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
 
@@ -21,7 +30,7 @@ const languageOptions = LOCALES.map((value) => ({
 export const TopBar = ({ locale, theme }: TopBarProps) => {
   const { t } = useTranslation();
   const [isNavOpen, setIsNavOpen] = useState(false);
-  const { changeLocale, changeTheme } = usePreferences();
+  const { changeLocale, changeTheme, saving } = usePreferences();
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-(--glass-bar-border) bg-(--glass-bar-tint) px-4 backdrop-blur-(--glass-bar-blur) lg:px-8">
       <Sheet
@@ -57,8 +66,13 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
               size="icon"
               className="text-text"
               aria-label={t('language.label')}
+              aria-busy={saving === 'locale' || undefined}
             >
-              <Languages aria-hidden className="size-5" />
+              {saving === 'locale' ? (
+                <LogoGrid size={18} isBlinking />
+              ) : (
+                <Languages aria-hidden className="size-5" />
+              )}
             </Button>
           }
         >

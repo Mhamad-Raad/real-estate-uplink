@@ -2,11 +2,11 @@
 
 import type { Scheme } from '@uplink/design-tokens';
 import { LOCALE_NAMES, LOCALES, type Locale } from '@uplink/i18n';
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { THEMES } from '@/lib/preferences';
 import { usePreferences } from '@/lib/use-preferences';
-import { cn, focusRing, PageHeader } from '@/ui';
+import { cn, focusRing, LogoGrid, PageHeader } from '@/ui';
 
 type ChoiceProps<Value extends string> = {
   readonly label: string;
@@ -23,38 +23,47 @@ const Choice = <Value extends string>({
   options,
   onChange,
   isBusy,
-}: ChoiceProps<Value>) => (
-  <section className="flex flex-col gap-3">
-    <h2 className="text-title-3 text-text-2">{label}</h2>
-    <div
-      role="group"
-      aria-label={label}
-      aria-busy={isBusy || undefined}
-      className="flex flex-wrap gap-2"
-    >
-      {options.map((option) => {
-        const isCurrent = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={isCurrent}
-            onClick={() => {
-              if (!isCurrent) onChange(option.value);
-            }}
-            className={cn(
-              'min-h-11 rounded-pill bg-surface-2 px-5 text-body-strong text-text-2 transition-colors duration-(--duration-fast)',
-              'aria-pressed:bg-accent aria-pressed:text-on-accent',
-              focusRing,
-            )}
-          >
-            {option.label}
-          </button>
-        );
-      })}
-    </div>
-  </section>
-);
+}: ChoiceProps<Value>) => {
+  const headingId = useId();
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 id={headingId} className="text-title-3 text-text-2">
+        {label}
+      </h2>
+      <div
+        role="group"
+        aria-labelledby={headingId}
+        aria-busy={isBusy || undefined}
+        className="flex flex-wrap gap-2"
+      >
+        {options.map((option) => {
+          const isCurrent = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={isCurrent}
+              // While a save is on its way, another press would only queue a second one.
+              aria-disabled={isBusy || undefined}
+              onClick={() => {
+                if (!isCurrent && !isBusy) onChange(option.value);
+              }}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-2 rounded-pill bg-surface-2 px-5 text-body-strong text-text-2',
+                'transition-colors duration-(--duration-fast) aria-disabled:cursor-progress',
+                'aria-pressed:bg-accent aria-pressed:text-on-accent',
+                focusRing,
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+        {isBusy && <LogoGrid size={18} isBlinking />}
+      </div>
+    </section>
+  );
+};
 
 export const SettingsPage = ({
   locale,
@@ -64,7 +73,7 @@ export const SettingsPage = ({
   readonly theme: Scheme;
 }) => {
   const { t } = useTranslation();
-  const { changeLocale, changeTheme, isSaving } = usePreferences();
+  const { changeLocale, changeTheme, saving } = usePreferences();
   return (
     <>
       <PageHeader title={t('dashboard.nav.settings')} />
@@ -77,14 +86,14 @@ export const SettingsPage = ({
             label: <span lang={value}>{LOCALE_NAMES[value]}</span>,
           }))}
           onChange={changeLocale}
-          isBusy={isSaving}
+          isBusy={saving === 'locale'}
         />
         <Choice
           label={t('appearance.label')}
           value={theme}
           options={THEMES.map((value) => ({ value, label: t(`appearance.${value}`) }))}
           onChange={changeTheme}
-          isBusy={isSaving}
+          isBusy={saving === 'theme'}
         />
       </div>
     </>

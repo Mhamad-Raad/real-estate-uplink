@@ -27,6 +27,7 @@ export const ckb = {
     offline: 'ئینتەرنێتت نییە. ئەمە دوایین زانیارییە کە هەمانە.',
   },
   dashboard: {
+    skipToContent: 'بازدان بۆ ناوەڕۆک',
     notifications: 'ئاگادارکردنەوەکان',
     nav: {
       label: 'بەشەکان',

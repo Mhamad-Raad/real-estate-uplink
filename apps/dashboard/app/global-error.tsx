@@ -3,6 +3,7 @@
 import { DEFAULT_LOCALE, directionOf } from '@uplink/i18n';
 import { createTranslator } from '@uplink/i18n/messages';
 import { useEffect } from 'react';
+import { fontVariables } from '@/lib/fonts';
 import './globals.css';
 
 // The root layout failed, so nothing it provides (language, theme, fonts) is there. Use the defaults.
@@ -13,8 +14,14 @@ const GlobalError = ({ error, retry }: { readonly error: unknown; readonly retry
     reportError(error);
   }, [error]);
   return (
-    <html lang={DEFAULT_LOCALE} dir={directionOf(DEFAULT_LOCALE)} data-theme="dark">
+    <html
+      lang={DEFAULT_LOCALE}
+      dir={directionOf(DEFAULT_LOCALE)}
+      data-theme="dark"
+      className={fontVariables}
+    >
       <body>
+        <title>{translate('states.errorTitle')}</title>
         <main className="flex min-h-dvh flex-col items-center justify-center gap-3 px-6 text-center">
           <h1 className="text-title-1">{translate('states.errorTitle')}</h1>
           <p className="text-body text-text-3">{translate('states.errorBody')}</p>
