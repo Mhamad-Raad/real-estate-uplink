@@ -22,6 +22,7 @@ describe('logical direction rule', () => {
     '<a style={{ left: 0 }} />',
     '<a contentContainerStyle={{ paddingRight: 4 }} />',
     'StyleSheet.create({ box: { right: 0 } })',
+    'createStyles(({ color }) => ({ box: { right: 0, color: color.text } }))',
     'StyleSheet.create({ box: { borderTopLeftRadius: 4 } })',
   ])('rejects %s', async (code) => {
     expect(await check(code)).toEqual([RULE]);

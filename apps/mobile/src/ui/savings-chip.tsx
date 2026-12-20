@@ -1,11 +1,13 @@
-import { color, radius, space } from '@uplink/design-tokens';
+import { radius, space } from '@uplink/design-tokens';
 import { formatMoney, type Money } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useLocale } from '@/lib/locale';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 
 export const SavingsChip = ({ amount }: { readonly amount: Money }) => {
+  const styles = useStyles();
   const { t } = useTranslation();
   const locale = useLocale();
   return (
@@ -17,7 +19,7 @@ export const SavingsChip = ({ amount }: { readonly amount: Money }) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   chip: {
     alignSelf: 'flex-start',
     paddingHorizontal: space[3],
@@ -25,4 +27,4 @@ const styles = StyleSheet.create({
     borderRadius: radius.chip,
     backgroundColor: color.successSoft,
   },
-});
+}));

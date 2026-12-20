@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { typography } from '../src/index.ts';
+import { themes, typography } from '../src/index.ts';
 import { createThemeCss } from '../src/theme-css.ts';
 
 const css = createThemeCss();
@@ -16,6 +16,14 @@ describe('theme.css', () => {
     expect(css).toContain('--color-text-2: #C9CAD1;');
     expect(css).toContain('--text-title-1--letter-spacing: -0.02em;');
     expect(css).toContain('--radius-card: 28px;');
+  });
+
+  it('changes every color in light mode', () => {
+    const light = css.split(":root[data-theme='light'] {")[1]?.split('}')[0] ?? '';
+    for (const token of Object.keys(themes.dark.color)) {
+      const name = token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+      expect(light).toContain(`--color-${name.replace(/([a-z])(\d)/, '$1-$2')}:`);
+    }
   });
 });
 

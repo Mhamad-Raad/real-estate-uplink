@@ -1,39 +1,43 @@
-import { color, radius, space } from '@uplink/design-tokens';
+import { radius, space } from '@uplink/design-tokens';
 import { LOCALES, LOCALE_NAMES, type Locale } from '@uplink/i18n';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { changeLocale } from '@/lib/locale';
 import { AppText } from '@/ui';
+import { createStyles } from '@/lib/theme';
 
 type LanguageListProps = { readonly selected: Locale | null };
 
 /** One large button per language, each written in its own language. */
-export const LanguageList = ({ selected }: LanguageListProps) => (
-  <View style={styles.list} accessibilityRole="radiogroup">
-    {LOCALES.map((locale) => {
-      const isSelected = locale === selected;
-      return (
-        <Pressable
-          key={locale}
-          accessibilityRole="radio"
-          accessibilityState={{ checked: isSelected }}
-          accessibilityLanguage={locale}
-          onPress={() => void changeLocale(locale)}
-          style={({ pressed }) => [
-            styles.option,
-            isSelected && styles.selected,
-            pressed && styles.pressed,
-          ]}
-        >
-          <AppText variant="title2" language={locale} tone={isSelected ? 'onAccent' : 'text'}>
-            {LOCALE_NAMES[locale]}
-          </AppText>
-        </Pressable>
-      );
-    })}
-  </View>
-);
+export const LanguageList = ({ selected }: LanguageListProps) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.list} accessibilityRole="radiogroup">
+      {LOCALES.map((locale) => {
+        const isSelected = locale === selected;
+        return (
+          <Pressable
+            key={locale}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: isSelected }}
+            accessibilityLanguage={locale}
+            onPress={() => void changeLocale(locale)}
+            style={({ pressed }) => [
+              styles.option,
+              isSelected && styles.selected,
+              pressed && styles.pressed,
+            ]}
+          >
+            <AppText variant="title2" language={locale} tone={isSelected ? 'onAccent' : 'text'}>
+              {LOCALE_NAMES[locale]}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   list: { gap: space[3] },
   option: {
     minHeight: space[18],
@@ -45,4 +49,4 @@ const styles = StyleSheet.create({
   },
   selected: { backgroundColor: color.accent },
   pressed: { opacity: 0.7 },
-});
+}));

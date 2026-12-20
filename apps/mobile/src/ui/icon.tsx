@@ -1,6 +1,7 @@
-import { color, type ColorToken } from '@uplink/design-tokens';
+import { type ColorToken } from '@uplink/design-tokens';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { I18nManager, StyleSheet } from 'react-native';
+import { useTheme } from '@/lib/theme';
 
 type SymbolNames = Extract<SymbolViewProps['name'], object>;
 
@@ -32,17 +33,20 @@ type IconProps = {
 };
 
 /** Decorative: the control or text next to it carries the meaning for screen readers. */
-export const Icon = ({ name, size = 20, tone = 'text' }: IconProps) => (
-  <SymbolView
-    name={ICONS[name]}
-    size={size}
-    tintColor={color[tone]}
-    accessible={false}
-    style={[
-      { width: size, height: size },
-      DIRECTIONAL.has(name) && I18nManager.isRTL && styles.mirrored,
-    ]}
-  />
-);
+export const Icon = ({ name, size = 20, tone = 'text' }: IconProps) => {
+  const { color } = useTheme();
+  return (
+    <SymbolView
+      name={ICONS[name]}
+      size={size}
+      tintColor={color[tone]}
+      accessible={false}
+      style={[
+        { width: size, height: size },
+        DIRECTIONAL.has(name) && I18nManager.isRTL && styles.mirrored,
+      ]}
+    />
+  );
+};
 
 const styles = StyleSheet.create({ mirrored: { transform: [{ scaleX: -1 }] } });

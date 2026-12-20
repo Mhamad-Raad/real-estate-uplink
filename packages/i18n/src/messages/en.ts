@@ -2,6 +2,7 @@ export const en = {
   app: { name: 'Uplink Real Estate' },
   tabs: { home: 'Home', saved: 'Saved', submit: 'List your house', settings: 'Settings' },
   language: { title: 'Choose your language', label: 'Language' },
+  appearance: { label: 'Appearance', system: 'Automatic', light: 'Light', dark: 'Dark' },
   actions: {
     back: 'Back',
     cancel: 'Cancel',
@@ -16,6 +17,8 @@ export const en = {
     emptyBody: 'Try a different search.',
     errorTitle: 'That did not work',
     errorBody: 'Please try again.',
+    sentTitle: 'Sent',
+    sentBody: 'We will contact you soon.',
     offline: 'You are offline. This is the last information we have.',
   },
   deal: { buy: 'Buy', installments: 'Installments', rent: 'Rent' },

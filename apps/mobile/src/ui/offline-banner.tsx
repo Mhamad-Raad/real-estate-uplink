@@ -1,7 +1,8 @@
-import { color, radius, space } from '@uplink/design-tokens';
+import { radius, space } from '@uplink/design-tokens';
 import { useNetworkState } from 'expo-network';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Icon } from './icon';
 
@@ -14,6 +15,7 @@ const useIsOffline = () => {
 type OfflineBannerProps = { readonly isForced?: boolean };
 
 export const OfflineBanner = ({ isForced = false }: OfflineBannerProps) => {
+  const styles = useStyles();
   const { t } = useTranslation();
   const isOffline = useIsOffline();
   if (!isOffline && !isForced) return null;
@@ -27,7 +29,7 @@ export const OfflineBanner = ({ isForced = false }: OfflineBannerProps) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -37,4 +39,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface2,
   },
   text: { flex: 1 },
-});
+}));

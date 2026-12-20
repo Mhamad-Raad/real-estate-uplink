@@ -1,13 +1,15 @@
-import { color, screenPadding, space } from '@uplink/design-tokens';
+import { screenPadding, space } from '@uplink/design-tokens';
 import type { ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 
 type ScreenProps = { readonly title: string; readonly children?: ReactNode };
 
 /** A scrolling screen with a large title. iOS adds the safe areas itself, Android does not. */
 export const Screen = ({ title, children }: ScreenProps) => {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const top = Platform.OS === 'ios' ? 0 : insets.top;
   return (
@@ -24,7 +26,7 @@ export const Screen = ({ title, children }: ScreenProps) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   scroll: { flex: 1, backgroundColor: color.bg },
   content: { paddingHorizontal: screenPadding, paddingBottom: space[10], gap: space[6] },
-});
+}));

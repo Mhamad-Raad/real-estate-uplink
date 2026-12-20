@@ -18,6 +18,7 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  SuccessState,
   Glass,
   ListingCard,
   ListingCardSkeleton,
@@ -119,10 +120,11 @@ const Listings = () => {
 };
 
 const States = () => (
-  <Section name="OfflineBanner, EmptyState, ErrorState, LogoGridLoader">
+  <Section name="OfflineBanner, EmptyState, ErrorState, SuccessState, LogoGridLoader">
     <OfflineBanner isForced />
     <EmptyState />
     <ErrorState onRetry={() => undefined} />
+    <SuccessState />
     <View style={styles.loader}>
       <LogoGridLoader size={56} />
     </View>

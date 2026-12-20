@@ -1,7 +1,8 @@
-import { color, minTouchTarget, radius, space } from '@uplink/design-tokens';
+import { minTouchTarget, radius, space } from '@uplink/design-tokens';
 import type { Locale } from '@uplink/i18n';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import { haptics } from '@/lib/haptics';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
@@ -15,6 +16,7 @@ type ChipProps = {
 };
 
 export const Chip = ({ label, isActive, onPress, icon, language }: ChipProps) => {
+  const styles = useStyles();
   const tone = isActive ? 'onAccent' : 'text2';
   return (
     <Pressable
@@ -34,7 +36,7 @@ export const Chip = ({ label, isActive, onPress, icon, language }: ChipProps) =>
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   chip: {
     minHeight: minTouchTarget,
     flexDirection: 'row',
@@ -46,4 +48,4 @@ const styles = StyleSheet.create({
   },
   active: { backgroundColor: color.accent },
   pressed: { opacity: 0.7 },
-});
+}));

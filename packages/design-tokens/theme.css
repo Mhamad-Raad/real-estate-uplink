@@ -28,6 +28,7 @@
   --color-warning: #FBBF24;
   --color-danger: #F87171;
   --color-scrim: rgba(11, 10, 16, 0.55);
+  --shadow-featured: 0 0 40px rgba(91, 33, 182, 0.25);
   --font-sans: 'Space Grotesk', 'Vazirmatn', sans-serif;
   --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
   --text-display: 2.125rem;
@@ -72,10 +73,10 @@
   --radius-card: 28px;
   --radius-sheet: 32px;
   --radius-pill: 999px;
-  --shadow-featured: 0 0 40px rgba(91, 33, 182, 0.25);
 }
 
 :root {
+  color-scheme: dark;
   --duration-fast: 160ms;
   --duration-base: 260ms;
   --duration-slow: 420ms;
@@ -92,6 +93,45 @@
   --glass-clear-tint: rgba(11, 10, 16, 0.35);
   --glass-clear-blur: 12px;
   --glass-clear-border: rgba(242, 240, 234, 0.08);
+}
+
+/* Dark is the default. Set data-theme="light" on the html element for light. */
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --color-bg: #F8F6F1;
+  --color-bg-raised: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #ECE8F1;
+  --color-line: #DFDAE6;
+  --color-line-strong: #B9B1C6;
+  --color-text: #15121D;
+  --color-text-2: #3B3747;
+  --color-text-3: #55505F;
+  --color-text-4: #625D6E;
+  --color-accent: #6D28D9;
+  --color-on-accent: #FFFFFF;
+  --color-accent-deep: #DDD0FA;
+  --color-purple: #6D28D9;
+  --color-purple-dark: #3B1A8F;
+  --color-success: #116932;
+  --color-success-soft: rgba(17, 105, 50, 0.1);
+  --color-warning: #8A4B00;
+  --color-danger: #B42318;
+  --color-scrim: rgba(248, 246, 241, 0.7);
+  --shadow-featured: 0 0 40px rgba(109, 40, 217, 0.18);
+  --glass-bar-tint: rgba(255, 255, 255, 0.72);
+  --glass-bar-blur: 24px;
+  --glass-bar-border: rgba(21, 18, 29, 0.1);
+  --glass-pill-tint: rgba(255, 255, 255, 0.65);
+  --glass-pill-blur: 16px;
+  --glass-pill-border: rgba(21, 18, 29, 0.1);
+  --glass-sheet-tint: rgba(255, 255, 255, 0.96);
+  --glass-sheet-blur: 0px;
+  --glass-sheet-border: rgba(21, 18, 29, 0.1);
+  --glass-clear-tint: rgba(255, 255, 255, 0.35);
+  --glass-clear-blur: 12px;
+  --glass-clear-border: rgba(21, 18, 29, 0.1);
 }
 
 :lang(ckb),
@@ -193,5 +233,19 @@
     --glass-clear-tint: #17151F;
     --glass-clear-blur: 0px;
     --glass-clear-border: #2A2733;
+  }
+  :root[data-theme='light'] {
+    --glass-bar-tint: #FFFFFF;
+    --glass-bar-blur: 0px;
+    --glass-bar-border: #DFDAE6;
+    --glass-pill-tint: #FFFFFF;
+    --glass-pill-blur: 0px;
+    --glass-pill-border: #DFDAE6;
+    --glass-sheet-tint: #FFFFFF;
+    --glass-sheet-blur: 0px;
+    --glass-sheet-border: #DFDAE6;
+    --glass-clear-tint: #FFFFFF;
+    --glass-clear-blur: 0px;
+    --glass-clear-border: #DFDAE6;
   }
 }

@@ -1,7 +1,6 @@
-import { color } from './color.ts';
-import { glass, solidGlass } from './glass.ts';
-import { featuredGlow, radius } from './layout.ts';
+import { radius } from './layout.ts';
 import { duration } from './motion.ts';
+import { themes, type Theme } from './theme.ts';
 import { fontFamily, typography, type FontFamily, type Script } from './typography.ts';
 
 const ROOT_FONT_SIZE = 16;
@@ -37,17 +36,26 @@ const text = (script: Script) =>
     ];
   });
 
-const glassVariables = Object.entries(glass).flatMap(([level, { blur, tint, border }]) => [
-  `--glass-${level}-tint: ${tint};`,
-  `--glass-${level}-blur: ${blur}px;`,
-  `--glass-${level}-border: ${border};`,
-]);
+const colors = ({ color, featuredGlow }: Theme) => [
+  ...prefixed('color', color, (value: string) => value),
+  `--shadow-featured: 0 0 ${featuredGlow.blur}px ${featuredGlow.color};`,
+];
 
-const solidGlassVariables = Object.keys(glass).flatMap((level) => [
-  `--glass-${level}-tint: ${solidGlass.tint};`,
-  `--glass-${level}-blur: 0px;`,
-  `--glass-${level}-border: ${solidGlass.border};`,
-]);
+const glassVariables = ({ glass }: Theme) =>
+  Object.entries(glass).flatMap(([level, { blur, tint, border }]) => [
+    `--glass-${level}-tint: ${tint};`,
+    `--glass-${level}-blur: ${blur}px;`,
+    `--glass-${level}-border: ${border};`,
+  ]);
+
+const solidGlassVariables = ({ glass, solidGlass }: Theme) =>
+  Object.keys(glass).flatMap((level) => [
+    `--glass-${level}-tint: ${solidGlass.tint};`,
+    `--glass-${level}-blur: 0px;`,
+    `--glass-${level}-border: ${solidGlass.border};`,
+  ]);
+
+const LIGHT = ":root[data-theme='light']";
 
 const indent = (css: string) => css.replace(/^/gm, '  ');
 
@@ -63,18 +71,29 @@ export const createThemeCss = () =>
       '--text-*: initial;',
       '--color-transparent: transparent;',
       '--color-current: currentColor;',
-      ...prefixed('color', color, (value: string) => value),
+      ...colors(themes.dark),
       ...fonts('latin'),
       ...text('latin'),
       ...prefixed('radius', radius, (value: number) => `${value}px`),
-      `--shadow-featured: 0 0 ${featuredGlow.blur}px ${featuredGlow.color};`,
     ]),
     block(':root', [
+      'color-scheme: dark;',
       ...prefixed('duration', duration, (value: number) => `${value}ms`),
-      ...glassVariables,
+      ...glassVariables(themes.dark),
+    ]),
+    '/* Dark is the default. Set data-theme="light" on the html element for light. */',
+    block(LIGHT, [
+      'color-scheme: light;',
+      ...colors(themes.light),
+      ...glassVariables(themes.light),
     ]),
     block(':lang(ckb),\n:lang(ar)', [...fonts('arabic'), ...text('arabic')]),
     '/* English text inside a Kurdish or Arabic page. */',
     block(':lang(en)', [...fonts('latin'), ...text('latin')]),
-    `@media (prefers-reduced-transparency: reduce) {\n${indent(block(':root', solidGlassVariables))}\n}`,
+    [
+      '@media (prefers-reduced-transparency: reduce) {',
+      indent(block(':root', solidGlassVariables(themes.dark))),
+      indent(block(LIGHT, solidGlassVariables(themes.light))),
+      '}',
+    ].join('\n'),
   ].join('\n\n') + '\n';

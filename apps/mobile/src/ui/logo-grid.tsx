@@ -1,4 +1,4 @@
-import { color, duration, type ColorToken } from '@uplink/design-tokens';
+import { duration, type ColorToken } from '@uplink/design-tokens';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
@@ -10,6 +10,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { useTheme } from '@/lib/theme';
 
 /** Row by row, as in the logo. The squares never mirror. */
 const SQUARES: readonly ColorToken[] = [
@@ -23,6 +24,7 @@ const LOW = 0.25;
 type SquareProps = { readonly index: number; readonly tone: ColorToken; readonly size: number };
 
 const BlinkingSquare = ({ index, tone, size }: SquareProps) => {
+  const { color } = useTheme();
   const isStill = useReducedMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
@@ -44,6 +46,7 @@ type LogoGridProps = { readonly size?: number; readonly isBlinking?: boolean };
 
 /** The 3×3 logo mark. */
 export const LogoGrid = ({ size = 40, isBlinking = false }: LogoGridProps) => {
+  const { color } = useTheme();
   const gap = size / 10;
   const square = (size - gap * 2) / 3;
   return (

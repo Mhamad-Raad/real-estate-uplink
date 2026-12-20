@@ -1,0 +1,59 @@
+# Follows the phone, then changes by hand, then survives a restart. Set the phone to light first.
+# Needs a build with EXPO_PUBLIC_SHOW_KIT=1.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'کوردی'
+    timeout: 20000
+- takeScreenshot: 'phone-light-language'
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- takeScreenshot: 'phone-light-home'
+- tapOn: 'ڕێکخستن'
+- tapOn: 'تاریک'
+- waitForAnimationToEnd
+- takeScreenshot: 'dark-settings'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'ڕێکخستن'
+- waitForAnimationToEnd
+- takeScreenshot: 'dark-after-restart'
+- tapOn: 'ڕووناک'
+- waitForAnimationToEnd
+- takeScreenshot: 'light-settings'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-controls.yaml
+    env:
+      LOCALE: ckb
+      SAVE: 'هەڵگرتن'
+      CLOSE: 'داخستن'
+      RENT: 'کرێ'
+      RANGE: 'نرخ لە ڕێگەی ئێمەوە, لە.*'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: ckb }
+# The kit has its own back arrow, so use the top bar's id.
+- tapOn: { id: top-bar-back }
+- tapOn: 'عربي'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: ar }
+- tapOn: { id: top-bar-back }
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'List your house'
+    timeout: 20000
+- tapOn: 'Settings'
+- tapOn: 'Kit'
+- runFlow:
+    file: parts/kit-pages.yaml
+    env: { LOCALE: en }

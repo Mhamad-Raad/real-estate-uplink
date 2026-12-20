@@ -1,4 +1,4 @@
-import { color, duration, radius, space } from '@uplink/design-tokens';
+import { duration, radius, space } from '@uplink/design-tokens';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
@@ -11,6 +11,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from 'react-native-reanimated';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Glass } from './glass';
 import { LogoGrid } from './logo-grid';
@@ -23,6 +24,7 @@ type Badge360Props = {
 };
 
 export const Badge360 = ({ isGlowing = false }: Badge360Props) => {
+  const styles = useStyles();
   const { t } = useTranslation();
   const isStill = useReducedMotion();
   const glow = useSharedValue(0);
@@ -49,7 +51,7 @@ export const Badge360 = ({ isGlowing = false }: Badge360Props) => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   badge: { alignSelf: 'flex-start' },
   halo: {
     borderRadius: radius.pill,
@@ -62,4 +64,4 @@ const styles = StyleSheet.create({
     minHeight: 36,
     paddingHorizontal: space[3],
   },
-});
+}));

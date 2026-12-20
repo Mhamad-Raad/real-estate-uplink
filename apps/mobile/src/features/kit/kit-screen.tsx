@@ -1,11 +1,13 @@
-import { color, screenPadding, space } from '@uplink/design-tokens';
+import { screenPadding, space } from '@uplink/design-tokens';
 import { LOCALES, LOCALE_NAMES } from '@uplink/i18n';
 import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { changeLocale, useLocale } from '@/lib/locale';
 import { AppText, Button, Chip, TopBar } from '@/ui';
+import { createStyles } from '@/lib/theme';
+import { AppearancePicker } from '../settings';
 import { ContentSections } from './content-sections';
 import { ControlSections } from './control-sections';
 import { Section } from './section';
@@ -14,6 +16,7 @@ const TITLE = 'Kit';
 
 /** Every component in one place, to check in each language. Not in store builds. */
 export const KitScreen = () => {
+  const styles = useStyles();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const locale = useLocale();
@@ -46,6 +49,7 @@ export const KitScreen = () => {
             />
           ))}
         </View>
+        <AppearancePicker />
         <ControlSections />
         <Section name="Sheet, TopBar">
           <Button
@@ -69,8 +73,8 @@ export const KitScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   screen: { flex: 1, backgroundColor: color.bg },
   content: { gap: space[10], paddingHorizontal: screenPadding },
   languages: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-});
+}));

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from './app-text';
 import { Button } from './button';
+import { Icon } from './icon';
 import { LogoGrid } from './logo-grid';
 
 type MessageStateProps = {
@@ -11,9 +12,14 @@ type MessageStateProps = {
   readonly action?: { readonly label: string; readonly onPress: () => void } | undefined;
 };
 
-const MessageState = ({ title, body, action }: MessageStateProps) => (
+const MessageState = ({
+  title,
+  body,
+  action,
+  isSuccess = false,
+}: MessageStateProps & { readonly isSuccess?: boolean }) => (
   <View style={styles.state}>
-    <LogoGrid size={56} />
+    {isSuccess ? <Icon name="check" size={56} tone="success" /> : <LogoGrid size={56} />}
     <View style={styles.words}>
       <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
         {title}
@@ -33,6 +39,19 @@ export const EmptyState = ({ title, body, action }: Partial<MessageStateProps>) 
       title={title ?? t('states.emptyTitle')}
       body={body ?? t('states.emptyBody')}
       action={action}
+    />
+  );
+};
+
+/** After something was sent. Pass the words when the default does not say enough. */
+export const SuccessState = ({ title, body, action }: Partial<MessageStateProps>) => {
+  const { t } = useTranslation();
+  return (
+    <MessageState
+      title={title ?? t('states.sentTitle')}
+      body={body ?? t('states.sentBody')}
+      action={action}
+      isSuccess
     />
   );
 };

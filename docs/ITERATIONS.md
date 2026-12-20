@@ -57,7 +57,7 @@ Estimates are working days for one developer with coding agents.
       SegmentedControl, RangeSlider, TextField, PhoneField, Card, ListingCard (large/compact), PriceTag,
       SavingsChip, Badge360, Sheet, TopBar (glass on scroll), Skeleton, EmptyState, ErrorState,
       OfflineBanner, Toast, LogoGridLoader. Each with RTL and Reduce Motion/Transparency handling.
-- [ ] Light and dark mode: a light set of tokens with the same contrast tests, every mobile component in
+- [x] Light and dark mode: a light set of tokens with the same contrast tests, every mobile component in
       both, follows the phone by default with a choice in Settings (system, light, dark).
 - [ ] `apps/dashboard`: Next.js 16, Tailwind preset, light and dark, shadcn/ui restyled; shell (sidebar, top bar,
       language switch, account menu); kit: Table, form fields, Dialog, Sheet, Tabs, Badge, Toast,

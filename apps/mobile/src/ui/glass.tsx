@@ -1,8 +1,9 @@
-import { color, duration, glass, solidGlass, type GlassLevel } from '@uplink/design-tokens';
+import { duration, type GlassLevel } from '@uplink/design-tokens';
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useTheme } from '@/lib/theme';
 import { useReduceTransparency } from './use-reduce-transparency';
 
 // Some iOS 26 versions ship without the glass API and crash when it is used.
@@ -33,13 +34,15 @@ export const Glass = ({
   children,
 }: GlassProps) => {
   const isSolid = useReduceTransparency();
+  const { color, glass, solidGlass, scheme } = useTheme();
   const token = glass[level];
+  const scrim = { backgroundColor: color.scrim };
   const shape = { borderRadius: radius };
 
   if (hasLiquidGlass && !isSolid) {
     return (
       <GlassView
-        colorScheme="dark"
+        colorScheme={scheme}
         glassEffectStyle={{
           style: isVisible ? token.native : 'none',
           animate: true,
@@ -50,7 +53,7 @@ export const Glass = ({
         style={[shape, style]}
       >
         {hasText && isVisible && (
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, styles.scrim]} />
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, scrim]} />
         )}
         {children}
       </GlassView>
@@ -66,12 +69,12 @@ export const Glass = ({
           {canBlur && (
             <BlurView
               intensity={token.blur * 2}
-              tint="dark"
+              tint={scheme}
               style={StyleSheet.absoluteFill}
               {...(blurTarget && { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const })}
             />
           )}
-          {hasText && !isSolid && <View style={[StyleSheet.absoluteFill, styles.scrim]} />}
+          {hasText && !isSolid && <View style={[StyleSheet.absoluteFill, scrim]} />}
           <View
             style={[
               StyleSheet.absoluteFill,
@@ -90,5 +93,4 @@ export const Glass = ({
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   edge: { borderWidth: 1 },
-  scrim: { backgroundColor: color.scrim },
 });

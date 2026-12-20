@@ -1,11 +1,12 @@
-import { color, minTouchTarget, radius, space } from '@uplink/design-tokens';
+import { minTouchTarget, radius, space } from '@uplink/design-tokens';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { I18nManager, StyleSheet, View } from 'react-native';
+import { I18nManager, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { haptics } from '@/lib/haptics';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { moveEnd, toFraction, toValue, type Range, type RangeEnd, type Scale } from './range';
 
@@ -22,6 +23,7 @@ type ThumbProps = {
 };
 
 const Thumb = ({ label, text, fraction, trackWidth, onMove, onStep }: ThumbProps) => {
+  const styles = useStyles();
   const start = useSharedValue(0);
   const pan = usePanGesture({
     // Vertical moves belong to the list around the slider.
@@ -71,6 +73,7 @@ export const RangeSlider = ({
   max,
   step,
 }: RangeSliderProps) => {
+  const styles = useStyles();
   const { t } = useTranslation();
   const [width, setWidth] = useState(0);
   const scale = { min, max, step };
@@ -143,7 +146,7 @@ export const RangeSlider = ({
 
 const OVERHANG = (minTouchTarget - THUMB) / 2;
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   slider: { gap: space[1] },
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   values: { flexShrink: 1 },
@@ -171,6 +174,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     borderWidth: 3,
     borderColor: color.accent,
-    backgroundColor: color.text,
+    backgroundColor: color.surface,
   },
-});
+}));

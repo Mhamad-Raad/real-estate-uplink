@@ -2,6 +2,7 @@ export const ar = {
   app: { name: 'Uplink Real Estate' },
   tabs: { home: 'الرئيسية', saved: 'المحفوظات', submit: 'اعرض بيتك', settings: 'الإعدادات' },
   language: { title: 'اختر لغتك', label: 'اللغة' },
+  appearance: { label: 'المظهر', system: 'تلقائي', light: 'فاتح', dark: 'داكن' },
   actions: {
     back: 'رجوع',
     cancel: 'إلغاء',
@@ -16,6 +17,8 @@ export const ar = {
     emptyBody: 'جرّب بحثاً مختلفاً.',
     errorTitle: 'ما نجحت العملية',
     errorBody: 'حاول مرة ثانية من فضلك.',
+    sentTitle: 'تم الإرسال',
+    sentBody: 'سنتصل بك قريباً.',
     offline: 'أنت غير متصل بالإنترنت. هذه آخر معلومات عندنا.',
   },
   deal: { buy: 'شراء', installments: 'أقساط', rent: 'إيجار' },
