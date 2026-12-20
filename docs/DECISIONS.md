@@ -5,6 +5,8 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | gitleaks from its official container, pinned by digest | Same scanner, no third-party action or licence key | gitleaks-action |
+| 2026-12-20 | Renovate, one grouped pull request a week, 3-day minimum release age | Little noise; new releases get time to be found bad | Dependabot |
 | 2026-12-20 | lefthook + lint-staged for git hooks | Fast, one small config file; checks only staged files | husky (needs a script per hook) |
 | 2026-12-20 | TypeScript 6.0 for now, not 7 | typescript-eslint does not support 7 yet, and typed lint rules matter more | TypeScript 7 without typed linting |
 | 2026-12-20 | ESLint + typescript-eslint + eslint-config-prettier, `@eslint/js`, `globals` | Type-aware strict rules; Prettier owns formatting | Biome (no layer or type-aware parity) |

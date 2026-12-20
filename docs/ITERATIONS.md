@@ -43,7 +43,7 @@ Estimates are working days for one developer with coding agents.
 - [x] Monorepo: pnpm workspaces, Turborepo, Node 24 (`.nvmrc`), shared `packages/config`
       (ESLint flat config with layer boundaries and logical-CSS rule, tsconfig bases, Prettier).
 - [x] Git hooks (lefthook): `commit-msg` → `scripts/check-commit-message.mjs`; `pre-commit` → lint-staged.
-- [ ] GitHub: Actions workflow (lint, typecheck, test, message check, gitleaks, audit), PR template,
+- [x] GitHub: Actions workflow (lint, typecheck, test, message check, gitleaks, audit), PR template,
       branch protection on `main`, Renovate, milestones for Iterations 0–8.
 - [x] App name: **Uplink Real Estate**. Bundle ID / package name: `com.uplinkstudio.realestate` for both
       (approved by the owner; never changes after upload).

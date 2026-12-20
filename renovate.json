@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests", ":semanticCommits"],
+  "timezone": "Asia/Baghdad",
+  "schedule": ["before 8am on sunday"],
+  "minimumReleaseAge": "3 days",
+  "prBodyTemplate": "{{{table}}}",
+  "packageRules": [
+    {
+      "description": "One weekly pull request for small updates",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "small updates"
+    },
+    {
+      "description": "Wait until typescript-eslint supports the next TypeScript",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<6.1"
+    },
+    {
+      "description": "Stay on the Node version the repo runs on",
+      "matchPackageNames": ["node", "@types/node"],
+      "allowedVersions": "<25"
+    }
+  ]
+}

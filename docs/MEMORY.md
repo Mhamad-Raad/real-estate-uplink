@@ -9,9 +9,10 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** git hooks and the stricter commit message checker
-- **Next task:** GitHub setup: CI workflow, branch protection, Renovate (issue #3)
-- **Waiting on the owner:** nothing right now
+- **Last finished task:** GitHub setup: CI, message check, branch protection, Renovate config
+- **Next task:** `packages/design-tokens` (issue #4)
+- **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
+  Until then `renovate.json` does nothing
 
 ## Iteration summaries
 
@@ -38,6 +39,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
 
+- CI actions are pinned to a commit hash with the version in a comment. New CI jobs must also be added
+  to the required checks in the `main` branch protection.
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
   email never lands in the public history.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
