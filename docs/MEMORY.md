@@ -30,8 +30,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: pnpm stops on install scripts it does not know. Decide each one under `allowBuilds` in
   `pnpm-workspace.yaml`.
 - 2026-12-20: built-in Kurdish formatting is odd ("US$ 120,000") and differs per device, so
-  `packages/i18n` has its own words and order. Arabic plurals need `Intl.PluralRules`: check that it exists
-  on real phones when the mobile shell runs.
+  `packages/i18n` has its own words and order. iOS builds have no
+  `Intl.PluralRules`, so plurals have their own rules too (`plural-form.ts`).
 - 2026-12-20: iOS does not mirror the native tab bar after `forceRTL`. `app/(tabs)/_layout.tsx` sets the
   direction itself through `unstable_nativeProps`; check it again after each Expo upgrade.
 - 2026-12-20: `md` tab icons crash Android without `expo-symbols`, and neither types nor iOS show it. Run the
