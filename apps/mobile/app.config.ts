@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { color } from '@uplink/design-tokens';
+import { fontPlugin } from './fonts.config.ts';
 
 const APP_ID = 'com.uplinkstudio.realestate';
 
@@ -25,7 +26,7 @@ const config: ExpoConfig = {
       { backgroundColor: color.bg, image: './assets/icon.png', imageWidth: 120 },
     ],
     'expo-status-bar',
-    'expo-font',
+    ['expo-font', fontPlugin],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };

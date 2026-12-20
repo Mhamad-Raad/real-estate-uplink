@@ -12,6 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@expo-google-fonts/jetbrains-mono": "^0.4.1",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/vazirmatn": "^0.4.1",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
     "expo": "~58.1.4",
@@ -41,9 +44,11 @@
     "@react-native/metro-config": "0.88.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
+    "@types/node": "catalog:",
     "@types/react": "~19.3.4",
     "@uplink/config": "workspace:*",
     "eslint": "catalog:",
+    "fontkit": "^3.1.1",
     "jest": "~30.5.2",
     "jest-expo": "~58.0.17",
     "typescript": "catalog:"
@@ -57,7 +62,7 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!(.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@uplink/.*|nitro-core))"
+      "node_modules/(?!(.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@uplink/.*|nitro-core|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie))"
     ],
     "setupFiles": [
       "<rootDir>/jest.setup.ts"

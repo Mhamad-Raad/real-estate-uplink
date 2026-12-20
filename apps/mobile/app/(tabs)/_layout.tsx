@@ -1,15 +1,17 @@
-import { color } from '@uplink/design-tokens';
+import { color, fontFamily, typography } from '@uplink/design-tokens';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useTranslation } from 'react-i18next';
 import { I18nManager } from 'react-native';
 
 const TabsLayout = () => {
   const { t } = useTranslation();
+  const { family, weight } = typography[I18nManager.isRTL ? 'arabic' : 'latin'].caption;
   return (
     <NativeTabs
       tintColor={color.accent}
       backgroundColor={color.bgRaised}
       indicatorColor={color.accentDeep}
+      labelStyle={{ fontFamily: fontFamily[family], fontWeight: weight }}
       minimizeBehavior="onScrollDown"
       // iOS lays out the tab bar in the phone's own direction unless it is told otherwise.
       unstable_nativeProps={{ direction: I18nManager.isRTL ? 'rtl' : 'ltr' }}
