@@ -57,10 +57,12 @@ Estimates are working days for one developer with coding agents.
       SegmentedControl, RangeSlider, TextField, PhoneField, Card, ListingCard (large/compact), PriceTag,
       SavingsChip, Badge360, Sheet, TopBar (glass on scroll), Skeleton, EmptyState, ErrorState,
       OfflineBanner, Toast, LogoGridLoader. Each with RTL and Reduce Motion/Transparency handling.
-- [ ] `apps/dashboard`: Next.js 16, Tailwind preset, shadcn/ui restyled; shell (sidebar, top bar,
+- [ ] Light and dark mode: a light set of tokens with the same contrast tests, every mobile component in
+      both, follows the phone by default with a choice in Settings (system, light, dark).
+- [ ] `apps/dashboard`: Next.js 16, Tailwind preset, light and dark, shadcn/ui restyled; shell (sidebar, top bar,
       language switch, account menu); kit: Table, form fields, Dialog, Sheet, Tabs, Badge, Toast,
       EmptyState, ErrorState, Skeleton.
-- [ ] A "kit" screen in each app showing every component in all three languages.
+- [ ] A "kit" screen in each app showing every component in all three languages, light and dark.
 - [ ] **Spike A — glass:** Liquid Glass on an iOS 26 iPhone; fallback on a mid-range Android at 60 fps
       while scrolling a photo list. Record results in `DECISIONS.md`.
 - [ ] **Spike B — tour:** `packages/tour-viewer` prototype in a WebView on the mid-range Android:
@@ -79,11 +81,13 @@ Estimates are working days for one developer with coding agents.
       Factories for sample data built from these schemas.
 - [ ] Sample content: 20 sample listings (owner provides 2–3 real houses with 360° photos; the rest
       use placeholder photos clearly marked as samples).
-- [ ] Mobile screens (all states: loading, empty, error, offline, update-required):
+- [ ] Mobile screens, in light and dark (all states: loading with skeletons, empty, error with retry,
+      success, offline, update-required):
   - [ ] Splash animation (logo grid) and language picker
+  - [ ] City: location question with the reason, picking by hand, switching city on Home
   - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
   - [ ] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
-        type, rooms, baths, size, furnished, features, has tour, sort)
+        type (house, apartment, farm), rooms, baths, size, furnished, features, has tour, sort)
   - [ ] Results list ↔ map toggle; map with dark style, glass price pins, clusters, bottom sheet
   - [ ] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
@@ -111,7 +115,8 @@ Estimates are working days for one developer with coding agents.
 - [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
 - [ ] Permission policy `can()` + tests for the role matrix.
 - [ ] Audit log, rate limiting (Postgres store), idempotency keys.
-- [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags).
+- [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
+      cities).
 - [ ] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
 - [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
@@ -127,7 +132,7 @@ Estimates are working days for one developer with coding agents.
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
 - [ ] Owner agreement document upload (private).
 - [ ] Dashboard: Houses table and editor on real data; photo upload and ordering.
-- [ ] Public endpoints: list (filters, sort, cursor), map pins (bbox), detail, similar; normalized text
+- [ ] Public endpoints: list (one city, filters, sort, cursor), map pins (bbox), detail, similar; normalized text
       search; approximate location handling.
 - [ ] Private-field tests on every public endpoint.
 - **Done when:** an agent creates and publishes a full house on staging; the public API returns it
@@ -205,5 +210,4 @@ Estimates are working days for one developer with coding agents.
 - Book a visit; installment calculator; compare houses.
 - Floor plan and mini-map in tours; 360° video.
 - Owner portal (views and leads of their house).
-- Light mode.
 - The Uplink portfolio website.
