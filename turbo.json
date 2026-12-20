@@ -11,6 +11,7 @@
     "typecheck": { "dependsOn": ["transit"] },
     "test": { "dependsOn": ["transit"] },
     "dev": { "cache": false, "persistent": true },
+    "e2e": { "dependsOn": ["transit"], "cache": false },
     "//#lint:root": {
       "inputs": ["scripts/**", "*.mjs", "packages/config/eslint/**", "packages/config/prettier/**"]
     },

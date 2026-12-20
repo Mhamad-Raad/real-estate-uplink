@@ -29,8 +29,8 @@
   --color-danger: #F87171;
   --color-scrim: rgba(11, 10, 16, 0.55);
   --shadow-featured: 0 0 40px rgba(91, 33, 182, 0.25);
-  --font-sans: 'Space Grotesk', 'Vazirmatn', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
+  --font-sans: var(--font-family-latin, 'Space Grotesk'), var(--font-family-arabic, 'Vazirmatn'), sans-serif;
+  --font-mono: var(--font-family-mono, 'JetBrains Mono'), var(--font-family-arabic, 'Vazirmatn'), monospace;
   --text-display: 2.125rem;
   --text-display--line-height: 2.375rem;
   --text-display--letter-spacing: -0.03em;
@@ -136,8 +136,8 @@
 
 :lang(ckb),
 :lang(ar) {
-  --font-sans: 'Vazirmatn', 'Space Grotesk', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
+  --font-sans: var(--font-family-arabic, 'Vazirmatn'), var(--font-family-latin, 'Space Grotesk'), sans-serif;
+  --font-mono: var(--font-family-mono, 'JetBrains Mono'), var(--font-family-arabic, 'Vazirmatn'), monospace;
   --text-display: 2rem;
   --text-display--line-height: 2.75rem;
   --text-display--letter-spacing: 0em;
@@ -179,8 +179,8 @@
 /* English text inside a Kurdish or Arabic page. */
 
 :lang(en) {
-  --font-sans: 'Space Grotesk', 'Vazirmatn', sans-serif;
-  --font-mono: 'JetBrains Mono', 'Vazirmatn', monospace;
+  --font-sans: var(--font-family-latin, 'Space Grotesk'), var(--font-family-arabic, 'Vazirmatn'), sans-serif;
+  --font-mono: var(--font-family-mono, 'JetBrains Mono'), var(--font-family-arabic, 'Vazirmatn'), monospace;
   --text-display: 2.125rem;
   --text-display--line-height: 2.375rem;
   --text-display--letter-spacing: -0.03em;

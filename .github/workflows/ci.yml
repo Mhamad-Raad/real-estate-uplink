@@ -28,6 +28,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run lint lint:root format:check typecheck test test:scripts --continue
+      - name: Install the browser for the dashboard tests
+        run: pnpm --filter @uplink/dashboard exec playwright install --with-deps chromium
+      - run: pnpm e2e
 
   audit:
     name: Dependency audit

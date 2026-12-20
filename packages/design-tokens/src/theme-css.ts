@@ -18,7 +18,9 @@ const prefixed = (prefix: string, tokens: object, format: (value: never) => stri
     ([name, value]) => `--${prefix}-${kebab(name)}: ${format(value as never)};`,
   );
 
-const family = (...names: FontFamily[]) => names.map((name) => `'${fontFamily[name]}'`).join(', ');
+/** Each family reads a variable first, so an app can load the font under its own name (next/font). */
+const family = (...names: FontFamily[]) =>
+  names.map((name) => `var(--font-family-${name}, '${fontFamily[name]}')`).join(', ');
 
 const fonts = (script: Script) => [
   `--font-sans: ${script === 'latin' ? family('latin', 'arabic') : family('arabic', 'latin')}, sans-serif;`,

@@ -48,7 +48,7 @@ Estimates are working days for one developer with coding agents.
 - [x] App name: **Uplink Real Estate**. Bundle ID / package name: `com.uplinkstudio.realestate` for both
       (approved by the owner; never changes after upload).
 - [x] `packages/design-tokens`: all tokens from `docs/DESIGN.md` (TS + CSS variables + Tailwind preset).
-- [ ] Fonts in both apps: Space Grotesk, JetBrains Mono, Vazirmatn; verify Kurdish letters ڕ ڵ ێ ۆ ە.
+- [x] Fonts in both apps: Space Grotesk, JetBrains Mono, Vazirmatn; verify Kurdish letters ڕ ڵ ێ ۆ ە.
 - [x] `packages/i18n`: ckb (default), ar, en message files; formatters with `-u-nu-latn`; phone
       normalizer; search text normalizer; tests for all of them.
 - [x] `apps/mobile`: Expo (latest stable SDK), Expo Router with native tabs, dev builds for iOS and Android,
@@ -59,10 +59,10 @@ Estimates are working days for one developer with coding agents.
       OfflineBanner, Toast, LogoGridLoader. Each with RTL and Reduce Motion/Transparency handling.
 - [x] Light and dark mode: a light set of tokens with the same contrast tests, every mobile component in
       both, follows the phone by default with a choice in Settings (system, light, dark).
-- [ ] `apps/dashboard`: Next.js 16, Tailwind preset, light and dark, shadcn/ui restyled; shell (sidebar, top bar,
+- [x] `apps/dashboard`: Next.js 16, Tailwind preset, light and dark, shadcn/ui restyled; shell (sidebar, top bar,
       language switch, account menu); kit: Table, form fields, Dialog, Sheet, Tabs, Badge, Toast,
       EmptyState, ErrorState, Skeleton.
-- [ ] A "kit" screen in each app showing every component in all three languages, light and dark.
+- [x] A "kit" screen in each app showing every component in all three languages, light and dark.
 - [ ] **Spike A — glass:** Liquid Glass on an iOS 26 iPhone; fallback on a mid-range Android at 60 fps
       while scrolling a photo list. Record results in `DECISIONS.md`.
 - [ ] **Spike B — tour:** `packages/tour-viewer` prototype in a WebView on the mid-range Android:

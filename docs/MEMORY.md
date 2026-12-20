@@ -9,9 +9,9 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** light and dark mode in the mobile kit, after the kit itself (#8). Issues #5 (fonts) and #10 (kit screens)
+- **Last finished task:** the dashboard shell and kit (#9), with its fonts (#5) and kit page (#10). Issues #5 (fonts) and #10 (kit screens)
   stay open until the dashboard has its half
-- **Next task:** the dashboard shell and kit (#9), with its fonts and kit screen
+- **Next task:** Spike D (#14), then spikes A–C, which need a real iPhone and a mid-range Android
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -47,6 +47,10 @@ Facts only. No secrets, keys, passwords or personal data.
   refresh the route types.
 - 2026-12-20: light/dark following (`userInterfaceStyle`) is built into the native projects. After changing
   `app.config.ts`, run `expo prebuild` before building, or the old value stays.
+- 2026-12-20: `pnpm start` leaves its `next-server` child running when stopped. Stop the process on the port,
+  or the old build keeps serving pages whose CSS no longer exists.
+- 2026-12-20: a client component must not import a feature `index.ts` that also exports a server component
+  (the build fails on `server-only`). Shared client pieces go in `src/ui` or `src/lib`.
 - 2026-12-20: on iOS the screens own the status bar. Its colour is set through the stack's `statusBarStyle`
   option (`app/_layout.tsx`); the `StatusBar` component and the default style miss an in-app switch.
 - 2026-12-20: on iOS, screens use automatic scroll insets. Adding the top safe area by hand doubles it.
@@ -83,6 +87,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Mobile colors come from `useTheme()` or `createStyles(({ color }) => …)` in `src/lib/theme`, never from
   `themes.dark` directly: both modes must work. `e2e/appearance.yaml` checks the switch.
 - In CSS, dark is the default and `data-theme="light"` on `<html>` turns on light.
+- Dashboard: the kit is at `/kit` in development and in builds with `NEXT_PUBLIC_SHOW_KIT=1`. `pnpm e2e` builds
+  it and runs Playwright at 1440 px and 390 px, with an accessibility scan in every language and theme.
+- Dashboard: language and theme live in the `locale` and `theme` cookies; the server functions in
+  `src/lib/save-preferences.ts` check every value.
 - Prices come ready from the API (`Price` in `src/ui/price.ts`), savings included. The app never works
   them out.
 - Mobile: all text goes through `AppText`, and every language change goes through `changeLocale`.
