@@ -1,0 +1,25 @@
+{
+  "name": "real-estate-uplink",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.4.2",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "turbo run build",
+    "format": "prettier --write .",
+    "lint": "turbo run lint lint:root format:check",
+    "lint:root": "eslint --max-warnings 0 scripts eslint.config.mjs prettier.config.mjs",
+    "format:check": "prettier --check .",
+    "test": "turbo run test",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@uplink/config": "workspace:*",
+    "eslint": "catalog:",
+    "prettier": "catalog:",
+    "turbo": "^2.11.17",
+    "typescript": "catalog:"
+  }
+}

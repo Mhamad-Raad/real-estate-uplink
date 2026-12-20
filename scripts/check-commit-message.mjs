@@ -47,10 +47,13 @@ let failures = [];
 if (mode === '--text') {
   failures = check(value ?? '', { requireConventional: false });
 } else if (mode === '--range') {
-  const shas = execFileSync('git', ['rev-list', value], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const shas = execFileSync('git', ['rev-list', value], { encoding: 'utf8' })
+    .split('\n')
+    .filter(Boolean);
   for (const sha of shas) {
     const message = execFileSync('git', ['log', '-1', '--format=%B', sha], { encoding: 'utf8' });
-    for (const error of check(message, { requireConventional: true })) failures.push(`${sha.slice(0, 7)}: ${error}`);
+    for (const error of check(message, { requireConventional: true }))
+      failures.push(`${sha.slice(0, 7)}: ${error}`);
   }
 } else if (mode) {
   failures = check(readFileSync(mode, 'utf8'), { requireConventional: true });

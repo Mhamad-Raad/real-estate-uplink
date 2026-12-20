@@ -1,0 +1,96 @@
+import { describe, expect, it } from 'vitest';
+import { apiBoundaries, appBoundaries } from '../eslint/index.js';
+import { createLinter } from './lint.ts';
+
+const LAYER = 'boundaries/dependencies';
+const PACKAGE = 'no-restricted-imports';
+const using = (path: string) => `import { value } from '${path}';\nexport const copy = value;\n`;
+
+describe('API layers', () => {
+  const lint = createLinter('api', apiBoundaries);
+  const inListings = (layer: string, path: string) =>
+    lint(`src/modules/listings/${layer}/value.ts`, using(path));
+
+  it.each([
+    ['domain', '../../../shared/kernel/value'],
+    ['application', '../domain/value'],
+    ['application', '../../leads/application/value'],
+    ['application', '@uplink/contracts'],
+    ['infrastructure', '../application/value'],
+    ['infrastructure', '../../../shared/infrastructure/value'],
+    ['infrastructure', 'drizzle-orm'],
+    ['interface', '../application/value'],
+    ['interface', '../../../shared/http/value'],
+    ['interface', 'hono'],
+  ])('lets %s import %s', async (layer, path) => {
+    expect(await inListings(layer, path)).toEqual([]);
+  });
+
+  it.each([
+    ['domain', '../application/value', LAYER],
+    ['domain', '../infrastructure/value', LAYER],
+    ['domain', '../../leads/domain/value', LAYER],
+    ['domain', 'zod', PACKAGE],
+    ['domain', 'node:crypto', PACKAGE],
+    ['application', '../infrastructure/value', LAYER],
+    ['application', '../interface/value', LAYER],
+    ['application', '../../leads/domain/value', LAYER],
+    ['application', '../../../shared/infrastructure/value', LAYER],
+    ['application', 'drizzle-orm', PACKAGE],
+    ['application', 'hono', PACKAGE],
+    ['application', '@uplink/db', PACKAGE],
+    ['infrastructure', '../interface/value', LAYER],
+    ['interface', '../infrastructure/value', LAYER],
+    ['interface', '../../../shared/infrastructure/value', LAYER],
+  ])('stops %s from importing %s', async (layer, path, rule) => {
+    expect(await inListings(layer, path)).toEqual([rule]);
+  });
+
+  it('checks re-exports and dynamic imports too', async () => {
+    const reExport = "export { value } from '../infrastructure/value';\n";
+    const dynamic = "export const load = () => import('../infrastructure/value');\n";
+    const dynamicPackage = "export const load = () => import('drizzle-orm');\n";
+    const file = 'src/modules/listings/application/value.ts';
+    expect(await lint(file, reExport)).toEqual([LAYER]);
+    expect(await lint(file, dynamic)).toContain(LAYER);
+    expect(await lint(file, dynamicPackage)).toEqual(['no-restricted-syntax']);
+  });
+
+  it('lets the composition root wire everything', async () => {
+    const path = './modules/listings/infrastructure/value';
+    expect(await lint('src/main.ts', using(path))).toEqual([]);
+    expect(await lint('src/worker.ts', using(path))).toEqual([]);
+  });
+
+  it('keeps the kernel independent', async () => {
+    const path = '../../modules/listings/domain/value';
+    expect(await lint('src/shared/kernel/value.ts', using(path))).toEqual([LAYER]);
+  });
+
+  it('rejects files outside the known layers', async () => {
+    const code = 'export const value = 1;\n';
+    expect(await lint('src/helpers/value.ts', code)).toEqual(['boundaries/no-unknown-files']);
+  });
+});
+
+describe('app layers', () => {
+  const lint = createLinter('app', appBoundaries({ routes: 'app' }));
+
+  it.each([
+    ['app/value.ts', '../src/features/home/value'],
+    ['src/features/home/value.ts', '../../ui/value'],
+    ['src/features/home/value.ts', '../search'],
+    ['src/ui/value.ts', '../lib/value'],
+  ])('lets %s import %s', async (file, path) => {
+    expect(await lint(file, using(path))).toEqual([]);
+  });
+
+  it.each([
+    ['src/features/home/value.ts', '../search/value'],
+    ['src/features/home/value.ts', '../../mocks/value'],
+    ['src/ui/value.ts', '../features/home/value'],
+    ['src/lib/value.ts', '../ui/value'],
+  ])('stops %s from importing %s', async (file, path) => {
+    expect(await lint(file, using(path))).toEqual([LAYER]);
+  });
+});

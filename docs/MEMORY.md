@@ -9,8 +9,9 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** first commit and push
-- **Next task:** monorepo setup (pnpm workspaces, Turborepo, `packages/config`)
+- **Last finished task:** monorepo setup (pnpm workspaces, Turborepo, `packages/config`)
+- **Next task:** git hooks (issue #2). Also fix `scripts/check-commit-message.mjs` there: it allows
+  subjects over 72 characters and misses some banned words
 - **Waiting on the owner:** nothing right now
 
 ## Iteration summaries
@@ -24,6 +25,11 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Things learned (gotchas)
 
+- 2026-12-20: typescript-eslint supports TypeScript below 6.1 only, so the repo stays on 6.0 (`catalog:` in
+  `pnpm-workspace.yaml`) although 7 is out.
+- 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
+  `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
+
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
@@ -31,6 +37,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
 
+- Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
+- Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
+  picks rule sets from `@uplink/config/eslint`.
+- App features import each other only through the feature's `index.ts`.
+- The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
 

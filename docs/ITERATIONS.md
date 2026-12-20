@@ -40,7 +40,7 @@ Estimates are working days for one developer with coding agents.
 ## Iteration 0: Foundations, design system and spikes (6–8 days) — UI
 
 - [x] Repo: first commit and push (see CLAUDE.md "First-time setup").
-- [ ] Monorepo: pnpm workspaces, Turborepo, Node 24 (`.nvmrc`), shared `packages/config`
+- [x] Monorepo: pnpm workspaces, Turborepo, Node 24 (`.nvmrc`), shared `packages/config`
       (ESLint flat config with layer boundaries and logical-CSS rule, tsconfig bases, Prettier).
 - [ ] Git hooks (lefthook): `commit-msg` → `scripts/check-commit-message.mjs`; `pre-commit` → lint-staged.
 - [ ] GitHub: Actions workflow (lint, typecheck, test, message check, gitleaks, audit), PR template,
