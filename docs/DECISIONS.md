@@ -5,6 +5,11 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | TypeScript 6.0 for now, not 7 | typescript-eslint does not support 7 yet, and typed lint rules matter more | TypeScript 7 without typed linting |
+| 2026-12-20 | ESLint + typescript-eslint + eslint-config-prettier, `@eslint/js`, `globals` | Type-aware strict rules; Prettier owns formatting | Biome (no layer or type-aware parity) |
+| 2026-12-20 | eslint-plugin-boundaries + eslint-import-resolver-typescript | Enforces the API and app layers in the editor and CI | dependency-cruiser (separate run, no editor feedback) |
+| 2026-12-20 | Own small lint rule for left/right styling | Covers class names and React Native styles in one place | eslint-plugin-better-tailwindcss (web only) |
+| 2026-12-20 | Vitest for packages, API and dashboard | Fast, runs TypeScript directly | Jest (kept for mobile only) |
 | 2026-12-20 | Bundle ID and package name: `com.uplinkstudio.realestate` (owner approved) | Permanent after the first store upload; matches the studio name | None |
 | 2026-12-20 | Owner submission photos go to a private bucket; public only after staff approval | Anonymous uploads can be abused | Public bucket with moderation after the fact |
 | 2026-12-20 | Listings keep their currency; filters use a USD value from a staff-set exchange rate | Mixed USD/IQD listings must filter on one range | USD only (owner chose both, 2026-12-20) |

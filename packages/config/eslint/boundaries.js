@@ -1,0 +1,124 @@
+import boundaries from 'eslint-plugin-boundaries';
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
+import { NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT } from './restricted-syntax.js';
+
+const SOURCE = ['**/*.{ts,tsx}'];
+const TESTS = ['**/*.test.{ts,tsx}', '**/tests/**'];
+
+const SAME_MODULE = { module: '{{ from.element.captured.module }}' };
+
+const own = (/** @type {string[]} */ ...types) =>
+  types.map((type) => ({ element: { type, captured: SAME_MODULE } }));
+const any = (/** @type {string[]} */ ...types) => types.map((type) => ({ element: { type } }));
+
+/**
+ * @param {string} from
+ * @param {object[]} to
+ */
+const allow = (from, to) => ({ from: { element: { type: from } }, allow: { to } });
+
+/**
+ * @param {object[]} elements
+ * @param {object[]} policies
+ * @returns {import('eslint').Linter.Config}
+ */
+const layers = (elements, policies) => ({
+  files: SOURCE,
+  ignores: TESTS,
+  plugins: { boundaries },
+  languageOptions: { parser: tseslint.parser },
+  settings: {
+    'boundaries/elements': elements,
+    'boundaries/files': [{ pattern: '**/src/{main,worker}.ts', category: 'composition' }],
+    'boundaries/dependency-nodes': ['import', 'export', 'dynamic-import', 'require'],
+    'import/resolver': { typescript: { alwaysTryTypes: true } },
+  },
+  rules: {
+    'boundaries/no-unknown-files': 'error',
+    'boundaries/dependencies': ['error', { default: 'disallow', policies }],
+  },
+});
+
+/**
+ * @param {string} layer
+ * @param {string} banned pattern of package names the layer may not import
+ * @param {string} message
+ * @returns {import('eslint').Linter.Config}
+ */
+const banPackages = (layer, banned, message) => ({
+  files: [`**/src/modules/*/${layer}/**/*.ts`],
+  ignores: TESTS,
+  rules: {
+    'no-restricted-imports': ['error', { patterns: [{ regex: banned, message }] }],
+    'no-restricted-syntax': ['error', NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT],
+  },
+});
+
+/** API layers: domain <- application <- infrastructure and interface. */
+export const apiBoundaries = defineConfig(
+  layers(
+    [
+      { type: 'config', pattern: 'src/config' },
+      { type: 'kernel', pattern: 'src/shared/kernel' },
+      { type: 'shared-http', pattern: 'src/shared/http' },
+      { type: 'shared-infrastructure', pattern: 'src/shared/infrastructure' },
+      ...['domain', 'application', 'infrastructure', 'interface'].map((type) => ({
+        type,
+        pattern: `src/modules/*/${type}`,
+        capture: ['module'],
+      })),
+    ],
+    [
+      { from: { file: { categories: 'composition' } }, allow: { to: any('*') } },
+      allow('config', any('config', 'kernel')),
+      allow('kernel', any('kernel')),
+      allow('shared-http', any('shared-http', 'kernel')),
+      allow('shared-infrastructure', any('shared-infrastructure', 'kernel', 'config')),
+      allow('domain', [...own('domain'), ...any('kernel')]),
+      allow('application', [...own('domain'), ...any('application', 'kernel')]),
+      allow('infrastructure', [
+        ...own('domain', 'application', 'infrastructure'),
+        ...any('shared-infrastructure', 'kernel'),
+      ]),
+      allow('interface', [
+        ...own('domain', 'application', 'interface'),
+        ...any('shared-http', 'kernel'),
+      ]),
+    ],
+  ),
+  banPackages('domain', '^[^.]', 'The domain imports nothing outside itself and shared/kernel.'),
+  banPackages(
+    'application',
+    '^(?!\\.|@uplink/(contracts|i18n)(/|$))',
+    'Use cases depend on ports. Put the library behind one in infrastructure.',
+  ),
+);
+
+/**
+ * App layers: routes -> features -> ui and lib. Features use each other only through index.ts.
+ * @param {{ routes: string }} options folder that holds the route files
+ */
+export const appBoundaries = ({ routes }) =>
+  defineConfig(
+    layers(
+      [
+        { type: 'routes', pattern: routes },
+        { type: 'feature', pattern: 'src/features/*', capture: ['module'] },
+        { type: 'ui', pattern: 'src/ui' },
+        { type: 'lib', pattern: 'src/lib' },
+        { type: 'mocks', pattern: 'src/mocks' },
+      ],
+      [
+        allow('routes', any('routes', 'feature', 'ui', 'lib', 'mocks')),
+        allow('feature', [
+          ...own('feature'),
+          { element: { type: 'feature', fileInternalPath: 'index.{ts,tsx}' } },
+          ...any('ui', 'lib'),
+        ]),
+        allow('ui', any('ui', 'lib')),
+        allow('lib', any('lib', 'mocks')),
+        allow('mocks', any('mocks', 'lib')),
+      ],
+    ),
+  );

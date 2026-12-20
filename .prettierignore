@@ -1,0 +1,7 @@
+# Documents are formatted by hand.
+*.md
+pnpm-lock.yaml
+.turbo
+dist
+coverage
+.next

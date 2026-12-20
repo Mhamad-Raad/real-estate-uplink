@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+  - packages/*
+
+# One version of each shared tool for the whole repo.
+catalog:
+  '@types/node': ^24.19.5
+  eslint: ^10.17.0
+  prettier: ^3.10.3
+  # typescript-eslint supports TypeScript below 6.1; move to 7 when it does.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
