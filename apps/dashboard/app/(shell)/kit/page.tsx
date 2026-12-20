@@ -4,7 +4,7 @@ import { KitPage } from '@/features/kit';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { readPreferences } from '@/lib/read-preferences';
 
-export const metadata: Metadata = { title: 'Kit', robots: { index: false } };
+export const metadata: Metadata = { title: 'Kit', robots: { index: false, follow: false } };
 
 const Page = async () => {
   if (!isKitEnabled) notFound();

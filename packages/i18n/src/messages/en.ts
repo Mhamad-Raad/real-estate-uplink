@@ -22,6 +22,7 @@ export const en = {
     offline: 'You are offline. This is the last information we have.',
   },
   dashboard: {
+    notifications: 'Notifications',
     nav: {
       label: 'Sections',
       open: 'Open sections',

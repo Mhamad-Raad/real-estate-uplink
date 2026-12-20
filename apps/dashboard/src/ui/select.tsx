@@ -49,7 +49,7 @@ export const Select = <Value extends string>({
             <Radix.Item
               key={option.value}
               value={option.value}
-              className="flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-chip px-3 text-body outline-none data-highlighted:bg-surface-2"
+              className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-chip px-3 text-body outline-none data-highlighted:bg-surface-2"
             >
               <Radix.ItemText>{option.label}</Radix.ItemText>
               <Radix.ItemIndicator>

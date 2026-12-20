@@ -1,11 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { LOCALES, THEMES, usePreferences } from './helpers';
+import { LOCALES, THEMES, setPreferenceCookies } from './helpers';
 
 for (const locale of LOCALES) {
   for (const theme of THEMES) {
     test(`kit in ${locale}, ${theme}: readable and accessible`, async ({ page, context }, info) => {
-      await usePreferences(context, { locale, theme });
+      await setPreferenceCookies(context, { locale, theme });
       await page.goto('/kit');
       await expect(page.getByRole('heading', { level: 1, name: 'Kit' })).toBeVisible();
       const scan = await new AxeBuilder({ page })
@@ -43,7 +43,7 @@ test('Kurdish uses Vazirmatn for its own letters', async ({ page }) => {
 });
 
 test('dialog opens, closes with Escape and gives focus back', async ({ page, context }) => {
-  await usePreferences(context, { locale: 'en' });
+  await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/kit');
   const trigger = page.getByRole('button', { name: 'Dialog' });
   await trigger.click();
@@ -54,10 +54,11 @@ test('dialog opens, closes with Escape and gives focus back', async ({ page, con
 });
 
 test('saving shows the loader, then a toast', async ({ page, context }) => {
-  await usePreferences(context, { locale: 'en' });
+  await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/kit');
   const save = page.getByRole('button', { name: 'Save', exact: true }).first();
   await save.click();
-  await expect(save).toHaveAttribute('aria-busy', 'true');
-  await expect(page.getByText('Published', { exact: true }).last()).toBeVisible();
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await expect(save).toBeFocused();
+  await expect(page.locator('[data-sonner-toast]').getByText('Published')).toBeVisible();
 });

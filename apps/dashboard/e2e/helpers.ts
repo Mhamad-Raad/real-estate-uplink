@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 export const LOCALES = ['ckb', 'ar', 'en'] as const;
 export const THEMES = ['dark', 'light'] as const;
 
-export const usePreferences = async (
+export const setPreferenceCookies = async (
   context: BrowserContext,
   { locale, theme }: { locale?: string; theme?: string },
 ) => {

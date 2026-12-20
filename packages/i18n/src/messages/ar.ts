@@ -22,6 +22,7 @@ export const ar = {
     offline: 'أنت غير متصل بالإنترنت. هذه آخر معلومات عندنا.',
   },
   dashboard: {
+    notifications: 'الإشعارات',
     nav: {
       label: 'الأقسام',
       open: 'فتح الأقسام',

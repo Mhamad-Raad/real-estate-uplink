@@ -1,5 +1,6 @@
 export { Badge } from './badge';
-export { Button, buttonStyles, focusRing } from './button';
+export { Button } from './button';
+export { buttonStyles, focusRing } from './button-styles';
 export { cn } from './cn';
 export { Field, type ControlProps } from './field';
 export { Input, Textarea } from './input';

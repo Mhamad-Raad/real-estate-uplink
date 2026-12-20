@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { cn } from './cn';
 
 const itemStyles =
-  'flex min-h-10 cursor-pointer items-center gap-3 rounded-chip px-3 text-body text-text outline-none data-highlighted:bg-surface-2 data-disabled:cursor-not-allowed data-disabled:opacity-50';
+  'flex min-h-11 cursor-pointer items-center gap-3 rounded-chip px-3 text-body text-text outline-none data-highlighted:bg-surface-2 data-disabled:cursor-not-allowed data-disabled:opacity-50';
 
 export const Menu = ({
   trigger,

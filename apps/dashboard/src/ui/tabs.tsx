@@ -2,7 +2,7 @@
 
 import { Tabs as Radix } from 'radix-ui';
 import type { ReactNode } from 'react';
-import { focusRing } from './button';
+import { focusRing } from './button-styles';
 import { cn } from './cn';
 
 type TabsProps<Value extends string> = {
@@ -23,7 +23,7 @@ export const Tabs = <Value extends string>({ label, tabs, defaultValue }: TabsPr
           key={tab.value}
           value={tab.value}
           className={cn(
-            'min-h-10 rounded-pill px-4 text-body-strong text-text-2 transition-colors duration-(--duration-fast)',
+            'min-h-11 rounded-pill px-4 text-body-strong text-text-2 transition-colors duration-(--duration-fast)',
             'data-[state=active]:bg-accent data-[state=active]:text-on-accent',
             focusRing,
           )}

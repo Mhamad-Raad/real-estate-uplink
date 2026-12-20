@@ -9,8 +9,7 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** the dashboard shell and kit (#9), with its fonts (#5) and kit page (#10). Issues #5 (fonts) and #10 (kit screens)
-  stay open until the dashboard has its half
+- **Last finished task:** the dashboard shell and kit (#9), with its fonts (#5) and kit page (#10).
 - **Next task:** Spike D (#14), then spikes A–C, which need a real iPhone and a mid-range Android
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing

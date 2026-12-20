@@ -1,6 +1,7 @@
 'use client';
 
 import { useId, type ReactNode } from 'react';
+import { focusRing } from './button-styles';
 import { cn } from './cn';
 
 export type ControlProps = {
@@ -34,6 +35,8 @@ export const Field = ({ label, hint, error, children }: FieldProps) => {
       {note !== undefined && (
         <p
           id={noteId}
+          // An error that appears later is read out at once, not only on the next focus.
+          {...(error !== undefined && { role: 'alert' })}
           className={cn('text-caption', error === undefined ? 'text-text-3' : 'text-danger')}
         >
           {note}
@@ -44,7 +47,8 @@ export const Field = ({ label, hint, error, children }: FieldProps) => {
 };
 
 export const controlStyles = cn(
-  'w-full min-h-11 rounded-input border border-line bg-surface-2 px-4 text-body text-text',
-  'placeholder:text-text-4 outline-none focus-visible:border-accent',
+  'w-full min-h-11 rounded-input border border-text-4/70 bg-surface-2 px-4 text-body text-text',
+  'placeholder:text-text-4 focus-visible:border-accent',
+  focusRing,
   'aria-invalid:border-danger disabled:opacity-60',
 );

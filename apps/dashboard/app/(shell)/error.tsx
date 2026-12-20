@@ -1,9 +1,19 @@
 'use client';
 
+import { useEffect } from 'react';
 import { ErrorState } from '@/ui';
 
-const Error = ({ reset }: { readonly error: Error; readonly reset: () => void }) => (
-  <ErrorState onRetry={reset} />
-);
+const SectionError = ({
+  error,
+  retry,
+}: {
+  readonly error: unknown;
+  readonly retry: () => void;
+}) => {
+  useEffect(() => {
+    reportError(error);
+  }, [error]);
+  return <ErrorState onRetry={retry} />;
+};
 
-export default Error;
+export default SectionError;

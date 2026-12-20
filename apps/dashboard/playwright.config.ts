@@ -17,7 +17,10 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `pnpm build && pnpm start --port ${PORT}`,
+    // CI builds in a step of its own, so a failed build shows as such and not as a server timeout.
+    command: process.env.CI
+      ? `pnpm start --port ${PORT}`
+      : `pnpm build && pnpm start --port ${PORT}`,
     port: PORT,
     reuseExistingServer: !process.env.CI,
     timeout: 240_000,
