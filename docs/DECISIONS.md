@@ -1,0 +1,22 @@
+# Decisions
+
+One line per decision or dependency: date, what, why, alternatives. Newest first.
+Agents add a line whenever they add a dependency or the owner agrees to change the plan.
+
+| Date | Decision | Why | Alternatives considered |
+| --- | --- | --- | --- |
+| 2026-12-20 | Bundle ID and package name: `com.uplinkstudio.realestate` (owner approved) | Permanent after the first store upload; matches the studio name | None |
+| 2026-12-20 | Owner submission photos go to a private bucket; public only after staff approval | Anonymous uploads can be abused | Public bucket with moderation after the fact |
+| 2026-12-20 | Listings keep their currency; filters use a USD value from a staff-set exchange rate | Mixed USD/IQD listings must filter on one range | USD only (owner chose both, 2026-12-20) |
+| 2026-12-20 | pgBackRest with continuous WAL to R2 | Nightly dumps could lose a day of leads | Nightly `pg_dump` only; managed Postgres |
+| 2026-12-20 | One 8 GB VPS (Hetzner) for API, worker, Postgres, dashboard | Fits budget; 8 GB so 16K panorama tiling never runs out of memory | 4 GB VPS; managed services (more cost) |
+| 2026-12-20 | pg-boss for jobs | Queue lives in Postgres: one less service | BullMQ + Redis |
+| 2026-12-20 | Better Auth for staff auth | Sessions, roles, TOTP, Drizzle adapter, works with Hono | Lucia (deprecated), custom auth, Clerk (cost) |
+| 2026-12-20 | Hono + `@hono/zod-openapi` for the API | Small, fast, typed; OpenAPI from the same Zod schemas | NestJS (heavier), Fastify |
+| 2026-12-20 | PostgreSQL + PostGIS + Drizzle | Map and distance queries built in; typed SQL | Supabase, Prisma |
+| 2026-12-20 | Cloudflare R2 for media | No egress fees for heavy 360° tiles | Supabase Storage, S3 |
+| 2026-12-20 | Photo Sphere Viewer (equirectangular tiles adapter) in `packages/tour-viewer` | Free (MIT), tiled loading, markers and plugins, one viewer for app, dashboard and web | Pannellum, Marzipano, krpano / Pano2VR (paid, export-based) |
+| 2026-12-20 | Tour in a WebView inside the mobile app | Same viewer everywhere; WebGL in WebView is mature | Native 3D view (much more work) |
+| 2026-12-20 | Expo + Expo Router; `expo-glass-effect` with `expo-blur` fallback | Real iOS Liquid Glass with one codebase for iOS and Android | Flutter (no native Liquid Glass), Swift + Kotlin (two codebases) |
+| 2026-12-20 | Next.js 16 for the dashboard | Same stack as the Uplink website | Vite SPA |
+| 2026-12-20 | pnpm + Turborepo monorepo | Shared contracts, tokens, i18n, viewer; one CI | Separate repos |

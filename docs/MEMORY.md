@@ -1,0 +1,40 @@
+# Project memory
+
+The working memory of this repo for coding agents. Read it at the start of every session.
+Update it in every task's pull request and at the end of every iteration (see `CLAUDE.md`).
+
+Keep it short and current: rewrite sections instead of piling up history. Under 300 lines.
+Facts only. No secrets, keys, passwords or personal data.
+
+## Where we are
+
+- **Current iteration:** 0 — Foundations, design system and spikes
+- **Last finished task:** first commit and push
+- **Next task:** monorepo setup (pnpm workspaces, Turborepo, `packages/config`)
+- **Waiting on the owner:** nothing right now
+
+## Iteration summaries
+
+<!-- One short block per finished iteration, newest first:
+### Iteration N (v0.N.0, YYYY-MM-DD)
+- What was built (3–5 bullets)
+- Review rounds at the end and what they fixed
+- Anything left for later (with issue links)
+-->
+
+## Things learned (gotchas)
+
+<!-- Facts that would save the next session time. Each line: date, what, where.
+Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
+
+## Conventions agreed during the work
+
+<!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
+
+- Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
+  `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+
+## Open questions
+
+- Domain for API, dashboard, media (owner): none bought yet, the website is still on its free
+  `pages.dev` address. Needed by Iteration 2 (staging).
