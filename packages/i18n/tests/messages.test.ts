@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { LOCALES } from '../src/index.ts';
+import { createTranslator, messages } from '../src/messages/index.ts';
+
+const PLURAL = /_(zero|one|two|few|many|other)$/;
+
+const flatten = (node: object, path = ''): [string, string][] =>
+  Object.entries(node).flatMap(([key, value]: [string, unknown]) => {
+    const name = path ? `${path}.${key}` : key;
+    return typeof value === 'object' && value !== null
+      ? flatten(value, name)
+      : [[name, String(value)] as [string, string]];
+  });
+
+const baseKeys = (entries: [string, string][]) =>
+  [...new Set(entries.map(([key]) => key.replace(PLURAL, '')))].sort();
+
+const variables = (text: string) => [...text.matchAll(/{{(\w+)}}/g)].map(([, name]) => name).sort();
+
+const english = flatten(messages.en);
+
+describe.each(LOCALES)('%s messages', (locale) => {
+  const entries = flatten(messages[locale]);
+
+  it('has the same keys as English', () => {
+    expect(baseKeys(entries)).toEqual(baseKeys(english));
+  });
+
+  it('has no empty text', () => {
+    expect(entries.filter(([, text]) => text.trim() === '')).toEqual([]);
+  });
+
+  it('uses the same variables as English', () => {
+    const expected = new Map(english.map(([key, text]) => [key, variables(text)]));
+    const plain = entries.filter(([key]) => !PLURAL.test(key));
+    for (const [key, text] of plain) expect(variables(text), key).toEqual(expected.get(key));
+  });
+
+  it('has every plural form the language needs', () => {
+    const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+    const keys = new Set(entries.map(([key]) => key));
+    const plurals = [...keys].filter((key) => PLURAL.test(key)).map((k) => k.replace(PLURAL, ''));
+    for (const base of new Set(plurals)) {
+      for (const form of forms) expect(keys, `${base}_${form}`).toContain(`${base}_${form}`);
+    }
+  });
+
+  it('shows digits as 0–9', () => {
+    expect(entries.filter(([, text]) => /[\u0660-\u0669\u06f0-\u06f9]/.test(text))).toEqual([]);
+  });
+});
+
+describe('translator', () => {
+  it('fills in variables without escaping them', () => {
+    const { t } = createTranslator('en');
+    expect(t('price.savings', { amount: '$1 & more' })).toBe('You save $1 & more');
+  });
+
+  it('picks the Arabic plural form', () => {
+    const { t } = createTranslator('ar');
+    expect([1, 2, 5, 60].map((count) => t('units.months', { count }))).toEqual([
+      'شهر واحد',
+      'شهران',
+      '5 أشهر',
+      '60 شهراً',
+    ]);
+  });
+});

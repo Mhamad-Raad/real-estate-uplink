@@ -49,7 +49,7 @@ Estimates are working days for one developer with coding agents.
       (approved by the owner; never changes after upload).
 - [x] `packages/design-tokens`: all tokens from `docs/DESIGN.md` (TS + CSS variables + Tailwind preset).
 - [ ] Fonts in both apps: Space Grotesk, JetBrains Mono, Vazirmatn; verify Kurdish letters ڕ ڵ ێ ۆ ە.
-- [ ] `packages/i18n`: ckb (default), ar, en message files; formatters with `-u-nu-latn`; phone
+- [x] `packages/i18n`: ckb (default), ar, en message files; formatters with `-u-nu-latn`; phone
       normalizer; search text normalizer; tests for all of them.
 - [ ] `apps/mobile`: Expo (latest stable SDK), Expo Router with native tabs, dev builds for iOS and Android,
       language picker on first launch with RTL restart.

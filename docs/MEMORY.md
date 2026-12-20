@@ -9,9 +9,9 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** `packages/design-tokens`
-- **Next task:** `packages/i18n` (issue #6), then the mobile shell (#7). Fonts (#5) follow the app shells,
-  because they need both apps to exist
+- **Last finished task:** `packages/i18n`
+- **Next task:** the mobile shell (issue #7). Fonts (#5) follow the app shells, because they need both
+  apps to exist
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -30,6 +30,9 @@ Facts only. No secrets, keys, passwords or personal data.
   `pnpm-workspace.yaml`) although 7 is out.
 - 2026-12-20: pnpm stops on install scripts it does not know. Decide each one under `allowBuilds` in
   `pnpm-workspace.yaml`.
+- 2026-12-20: built-in Kurdish formatting is odd ("US$ 120,000") and differs per device, so
+  `packages/i18n` has its own words and order. Arabic plurals need `Intl.PluralRules`: check that it exists
+  on real phones when the mobile shell runs.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
 
@@ -48,6 +51,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   @uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
   colors, fonts, text sizes, radii and shadows, so only brand classes exist.
 - Imports between TypeScript files in a package use the `.ts` extension, so Node can run them directly.
+- Money amounts are cents for USD and whole dinars for IQD (fils are not used).
+- Kurdish and Arabic copy is casual and natural, written fresh and not translated word for word.
+- Values such as prices and phone numbers come out of the formatters already wrapped in direction marks.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.
