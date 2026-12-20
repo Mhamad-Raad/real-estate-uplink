@@ -75,6 +75,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+- Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
+  location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
 ## Open questions
 

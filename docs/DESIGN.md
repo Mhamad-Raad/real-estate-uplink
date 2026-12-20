@@ -6,6 +6,11 @@ screen, plain words, big targets. Every screen is designed in Kurdish (RTL) firs
 **Direction: "night glass".** The Uplink brand (near-black, deep purple light, violet accent, the 3×3
 logo grid) with Apple's Liquid Glass floating over large house photos.
 
+**Light and dark.** The app follows the phone, with a choice in Settings. Night glass is the dark look; the
+light look keeps the same violet, shapes and type on warm off-white. The dashboard has both too and opens in
+dark. Every colour below is a token with a light twin, and both sets pass the same contrast tests. The 360°
+tour, full-screen photos and the splash are always dark.
+
 Brand sources: website design https://claude.ai/artifact/NhERouqTR2KngSBXJFPPbY and business cards
 https://claude.ai/artifact/WsuCKo6rh3J8uKFSJ1nBzB. Do not copy their code; reuse their tokens and motifs.
 
@@ -103,38 +108,41 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    expands outward and dissolves into the home screen. Skipped with Reduce Motion.
 2. **Language picker** (first launch): three large buttons, each written in its own language
    (کوردی, عربي, English). Picking ckb/ar restarts into RTL.
-3. **Home:** large title, glass search field ("Search area, street or code"), quick chips (Buy,
+3. **City** (first launch, after the language): one line on why we ask, "Use my location" and the two
+   cities as large buttons. Skipped later; Home shows the city next to the title and tapping it opens a
+   sheet with the cities.
+4. **Home:** large title with the city, glass search field ("Search area, street or code"), quick chips (Buy,
    Installments, Rent, 360°), then dashboard-driven sections: Featured (horizontal carousel of large
    cards with slight parallax and snap), Hot (compact horizontal row with rank numbers in mono),
    Latest (vertical list). Pull to refresh with the logo loader.
-4. **Search & filters:** full-height glass sheet; deal segmented control first; area picker with
+5. **Search & filters:** full-height glass sheet; deal segmented control first; area picker with
    search; price range slider with a small histogram; installment fields appear only for
    Installments; rent period only for Rent; property type icons; rooms/baths steppers as chip rows;
    size range; features as chips; "has 360°" switch; sticky bottom button "Show 128 houses" (live
    count).
-5. **Results:** list by default; floating glass toggle List | Map. Sort menu. Active filters as
+6. **Results:** list by default; floating glass toggle List | Map. Sort menu. Active filters as
    removable chips.
-6. **Map:** dark brand style; glass price pins ("$120k"); clusters as purple circles with counts;
+7. **Map:** brand style in light and dark; glass price pins ("$120k"); clusters as purple circles with counts;
    tapping a pin raises a compact card; "Search this area" button after panning. Approximate
    locations show a soft circle, no pin.
-7. **House page:** hero gallery (pull to stretch, swipe photos, page dots); floating glass back and
+8. **House page:** hero gallery (pull to stretch, swipe photos, page dots); floating glass back and
    save buttons; big **Walk inside** button over the hero when a tour exists; title, area, code
    (mono, copyable); PriceTag block; installment/rent details; facts grid (icons); description
    (expandable); features; small map (exact pin or approximate circle); similar houses; sticky bottom
    glass bar with **Call** and **WhatsApp** and a "Call me back" link. Sold/rented badge when relevant.
-8. **Tour:** opens with a circular reveal from the Walk inside button; full screen; top glass bar with
+9. **Tour:** opens with a circular reveal from the Walk inside button; full screen; top glass bar with
    close and room name; door markers (pulsing rings with an arrow and the next room name); tapping a
    door zooms toward it and crossfades into the next room; bottom glass room strip (thumbnails, current
    highlighted); gyroscope toggle with first-time hint "Move your phone to look around"; info points
    open a small glass card. Loading shows the blurred base instantly.
-9. **Contact sheet:** Call (dials our number), WhatsApp (opens chat with "Hi, I'm interested in
+10. **Contact sheet:** Call (dials our number), WhatsApp (opens chat with "Hi, I'm interested in
    UPL-0123 …" in the app language), Call me back (name, phone, best time; success state).
-10. **Saved:** grid of saved houses; empty state with a CTA to Home.
-11. **List your house:** 4 steps with a progress bar: (1) you (name, phone), (2) the house (city, area,
+11. **Saved:** grid of saved houses; empty state with a CTA to Home.
+12. **List your house:** 4 steps with a progress bar: (1) you (name, phone), (2) the house (city, area,
     type, deal, rooms, size), (3) price and photos (up to 10), (4) notes + consent; success screen with
     reference `SUB-0001` and what happens next.
-12. **Settings:** language, contact us, about Uplink, privacy, terms, version.
-13. **Update required:** logo grid, one line, store button.
+13. **Settings:** language, city, appearance (system, light, dark), contact us, about Uplink, privacy, terms, version.
+14. **Update required:** logo grid, one line, store button.
 
 ## 4. Dashboard look
 
@@ -146,6 +154,8 @@ Add info, Set start view, Preview).
 
 ## 5. Do and don't
 
+- Do: show every state. Loading uses skeletons in the shape of the content, errors say what to do and offer
+  a retry, and a finished action always gets a clear success message.
 - Do: big photos, one accent, generous spacing, motion that explains (where did this come from).
 - Do: every icon that points a direction flips in RTL (back arrows, chevrons), but not media controls
   or the map compass.

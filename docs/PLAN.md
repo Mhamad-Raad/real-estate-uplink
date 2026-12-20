@@ -6,8 +6,9 @@ product decision differs.
 
 ## 1. Product in one paragraph
 
-A mobile app (iOS + Android) to buy, buy on installments, or rent houses in Slemani and Erbil, whose
-main selling point is a walk-through 360° tour of each house. Uplink is the agent: owners can submit
+A mobile app (iOS + Android) to buy, buy on installments, or rent houses, apartments and farms in
+Slemani and Erbil, whose main selling point is a walk-through 360° tour of each one. The app shows one
+city at a time: the one the customer is in (§9). Uplink is the agent: owners can submit
 their house from the app, staff approve it in the dashboard, and only Uplink's phone/WhatsApp numbers
 appear. Each house shows the **official price** and the lower **price through us**, to reward contacting
 us through the app. A web dashboard runs everything. Languages: Kurdish Sorani (default), Arabic,
@@ -163,7 +164,7 @@ apps/api/src/
 
 | Table | Fields (main) |
 | --- | --- |
-| `listings` | id, code (`UPL-0001`, sequence), status, property_type, deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, sold_at, owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
+| `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, sold_at, owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
 | `listing_prices` | listing_id, field, old_value, new_value, currency, changed_by, changed_at |
 | `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
 | `tours` | id, listing_id, status, start_scene_id, version, published_at |
@@ -243,7 +244,7 @@ signed GET URLs.
 
 ## 9. Search
 
-`GET /v1/public/listings` with filters: deal, payment, property_type[], area_ids[], bbox
+`GET /v1/public/listings` with filters: city_id, deal, payment, property_type[], area_ids[], bbox
 (map), price_min/max (USD), down_payment_max, monthly_max, rent_period, bedrooms_min, bathrooms_min,
 size_min/max, furnished, features[], has_tour, q (text), sort (`newest`, `price_asc`, `price_desc`,
 `hot`). Text search uses the normalized `search_text` (title, area names, aliases, code) with trigram
@@ -251,8 +252,25 @@ similarity. Map uses bbox + `ST_Intersects`, returns compact pins `{id, lat, lng
 clustering on device. Exact location is never returned when `location_precision = approximate`
 (the API returns a point snapped to a ~300 m grid and `precision: "approximate"`).
 
+**City.** Home, search, map, similar houses and the home sections show one city at a time.
+
+- On first launch, after the language, the app explains why and asks for approximate location. It picks
+  the nearest city we serve, within 60 km. If the customer says no, or is somewhere else, they pick
+  Slemani or Erbil themselves.
+- The city is always visible on Home and can be changed there and in Settings. A manual choice wins over
+  the location until the customer changes it.
+- The location stays on the phone. Only the chosen `city_id` is sent to the API.
+- Saved houses and links to a house work for every city.
+- The list of cities (id, name, centre) comes from `GET /v1/public/app-config`, so a new city needs no
+  app update. A listing's city is the `city` above its area.
+
+**Property types.** House, apartment and farm for now. New types are added to the one list in
+`packages/contracts`. Fields follow the type: floor number only for apartments; land size for houses and
+farms; bedrooms and bathrooms are optional for farms.
+
 ## 10. Security and privacy checklist
 
+- Location: approximate only, asked once with a reason, never sent to us and never stored on the server.
 - Argon2id passwords (Better Auth), TOTP for Owner/Admin, session expiry 7 days idle / 30 days max,
   lockout and slow-down after failed logins.
 - RBAC in use cases; audit log on every staff write.
