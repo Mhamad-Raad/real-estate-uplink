@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 import { NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT } from './restricted-syntax.js';
 
 const SOURCE = ['**/*.{ts,tsx}'];
-const TESTS = ['**/*.test.{ts,tsx}', '**/tests/**'];
+const TESTS = ['**/*.test.{ts,tsx}', '**/tests/**', '**/e2e/**'];
 
 const CONFIG_FILES = ['*.config.ts', '*.setup.ts', '*.d.ts'];
 

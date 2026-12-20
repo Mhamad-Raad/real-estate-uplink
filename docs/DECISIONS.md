@@ -32,6 +32,13 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 | 2026-12-20 | Owner submission photos go to a private bucket; public only after staff approval | Anonymous uploads can be abused | Public bucket with moderation after the fact |
 | 2026-12-20 | The app shows one city at a time, picked from the customer's location or by hand (owner) | People look for a home where they are; location stays on the phone | All cities mixed, city as a filter only |
 | 2026-12-20 | Property types for now: house, apartment, farm (owner) | What we sell first | A longer list with empty categories |
+| 2026-12-20 | Dashboard components written on `radix-ui` in the shadcn way (cva, clsx, tailwind-merge), not generated | Our theme clears Tailwind's colors and needs logical sides; generated code would need rewriting anyway | shadcn CLI output, MUI |
+| 2026-12-20 | `lucide-react` icons, `sonner` toasts in the dashboard | Small, accessible, right-to-left aware | Heroicons, react-hot-toast |
+| 2026-12-20 | Dashboard fonts through `next/font/google` | Self-hosted at build time, preloaded, no package to add | `@fontsource` packages |
+| 2026-12-20 | Dashboard language and theme are kept in cookies and read on the server | The page arrives in the right language, direction and theme, with no flash | localStorage with a script before paint |
+| 2026-12-20 | Playwright with `@axe-core/playwright` for the dashboard; Vitest with jsdom, Testing Library and `@vitejs/plugin-react` (JSX in tests) for components | Real-browser flows plus automatic accessibility and contrast checks in every language and theme | Cypress |
+| 2026-12-20 | `@next/eslint-plugin-next` (core web vitals rules), `server-only` | Next's own lint rules; server code fails to build if a client file imports it | Full `eslint-config-next` (duplicates our React rules) |
+| 2026-12-20 | i18next and react-i18next versions live in the pnpm catalog | Two copies clash in types | Per-package versions |
 | 2026-12-20 | In light mode the accent is the deeper brand purple `#6D28D9` | The dark-mode violet `#A78BFA` is below 4.5:1 on white | Same accent in both modes |
 | 2026-12-20 | Light and dark mode before launch, in Iteration 0 (owner) | Every screen is built on the kit, so it must know both from the start | Dark only, light after launch |
 | 2026-12-20 | Listings keep their currency; filters use a USD value from a staff-set exchange rate | Mixed USD/IQD listings must filter on one range | USD only (owner chose both, 2026-12-20) |

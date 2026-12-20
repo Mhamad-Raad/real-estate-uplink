@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+@import '@uplink/design-tokens/theme.css';
+
+@source '../src';
+
+@theme {
+  --animate-fade-in: fade-in var(--duration-fast) ease-out;
+  --animate-pop-in: pop-in var(--duration-base) cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-slide-from-start: slide-from-start var(--duration-base) cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-slide-from-end: slide-from-end var(--duration-base) cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-logo-blink: logo-blink 810ms ease-in-out infinite;
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+  /* --slide-distance flips with the reading direction, so start is always the reading start. */
+  @keyframes slide-from-start {
+    from {
+      translate: calc(var(--slide-distance) * -1) 0;
+    }
+  }
+  @keyframes slide-from-end {
+    from {
+      translate: var(--slide-distance) 0;
+    }
+  }
+  @keyframes logo-blink {
+    30% {
+      opacity: 0.25;
+    }
+  }
+}
+
+@layer base {
+  :root {
+    --slide-distance: 100%;
+  }
+  [dir='rtl'] {
+    --slide-distance: -100%;
+  }
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+  }
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  }
+}
