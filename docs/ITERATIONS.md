@@ -47,7 +47,7 @@ Estimates are working days for one developer with coding agents.
       branch protection on `main`, Renovate, milestones for Iterations 0–8.
 - [x] App name: **Uplink Real Estate**. Bundle ID / package name: `com.uplinkstudio.realestate` for both
       (approved by the owner; never changes after upload).
-- [ ] `packages/design-tokens`: all tokens from `docs/DESIGN.md` (TS + CSS variables + Tailwind preset).
+- [x] `packages/design-tokens`: all tokens from `docs/DESIGN.md` (TS + CSS variables + Tailwind preset).
 - [ ] Fonts in both apps: Space Grotesk, JetBrains Mono, Vazirmatn; verify Kurdish letters ڕ ڵ ێ ۆ ە.
 - [ ] `packages/i18n`: ckb (default), ar, en message files; formatters with `-u-nu-latn`; phone
       normalizer; search text normalizer; tests for all of them.
