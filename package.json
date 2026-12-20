@@ -9,17 +9,28 @@
   "scripts": {
     "build": "turbo run build",
     "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "lint": "turbo run lint lint:root format:check",
     "lint:root": "eslint --max-warnings 0 scripts eslint.config.mjs prettier.config.mjs",
-    "format:check": "prettier --check .",
-    "test": "turbo run test",
+    "prepare": "lefthook install",
+    "test": "turbo run test test:scripts",
+    "test:scripts": "node --test 'scripts/*.test.mjs'",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {
     "@uplink/config": "workspace:*",
     "eslint": "catalog:",
+    "lefthook": "^2.3.3",
+    "lint-staged": "^17.7.0",
     "prettier": "catalog:",
     "turbo": "^2.11.17",
     "typescript": "catalog:"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs}": [
+      "eslint --fix --max-warnings 0 --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,css,yml,yaml,html}": "prettier --write"
   }
 }

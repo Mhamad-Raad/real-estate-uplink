@@ -14,6 +14,7 @@
     "//#lint:root": {
       "inputs": ["scripts/**", "*.mjs", "packages/config/eslint/**", "packages/config/prettier/**"]
     },
+    "//#test:scripts": { "inputs": ["scripts/**"] },
     "//#format:check": { "cache": false }
   }
 }

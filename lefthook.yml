@@ -1,0 +1,9 @@
+commit-msg:
+  jobs:
+    - name: message rules
+      run: node scripts/check-commit-message.mjs {1}
+
+pre-commit:
+  jobs:
+    - name: lint and format staged files
+      run: pnpm exec lint-staged

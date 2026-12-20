@@ -5,6 +5,7 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | lefthook + lint-staged for git hooks | Fast, one small config file; checks only staged files | husky (needs a script per hook) |
 | 2026-12-20 | TypeScript 6.0 for now, not 7 | typescript-eslint does not support 7 yet, and typed lint rules matter more | TypeScript 7 without typed linting |
 | 2026-12-20 | ESLint + typescript-eslint + eslint-config-prettier, `@eslint/js`, `globals` | Type-aware strict rules; Prettier owns formatting | Biome (no layer or type-aware parity) |
 | 2026-12-20 | eslint-plugin-boundaries + eslint-import-resolver-typescript | Enforces the API and app layers in the editor and CI | dependency-cruiser (separate run, no editor feedback) |
