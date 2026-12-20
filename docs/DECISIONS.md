@@ -5,6 +5,11 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | Expo SDK 58 with dev client; native folders are generated, not committed | Config in one file, easy upgrades | Committed `ios/` and `android/` |
+| 2026-12-20 | react-native-mmkv (with react-native-nitro-modules) | The language must be known before the first frame, so reading has to be instant | AsyncStorage (async) |
+| 2026-12-20 | react-i18next, expo-localization | React binding for i18next; the phone's language on first launch | Own context |
+| 2026-12-20 | eslint-plugin-react-hooks | Hook rules, including those the React Compiler needs | None |
+| 2026-12-20 | Jest with jest-expo, React Native Testing Library; Maestro for journeys | What Expo supports and documents | Detox |
 | 2026-12-20 | i18next for messages in both apps | One message format and one set of files for mobile and dashboard, typed keys, Arabic plurals | next-intl (web only), FormatJS |
 | 2026-12-20 | Own small formatters for money, dates and phone numbers | Same result on every phone; built-in Kurdish data is incomplete | Intl locale data, libphonenumber-js (large) |
 | 2026-12-20 | The Tailwind preset is a generated CSS theme file | Tailwind 4 is configured in CSS; one TypeScript source feeds both apps | JavaScript preset (Tailwind 3 style) |

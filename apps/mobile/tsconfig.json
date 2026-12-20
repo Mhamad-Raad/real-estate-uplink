@@ -1,0 +1,13 @@
+{
+  "extends": ["expo/tsconfig.base", "@uplink/config/tsconfig/base.json"],
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM"],
+    "jsx": "react-jsx",
+    "customConditions": ["react-native"],
+    "types": ["jest"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["app", "src", "*.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+}

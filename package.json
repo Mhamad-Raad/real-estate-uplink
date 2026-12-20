@@ -8,6 +8,9 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "dev": "turbo run dev",
+    "dev:mobile": "pnpm --filter @uplink/mobile dev",
+    "e2e:mobile": "maestro test apps/mobile/e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "turbo run lint lint:root format:check",

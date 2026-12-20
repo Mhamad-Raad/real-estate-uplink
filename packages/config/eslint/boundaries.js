@@ -6,6 +6,8 @@ import { NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT } from './restricted-syntax.js';
 const SOURCE = ['**/*.{ts,tsx}'];
 const TESTS = ['**/*.test.{ts,tsx}', '**/tests/**'];
 
+const CONFIG_FILES = ['*.config.ts', '*.setup.ts', '*.d.ts'];
+
 const SAME_MODULE = { module: '{{ from.element.captured.module }}' };
 
 const own = (/** @type {string[]} */ ...types) =>
@@ -25,7 +27,7 @@ const allow = (from, to) => ({ from: { element: { type: from } }, allow: { to } 
  */
 const layers = (elements, policies) => ({
   files: SOURCE,
-  ignores: TESTS,
+  ignores: [...TESTS, ...CONFIG_FILES],
   plugins: { boundaries },
   languageOptions: { parser: tseslint.parser },
   settings: {

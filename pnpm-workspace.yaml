@@ -13,5 +13,7 @@ catalog:
 
 # Install scripts run only for packages listed as true.
 allowBuilds:
+  # It ships ready-made binaries.
+  '@parcel/watcher': false
   # The prepare script already installs the hooks.
   lefthook: false
