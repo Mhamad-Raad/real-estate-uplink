@@ -5,6 +5,7 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | The Tailwind preset is a generated CSS theme file | Tailwind 4 is configured in CSS; one TypeScript source feeds both apps | JavaScript preset (Tailwind 3 style) |
 | 2026-12-20 | gitleaks from its official container, pinned by digest | Same scanner, no third-party action or licence key | gitleaks-action |
 | 2026-12-20 | Renovate, one grouped pull request a week, 3-day minimum release age | Little noise; new releases get time to be found bad | Dependabot |
 | 2026-12-20 | lefthook + lint-staged for git hooks | Fast, one small config file; checks only staged files | husky (needs a script per hook) |

@@ -9,8 +9,9 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** GitHub setup: CI, message check, branch protection, Renovate config
-- **Next task:** `packages/design-tokens` (issue #4)
+- **Last finished task:** `packages/design-tokens`
+- **Next task:** `packages/i18n` (issue #6), then the mobile shell (#7). Fonts (#5) follow the app shells,
+  because they need both apps to exist
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -43,6 +44,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   to the required checks in the `main` branch protection.
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
   email never lands in the public history.
+- Tokens are edited in `packages/design-tokens/src`; `theme.css` is generated from them (`pnpm --filter
+  @uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
+  colors, fonts, text sizes, radii and shadows, so only brand classes exist.
+- Imports between TypeScript files in a package use the `.ts` extension, so Node can run them directly.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.
