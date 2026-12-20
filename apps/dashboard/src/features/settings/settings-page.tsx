@@ -14,6 +14,7 @@ type ChoiceProps<Value extends string> = {
   readonly options: readonly { readonly value: Value; readonly label: ReactNode }[];
   readonly onChange: (value: Value) => void;
   readonly isBusy: boolean;
+  readonly isSaving: boolean;
 };
 
 // Buttons, not radios: radios would apply a new language at every arrow key press.
@@ -23,6 +24,7 @@ const Choice = <Value extends string>({
   options,
   onChange,
   isBusy,
+  isSaving,
 }: ChoiceProps<Value>) => {
   const headingId = useId();
   return (
@@ -33,7 +35,7 @@ const Choice = <Value extends string>({
       <div
         role="group"
         aria-labelledby={headingId}
-        aria-busy={isBusy || undefined}
+        aria-busy={isSaving || undefined}
         className="flex flex-wrap gap-2"
       >
         {options.map((option) => {
@@ -59,7 +61,7 @@ const Choice = <Value extends string>({
             </button>
           );
         })}
-        {isBusy && <LogoGrid size={18} isBlinking />}
+        {isSaving && <LogoGrid size={18} isBlinking />}
       </div>
     </section>
   );
@@ -73,7 +75,9 @@ export const SettingsPage = ({
   readonly theme: Scheme;
 }) => {
   const { t } = useTranslation();
-  const { changeLocale, changeTheme, saving } = usePreferences();
+  const { changeLocale, changeTheme, saving, isSlow } = usePreferences();
+  // Every choice waits while any save runs; the loader shows only where the save is, once it is slow.
+  const isBusy = saving !== undefined;
   return (
     <>
       <PageHeader title={t('dashboard.nav.settings')} />
@@ -86,14 +90,16 @@ export const SettingsPage = ({
             label: <span lang={value}>{LOCALE_NAMES[value]}</span>,
           }))}
           onChange={changeLocale}
-          isBusy={saving === 'locale'}
+          isBusy={isBusy}
+          isSaving={saving === 'locale' && isSlow}
         />
         <Choice
           label={t('appearance.label')}
           value={theme}
           options={THEMES.map((value) => ({ value, label: t(`appearance.${value}`) }))}
           onChange={changeTheme}
-          isBusy={saving === 'theme'}
+          isBusy={isBusy}
+          isSaving={saving === 'theme' && isSlow}
         />
       </div>
     </>

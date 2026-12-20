@@ -5,6 +5,7 @@ import { fontVariables } from '@/lib/fonts';
 import { readPreferences } from '@/lib/read-preferences';
 import { getTranslate } from '@/lib/translate';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { PreferencesProvider } from '@/lib/use-preferences';
 import { Toaster } from '@/ui';
 import './globals.css';
 
@@ -24,7 +25,7 @@ const RootLayout = async ({ children }: { readonly children: ReactNode }) => {
     <html lang={locale} dir={dir} data-theme={theme} className={fontVariables}>
       <body>
         <TranslatorProvider locale={locale}>
-          {children}
+          <PreferencesProvider>{children}</PreferencesProvider>
           <Toaster theme={theme} dir={dir} />
         </TranslatorProvider>
       </body>

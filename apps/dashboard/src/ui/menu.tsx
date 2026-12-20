@@ -66,6 +66,7 @@ type MenuChoiceProps<Value extends string> = {
   readonly value: Value;
   readonly options: readonly { readonly value: Value; readonly label: ReactNode }[];
   readonly onChange: (value: Value) => void;
+  readonly disabled?: boolean;
 };
 
 /** A group where one option is picked, such as the language. */
@@ -74,6 +75,7 @@ export const MenuChoice = <Value extends string>({
   value,
   options,
   onChange,
+  disabled = false,
 }: MenuChoiceProps<Value>) => {
   const labelId = useId();
   return (
@@ -89,6 +91,7 @@ export const MenuChoice = <Value extends string>({
         {options.map((option) => (
           <Radix.RadioItem
             key={option.value}
+            disabled={disabled}
             value={option.value}
             className={cn(itemStyles, 'justify-between')}
           >

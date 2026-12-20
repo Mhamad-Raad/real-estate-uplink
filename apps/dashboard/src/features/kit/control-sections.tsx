@@ -1,7 +1,7 @@
 'use client';
 
 import { Plus, Search } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, Checkbox, Field, Input, Select, Switch, Tabs, Textarea, toast } from '@/ui';
 import { Section } from './section';
@@ -11,6 +11,13 @@ const PROPERTY_TYPES = ['house', 'apartment', 'farm'] as const;
 const Buttons = () => {
   const { t } = useTranslation();
   const [isSaving, setIsSaving] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+    },
+    [],
+  );
   return (
     <Section name="Button, Badge, Toast">
       <div className="flex flex-wrap items-center gap-3">
@@ -18,7 +25,7 @@ const Buttons = () => {
           isLoading={isSaving}
           onClick={() => {
             setIsSaving(true);
-            setTimeout(() => {
+            timer.current = setTimeout(() => {
               setIsSaving(false);
               toast.success(t('dashboard.form.published'));
             }, 900);

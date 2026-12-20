@@ -62,6 +62,12 @@ Facts only. No secrets, keys, passwords or personal data.
 
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
+- 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
+  choices until a reload (a server function call cannot be cancelled). Accepted for now.
+- 2026-12-21: axe flags `aria-hidden-focus` behind an open Radix menu although focus is trapped in it. Only
+  the menu scan turns that rule off (`e2e/a11y.spec.ts`); dialogs and sheets keep it.
+- 2026-12-21: on iOS a half-done switch of the prebuilt React Native core (marker says Debug, binary is
+  Release) breaks Debug links and launches. `expo prebuild --platform ios --clean` fixes it.
 
 ## Conventions agreed during the work
 

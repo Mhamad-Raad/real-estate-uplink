@@ -12,7 +12,7 @@ export const Shell = async ({ children }: { readonly children: ReactNode }) => {
     <>
       <a
         href="#main"
-        className="sr-only rounded-pill bg-accent px-5 py-3 text-body-strong text-on-accent focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50"
+        className="sr-only rounded-pill bg-accent text-body-strong text-on-accent focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 focus:py-3"
       >
         {t('dashboard.skipToContent')}
       </a>

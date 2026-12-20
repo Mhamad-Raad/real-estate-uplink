@@ -30,7 +30,7 @@ const languageOptions = LOCALES.map((value) => ({
 export const TopBar = ({ locale, theme }: TopBarProps) => {
   const { t } = useTranslation();
   const [isNavOpen, setIsNavOpen] = useState(false);
-  const { changeLocale, changeTheme, saving } = usePreferences();
+  const { changeLocale, changeTheme, saving, isSlow } = usePreferences();
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-(--glass-bar-border) bg-(--glass-bar-tint) px-4 backdrop-blur-(--glass-bar-blur) lg:px-8">
       <Sheet
@@ -68,7 +68,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
               aria-label={t('language.label')}
               aria-busy={saving === 'locale' || undefined}
             >
-              {saving === 'locale' ? (
+              {saving === 'locale' && isSlow ? (
                 <LogoGrid size={18} isBlinking />
               ) : (
                 <Languages aria-hidden className="size-5" />
@@ -81,6 +81,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
             value={locale}
             options={languageOptions}
             onChange={changeLocale}
+            disabled={saving !== undefined}
           />
         </Menu>
         <Menu
@@ -102,6 +103,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
             value={theme}
             options={THEMES.map((value) => ({ value, label: t(`appearance.${value}`) }))}
             onChange={changeTheme}
+            disabled={saving !== undefined}
           />
           <MenuSeparator />
           {/* Sign-in arrives with staff accounts; until then there is nothing to sign out of. */}
