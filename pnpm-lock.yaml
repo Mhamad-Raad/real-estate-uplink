@@ -261,6 +261,28 @@ importers:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
 
+  packages/i18n:
+    dependencies:
+      i18next:
+        specifier: ^27.2.15
+        version: 27.2.15(typescript@6.0.3)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@uplink/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(supports-color@7.2.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(vite@8.4.4(@types/node@24.19.5)(yaml@2.9.1))
+
 packages:
 
   '@boundaries/config@1.0.3':
@@ -978,6 +1000,15 @@ packages:
   hookified@3.3.0:
     resolution: {integrity: sha512-7itCHBx6OrPuJRWo+0DpqQUg5D065a+njwbfZnjg6+Hkhvrsgbo5B9ZLRVn6EaAIzy94pqPp9YuOPPtfQsBg0Q==}
     engines: {node: '>=22.18.0'}
+
+  i18next@27.2.15:
+    resolution: {integrity: sha512-DugSlmNSb3gaEa7Hm+DZgAJGx8D6U35fadkAbVHTwxL6JGOPX3yS7QfkAFwxzThl2xOoVk1CSRdaLazQ7wm+Ww==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      typescript: ^5 || ^6 || ^7
+    peerDependenciesMeta:
+      typescript:
+        optional: true
 
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
@@ -2099,6 +2130,10 @@ snapshots:
   hookified@1.15.1: {}
 
   hookified@3.3.0: {}
+
+  i18next@27.2.15(typescript@6.0.3):
+    optionalDependencies:
+      typescript: 6.0.3
 
   ignore@5.3.2: {}
 
