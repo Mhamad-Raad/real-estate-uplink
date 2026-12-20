@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { base } from '../eslint/index.js';
 import { createLinter } from './lint.ts';
 
 const lint = createLinter('app', base);
 const check = (code: string) => lint('src/ui/value.ts', code);
+
+// The first check starts the TypeScript checker, which is slow on a busy machine.
+beforeAll(async () => {
+  await check('export const x = 1;\n');
+}, 60_000);
 
 describe('base rules', () => {
   it.each([
