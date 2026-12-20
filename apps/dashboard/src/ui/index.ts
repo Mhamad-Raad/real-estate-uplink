@@ -4,6 +4,7 @@ export { buttonStyles, focusRing } from './button-styles';
 export { cn } from './cn';
 export { Field, type ControlProps } from './field';
 export { Input, Textarea } from './input';
+export { HouseMark } from './house-mark';
 export { LogoGrid, LogoGridLoader } from './logo-grid';
 export { Menu, MenuChoice, MenuItem, MenuLabel, MenuSeparator } from './menu';
 export { EmptyState, ErrorState } from './message-state';

@@ -5,6 +5,8 @@ import { fontPlugin } from './fonts.config.ts';
 // The splash is dark in both modes.
 const { color } = themes.dark;
 const APP_ID = 'com.uplinkstudio.realestate';
+// Drawn from assets/brand/mark-on-*.svg: the Uplink grid inside a house outline.
+const BRAND = './assets/brand';
 
 const config: ExpoConfig = {
   name: 'Uplink Real Estate',
@@ -12,20 +14,32 @@ const config: ExpoConfig = {
   scheme: 'uplinkrealestate',
   version: '0.1.0',
   orientation: 'portrait',
-  icon: './assets/icon.png',
+  icon: `${BRAND}/icon.png`,
   userInterfaceStyle: 'automatic',
   backgroundColor: color.bg,
-  ios: { bundleIdentifier: APP_ID, supportsTablet: false },
+  ios: {
+    bundleIdentifier: APP_ID,
+    supportsTablet: false,
+    icon: {
+      light: `${BRAND}/icon-ios-light.png`,
+      dark: `${BRAND}/icon-ios-dark.png`,
+      tinted: `${BRAND}/icon-ios-tinted.png`,
+    },
+  },
   android: {
     package: APP_ID,
-    adaptiveIcon: { foregroundImage: './assets/icon.png', backgroundColor: color.bg },
+    adaptiveIcon: {
+      foregroundImage: `${BRAND}/adaptive-foreground.png`,
+      monochromeImage: `${BRAND}/adaptive-monochrome.png`,
+      backgroundColor: color.bg,
+    },
   },
   plugins: [
     'expo-router',
     ['expo-localization', { supportsRTL: true }],
     [
       'expo-splash-screen',
-      { backgroundColor: color.bg, image: './assets/icon.png', imageWidth: 120 },
+      { backgroundColor: color.bg, image: `${BRAND}/splash.png`, imageWidth: 160 },
     ],
     'expo-status-bar',
     ['expo-font', fontPlugin],

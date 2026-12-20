@@ -11,9 +11,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Also open: the app
-  icon (the owner is choosing a house version of the Uplink grid) and a first-launch intro (proposed, waiting
-  on the owner's OK)
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Also open: a first-launch intro
+  (proposed, waiting on the owner's OK)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -74,6 +73,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: a debug dev client opens Metro with
   `uplinkrealestate://expo-development-client/?url=http%3A%2F%2Flocalhost%3A<port>`. Android also needs
   `adb reverse tcp:<port> tcp:<port>`. Another Metro already on 8081 serves a different checkout: use a free port.
+- 2026-12-21: app icons are drawn from `apps/mobile/assets/brand/mark-on-*.svg` and rendered to the PNGs next
+  to them. Change the SVG, render again at the same sizes, then run `expo prebuild --clean`. The dashboard
+  draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
+- 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
+  its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
 
 ## Conventions agreed during the work
 
