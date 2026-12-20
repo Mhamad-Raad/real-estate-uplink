@@ -9,8 +9,8 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** the mobile shell: language picker, right-to-left restart, native tabs
-- **Next task:** fonts (issue #5) for mobile, then the mobile kit (#8)
+- **Last finished task:** fonts in the mobile app. Issue #5 stays open until the dashboard has them too
+- **Next task:** the mobile kit (issue #8), then the dashboard shell and kit (#9) with its fonts
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -37,6 +37,7 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: `md` tab icons crash Android without `expo-symbols`, and neither types nor iOS show it. Run the
   Maestro flows on both platforms before every mobile pull request.
 - 2026-12-20: long emulator runs stall when the Mac sleeps. Prefix them with `caffeinate -i`.
+- 2026-12-20: `app.config.ts` can import local TypeScript only with the `.ts` ending.
 - 2026-12-20: on iOS, screens use automatic scroll insets. Adding the top safe area by hand doubles it.
 - 2026-12-20: Android builds need Java. Android Studio brings one: set `JAVA_HOME` to
   `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
@@ -63,6 +64,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Money amounts are cents for USD and whole dinars for IQD (fils are not used).
 - Kurdish and Arabic copy is casual and natural, written fresh and not translated word for word.
 - Values such as prices and phone numbers come out of the formatters already wrapped in direction marks.
+- Only Vazirmatn has Kurdish and Arabic letters. Text in another language than the app's, such as a
+  language name, passes `language` to `AppText` so it gets the right font.
+- Fonts are built into the app (`apps/mobile/fonts.config.ts`). Changing them needs a new native build.
 - Mobile: all text goes through `AppText`, and every language change goes through `changeLocale`.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that

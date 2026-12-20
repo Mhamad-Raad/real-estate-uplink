@@ -4,7 +4,7 @@
     "lib": ["ES2024", "DOM"],
     "jsx": "react-jsx",
     "customConditions": ["react-native"],
-    "types": ["jest"],
+    "types": ["jest", "node"],
     "paths": {
       "@/*": ["./src/*"]
     }

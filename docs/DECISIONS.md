@@ -5,6 +5,8 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | `@expo-google-fonts/*` for the font files, built in with expo-font | Right at the first frame, no loading flash; versioned like any dependency | Font files copied into the repo, loading at runtime |
+| 2026-12-20 | fontkit (tests only) | Proves the fonts contain every letter in our messages | Checking by eye |
 | 2026-12-20 | Expo SDK 58 with dev client; native folders are generated, not committed | Config in one file, easy upgrades | Committed `ios/` and `android/` |
 | 2026-12-20 | react-native-mmkv (with react-native-nitro-modules) | The language must be known before the first frame, so reading has to be instant | AsyncStorage (async) |
 | 2026-12-20 | react-i18next, expo-localization | React binding for i18next; the phone's language on first launch | Own context |

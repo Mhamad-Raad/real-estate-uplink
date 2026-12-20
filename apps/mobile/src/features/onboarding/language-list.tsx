@@ -24,7 +24,7 @@ export const LanguageList = ({ selected }: LanguageListProps) => (
             pressed && styles.pressed,
           ]}
         >
-          <AppText variant="title2" tone={isSelected ? 'onAccent' : 'text'}>
+          <AppText variant="title2" language={locale} tone={isSelected ? 'onAccent' : 'text'}>
             {LOCALE_NAMES[locale]}
           </AppText>
         </Pressable>
