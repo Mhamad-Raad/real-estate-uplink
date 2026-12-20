@@ -9,9 +9,8 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** monorepo setup (pnpm workspaces, Turborepo, `packages/config`)
-- **Next task:** git hooks (issue #2). Also fix `scripts/check-commit-message.mjs` there: it allows
-  subjects over 72 characters and misses some banned words
+- **Last finished task:** git hooks and the stricter commit message checker
+- **Next task:** GitHub setup: CI workflow, branch protection, Renovate (issue #3)
 - **Waiting on the owner:** nothing right now
 
 ## Iteration summaries
@@ -27,6 +26,8 @@ Facts only. No secrets, keys, passwords or personal data.
 
 - 2026-12-20: typescript-eslint supports TypeScript below 6.1 only, so the repo stays on 6.0 (`catalog:` in
   `pnpm-workspace.yaml`) although 7 is out.
+- 2026-12-20: pnpm stops on install scripts it does not know. Decide each one under `allowBuilds` in
+  `pnpm-workspace.yaml`.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
 
@@ -37,6 +38,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
 
+- Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
+  email never lands in the public history.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.

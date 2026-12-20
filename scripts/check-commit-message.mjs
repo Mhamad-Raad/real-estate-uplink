@@ -12,28 +12,36 @@ const FORBIDDEN = [
   /\banthropic\b/i,
   /\bco-authored-by\b/i,
   /\bgenerated (with|by)\b/i,
-  /\b(ai|llm)[- ](generated|assisted|written)\b/i,
+  /\bAI\b|\bLLMs?\b/,
+  /\b(ai|llm|agent)[- ](generated|assisted|written)\b/i,
+  /\bassistant\b/i,
   /\bchatgpt\b|\bcopilot\b|\bgpt-\d/i,
   /\p{Extended_Pictographic}/u,
 ];
 
+const MAX_SUBJECT_LENGTH = 72;
 const CONVENTIONAL =
-  /^(feat|fix|refactor|perf|test|docs|chore|build|ci|revert)(\([a-z0-9-]+\))?!?: \S.{0,70}$/;
+  /^(feat|fix|refactor|perf|test|docs|chore|build|ci|revert)(\([a-z0-9-]+\))?!?: \S/;
+const SCISSORS = /^# -+ >8 -+$/m;
 
+/** Drops what git itself removes from a message file: comments and the verbose diff. */
 function stripComments(text) {
-  return text
+  const [message = ''] = text.split(SCISSORS);
+  return message
     .split('\n')
     .filter((line) => !line.startsWith('#'))
-    .join('\n')
-    .trim();
+    .join('\n');
 }
 
 function check(text, { requireConventional }) {
   const errors = [];
-  const body = stripComments(text);
+  const body = text.trim();
   const subject = body.split('\n')[0] ?? '';
-  if (requireConventional && !subject.startsWith('Merge ') && !CONVENTIONAL.test(subject)) {
-    errors.push(`Subject is not a Conventional Commit under 72 characters: "${subject}"`);
+  if (requireConventional && !subject.startsWith('Merge ')) {
+    if (!CONVENTIONAL.test(subject)) errors.push(`Not a Conventional Commit: "${subject}"`);
+    if (subject.length > MAX_SUBJECT_LENGTH) {
+      errors.push(`Subject is longer than ${MAX_SUBJECT_LENGTH} characters: "${subject}"`);
+    }
   }
   for (const pattern of FORBIDDEN) {
     if (pattern.test(body)) errors.push(`Forbidden content matched ${pattern}`);
@@ -56,7 +64,7 @@ if (mode === '--text') {
       failures.push(`${sha.slice(0, 7)}: ${error}`);
   }
 } else if (mode) {
-  failures = check(readFileSync(mode, 'utf8'), { requireConventional: true });
+  failures = check(stripComments(readFileSync(mode, 'utf8')), { requireConventional: true });
 } else {
   console.error('Usage: check-commit-message.mjs <file> | --text "<text>" | --range <a..b>');
   process.exit(2);
