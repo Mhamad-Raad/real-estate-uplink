@@ -5,6 +5,11 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 
 | Date | Decision | Why | Alternatives considered |
 | --- | --- | --- | --- |
+| 2026-12-20 | expo-glass-effect, expo-blur | Liquid Glass on iOS 26, blur on older iOS, one `Glass` component over both | Blur everywhere |
+| 2026-12-20 | expo-image, expo-haptics, expo-network | Cached photos with fade-in, touch feedback, offline banner; all maintained with Expo | React Native Image, NetInfo |
+| 2026-12-20 | Own SegmentedControl, not the native one from `@expo/ui` | The native one cannot use our fonts or our accent on iOS | `@expo/ui` |
+| 2026-12-20 | Sheets are routes with the system form sheet | Real system sheet with glass, drag and back gesture for free | A sheet library |
+| 2026-12-20 | Three sample house photos from Unsplash in `apps/mobile/assets/samples` (free licence) | The kit and sample screens need real photos under the glass; removed before launch | Drawn placeholders |
 | 2026-12-20 | `@expo-google-fonts/*` for the font files, built in with expo-font | Right at the first frame, no loading flash; versioned like any dependency | Font files copied into the repo, loading at runtime |
 | 2026-12-20 | fontkit (tests only) | Proves the fonts contain every letter in our messages | Checking by eye |
 | 2026-12-20 | Expo SDK 58 with dev client; native folders are generated, not committed | Config in one file, easy upgrades | Committed `ios/` and `android/` |

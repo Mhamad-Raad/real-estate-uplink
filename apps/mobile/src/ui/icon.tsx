@@ -1,0 +1,48 @@
+import { color, type ColorToken } from '@uplink/design-tokens';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { I18nManager, StyleSheet } from 'react-native';
+
+type SymbolNames = Extract<SymbolViewProps['name'], object>;
+
+const ICONS = {
+  back: { ios: 'chevron.left', android: 'arrow_back' },
+  bath: { ios: 'shower', android: 'shower' },
+  bed: { ios: 'bed.double', android: 'bed' },
+  call: { ios: 'phone.fill', android: 'call' },
+  check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
+  close: { ios: 'xmark', android: 'close' },
+  error: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  heart: { ios: 'heart', android: 'favorite' },
+  // Android symbols have no filled style, and colour alone is not enough to tell them apart.
+  heartFilled: { ios: 'heart.fill', android: 'heart_check' },
+  offline: { ios: 'wifi.slash', android: 'wifi_off' },
+  search: { ios: 'magnifyingglass', android: 'search' },
+  size: { ios: 'square.dashed', android: 'square_foot' },
+} as const satisfies Record<string, SymbolNames>;
+
+export type IconName = keyof typeof ICONS;
+
+/** Icons that point somewhere, drawn for left-to-right. Neither platform mirrors them for us. */
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(['back']);
+
+type IconProps = {
+  readonly name: IconName;
+  readonly size?: number;
+  readonly tone?: ColorToken;
+};
+
+/** Decorative: the control or text next to it carries the meaning for screen readers. */
+export const Icon = ({ name, size = 20, tone = 'text' }: IconProps) => (
+  <SymbolView
+    name={ICONS[name]}
+    size={size}
+    tintColor={color[tone]}
+    accessible={false}
+    style={[
+      { width: size, height: size },
+      DIRECTIONAL.has(name) && I18nManager.isRTL && styles.mirrored,
+    ]}
+  />
+);
+
+const styles = StyleSheet.create({ mirrored: { transform: [{ scaleX: -1 }] } });

@@ -33,6 +33,14 @@ export const ckb = {
     perMonth: 'مانگانە {{amount}}',
     perYear: 'ساڵانە {{amount}}',
   },
+  card: {
+    save: 'ئەم خانووە هەڵبگرە',
+    unsave: 'لە هەڵگیراوەکان لایببە',
+    hasTour: 'گەشتی 360° هەیە',
+    tourBadge: '360°',
+  },
+  range: { from: 'لە', to: 'تا' },
+  phone: { label: 'ژمارەی مۆبایل', invalid: 'ژمارەکە تەواو نییە یان هەڵەیە.' },
   units: {
     houses_one: '{{count}} خانوو',
     houses_other: '{{count}} خانوو',

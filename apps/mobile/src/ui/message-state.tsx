@@ -1,0 +1,55 @@
+import { space } from '@uplink/design-tokens';
+import { useTranslation } from 'react-i18next';
+import { StyleSheet, View } from 'react-native';
+import { AppText } from './app-text';
+import { Button } from './button';
+import { LogoGrid } from './logo-grid';
+
+type MessageStateProps = {
+  readonly title: string;
+  readonly body: string;
+  readonly action?: { readonly label: string; readonly onPress: () => void } | undefined;
+};
+
+const MessageState = ({ title, body, action }: MessageStateProps) => (
+  <View style={styles.state}>
+    <LogoGrid size={56} />
+    <View style={styles.words}>
+      <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
+        {title}
+      </AppText>
+      <AppText tone="text3" style={styles.centered}>
+        {body}
+      </AppText>
+    </View>
+    {action && <Button variant="secondary" label={action.label} onPress={action.onPress} />}
+  </View>
+);
+
+export const EmptyState = ({ title, body, action }: Partial<MessageStateProps>) => {
+  const { t } = useTranslation();
+  return (
+    <MessageState
+      title={title ?? t('states.emptyTitle')}
+      body={body ?? t('states.emptyBody')}
+      action={action}
+    />
+  );
+};
+
+export const ErrorState = ({ onRetry }: { readonly onRetry: () => void }) => {
+  const { t } = useTranslation();
+  return (
+    <MessageState
+      title={t('states.errorTitle')}
+      body={t('states.errorBody')}
+      action={{ label: t('actions.retry'), onPress: onRetry }}
+    />
+  );
+};
+
+const styles = StyleSheet.create({
+  state: { alignItems: 'center', gap: space[6], paddingVertical: space[10] },
+  words: { gap: space[2] },
+  centered: { textAlign: 'center' },
+});

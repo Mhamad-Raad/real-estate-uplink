@@ -28,6 +28,14 @@ export const en = {
     perMonth: '{{amount}} / month',
     perYear: '{{amount}} / year',
   },
+  card: {
+    save: 'Save this house',
+    unsave: 'Remove from saved',
+    hasTour: 'Has a 360° tour',
+    tourBadge: '360°',
+  },
+  range: { from: 'From', to: 'To' },
+  phone: { label: 'Mobile number', invalid: 'This number is not complete or not correct.' },
   units: {
     houses_one: '{{count}} house',
     houses_other: '{{count}} houses',
