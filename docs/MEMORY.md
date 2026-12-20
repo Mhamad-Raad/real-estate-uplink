@@ -9,8 +9,11 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** the dashboard shell and kit (#9), with its fonts (#5) and kit page (#10).
-- **Next task:** Spike D (#14), then spikes A–C, which need a real iPhone and a mid-range Android
+- **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
+  (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Also open: the app
+  icon (the owner is choosing a house version of the Uplink grid) and a first-launch intro (proposed, waiting
+  on the owner's OK)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -68,6 +71,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the menu scan turns that rule off (`e2e/a11y.spec.ts`); dialogs and sheets keep it.
 - 2026-12-21: on iOS a half-done switch of the prebuilt React Native core (marker says Debug, binary is
   Release) breaks Debug links and launches. `expo prebuild --platform ios --clean` fixes it.
+- 2026-12-21: a debug dev client opens Metro with
+  `uplinkrealestate://expo-development-client/?url=http%3A%2F%2Flocalhost%3A<port>`. Android also needs
+  `adb reverse tcp:<port> tcp:<port>`. Another Metro already on 8081 serves a different checkout: use a free port.
 
 ## Conventions agreed during the work
 

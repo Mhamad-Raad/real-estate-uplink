@@ -54,3 +54,4 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 | 2026-12-20 | Expo + Expo Router; `expo-glass-effect` with `expo-blur` fallback | Real iOS Liquid Glass with one codebase for iOS and Android | Flutter (no native Liquid Glass), Swift + Kotlin (two codebases) |
 | 2026-12-20 | Next.js 16 for the dashboard | Same stack as the Uplink website | Vite SPA |
 | 2026-12-20 | pnpm + Turborepo monorepo | Shared contracts, tokens, i18n, viewer; one CI | Separate repos |
+| 2026-12-21 | Spike D passed: Expo dev and preview builds work from the pnpm workspace | Debug dev-client builds on the iPhone simulator and the Android emulator load their code from Metro run in `apps/mobile`; release builds run the Maestro kit flows on both. Builds are local (`expo run:*`) until an Expo account exists for EAS cloud builds | EAS cloud builds now (needs the owner's Expo account), a separate non-workspace app folder |

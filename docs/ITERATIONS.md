@@ -69,7 +69,8 @@ Estimates are working days for one developer with coding agents.
       tiled pano, 10 room changes, memory stable, transition smooth. Record results.
 - [ ] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
       with 500 pins at 60 fps. Record results.
-- [ ] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
+- [x] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
+  Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
 - **Done when:** both kits run on a real iPhone and Android in ckb/ar/en, and spikes A–D pass (or a
   plan change is agreed).
 - **Gate 0:** the owner approves the look on his own phone.
