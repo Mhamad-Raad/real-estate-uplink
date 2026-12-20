@@ -51,7 +51,7 @@ Estimates are working days for one developer with coding agents.
 - [ ] Fonts in both apps: Space Grotesk, JetBrains Mono, Vazirmatn; verify Kurdish letters ڕ ڵ ێ ۆ ە.
 - [x] `packages/i18n`: ckb (default), ar, en message files; formatters with `-u-nu-latn`; phone
       normalizer; search text normalizer; tests for all of them.
-- [ ] `apps/mobile`: Expo (latest stable SDK), Expo Router with native tabs, dev builds for iOS and Android,
+- [x] `apps/mobile`: Expo (latest stable SDK), Expo Router with native tabs, dev builds for iOS and Android,
       language picker on first launch with RTL restart.
 - [ ] Mobile UI kit (`src/ui`): Glass, Button (primary/secondary/ghost, loading), IconButton, Chip,
       SegmentedControl, RangeSlider, TextField, PhoneField, Card, ListingCard (large/compact), PriceTag,

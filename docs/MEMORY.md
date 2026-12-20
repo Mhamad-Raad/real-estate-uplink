@@ -9,9 +9,8 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** `packages/i18n`
-- **Next task:** the mobile shell (issue #7). Fonts (#5) follow the app shells, because they need both
-  apps to exist
+- **Last finished task:** the mobile shell: language picker, right-to-left restart, native tabs
+- **Next task:** fonts (issue #5) for mobile, then the mobile kit (#8)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -33,6 +32,16 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: built-in Kurdish formatting is odd ("US$ 120,000") and differs per device, so
   `packages/i18n` has its own words and order. Arabic plurals need `Intl.PluralRules`: check that it exists
   on real phones when the mobile shell runs.
+- 2026-12-20: iOS does not mirror the native tab bar after `forceRTL`. `app/(tabs)/_layout.tsx` sets the
+  direction itself through `unstable_nativeProps`; check it again after each Expo upgrade.
+- 2026-12-20: `md` tab icons crash Android without `expo-symbols`, and neither types nor iOS show it. Run the
+  Maestro flows on both platforms before every mobile pull request.
+- 2026-12-20: long emulator runs stall when the Mac sleeps. Prefix them with `caffeinate -i`.
+- 2026-12-20: on iOS, screens use automatic scroll insets. Adding the top safe area by hand doubles it.
+- 2026-12-20: Android builds need Java. Android Studio brings one: set `JAVA_HOME` to
+  `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
+- 2026-12-20: Homebrew's `maestro` is a different product. Install the testing tool from the
+  `mobile-dev-inc/maestro` releases. Run flows on a release build, which has no developer menu.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
 
@@ -54,6 +63,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Money amounts are cents for USD and whole dinars for IQD (fils are not used).
 - Kurdish and Arabic copy is casual and natural, written fresh and not translated word for word.
 - Values such as prices and phone numbers come out of the formatters already wrapped in direction marks.
+- Mobile: all text goes through `AppText`, and every language change goes through `changeLocale`.
 - Shared packages export TypeScript source (`./src/index.ts`); only apps have a build step.
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.

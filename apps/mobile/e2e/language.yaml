@@ -1,0 +1,35 @@
+# First launch, each language, and the restart when the reading direction flips.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+# The tab bar must be mirrored: Home on the right, Settings on the left.
+- assertVisible:
+    text: 'ڕێکخستن'
+    leftOf: 'سەرەکی'
+- takeScreenshot: ckb-home
+- tapOn: 'ڕێکخستن'
+- assertVisible: 'زمان'
+- takeScreenshot: ckb-settings
+- tapOn: 'عربي'
+- extendedWaitUntil:
+    visible: 'الإعدادات'
+    timeout: 5000
+- takeScreenshot: ar-settings
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'List your house'
+    timeout: 20000
+- assertVisible:
+    text: 'Settings'
+    rightOf: 'Home'
+- takeScreenshot: en-home
+# The choice survives closing the app.
+- stopApp
+- launchApp
+- assertVisible: 'List your house'
+- assertNotVisible: 'Choose your language'

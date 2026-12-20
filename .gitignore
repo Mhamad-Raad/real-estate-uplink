@@ -15,3 +15,9 @@ GoogleService-Info.plist
 dist/
 coverage/
 .claude/settings.local.json
+
+# Expo: the native folders are generated from app.config.ts
+.expo/
+expo-env.d.ts
+apps/mobile/ios/
+apps/mobile/android/
