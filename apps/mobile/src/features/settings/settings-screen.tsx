@@ -6,6 +6,7 @@ import { useLocale } from '@/lib/locale';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { AppText, Button, Screen } from '@/ui';
 import { LanguageList } from '../onboarding';
+import { AppearancePicker } from './appearance-picker';
 
 export const SettingsScreen = () => {
   const { t } = useTranslation();
@@ -18,6 +19,12 @@ export const SettingsScreen = () => {
           {t('language.label')}
         </AppText>
         <LanguageList selected={locale} />
+      </View>
+      <View style={styles.section}>
+        <AppText variant="title3" tone="text3" accessibilityRole="header">
+          {t('appearance.label')}
+        </AppText>
+        <AppearancePicker />
       </View>
       {isKitEnabled && (
         <Button

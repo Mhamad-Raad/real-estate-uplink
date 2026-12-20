@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { color, glass, type ColorToken, type GlassLevel } from '../src/index.ts';
+import { themes, type ColorToken, type GlassLevel } from '../src/index.ts';
 import { contrast, paint } from './contrast.ts';
 
 const MIN_CONTRAST = 4.5;
@@ -14,9 +14,13 @@ const TEXTS = [
   'warning',
   'danger',
 ] as const satisfies ColorToken[];
-const WHITE_PHOTO = [255, 255, 255] as const;
+/** The photo that is hardest to read on: white under dark glass, black under light glass. */
+const WORST_PHOTO = { dark: [255, 255, 255], light: [0, 0, 0] } as const;
+const LEVELS = ['bar', 'pill', 'sheet', 'clear'] as const satisfies GlassLevel[];
 
-describe('contrast', () => {
+describe.each(Object.values(themes))('contrast in $scheme mode', ({ scheme, color, glass }) => {
+  const photo = WORST_PHOTO[scheme];
+
   it.each(TEXTS.flatMap((text) => BACKGROUNDS.map((background) => [text, background] as const)))(
     '%s is readable on %s',
     (text, background) => {
@@ -35,20 +39,17 @@ describe('contrast', () => {
     expect(contrast(paint(color.success), chip)).toBeGreaterThanOrEqual(MIN_CONTRAST);
   });
 
-  it.each(Object.keys(glass) as GlassLevel[])(
-    'text is readable on %s glass with a scrim over a white photo',
-    (level) => {
-      const background = paint(color.scrim, paint(glass[level].tint, WHITE_PHOTO));
-      expect(contrast(paint(color.text), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-      expect(contrast(paint(color.text2), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
-    },
-  );
+  it.each(LEVELS)('text is readable on %s glass with a scrim over the worst photo', (level) => {
+    const background = paint(color.scrim, paint(glass[level].tint, photo));
+    expect(contrast(paint(color.text), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(contrast(paint(color.text2), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
 
   // Prices use the accent. Clear glass is left out on purpose: the accent is not readable there.
   it.each(['bar', 'pill', 'sheet'] as const)(
-    'accent is readable on %s glass with a scrim over a white photo',
+    'accent is readable on %s glass with a scrim over the worst photo',
     (level) => {
-      const background = paint(color.scrim, paint(glass[level].tint, WHITE_PHOTO));
+      const background = paint(color.scrim, paint(glass[level].tint, photo));
       expect(contrast(paint(color.accent), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
     },
   );

@@ -32,6 +32,7 @@ Agents add a line whenever they add a dependency or the owner agrees to change t
 | 2026-12-20 | Owner submission photos go to a private bucket; public only after staff approval | Anonymous uploads can be abused | Public bucket with moderation after the fact |
 | 2026-12-20 | The app shows one city at a time, picked from the customer's location or by hand (owner) | People look for a home where they are; location stays on the phone | All cities mixed, city as a filter only |
 | 2026-12-20 | Property types for now: house, apartment, farm (owner) | What we sell first | A longer list with empty categories |
+| 2026-12-20 | In light mode the accent is the deeper brand purple `#6D28D9` | The dark-mode violet `#A78BFA` is below 4.5:1 on white | Same accent in both modes |
 | 2026-12-20 | Light and dark mode before launch, in Iteration 0 (owner) | Every screen is built on the kit, so it must know both from the start | Dark only, light after launch |
 | 2026-12-20 | Listings keep their currency; filters use a USD value from a staff-set exchange rate | Mixed USD/IQD listings must filter on one range | USD only (owner chose both, 2026-12-20) |
 | 2026-12-20 | pgBackRest with continuous WAL to R2 | Nightly dumps could lose a day of leads | Nightly `pg_dump` only; managed Postgres |

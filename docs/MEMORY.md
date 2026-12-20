@@ -9,7 +9,7 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Where we are
 
 - **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** the mobile kit (#8) and its kit screen. Issues #5 (fonts) and #10 (kit screens)
+- **Last finished task:** light and dark mode in the mobile kit, after the kit itself (#8). Issues #5 (fonts) and #10 (kit screens)
   stay open until the dashboard has its half
 - **Next task:** the dashboard shell and kit (#9), with its fonts and kit screen
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
@@ -45,6 +45,10 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: reanimated needs its Jest resolver and `setUpTests()`, or component tests fail to load.
 - 2026-12-20: after adding a route, run `CI=1 pnpm exec expo customize tsconfig.json` in `apps/mobile` to
   refresh the route types.
+- 2026-12-20: light/dark following (`userInterfaceStyle`) is built into the native projects. After changing
+  `app.config.ts`, run `expo prebuild` before building, or the old value stays.
+- 2026-12-20: on iOS the screens own the status bar. Its colour is set through the stack's `statusBarStyle`
+  option (`app/_layout.tsx`); the `StatusBar` component and the default style miss an in-app switch.
 - 2026-12-20: on iOS, screens use automatic scroll insets. Adding the top safe area by hand doubles it.
 - 2026-12-20: Android builds need Java. Android Studio brings one: set `JAVA_HOME` to
   `/Applications/Android Studio.app/Contents/jbr/Contents/Home`.
@@ -76,6 +80,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Fonts are built into the app (`apps/mobile/fonts.config.ts`). Changing them needs a new native build.
 - Mobile kit screen: Settings → Kit, in dev builds and builds made with `EXPO_PUBLIC_SHOW_KIT=1`. Store
   builds must not set it. `e2e/kit.yaml` walks through it in all three languages.
+- Mobile colors come from `useTheme()` or `createStyles(({ color }) => …)` in `src/lib/theme`, never from
+  `themes.dark` directly: both modes must work. `e2e/appearance.yaml` checks the switch.
+- In CSS, dark is the default and `data-theme="light"` on `<html>` turns on light.
 - Prices come ready from the API (`Price` in `src/ui/price.ts`), savings included. The app never works
   them out.
 - Mobile: all text goes through `AppText`, and every language change goes through `changeLocale`.

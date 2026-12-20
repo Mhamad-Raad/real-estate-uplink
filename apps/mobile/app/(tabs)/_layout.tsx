@@ -1,10 +1,12 @@
-import { color, fontFamily, typography } from '@uplink/design-tokens';
+import { fontFamily, typography } from '@uplink/design-tokens';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useTranslation } from 'react-i18next';
 import { I18nManager } from 'react-native';
+import { useTheme } from '@/lib/theme';
 
 const TabsLayout = () => {
   const { t } = useTranslation();
+  const { color } = useTheme();
   const { family, weight } = typography[I18nManager.isRTL ? 'arabic' : 'latin'].caption;
   return (
     <NativeTabs

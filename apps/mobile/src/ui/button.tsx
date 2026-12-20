@@ -1,5 +1,6 @@
-import { color, radius, space, type ColorToken } from '@uplink/design-tokens';
+import { radius, space, type ColorToken } from '@uplink/design-tokens';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 import { LogoGridLoader } from './logo-grid-loader';
@@ -29,6 +30,7 @@ export const Button = ({
   isLoading = false,
   isDisabled = false,
 }: ButtonProps) => {
+  const styles = useStyles();
   const tone = TEXT_TONE[variant];
   return (
     <Pressable
@@ -60,7 +62,7 @@ export const Button = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   button: {
     minHeight: 52,
     justifyContent: 'center',
@@ -84,4 +86,4 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, textAlign: 'center' },
   hidden: { opacity: 0 },
   loader: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-});
+}));

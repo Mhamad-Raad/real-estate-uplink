@@ -21,13 +21,14 @@ appId: com.uplinkstudio.realestate
 - runFlow:
     file: parts/kit-pages.yaml
     env: { LOCALE: ckb }
-- tapOn: 'گەڕانەوە'
+# The kit has its own back arrow, so use the top bar's id.
+- tapOn: { id: top-bar-back }
 - tapOn: 'عربي'
 - tapOn: 'Kit'
 - runFlow:
     file: parts/kit-pages.yaml
     env: { LOCALE: ar }
-- tapOn: 'رجوع'
+- tapOn: { id: top-bar-back }
 - tapOn: 'English'
 - extendedWaitUntil:
     visible: 'List your house'

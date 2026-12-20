@@ -1,8 +1,9 @@
-import { color, minTouchTarget, radius, space, spring } from '@uplink/design-tokens';
+import { minTouchTarget, radius, space, spring } from '@uplink/design-tokens';
 import { useEffect, useState } from 'react';
-import { I18nManager, Pressable, StyleSheet, View } from 'react-native';
+import { I18nManager, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 
 type SegmentedControlProps<Value extends string> = {
@@ -21,6 +22,7 @@ export const SegmentedControl = <Value extends string>({
   value,
   onChange,
 }: SegmentedControlProps<Value>) => {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const index = options.findIndex((option) => option.value === value);
   const segment = (width - INSET * 2) / options.length;
@@ -73,7 +75,7 @@ export const SegmentedControl = <Value extends string>({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   track: {
     flexDirection: 'row',
     padding: INSET,
@@ -96,4 +98,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[1],
   },
   label: { textAlign: 'center' },
-});
+}));

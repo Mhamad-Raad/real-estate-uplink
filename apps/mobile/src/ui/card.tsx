@@ -1,13 +1,15 @@
-import { color, featuredGlow, radius, space } from '@uplink/design-tokens';
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import { radius, space } from '@uplink/design-tokens';
+import { View, type ViewProps } from 'react-native';
+import { createStyles } from '@/lib/theme';
 
 type CardProps = ViewProps & { readonly isFeatured?: boolean };
 
-export const Card = ({ isFeatured = false, style, ...props }: CardProps) => (
-  <View {...props} style={[styles.card, isFeatured && styles.featured, style]} />
-);
+export const Card = ({ isFeatured = false, style, ...props }: CardProps) => {
+  const styles = useStyles();
+  return <View {...props} style={[styles.card, isFeatured && styles.featured, style]} />;
+};
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color, featuredGlow }) => ({
   card: {
     gap: space[3],
     padding: space[5],
@@ -17,4 +19,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   featured: { boxShadow: `0 0 ${featuredGlow.blur}px ${featuredGlow.color}` },
-});
+}));

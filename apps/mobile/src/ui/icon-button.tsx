@@ -1,5 +1,6 @@
-import { color, minTouchTarget, radius, type ColorToken } from '@uplink/design-tokens';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { minTouchTarget, radius, type ColorToken } from '@uplink/design-tokens';
+import { Pressable, View } from 'react-native';
+import { createStyles } from '@/lib/theme';
 import { Glass } from './glass';
 import { Icon, type IconName } from './icon';
 
@@ -12,6 +13,7 @@ type IconButtonProps = {
   /** Glass is for buttons over photos. */
   readonly surface?: 'glass' | 'solid' | 'none';
   readonly isSelected?: boolean;
+  readonly testID?: string;
 };
 
 export const IconButton = ({
@@ -21,7 +23,9 @@ export const IconButton = ({
   tone = 'text',
   surface = 'solid',
   isSelected,
+  testID,
 }: IconButtonProps) => {
+  const styles = useStyles();
   const content = (
     <View style={styles.content}>
       <Icon name={icon} tone={tone} />
@@ -31,6 +35,7 @@ export const IconButton = ({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      {...(testID !== undefined && { testID })}
       {...(isSelected !== undefined && { accessibilityState: { selected: isSelected } })}
       onPress={onPress}
       style={({ pressed }) => [
@@ -50,7 +55,7 @@ export const IconButton = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   button: { borderRadius: radius.pill },
   solid: { backgroundColor: color.surface2 },
   pressed: { opacity: 0.7 },
@@ -60,4 +65,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

@@ -1,8 +1,9 @@
-import { color, fontFamily, radius, space, typography } from '@uplink/design-tokens';
+import { fontFamily, radius, space, typography } from '@uplink/design-tokens';
 import { directionOf } from '@uplink/i18n';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputProps } from 'react-native';
 import { useLocale } from '@/lib/locale';
+import { createStyles, useTheme } from '@/lib/theme';
 import { AppText } from './app-text';
 
 export type TextFieldProps = Omit<
@@ -23,6 +24,8 @@ export const TextField = ({
   onBlur,
   ...props
 }: TextFieldProps) => {
+  const styles = useStyles();
+  const { color } = useTheme();
   const isRightToLeft = directionOf(useLocale()) === 'rtl';
   const [isFocused, setIsFocused] = useState(false);
   const { family, size } = typography[isRightToLeft ? 'arabic' : 'latin'].body;
@@ -62,7 +65,7 @@ export const TextField = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   field: { gap: space[2] },
   input: {
     minHeight: 52,
@@ -77,4 +80,4 @@ const styles = StyleSheet.create({
   multiline: { minHeight: 120, textAlignVertical: 'top' },
   focused: { borderColor: color.accent },
   invalid: { borderColor: color.danger },
-});
+}));

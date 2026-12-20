@@ -23,6 +23,3 @@ export const radius = {
 } as const;
 
 export const minTouchTarget = 44;
-
-/** Soft glow behind featured cards, the only elevation on the app background. */
-export const featuredGlow = { color: 'rgba(91, 33, 182, 0.25)', blur: 40 } as const;

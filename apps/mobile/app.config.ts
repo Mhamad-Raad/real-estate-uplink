@@ -1,7 +1,9 @@
 import type { ExpoConfig } from 'expo/config';
-import { color } from '@uplink/design-tokens';
+import { themes } from '@uplink/design-tokens';
 import { fontPlugin } from './fonts.config.ts';
 
+// The splash is dark in both modes.
+const { color } = themes.dark;
 const APP_ID = 'com.uplinkstudio.realestate';
 
 const config: ExpoConfig = {
@@ -11,7 +13,7 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'automatic',
   backgroundColor: color.bg,
   ios: { bundleIdentifier: APP_ID, supportsTablet: false },
   android: {

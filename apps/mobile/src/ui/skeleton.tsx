@@ -1,6 +1,6 @@
-import { color, duration, radius, space } from '@uplink/design-tokens';
+import { duration, radius, space } from '@uplink/design-tokens';
 import { useEffect } from 'react';
-import { StyleSheet, View, type DimensionValue } from 'react-native';
+import { View, type DimensionValue } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -8,6 +8,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
+import { createStyles } from '@/lib/theme';
 
 type SkeletonProps = {
   readonly width?: DimensionValue;
@@ -17,6 +18,7 @@ type SkeletonProps = {
 
 /** Stands in for content while it loads. */
 export const Skeleton = ({ width = '100%', height, corner = radius.chip }: SkeletonProps) => {
+  const styles = useStyles();
   const isStill = useReducedMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
@@ -26,18 +28,21 @@ export const Skeleton = ({ width = '100%', height, corner = radius.chip }: Skele
   return <Animated.View style={[styles.block, { width, height, borderRadius: corner }, style]} />;
 };
 
-export const ListingCardSkeleton = () => (
-  <View style={styles.card}>
-    <Skeleton width={112} height={112} corner={radius.input} />
-    <View style={styles.lines}>
-      <Skeleton width="80%" height={20} />
-      <Skeleton width="50%" height={14} />
-      <Skeleton width="60%" height={24} />
+export const ListingCardSkeleton = () => {
+  const styles = useStyles();
+  return (
+    <View style={styles.card}>
+      <Skeleton width={112} height={112} corner={radius.input} />
+      <View style={styles.lines}>
+        <Skeleton width="80%" height={20} />
+        <Skeleton width="50%" height={14} />
+        <Skeleton width="60%" height={24} />
+      </View>
     </View>
-  </View>
-);
+  );
+};
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   block: { backgroundColor: color.surface2 },
   card: {
     flexDirection: 'row',
@@ -47,4 +52,4 @@ const styles = StyleSheet.create({
     backgroundColor: color.surface,
   },
   lines: { flex: 1, justifyContent: 'center', gap: space[3] },
-});
+}));

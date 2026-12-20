@@ -1,13 +1,8 @@
-import {
-  color,
-  fontFamily,
-  typography,
-  type ColorToken,
-  type TextVariant,
-} from '@uplink/design-tokens';
+import { fontFamily, typography, type ColorToken, type TextVariant } from '@uplink/design-tokens';
 import { directionOf, type Locale } from '@uplink/i18n';
 import { Text, type TextProps } from 'react-native';
 import { useLocale } from '@/lib/locale';
+import { useTheme } from '@/lib/theme';
 
 type AppTextProps = TextProps & {
   readonly variant?: TextVariant;
@@ -24,6 +19,7 @@ export const AppText = ({
   style,
   ...props
 }: AppTextProps) => {
+  const { color } = useTheme();
   const appLanguage = useLocale();
   const script = directionOf(language ?? appLanguage) === 'rtl' ? 'arabic' : 'latin';
   const { family, size, lineHeight, weight, letterSpacing, uppercase } =

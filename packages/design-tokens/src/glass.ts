@@ -1,6 +1,8 @@
-import { color } from './color.ts';
+import { palettes, type Palette, type Scheme } from './color.ts';
 
-type GlassToken = {
+export type GlassLevel = 'bar' | 'pill' | 'sheet' | 'clear';
+
+export type GlassToken = {
   /** Style for the system Liquid Glass view on iOS 26 and later. */
   readonly native: 'regular' | 'clear';
   readonly nativeTint?: string;
@@ -11,41 +13,65 @@ type GlassToken = {
   readonly border: string;
 };
 
-const BORDER = 'rgba(242, 240, 234, 0.08)';
+type Base = { readonly border: string; readonly nativeTint: string } & Readonly<
+  Record<`${GlassLevel}Tint`, string>
+>;
 
-export const glass = {
+const createGlass = (base: Base): Readonly<Record<GlassLevel, GlassToken>> => ({
   bar: {
     native: 'regular',
-    nativeTint: 'rgba(23, 21, 31, 0.35)',
+    nativeTint: base.nativeTint,
     interactive: false,
     blur: 24,
-    tint: 'rgba(23, 21, 31, 0.72)',
-    border: BORDER,
+    tint: base.barTint,
+    border: base.border,
   },
   pill: {
     native: 'regular',
     interactive: true,
     blur: 16,
-    tint: 'rgba(23, 21, 31, 0.65)',
-    border: BORDER,
+    tint: base.pillTint,
+    border: base.border,
   },
   sheet: {
     native: 'regular',
     interactive: false,
     blur: 0,
-    tint: 'rgba(18, 15, 26, 0.96)',
-    border: BORDER,
+    tint: base.sheetTint,
+    border: base.border,
   },
   clear: {
     native: 'clear',
     interactive: true,
     blur: 12,
-    tint: 'rgba(11, 10, 16, 0.35)',
-    border: BORDER,
+    tint: base.clearTint,
+    border: base.border,
   },
-} as const satisfies Record<string, GlassToken>;
+});
 
 /** Replaces every glass level when the user turns on Reduce Transparency. */
-export const solidGlass = { tint: color.surface, border: color.line } as const;
+const createSolidGlass = ({ surface, line }: Palette) => ({ tint: surface, border: line });
 
-export type GlassLevel = keyof typeof glass;
+export const glass: Readonly<Record<Scheme, Readonly<Record<GlassLevel, GlassToken>>>> = {
+  dark: createGlass({
+    border: 'rgba(242, 240, 234, 0.08)',
+    nativeTint: 'rgba(23, 21, 31, 0.35)',
+    barTint: 'rgba(23, 21, 31, 0.72)',
+    pillTint: 'rgba(23, 21, 31, 0.65)',
+    sheetTint: 'rgba(18, 15, 26, 0.96)',
+    clearTint: 'rgba(11, 10, 16, 0.35)',
+  }),
+  light: createGlass({
+    border: 'rgba(21, 18, 29, 0.1)',
+    nativeTint: 'rgba(255, 255, 255, 0.35)',
+    barTint: 'rgba(255, 255, 255, 0.72)',
+    pillTint: 'rgba(255, 255, 255, 0.65)',
+    sheetTint: 'rgba(255, 255, 255, 0.96)',
+    clearTint: 'rgba(255, 255, 255, 0.35)',
+  }),
+};
+
+export const solidGlass = {
+  dark: createSolidGlass(palettes.dark),
+  light: createSolidGlass(palettes.light),
+} as const satisfies Record<Scheme, object>;

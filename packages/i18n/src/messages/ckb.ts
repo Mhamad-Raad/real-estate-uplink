@@ -7,6 +7,7 @@ export const ckb = {
     settings: 'ڕێکخستن',
   },
   language: { title: 'زمانەکەت هەڵبژێرە', label: 'زمان' },
+  appearance: { label: 'ڕووکار', system: 'خۆکار', light: 'ڕووناک', dark: 'تاریک' },
   actions: {
     back: 'گەڕانەوە',
     cancel: 'پاشگەزبوونەوە',
@@ -21,6 +22,8 @@ export const ckb = {
     emptyBody: 'بە جۆرێکی تر بگەڕێ.',
     errorTitle: 'سەرکەوتوو نەبوو',
     errorBody: 'تکایە دووبارە هەوڵ بدەوە.',
+    sentTitle: 'نێردرا',
+    sentBody: 'بەم زووانە پەیوەندیت پێوە دەکەین.',
     offline: 'ئینتەرنێتت نییە. ئەمە دوایین زانیارییە کە هەمانە.',
   },
   deal: { buy: 'کڕین', installments: 'قیست', rent: 'کرێ' },

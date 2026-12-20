@@ -1,10 +1,11 @@
-import { color, radius, space } from '@uplink/design-tokens';
+import { radius, space } from '@uplink/design-tokens';
 import { formatArea } from '@uplink/i18n';
 import { Image, type ImageProps } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { useLocale } from '@/lib/locale';
+import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Badge360 } from './badge-360';
 import { FactsRow, type Facts } from './facts-row';
@@ -74,49 +75,55 @@ const SaveButton = ({
   );
 };
 
-const LargeBody = ({ listing, isGlowing }: { listing: ListingCardData; isGlowing: boolean }) => (
-  <>
-    <Image source={listing.photo} contentFit="cover" transition={160} style={styles.largePhoto} />
-    <View style={styles.shape} />
-    {listing.hasTour && (
-      <View style={styles.badge}>
-        <Badge360 isGlowing={isGlowing} />
+const LargeBody = ({ listing, isGlowing }: { listing: ListingCardData; isGlowing: boolean }) => {
+  const styles = useStyles();
+  return (
+    <>
+      <Image source={listing.photo} contentFit="cover" transition={160} style={styles.largePhoto} />
+      <View style={styles.shape} />
+      {listing.hasTour && (
+        <View style={styles.badge}>
+          <Badge360 isGlowing={isGlowing} />
+        </View>
+      )}
+      <View style={styles.largeText}>
+        <Glass level="bar" radius={radius.card - space[2]} hasText style={styles.panel}>
+          <View>
+            <AppText variant="title3" numberOfLines={2}>
+              {listing.title}
+            </AppText>
+            <AppText variant="caption" tone="text2" numberOfLines={1}>
+              {listing.area}
+            </AppText>
+          </View>
+          <FactsRow {...listing.facts} />
+          <PriceTag price={listing.price} />
+        </Glass>
       </View>
-    )}
-    <View style={styles.largeText}>
-      <Glass level="bar" radius={radius.card - space[2]} hasText style={styles.panel}>
-        <View>
+    </>
+  );
+};
+
+const CompactBody = ({ listing }: { listing: ListingCardData }) => {
+  const styles = useStyles();
+  return (
+    <View style={styles.compactRow}>
+      <Image source={listing.photo} contentFit="cover" transition={160} style={styles.smallPhoto} />
+      <View style={styles.compactText}>
+        <View style={styles.besideHeart}>
           <AppText variant="title3" numberOfLines={2}>
             {listing.title}
           </AppText>
-          <AppText variant="caption" tone="text2" numberOfLines={1}>
+          <AppText variant="caption" tone="text3" numberOfLines={1}>
             {listing.area}
           </AppText>
         </View>
         <FactsRow {...listing.facts} />
         <PriceTag price={listing.price} />
-      </Glass>
-    </View>
-  </>
-);
-
-const CompactBody = ({ listing }: { listing: ListingCardData }) => (
-  <View style={styles.compactRow}>
-    <Image source={listing.photo} contentFit="cover" transition={160} style={styles.smallPhoto} />
-    <View style={styles.compactText}>
-      <View style={styles.besideHeart}>
-        <AppText variant="title3" numberOfLines={2}>
-          {listing.title}
-        </AppText>
-        <AppText variant="caption" tone="text3" numberOfLines={1}>
-          {listing.area}
-        </AppText>
       </View>
-      <FactsRow {...listing.facts} />
-      <PriceTag price={listing.price} />
     </View>
-  </View>
-);
+  );
+};
 
 export const ListingCard = ({
   listing,
@@ -126,6 +133,7 @@ export const ListingCard = ({
   onPress,
   onToggleSaved,
 }: ListingCardProps) => {
+  const styles = useStyles();
   const label = useCardLabel(listing);
   const isLarge = size === 'large';
   return (
@@ -158,7 +166,7 @@ export const ListingCard = ({
   );
 };
 
-const styles = StyleSheet.create({
+const useStyles = createStyles(({ color }) => ({
   card: { borderRadius: radius.card, overflow: 'hidden', backgroundColor: color.surface },
   pressed: { opacity: 0.85 },
   // The empty shape and the text share one place, so the card is 4:5 but grows with large text.
@@ -181,4 +189,4 @@ const styles = StyleSheet.create({
   compactText: { flex: 1, gap: space[2] },
   besideHeart: { paddingEnd: space[10] },
   compactHeart: { position: 'absolute', top: space[1], end: space[1] },
-});
+}));

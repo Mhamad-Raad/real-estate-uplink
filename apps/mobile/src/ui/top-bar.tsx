@@ -43,6 +43,7 @@ export const TopBar = ({ title, scrollY, onBack, actions }: TopBarProps) => {
           icon="back"
           label={t('actions.back')}
           onPress={onBack}
+          testID="top-bar-back"
           surface={isRaised ? 'none' : 'glass'}
         />
         <View style={styles.title}>

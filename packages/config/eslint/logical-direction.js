@@ -16,13 +16,13 @@ const PHYSICAL_CLASS = new RegExp(
 );
 const PHYSICAL_KEY =
   /^(?:(?:margin|padding)(?:Left|Right)|border(?:Left|Right)\w*|border(?:Top|Bottom)(?:Left|Right)Radius)$/;
-const STYLE_CALLS = new Set(['create', 'useAnimatedStyle']);
+const STYLE_CALLS = new Set(['create', 'createStyles', 'useAnimatedStyle']);
 
 /** Removes variants ("md:hover:"), the important mark and the minus sign. */
 const bareClass = (/** @type {string} */ token) =>
   token.replace(/^(?:[^\s[\]:]+(?:\[[^\]]*\])?:|\[[^\]]*\]:)*/, '').replace(/^!?-?/, '');
 
-/** True when the object is a style: a style prop, StyleSheet.create or useAnimatedStyle. */
+/** True when the object is a style: a style prop, StyleSheet.create, createStyles or useAnimatedStyle. */
 const isInsideStyle = (/** @type {Node} */ node) => {
   for (let parent = node.parent; parent; parent = parent.parent) {
     if (parent.type === 'JSXAttribute') {

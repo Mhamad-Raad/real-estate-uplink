@@ -9,7 +9,7 @@ export { IconButton } from './icon-button';
 export { ListingCard, type ListingCardData } from './listing-card';
 export { LogoGrid } from './logo-grid';
 export { LogoGridLoader } from './logo-grid-loader';
-export { EmptyState, ErrorState } from './message-state';
+export { EmptyState, ErrorState, SuccessState } from './message-state';
 export { OfflineBanner } from './offline-banner';
 export { PhoneField } from './phone-field';
 export type { Price } from './price';

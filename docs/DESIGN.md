@@ -18,31 +18,31 @@ https://claude.ai/artifact/WsuCKo6rh3J8uKFSJ1nBzB. Do not copy their code; reuse
 
 ### Color
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `bg` | `#0B0A10` | App background |
-| `bg-raised` | `#120F1A` | Behind sheets, tab content |
-| `surface` | `#17151F` | Cards, panels (non-glass) |
-| `surface-2` | `#221F2C` | Chips, rows inside cards, inputs |
-| `line` | `#2A2733` | Borders, dividers |
-| `line-strong` | `#3A3646` | Outlined buttons, focus-less borders |
-| `text` | `#F2F0EA` | Main text |
-| `text-2` | `#C9CAD1` | Body text |
-| `text-3` | `#A9ABB3` | Secondary text |
-| `text-4` | `#8E8A99` | Labels, meta (4.8:1 on `surface-2`, the lowest pair; never on photos) |
-| `accent` | `#A78BFA` | Primary actions, our price, active states |
-| `on-accent` | `#0B0A10` | Text on accent |
-| `accent-deep` | `#5B21B6` | Featured backgrounds, glows |
-| `purple` | `#6D28D9` | Logo squares, focus rings, glow core |
-| `purple-dark` | `#3B1A8F` | Logo low state |
-| `success` | `#4ADE80` | "New", savings chip, live dots |
-| `warning` | `#FBBF24` | "Reserved", alerts |
-| `danger` | `#F87171` | Errors, destructive actions |
-| `scrim` | `rgba(11,10,16,0.55)` | Behind text on photos and glass |
+| Token | Dark | Light | Use |
+| --- | --- | --- | --- |
+| `bg` | `#0B0A10` | `#F8F6F1` | App background |
+| `bg-raised` | `#120F1A` | `#FFFFFF` | Behind sheets, tab content |
+| `surface` | `#17151F` | `#FFFFFF` | Cards, panels (non-glass) |
+| `surface-2` | `#221F2C` | `#ECE8F1` | Chips, rows inside cards, inputs |
+| `line` | `#2A2733` | `#DFDAE6` | Borders, dividers |
+| `line-strong` | `#3A3646` | `#B9B1C6` | Outlined buttons, focus-less borders |
+| `text` | `#F2F0EA` | `#15121D` | Main text |
+| `text-2` | `#C9CAD1` | `#3B3747` | Body text |
+| `text-3` | `#A9ABB3` | `#55505F` | Secondary text |
+| `text-4` | `#8E8A99` | `#625D6E` | Labels, meta (4.8:1 on `surface-2`, the lowest pair; never on photos) |
+| `accent` | `#A78BFA` | `#6D28D9` | Primary actions, our price, active states |
+| `on-accent` | `#0B0A10` | `#FFFFFF` | Text on accent |
+| `accent-deep` | `#5B21B6` | `#DDD0FA` | Featured backgrounds, glows |
+| `purple` | `#6D28D9` | `#6D28D9` | Logo squares, focus rings, glow core |
+| `purple-dark` | `#3B1A8F` | `#3B1A8F` | Logo low state |
+| `success` | `#4ADE80` | `#116932` | "New", savings chip, live dots |
+| `warning` | `#FBBF24` | `#8A4B00` | "Reserved", alerts |
+| `danger` | `#F87171` | `#B42318` | Errors, destructive actions |
+| `scrim` | `rgba(11,10,16,0.55)` | `rgba(248,246,241,0.7)` | Behind text on photos and glass |
 
 Check every text/background pair for 4.5:1 (3:1 for 24 px+ bold). On glass, assume the worst photo
-behind it: glass carrying text always has a `scrim`-tinted layer. Never put `accent` text on
-`glass.clear`; it is not readable there even with the scrim.
+behind it (white in dark mode, black in light mode): glass carrying text always has a `scrim`-tinted
+layer. Never put `accent` text on `glass.clear`; it is not readable there even with the scrim.
 
 ### Glass levels
 
@@ -52,6 +52,9 @@ behind it: glass carrying text always has a `scrim`-tinted layer. Never put `acc
 | `glass.pill` | `GlassView` regular, interactive | blur 16 + `rgba(23,21,31,0.65)` + border | Price pill, buttons over photos |
 | `glass.sheet` | system sheet / `GlassView` | solid `bg-raised` 96% + top highlight line | Filters, contact sheet |
 | `glass.clear` | `GlassView` clear | blur 12 + `rgba(11,10,16,0.35)` | Tour controls over panoramas |
+
+The values above are the dark ones. Light glass uses the same levels and blur with white tints at the same
+strength, a `rgba(21,18,29,0.1)` border, and a warm off-white scrim.
 
 Rules: Reduce Transparency → all glass becomes solid `surface` with a `line` border. On Android, blur
 only static surfaces; surfaces that move during scroll use the tinted fallback without live blur if Spike A
@@ -79,7 +82,7 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
 - Space scale: 4, 8, 12, 16, 20, 24, 32, 40, 56, 72. Screen side padding 20.
 - Radius: chip 14, input 16, card 28, sheet 32, pill 999, logo squares 0.
 - Elevation: no drop shadows on glass; cards on `bg` use a soft purple glow only when featured
-  (`accent-deep` at 25%, blur 40).
+  (dark: `accent-deep` at 25%; light: `purple` at 18%; blur 40).
 - Motion durations: `fast` 160 ms, `base` 260 ms, `slow` 420 ms, `hero` 700 ms. Springs for
   gestures (damping 18, stiffness 180). Everything respects Reduce Motion (fade instead of move,
   no parallax, no auto-play).
