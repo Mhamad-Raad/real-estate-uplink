@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES } from '../src/index.ts';
 import { createTranslator, messages } from '../src/messages/index.ts';
+import { pluralForm, pluralForms } from '../src/plural-form.ts';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
 
@@ -37,7 +38,7 @@ describe.each(LOCALES)('%s messages', (locale) => {
   });
 
   it('has every plural form the language needs', () => {
-    const forms = new Intl.PluralRules(locale).resolvedOptions().pluralCategories;
+    const forms = pluralForms(locale);
     const keys = new Set(entries.map(([key]) => key));
     const plurals = [...keys].filter((key) => PLURAL.test(key)).map((k) => k.replace(PLURAL, ''));
     for (const base of new Set(plurals)) {
@@ -50,13 +51,31 @@ describe.each(LOCALES)('%s messages', (locale) => {
   });
 });
 
+describe.each(LOCALES)('%s plural forms', (locale) => {
+  it('match the Unicode rules', () => {
+    const unicode = new Intl.PluralRules(locale);
+    const counts = Array.from({ length: 1001 }, (_, count) => count);
+    expect(counts.map((count) => pluralForm(count, locale))).toEqual(
+      counts.map((count) => unicode.select(count)),
+    );
+    expect([...pluralForms(locale)].sort()).toEqual(
+      [...unicode.resolvedOptions().pluralCategories].sort(),
+    );
+  });
+});
+
 describe('translator', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('fills in variables without escaping them', () => {
     const { t } = createTranslator('en');
     expect(t('price.savings', { amount: '$1 & more' })).toBe('You save $1 & more');
   });
 
-  it('picks the Arabic plural form', () => {
+  it.each(['with', 'without'])('picks the Arabic plural form on phones %s plural rules', (has) => {
+    if (has === 'without') vi.stubGlobal('Intl', { ...Intl, PluralRules: undefined });
     const { t } = createTranslator('ar');
     expect([1, 2, 5, 60].map((count) => t('units.months', { count }))).toEqual([
       'شهر واحد',
