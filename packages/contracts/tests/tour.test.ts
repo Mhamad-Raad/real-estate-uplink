@@ -19,13 +19,51 @@ describe('tourSchema', () => {
     expect(tourSchema.safeParse(tour).success).toBe(false);
   });
 
+  const withTiles = (change: Partial<{ baseUrl: string; tilesUrl: string }>) => {
+    const tour = sampleTour();
+    const [first] = tour.scenes;
+    if (!first) throw new Error('The sample has scenes.');
+    first.tiles = { ...first.tiles, ...change };
+    return tour;
+  };
+
+  it.each([
+    'http://127.0.0.1:8790/hall/base.jpg',
+    'http://localhost:8790/hall/base.jpg',
+    'http://10.0.2.2:8790/hall/base.jpg',
+    'https://media.example.com/hall/base.jpg?v=2',
+  ])('accepts media at %s', (baseUrl) => {
+    expect(tourSchema.safeParse(withTiles({ baseUrl })).success).toBe(true);
+  });
+
+  it.each([
+    'http://media.example.com/hall/base.jpg',
+    'http://192.168.1.20:8790/hall/base.jpg',
+    'https://user:secret@media.example.com/hall/base.jpg',
+    'https://user@media.example.com/hall/base.jpg',
+    'http://user@127.0.0.1:8790/hall/base.jpg',
+    'https://media.example.com/hall/"base".jpg',
+    'https://media.example.com/hall/ base.jpg',
+    `https://media.example.com/${'a'.repeat(512)}`,
+  ])('rejects media at %s', (baseUrl) => {
+    expect(tourSchema.safeParse(withTiles({ baseUrl })).success).toBe(false);
+  });
+
+  it.each([
+    'https://media.example.com/hall/tiles?v=2',
+    'https://media.example.com/hall/tiles?',
+    'https://media.example.com/hall/tiles#top',
+  ])('rejects a tiles folder with a query or hash: %s', (tilesUrl) => {
+    expect(tourSchema.safeParse(withTiles({ tilesUrl })).success).toBe(false);
+  });
+
   it('rejects ids that could break a URL or a page', () => {
     const tour = { startSceneId: 'hall', scenes: [scene('<b>hall</b>', [])] };
     expect(tourSchema.safeParse(tour).success).toBe(false);
   });
 
   it('rejects names that are empty or very long', () => {
-    for (const name of ['   ', 'x'.repeat(81)]) {
+    for (const name of ['   ', 'x'.repeat(81), 'Hall\u0000', 'Hall\ud800']) {
       const tour = { startSceneId: 'hall', scenes: [{ ...scene('hall', []), name }] };
       expect(tourSchema.safeParse(tour).success, name).toBe(false);
     }

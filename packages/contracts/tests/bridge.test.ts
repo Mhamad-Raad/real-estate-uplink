@@ -7,14 +7,16 @@ import {
   type TourCommand,
   type TourEvent,
 } from '../src/index.ts';
+import { largestTour } from './largest-tour.ts';
 import { sampleTour } from './sample-tour.ts';
 
 const options = { lowMemory: false, reduceMotion: false } as const;
+const locale = 'ckb';
 
 describe('tour commands', () => {
   const commands: TourCommand[] = [
-    { type: 'load', tour: sampleTour(), options },
-    { type: 'load', tour: sampleTour(), sceneId: 'garden', options },
+    { type: 'load', tour: sampleTour(), locale, options },
+    { type: 'load', tour: sampleTour(), sceneId: 'garden', locale: 'en', options },
     { type: 'goToScene', sceneId: 'kitchen' },
     { type: 'memoryWarning' },
   ];
@@ -25,8 +27,31 @@ describe('tour commands', () => {
 
   it('reject a load with a broken tour', () => {
     const tour = { ...sampleTour(), startSceneId: 'attic' };
-    const result = parseTourCommand(JSON.stringify({ type: 'load', tour, options }));
+    const result = parseTourCommand(JSON.stringify({ type: 'load', tour, locale, options }));
     expect(result).toMatchObject({ ok: false, reason: expect.stringContaining('attic') as string });
+  });
+
+  it('reject a load that opens a room the tour does not have', () => {
+    const load = { type: 'load', tour: sampleTour(), sceneId: 'attic', locale, options };
+    expect(parseTourCommand(JSON.stringify(load))).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining('sceneId') as string,
+    });
+  });
+
+  it('reject a load without a known language', () => {
+    for (const language of [undefined, 'ku', 'fr']) {
+      const load = { type: 'load', tour: sampleTour(), locale: language, options };
+      expect(parseTourCommand(JSON.stringify(load)).ok, String(language)).toBe(false);
+    }
+  });
+
+  it('accept the largest valid tour, which still fits in one message', () => {
+    const load: TourCommand = { type: 'load', tour: largestTour(), locale, options };
+    const raw = encodeTourMessage(load);
+    expect(raw.length).toBeGreaterThan(500_000);
+    expect(raw.length).toBeLessThanOrEqual(MAX_BRIDGE_MESSAGE_LENGTH);
+    expect(parseTourCommand(raw).ok).toBe(true);
   });
 
   it('reject an event sent the wrong way', () => {
@@ -46,6 +71,7 @@ describe('tour events', () => {
     { type: 'sceneChanged', sceneId: 'hall' },
     { type: 'hotspotTapped', sceneId: 'hall', hotspotId: 'heater' },
     { type: 'error', code: 'noWebgl' },
+    { type: 'error', code: 'contextLost' },
     { type: 'error', code: 'panorama', detail: 'Tile 3_4 failed' },
   ];
 
