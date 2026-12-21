@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   AndroidConfig,
@@ -8,8 +8,16 @@ import {
 } from 'expo/config-plugins';
 
 const FILE = 'local_cleartext';
+const ATTRIBUTE = 'android:networkSecurityConfig';
+const REFERENCE = `@xml/${FILE}`;
+const RESOURCE = `res/xml/${FILE}.xml`;
+// Debug resources override main ones of the same name, so debug builds get their own file.
+const MAIN_FILE = `app/src/main/${RESOURCE}`;
+const DEBUG_FILE = `app/src/debug/${RESOURCE}`;
 
-const XML = `<?xml version="1.0" encoding="utf-8"?>
+const HEADER = '<?xml version="1.0" encoding="utf-8"?>';
+
+const LOCAL_ONLY = `${HEADER}
 <network-security-config>
   <domain-config cleartextTrafficPermitted="true">
     <domain includeSubdomains="false">localhost</domain>
@@ -19,23 +27,60 @@ const XML = `<?xml version="1.0" encoding="utf-8"?>
 </network-security-config>
 `;
 
+// A network security config wins over usesCleartextTraffic, which debug builds rely on to reach
+// Metro over the network, so debug builds keep plain http open everywhere as before.
+const DEBUG_ANYWHERE = `${HEADER}
+<network-security-config>
+  <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
+`;
+
+const writeResource = async (root: string, path: string, xml: string) => {
+  const file = join(root, path);
+  await mkdir(join(file, '..'), { recursive: true });
+  await writeFile(file, xml);
+};
+
 /**
  * Lets team builds load plain http from this computer only (the tour spike's test panoramas).
- * Everything else stays https-only. Store builds never use this plugin.
+ * Everything else stays https-only.
  */
 export const withLocalCleartext: ConfigPlugin = (config) => {
-  const withFile = withDangerousMod(config, [
+  const withFiles = withDangerousMod(config, [
     'android',
     async (modConfig) => {
-      const folder = join(modConfig.modRequest.platformProjectRoot, 'app/src/main/res/xml');
-      await mkdir(folder, { recursive: true });
-      await writeFile(join(folder, `${FILE}.xml`), XML);
+      const root = modConfig.modRequest.platformProjectRoot;
+      await writeResource(root, MAIN_FILE, LOCAL_ONLY);
+      await writeResource(root, DEBUG_FILE, DEBUG_ANYWHERE);
       return modConfig;
     },
   ]);
-  return withAndroidManifest(withFile, (modConfig) => {
+  return withAndroidManifest(withFiles, (modConfig) => {
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(modConfig.modResults);
-    application.$['android:networkSecurityConfig'] = `@xml/${FILE}`;
+    application.$[ATTRIBUTE] = REFERENCE;
+    return modConfig;
+  });
+};
+
+/**
+ * Store builds: takes out what a team build left in the native project, so a build made without
+ * `prebuild --clean` cannot ship with plain http open.
+ */
+export const withoutLocalCleartext: ConfigPlugin = (config) => {
+  const withoutFiles = withDangerousMod(config, [
+    'android',
+    async (modConfig) => {
+      const root = modConfig.modRequest.platformProjectRoot;
+      await Promise.all(
+        [MAIN_FILE, DEBUG_FILE].map((path) => rm(join(root, path), { force: true })),
+      );
+      return modConfig;
+    },
+  ]);
+  return withAndroidManifest(withoutFiles, (modConfig) => {
+    const application = AndroidConfig.Manifest.getMainApplicationOrThrow(modConfig.modResults);
+    if (application.$[ATTRIBUTE] === REFERENCE)
+      delete application.$['android:networkSecurityConfig'];
     return modConfig;
   });
 };

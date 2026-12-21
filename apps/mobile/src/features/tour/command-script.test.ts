@@ -19,13 +19,13 @@ describe('commandScript', () => {
     });
   });
 
-  it('keeps quotes, line breaks and script tags as text', () => {
+  it('keeps quotes, line separators and script tags as text', () => {
     const tour = {
       startSceneId: 'a',
       scenes: [
         {
           id: 'a',
-          name: `"); alert(1); ("\n</script>\u2028`,
+          name: `"); alert(1); ("\u2028</script>\u2029x`,
           initialView: { yaw: 0, pitch: 0 },
           tiles: {
             baseUrl: 'https://m.example.com/a.jpg',
@@ -38,11 +38,11 @@ describe('commandScript', () => {
       ],
     };
     const options = { lowMemory: false, reduceMotion: false } as const;
-    const [raw] = receivedBy(commandScript({ type: 'load', tour, options }));
+    const [raw] = receivedBy(commandScript({ type: 'load', tour, locale: 'ckb', options }));
     const result = raw === undefined ? undefined : parseTourCommand(raw);
     expect(
       result?.ok && result.message.type === 'load' && result.message.tour.scenes[0]?.name,
-    ).toBe(tour.scenes[0]?.name.trim());
+    ).toBe(tour.scenes[0]?.name);
   });
 
   it('does nothing before the page is ready', () => {

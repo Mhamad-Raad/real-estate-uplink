@@ -1,7 +1,7 @@
 import type { ExpoConfig } from 'expo/config';
 import { themes } from '@uplink/design-tokens';
 import { fontPlugin } from './fonts.config.ts';
-import { withLocalCleartext } from './local-cleartext.config.ts';
+import { withLocalCleartext, withoutLocalCleartext } from './local-cleartext.config.ts';
 
 // The splash is dark in both modes.
 const { color } = themes.dark;
@@ -51,4 +51,4 @@ const config: ExpoConfig = {
 /** Team builds that show the kit (see src/lib/kit-enabled.ts) also reach this computer over http. */
 const isTeamBuild = process.env.EXPO_PUBLIC_SHOW_KIT === '1';
 
-export default isTeamBuild ? withLocalCleartext(config) : config;
+export default isTeamBuild ? withLocalCleartext(config) : withoutLocalCleartext(config);

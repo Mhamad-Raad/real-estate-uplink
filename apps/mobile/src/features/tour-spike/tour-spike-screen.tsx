@@ -1,27 +1,65 @@
 import { radius, space } from '@uplink/design-tokens';
-import type { TourErrorCode } from '@uplink/contracts';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '@/lib/locale';
 import { AlwaysDark } from '@/lib/theme';
-import { AppText, Button, EmptyState, Glass, IconButton, LogoGridLoader } from '@/ui';
-import { PANORAMA_BACKGROUND, TourView, type TourViewHandle } from '../tour';
+import { AppText, Button, EmptyState, ErrorState, Glass, IconButton, LogoGridLoader } from '@/ui';
+import { PANORAMA_BACKGROUND, TourView, type TourProblem, type TourViewHandle } from '../tour';
 import { nextRoom, sampleTour } from './sample-tour';
-import { RUN_LENGTH, useRoomChangeRun } from './use-room-change-run';
+import { RUN_LENGTH, useRoomChangeRun, type RunState } from './use-room-change-run';
 
 // Measuring controls are for our team only, so their words stay in English like the kit's.
 const RUN_LABEL = `Run ${RUN_LENGTH} room changes`;
 
-const runSummary = (times: readonly number[]) =>
-  times.length === 0 ? '' : `${times.length}/${RUN_LENGTH} · ${times.join(' ')} ms`;
+type Problem = { readonly code: TourProblem; readonly detail: string };
+
+const runSummary = ({ changeTimes, hasFailed }: RunState) => {
+  if (changeTimes.length === 0 && !hasFailed) return '';
+  const times = `${String(changeTimes.length)}/${String(RUN_LENGTH)} · ${changeTimes.join(' ')} ms`;
+  return hasFailed ? `${times} · stopped` : times;
+};
+
+type RunPanelProps = {
+  readonly run: RunState;
+  readonly canStart: boolean;
+  readonly onStart: () => void;
+  readonly restarts: readonly string[];
+  readonly problem: Problem | null;
+  readonly bottom: number;
+};
+
+/** The measuring controls and what the viewer reported. */
+const RunPanel = ({ run, canStart, onStart, restarts, problem, bottom }: RunPanelProps) => (
+  <Glass
+    level="bar"
+    hasText
+    radius={radius.card}
+    style={[styles.panel, { marginBottom: bottom + space[4] }]}
+  >
+    <Button variant="secondary" label={RUN_LABEL} isDisabled={!canStart} onPress={onStart} />
+    <AppText variant="monoLabel" language="en" testID="tour-run-status">
+      {runSummary(run)}
+    </AppText>
+    {restarts.length > 0 && (
+      <AppText variant="monoLabel" language="en" testID="tour-restarts">
+        {`restarted (low memory): ${restarts.join(', ')}`}
+      </AppText>
+    )}
+    {problem && (
+      <AppText variant="monoLabel" language="en" tone="danger" numberOfLines={2}>
+        {`${problem.code}: ${problem.detail}`}
+      </AppText>
+    )}
+  </Glass>
+);
 
 /** The tour spike: ten test rooms in the WebView viewer, with an automatic run for measuring. */
-const TourSpike = () => {
+const TourSpike = ({ onRetry }: { readonly onRetry: () => void }) => {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -32,9 +70,12 @@ const TourSpike = () => {
   const [sceneId, setSceneId] = useState<string | null>(null);
   // Read by the run between renders, so it must not wait for the state above.
   const currentScene = useRef<string | null>(null);
-  const [problem, setProblem] = useState<{ code: TourErrorCode; detail: string } | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const [restarts, setRestarts] = useState<readonly string[]>([]);
   const run = useRoomChangeRun(() => {
-    viewer.current?.goToScene(nextRoom(tour, currentScene.current ?? tour.startSceneId));
+    const next = nextRoom(tour, currentScene.current ?? tour.startSceneId);
+    viewer.current?.goToScene(next);
+    return next;
   });
   const roomName = tour.scenes.find(({ id }) => id === sceneId)?.name ?? '';
 
@@ -43,27 +84,39 @@ const TourSpike = () => {
       <View style={[styles.screen, styles.centered]}>
         <EmptyState
           title={t('tour.unsupported')}
-          body=""
+          body={null}
           action={{ label: t('actions.close'), onPress: router.back }}
         />
+      </View>
+    );
+  }
+  if (problem?.code === 'stopped') {
+    return (
+      <View style={[styles.screen, styles.centered]}>
+        <ErrorState onRetry={onRetry} />
       </View>
     );
   }
   return (
     <View style={styles.screen}>
       <TourView
-        // A new language is a new tour: start the page again with the new names.
-        key={locale}
         ref={viewer}
         tour={tour}
         options={{ reduceMotion }}
         onSceneChanged={(id) => {
           currentScene.current = id;
           setSceneId(id);
-          run.onSceneChanged();
+          run.onSceneChanged(id);
         }}
         onError={(code, detail) => {
           setProblem({ code, detail });
+          run.onChangeFailed();
+        }}
+        onRestarted={(reason) => {
+          // The new page opens the same room; the loader shows until it is there.
+          setSceneId(null);
+          setRestarts((list) => [...list, reason]);
+          run.onChangeFailed();
         }}
       />
       {sceneId === null && (
@@ -85,38 +138,34 @@ const TourSpike = () => {
           </AppText>
         </View>
       </Glass>
-      <Glass
-        level="bar"
-        hasText
-        radius={radius.card}
-        style={[styles.panel, { marginBottom: insets.bottom + space[4] }]}
-      >
-        <Button
-          variant="secondary"
-          label={RUN_LABEL}
-          isDisabled={run.state.isRunning || sceneId === null}
-          onPress={run.start}
-        />
-        <AppText variant="monoLabel" language="en" testID="tour-run-status">
-          {runSummary(run.state.changeTimes)}
-        </AppText>
-        {problem && (
-          <AppText variant="monoLabel" language="en" tone="danger" numberOfLines={2}>
-            {`${problem.code}: ${problem.detail}`}
-          </AppText>
-        )}
-      </Glass>
+      <RunPanel
+        run={run.state}
+        canStart={!run.state.isRunning && sceneId !== null}
+        onStart={run.start}
+        restarts={restarts}
+        problem={problem}
+        bottom={insets.bottom}
+      />
     </View>
   );
 };
 
-/** The tour is dark in both modes, with light status bar text. */
-export const TourSpikeScreen = () => (
-  <AlwaysDark>
-    <StatusBar style="light" />
-    <TourSpike />
-  </AlwaysDark>
-);
+/** The tour is dark in both modes, with light status bar text (set by the route on iOS). */
+export const TourSpikeScreen = () => {
+  // Trying again after the page stopped starts the whole tour afresh.
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <AlwaysDark>
+      {Platform.OS === 'android' && <StatusBar style="light" />}
+      <TourSpike
+        key={attempt}
+        onRetry={() => {
+          setAttempt((count) => count + 1);
+        }}
+      />
+    </AlwaysDark>
+  );
+};
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PANORAMA_BACKGROUND },

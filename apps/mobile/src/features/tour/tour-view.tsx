@@ -1,105 +1,52 @@
-import {
-  parseTourEvent,
-  type Tour,
-  type TourCommand,
-  type TourErrorCode,
-  type ViewerOptions,
-} from '@uplink/contracts';
+import type { Tour, ViewerOptions } from '@uplink/contracts';
+import { themes } from '@uplink/design-tokens';
 import viewerPage from '@uplink/tour-viewer/webview-html';
-import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
+import { useImperativeHandle, useMemo, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, StyleSheet } from 'react-native';
-import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { commandScript, isViewerPage, viewerPageUrl } from './command-script';
+import { StyleSheet, View } from 'react-native';
+import { WebView } from 'react-native-webview';
+import { useLocale } from '@/lib/locale';
+import { isViewerPage, viewerPageUrl } from './command-script';
+import type { RestartReason } from './tour-session';
+import { useViewerBridge, type TourProblem } from './use-viewer-bridge';
 
-// The library's default extra props are `undefined`, which strict types turn into no props at all.
-type ViewerWebView = WebView<object>;
-
-/** The canvas behind the panorama, black in light and dark mode alike. */
-export const PANORAMA_BACKGROUND = '#000';
+/** Behind the panorama while it loads: the dark background in both modes. */
+export const PANORAMA_BACKGROUND = themes.dark.color.bg;
 
 export type TourViewHandle = { readonly goToScene: (sceneId: string) => void };
 
 type TourViewProps = {
+  /** Keep it the same object between renders; a new one is loaded into the page. */
   readonly tour: Tour;
-  readonly options: Omit<ViewerOptions, 'lowMemory'>;
+  readonly options: Pick<ViewerOptions, 'reduceMotion'>;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped?: (hotspotId: string) => void;
-  readonly onError: (code: TourErrorCode, detail: string) => void;
+  readonly onError: (problem: TourProblem, detail: string) => void;
+  /** The page was started again with small tiles, where the visitor was. */
+  readonly onRestarted?: (reason: RestartReason) => void;
   readonly ref?: Ref<TourViewHandle>;
 };
 
-/** The 360° viewer page in a WebView, spoken to only through the typed bridge. */
-export const TourView = ({
-  tour,
-  options,
-  onSceneChanged,
-  onHotspotTapped,
-  onError,
-  ref,
-}: TourViewProps) => {
+/**
+ * The 360° viewer page in a WebView, spoken to only through the typed bridge. A new tour, language
+ * or Reduce Motion setting is loaded into the page as it changes.
+ */
+export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const { t } = useTranslation();
-  const webView = useRef<ViewerWebView>(null);
-  const sceneId = useRef<string | undefined>(undefined);
-  const isLowMemory = useRef(false);
-  const pageUrl = useMemo(() => viewerPageUrl(tour), [tour]);
-  const send = (command: TourCommand) => {
-    webView.current?.injectJavaScript(commandScript(command));
-  };
-  const switchToLowMemory = () => {
-    isLowMemory.current = true;
-    send({ type: 'memoryWarning' });
-  };
-  // The page was killed, most often for memory: load it again with small tiles where we were.
-  const reloadSmaller = (reason: string) => {
-    isLowMemory.current = true;
-    onError('viewer', reason);
-    webView.current?.reload();
-  };
-
-  useImperativeHandle(ref, () => ({
-    goToScene: (id) => {
-      send({ type: 'goToScene', sceneId: id });
-    },
-  }));
-  useEffect(() => {
-    const subscription = AppState.addEventListener('memoryWarning', switchToLowMemory);
-    return () => {
-      subscription.remove();
-    };
+  const locale = useLocale();
+  const { webView, generation, hasStopped, onMessage, onProcessGone, goToScene } = useViewerBridge({
+    tour,
+    locale,
+    reduceMotion: options.reduceMotion,
+    ...events,
   });
+  const pageUrl = useMemo(() => viewerPageUrl(tour), [tour]);
+  useImperativeHandle(ref, () => ({ goToScene }));
 
-  const onMessage = ({ nativeEvent }: WebViewMessageEvent) => {
-    const result = parseTourEvent(nativeEvent.data);
-    if (!result.ok) {
-      onError('message', result.reason);
-      return;
-    }
-    const event = result.message;
-    switch (event.type) {
-      case 'ready':
-        send({
-          type: 'load',
-          tour,
-          sceneId: sceneId.current,
-          options: { ...options, lowMemory: isLowMemory.current },
-        });
-        break;
-      case 'sceneChanged':
-        sceneId.current = event.sceneId;
-        onSceneChanged(event.sceneId);
-        break;
-      case 'hotspotTapped':
-        onHotspotTapped?.(event.hotspotId);
-        break;
-      case 'error':
-        onError(event.code, event.detail ?? '');
-        break;
-    }
-  };
-
+  if (hasStopped) return <View style={styles.view} />;
   return (
     <WebView<object>
+      key={generation}
       ref={webView}
       source={{ html: viewerPage, baseUrl: pageUrl }}
       // The list holds origins; a URL whose origin is not listed opens in the browser instead.
@@ -107,12 +54,8 @@ export const TourView = ({
       onShouldStartLoadWithRequest={({ url }) => isViewerPage(url, pageUrl)}
       domStorageEnabled
       onMessage={onMessage}
-      onRenderProcessGone={() => {
-        reloadSmaller('The viewer page was stopped by Android.');
-      }}
-      onContentProcessDidTerminate={() => {
-        reloadSmaller('The viewer page was stopped by iOS.');
-      }}
+      onRenderProcessGone={onProcessGone}
+      onContentProcessDidTerminate={onProcessGone}
       accessibilityLabel={t('tour.label')}
       style={styles.view}
       containerStyle={styles.view}
