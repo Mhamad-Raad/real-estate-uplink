@@ -124,7 +124,10 @@ export const mountTourViewer = (
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   const onFailure = (error: unknown) => {
-    if (isAbortError(error) || !isFirstReport(error)) return;
+    if (isAbortError(error)) return;
+    // The room asked for did not open, so the visitor is still where they were.
+    requestedSceneId = currentSceneId;
+    if (!isFirstReport(error)) return;
     events.onError('panorama', describeError(error));
   };
   tour.addEventListener('node-changed', ({ node }) => {
