@@ -75,6 +75,11 @@ describe('viewerPageUrl', () => {
     };
     expect(viewerPageUrl(tour)).toBe('http://127.0.0.1:8790/');
   });
+
+  it('is about:blank, never an origin made from it, when the start room has no web address', () => {
+    const tour = { startSceneId: 'a', scenes: [room('a', 'about:blank')] };
+    expect(viewerPageUrl(tour)).toBe('about:blank');
+  });
 });
 
 describe('isViewerPage', () => {
@@ -88,6 +93,9 @@ describe('isViewerPage', () => {
     'http://localhost:8790/room-1/base.jpg',
     'file:///etc/hosts',
     'javascript:alert(1)',
+    'https://media.example.com.evil.test/',
+    'intent://scan/#Intent;scheme=zxing;end',
+    'tel:+9647000000000',
   ])('refuses %s', (url) => {
     expect(isViewerPage(url, PAGE)).toBe(false);
   });

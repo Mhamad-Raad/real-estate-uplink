@@ -11,9 +11,10 @@ const FILE = 'local_cleartext';
 const ATTRIBUTE = 'android:networkSecurityConfig';
 const REFERENCE = `@xml/${FILE}`;
 const RESOURCE = `res/xml/${FILE}.xml`;
-// Debug resources override main ones of the same name, so debug builds get their own file.
+// Debug resources override main ones of the same name, so debug builds get their own file. The
+// debugOptimized build type copies debug's settings but not its source folder, so it needs one too.
 const MAIN_FILE = `app/src/main/${RESOURCE}`;
-const DEBUG_FILE = `app/src/debug/${RESOURCE}`;
+const DEBUG_FILES = ['debug', 'debugOptimized'].map((type) => `app/src/${type}/${RESOURCE}`);
 
 const HEADER = '<?xml version="1.0" encoding="utf-8"?>';
 
@@ -51,7 +52,7 @@ export const withLocalCleartext: ConfigPlugin = (config) => {
     async (modConfig) => {
       const root = modConfig.modRequest.platformProjectRoot;
       await writeResource(root, MAIN_FILE, LOCAL_ONLY);
-      await writeResource(root, DEBUG_FILE, DEBUG_ANYWHERE);
+      await Promise.all(DEBUG_FILES.map((path) => writeResource(root, path, DEBUG_ANYWHERE)));
       return modConfig;
     },
   ]);
@@ -72,7 +73,7 @@ export const withoutLocalCleartext: ConfigPlugin = (config) => {
     async (modConfig) => {
       const root = modConfig.modRequest.platformProjectRoot;
       await Promise.all(
-        [MAIN_FILE, DEBUG_FILE].map((path) => rm(join(root, path), { force: true })),
+        [MAIN_FILE, ...DEBUG_FILES].map((path) => rm(join(root, path), { force: true })),
       );
       return modConfig;
     },

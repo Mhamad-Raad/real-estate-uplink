@@ -1,14 +1,20 @@
 import type { Tour, ViewerOptions } from '@uplink/contracts';
 import { themes } from '@uplink/design-tokens';
-import viewerPage from '@uplink/tour-viewer/webview-html';
-import { useImperativeHandle, useMemo, type Ref } from 'react';
+import viewerPage, { allowsLocalMedia } from '@uplink/tour-viewer/webview-html';
+import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { isKitEnabled } from '@/lib/kit-enabled';
 import { useLocale } from '@/lib/locale';
 import { isViewerPage, viewerPageUrl } from './command-script';
-import type { RestartReason } from './tour-session';
+import { isPageAllowed, type RestartReason } from './tour-session';
 import { useViewerBridge, type TourProblem } from './use-viewer-bridge';
+
+const isAllowed = isPageAllowed({
+  pageAllowsLocalMedia: allowsLocalMedia,
+  isTeamBuild: isKitEnabled,
+});
 
 /** Behind the panorama while it loads: the dark background in both modes. */
 export const PANORAMA_BACKGROUND = themes.dark.color.bg;
@@ -42,15 +48,23 @@ export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   });
   const pageUrl = useMemo(() => viewerPageUrl(tour), [tour]);
   useImperativeHandle(ref, () => ({ goToScene }));
+  // Reported once: callers often pass a new onError on every render.
+  const hasReported = useRef(false);
+  useEffect(() => {
+    if (isAllowed || hasReported.current) return;
+    hasReported.current = true;
+    events.onError('unsafePage', 'A team viewer page is in a build without the kit.');
+  });
 
-  if (hasStopped) return <View style={styles.view} />;
+  if (hasStopped || !isAllowed) return <View style={styles.view} />;
   return (
     <WebView<object>
       key={generation}
       ref={webView}
       source={{ html: viewerPage, baseUrl: pageUrl }}
-      // The list holds origins; a URL whose origin is not listed opens in the browser instead.
-      originWhitelist={[new URL(pageUrl).origin, 'about:blank']}
+      // Every origin reaches the check below, which refuses all but the page. A listed origin would
+      // be matched by prefix, and an unlisted one opened in the browser before any check.
+      originWhitelist={['*']}
       onShouldStartLoadWithRequest={({ url }) => isViewerPage(url, pageUrl)}
       domStorageEnabled
       onMessage={onMessage}

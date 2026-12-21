@@ -69,6 +69,16 @@ export const loadCommand = (
   };
 };
 
+/**
+ * A room arrived: the page works again, so the restart count starts over. Small tiles stay, and
+ * only a page that dies again and again before it shows a room ends the tour.
+ */
+export const afterSceneChanged = (session: TourSession, sceneId: string): TourSession => ({
+  ...session,
+  sceneId,
+  restarts: 0,
+});
+
 /** After the page died, most often for memory: start it again with small tiles, or give up. */
 export const afterRestart = (
   session: TourSession,
@@ -76,3 +86,25 @@ export const afterRestart = (
   session: { ...session, isLowMemory: true, restarts: session.restarts + 1 },
   hasStopped: session.restarts >= MAX_RESTARTS,
 });
+
+/** What the page has been given: a change to any of these is loaded into it again. */
+export type LoadInput = {
+  readonly tour: Tour;
+  readonly locale: ViewerLocale;
+  readonly reduceMotion: boolean;
+};
+
+export const isSameLoad = (a: LoadInput, b: LoadInput) =>
+  a.tour === b.tour && a.locale === b.locale && a.reduceMotion === b.reduceMotion;
+
+/**
+ * A team page loads plain http from this computer. A build without the kit (a store build) must
+ * never show it, so the page refuses to start instead.
+ */
+export const isPageAllowed = ({
+  pageAllowsLocalMedia,
+  isTeamBuild,
+}: {
+  readonly pageAllowsLocalMedia: boolean;
+  readonly isTeamBuild: boolean;
+}) => isTeamBuild || !pageAllowsLocalMedia;

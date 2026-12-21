@@ -7,6 +7,9 @@ import {
 import { LOCALES } from '@uplink/i18n';
 import {
   afterRestart,
+  afterSceneChanged,
+  isPageAllowed,
+  isSameLoad,
   loadCommand,
   MAX_RESTARTS,
   NEW_SESSION,
@@ -114,4 +117,45 @@ describe('the viewer languages', () => {
   it('are the app languages', () => {
     expect(viewerLocaleSchema.options).toEqual([...LOCALES]);
   });
+});
+
+describe('afterSceneChanged', () => {
+  it('starts the restart count over once a room arrives, and keeps small tiles', () => {
+    let session: TourSession = NEW_SESSION;
+    for (let i = 0; i < MAX_RESTARTS * 3; i++) {
+      const next = afterRestart(session);
+      expect(next.hasStopped).toBe(false);
+      session = afterSceneChanged(next.session, 'kitchen');
+    }
+    expect(session).toEqual({ sceneId: 'kitchen', isLowMemory: true, restarts: 0 });
+  });
+});
+
+describe('isSameLoad', () => {
+  const load = { tour, locale: 'ckb', reduceMotion: false } as const;
+
+  it('is the same for the same tour object, language and setting', () => {
+    expect(isSameLoad(load, { ...load })).toBe(true);
+  });
+
+  it.each([{ tour: { ...tour } }, { locale: 'ar' as const }, { reduceMotion: true }])(
+    'changes with %o',
+    (change) => {
+      expect(isSameLoad(load, { ...load, ...change })).toBe(false);
+    },
+  );
+});
+
+describe('isPageAllowed', () => {
+  it.each([
+    { pageAllowsLocalMedia: false, isTeamBuild: false, allowed: true },
+    { pageAllowsLocalMedia: false, isTeamBuild: true, allowed: true },
+    { pageAllowsLocalMedia: true, isTeamBuild: true, allowed: true },
+    { pageAllowsLocalMedia: true, isTeamBuild: false, allowed: false },
+  ])(
+    'local media $pageAllowsLocalMedia in team build $isTeamBuild: $allowed',
+    ({ allowed, ...build }) => {
+      expect(isPageAllowed(build)).toBe(allowed);
+    },
+  );
 });

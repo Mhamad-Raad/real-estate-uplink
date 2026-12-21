@@ -4,9 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '@/lib/locale';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { AlwaysDark } from '@/lib/theme';
 import { AppText, Button, EmptyState, ErrorState, Glass, IconButton, LogoGridLoader } from '@/ui';
 import { PANORAMA_BACKGROUND, TourView, type TourProblem, type TourViewHandle } from '../tour';
@@ -64,7 +64,7 @@ const TourSpike = ({ onRetry }: { readonly onRetry: () => void }) => {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const locale = useLocale();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReduceMotion();
   const tour = useMemo(() => sampleTour(locale), [locale]);
   const viewer = useRef<TourViewHandle>(null);
   const [sceneId, setSceneId] = useState<string | null>(null);
@@ -90,7 +90,7 @@ const TourSpike = ({ onRetry }: { readonly onRetry: () => void }) => {
       </View>
     );
   }
-  if (problem?.code === 'stopped') {
+  if (problem?.code === 'stopped' || problem?.code === 'unsafePage') {
     return (
       <View style={[styles.screen, styles.centered]}>
         <ErrorState onRetry={onRetry} />
@@ -106,6 +106,8 @@ const TourSpike = ({ onRetry }: { readonly onRetry: () => void }) => {
         onSceneChanged={(id) => {
           currentScene.current = id;
           setSceneId(id);
+          // A room arrived, so an earlier problem is over.
+          setProblem(null);
           run.onSceneChanged(id);
         }}
         onError={(code, detail) => {

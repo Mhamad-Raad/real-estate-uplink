@@ -5,16 +5,22 @@ import type { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { commandScript } from './command-script';
 import {
   afterRestart,
+  afterSceneChanged,
+  isSameLoad,
   loadCommand,
   NEW_SESSION,
   reactionTo,
+  type LoadInput,
   type RestartReason,
   type TourSession,
   type ViewerReaction,
 } from './tour-session';
 
-/** A page error, or `stopped`: the page died again and again and the tour gave up. */
-export type TourProblem = TourErrorCode | 'stopped';
+/**
+ * A page error; `stopped`: the page died again and again and the tour gave up; `unsafePage`: a
+ * team page in a build without the kit, which is refused.
+ */
+export type TourProblem = TourErrorCode | 'stopped' | 'unsafePage';
 
 export type ViewerBridgeInput = {
   readonly tour: Tour;
@@ -26,27 +32,29 @@ export type ViewerBridgeInput = {
   readonly onRestarted?: ((reason: RestartReason) => void) | undefined;
 };
 
-type Loaded = Pick<ViewerBridgeInput, 'tour' | 'locale' | 'reduceMotion'>;
-
-const isSameLoad = (a: Loaded, b: Loaded) =>
-  a.tour === b.tour && a.locale === b.locale && a.reduceMotion === b.reduceMotion;
-
 /** iOS only: React Native has no memory warning on Android, where a restart does the same. */
 const useMemoryWarning = (onWarning: () => void) => {
+  // The newest callback, so the listener is added once and never reads an old render.
+  const latest = useRef(onWarning);
   useEffect(() => {
-    const subscription = AppState.addEventListener('memoryWarning', onWarning);
+    latest.current = onWarning;
+  });
+  useEffect(() => {
+    const subscription = AppState.addEventListener('memoryWarning', () => {
+      latest.current();
+    });
     return () => {
       subscription.remove();
     };
-  });
+  }, []);
 };
 
 /** The page in the WebView: sends commands, and loads the tour when it is ready or changes. */
-const usePage = (load: Loaded, session: RefObject<TourSession>) => {
+const usePage = (load: LoadInput, session: RefObject<TourSession>) => {
   // The library's default extra props are `undefined`, which strict types turn into no props.
   const webView = useRef<WebView<object>>(null);
   // What the page has now, or null before it is ready.
-  const loaded = useRef<Loaded | null>(null);
+  const loaded = useRef<LoadInput | null>(null);
   const send = (command: TourCommand) => {
     webView.current?.injectJavaScript(commandScript(command));
   };
@@ -111,7 +119,7 @@ export const useViewerBridge = ({ tour, locale, reduceMotion, ...on }: ViewerBri
         page.sendLoad();
         break;
       case 'sceneChanged':
-        session.current = { ...session.current, sceneId: reaction.sceneId };
+        session.current = afterSceneChanged(session.current, reaction.sceneId);
         on.onSceneChanged(reaction.sceneId);
         break;
       case 'hotspotTapped':
