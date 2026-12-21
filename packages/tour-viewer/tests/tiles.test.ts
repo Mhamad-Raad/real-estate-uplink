@@ -22,7 +22,8 @@ describe('tileUrl', () => {
     expect(tileUrl(withSlash, 0, 0, 0)).toBe(tileUrl(tiles, 0, 0, 0));
   });
 
-  it('keeps the query of signed or versioned folders out of the tile name', () => {
+  // A query or hash on the folder would be lost here, so the tour contract rejects such folders.
+  it('names each tile level/col_row.jpg', () => {
     expect(tilePath(0, 3, 2)).toBe('0/3_2.jpg');
   });
 });

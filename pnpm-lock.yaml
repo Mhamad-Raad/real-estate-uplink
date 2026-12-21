@@ -567,6 +567,9 @@ importers:
       '@uplink/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@uplink/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

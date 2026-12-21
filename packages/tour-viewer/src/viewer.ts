@@ -1,18 +1,12 @@
 import { Viewer } from '@photo-sphere-viewer/core';
 import { EquirectangularTilesAdapter } from '@photo-sphere-viewer/equirectangular-tiles-adapter';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
-import {
-  VirtualTourPlugin,
-  type VirtualTourLink,
-  type VirtualTourNode,
-  type VirtualTourTransitionOptions,
-} from '@photo-sphere-viewer/virtual-tour-plugin';
+import { VirtualTourPlugin } from '@photo-sphere-viewer/virtual-tour-plugin';
 import type { Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
+import { PANORAMA_COLOR } from './colors.ts';
 import { doorElement, doorSize, hotspotElement } from './elements.ts';
 import { toNodes } from './nodes.ts';
-
-/** Long enough to read as a crossfade, short enough not to feel slow. */
-const TRANSITION_MS = 900;
+import { transitionFor } from './transition.ts';
 
 export type TourViewerEvents = {
   readonly onSceneChanged: (sceneId: string) => void;
@@ -43,20 +37,6 @@ export const webglSupport = () => {
 export const describeError = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-const transitionFor =
-  (tour: Tour, { reduceMotion }: ViewerOptions) =>
-  (toNode: VirtualTourNode, _from?: VirtualTourNode, fromLink?: VirtualTourLink) => {
-    const options: VirtualTourTransitionOptions = {
-      showLoader: false,
-      effect: 'fade',
-      speed: TRANSITION_MS,
-      // Through a door the view keeps facing the way the visitor walked.
-      rotation: !reduceMotion && fromLink !== undefined,
-    };
-    const start = tour.scenes.find(({ id }) => id === toNode.id)?.initialView;
-    return fromLink === undefined && start ? { ...options, rotateTo: start } : options;
-  };
-
 const createViewer = (container: HTMLElement, { tour, sceneId, options }: TourViewerSetup) => {
   const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
   const nodes = toNodes(tour, options.lowMemory, hotspotElement);
@@ -65,7 +45,7 @@ const createViewer = (container: HTMLElement, { tour, sceneId, options }: TourVi
     adapter: EquirectangularTilesAdapter.withConfig({ baseBlur: true, showErrorTile: false }),
     navbar: false,
     loadingTxt: '',
-    canvasBackground: '#000',
+    canvasBackground: PANORAMA_COLOR,
     defaultZoomLvl: 0,
     moveInertia: !options.reduceMotion,
     touchmoveTwoFingers: false,

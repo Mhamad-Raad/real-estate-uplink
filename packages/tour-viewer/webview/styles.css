@@ -5,7 +5,7 @@ body,
   block-size: 100%;
   inline-size: 100%;
   overflow: hidden;
-  background: #000;
+  background: var(--uplink-panorama);
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
@@ -29,10 +29,10 @@ body,
   box-sizing: border-box;
   inline-size: 56px;
   block-size: 56px;
-  border: 3px solid #fff;
+  border: 3px solid var(--uplink-text);
   border-radius: 50%;
-  background: rgb(139 92 246 / 0.35);
-  box-shadow: 0 0 0 0 rgb(167 139 250 / 0.7);
+  background: color-mix(in srgb, var(--uplink-accent) 35%, transparent);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--uplink-accent) 70%, transparent);
   animation: uplink-pulse 1.8s ease-out infinite;
 }
 
@@ -40,8 +40,8 @@ body,
   max-inline-size: 160px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgb(10 10 15 / 0.72);
-  color: #fff;
+  background: color-mix(in srgb, var(--uplink-chip) 72%, transparent);
+  color: var(--uplink-text);
   font:
     600 14px/1.3 system-ui,
     sans-serif;
@@ -55,17 +55,17 @@ body,
   inline-size: 28px;
   block-size: 28px;
   margin-block-start: 10px;
-  border: 3px solid #fff;
+  border: 3px solid var(--uplink-text);
   border-radius: 50%;
-  background: rgb(10 10 15 / 0.6);
+  background: color-mix(in srgb, var(--uplink-chip) 60%, transparent);
 }
 
 @keyframes uplink-pulse {
   70% {
-    box-shadow: 0 0 0 18px rgb(167 139 250 / 0);
+    box-shadow: 0 0 0 18px color-mix(in srgb, var(--uplink-accent) 0%, transparent);
   }
   100% {
-    box-shadow: 0 0 0 0 rgb(167 139 250 / 0);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--uplink-accent) 0%, transparent);
   }
 }
 
@@ -79,7 +79,8 @@ body,
   }
 }
 
-/* The app shows its own loader over the page, in the app's words. */
-.psv-loader-container {
-  display: none;
+/* The app shows its own loader and error messages over the page, in the app's words. */
+.psv-loader-container,
+.psv-overlay {
+  display: none !important;
 }

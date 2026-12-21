@@ -23,7 +23,8 @@
     "@photo-sphere-viewer/equirectangular-tiles-adapter": "5.15.1",
     "@photo-sphere-viewer/markers-plugin": "5.15.1",
     "@photo-sphere-viewer/virtual-tour-plugin": "5.15.1",
-    "@uplink/contracts": "workspace:*"
+    "@uplink/contracts": "workspace:*",
+    "@uplink/design-tokens": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",
