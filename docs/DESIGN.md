@@ -111,7 +111,19 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    expands outward and dissolves into the home screen. Skipped with Reduce Motion.
 2. **Language picker** (first launch): three large buttons, each written in its own language
    (کوردی, عربي, English). Picking ckb/ar restarts into RTL.
-3. **City** (first launch, after the language): one line on why we ask, "Use my location" and the two
+   **Intro** (first launch, after the language, once): three short screens, each a large picture card
+   (photo or glass panel), a title, one line, page dots, "Skip" at the top and "Next" at the bottom ("Get
+   started" on the last). Approved by the owner on 2026-12-21:
+   1. 360° tours: a house photo with a 360° badge and a pulsing door marker. "Walk through every house" ·
+      "Look around every room in 360°, before you visit."
+   2. Price through us: a photo with a glass card showing the official price struck through, our price and
+      a green savings chip. "A better price through us" · "Every house shows the official price and our
+      lower price."
+   3. Contact only us: Call, WhatsApp and Call me back buttons with "The owner's number is never shown."
+      "One place to ask" · "Call or message us on WhatsApp. We handle the rest."
+   Kurdish and Arabic text as drafted in `packages/i18n`, checked by a native speaker before launch.
+   With Reduce Motion the door marker does not pulse.
+3. **City** (first launch, after the intro): one line on why we ask, "Use my location" and the two
    cities as large buttons. Skipped later; Home shows the city next to the title and tapping it opens a
    sheet with the cities.
 4. **Home:** large title with the city, glass search field ("Search area, street or code"), quick chips (Buy,
