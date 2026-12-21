@@ -71,6 +71,13 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
   not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
   Testing Library 14's `act` and `fireEvent` are async: await them.
+- 2026-12-21: the map library calls the iOS location API, so App Store uploads need
+  `NSLocationWhenInUseUsageDescription` (wording is the owner's) before the first TestFlight build. Do not use
+  the library's own user location: exact location is removed on Android; use approximate location only.
+- 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
+  viewed. The privacy policy and store privacy forms must list it.
+- 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
+  path. The spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in `packages/contracts`.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
