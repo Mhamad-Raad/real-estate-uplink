@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tileLevelSchema, tourGraphProblems, tourSchema } from '../src/index.ts';
+import { mediaOrigin, tileLevelSchema, tourGraphProblems, tourSchema } from '../src/index.ts';
 import { sampleTour, scene } from './sample-tour.ts';
 
 describe('tourSchema', () => {
@@ -137,4 +137,22 @@ describe('tourGraphProblems', () => {
     const scenes = ids.map((id, i) => scene(id, ids[i + 1] ? [ids[i + 1] ?? ''] : []));
     expect(tourGraphProblems({ startSceneId: 'room-0', scenes })).toEqual([]);
   });
+});
+
+describe('mediaOrigin', () => {
+  it.each([
+    ['https://media.example.com/tours/a/base.jpg', 'https://media.example.com'],
+    ['http://127.0.0.1:8790/room-1/base.jpg', 'http://127.0.0.1:8790'],
+    ['https://media.example.com', 'https://media.example.com'],
+    ['https://media.example.com?v=1', 'https://media.example.com'],
+  ])('reads %s as %s', (url, origin) => {
+    expect(mediaOrigin(url)).toBe(origin);
+  });
+
+  it.each(['about:blank', 'javascript:alert(1)', 'file:///etc/hosts', 'https://u:p@example.com/'])(
+    'finds no origin in %s',
+    (url) => {
+      expect(mediaOrigin(url)).toBeUndefined();
+    },
+  );
 });

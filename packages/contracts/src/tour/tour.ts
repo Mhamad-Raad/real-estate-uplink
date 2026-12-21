@@ -33,20 +33,32 @@ const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '10.
 
 // Read with a pattern, not `URL`, which React Native implements only in part. The host allows no
 // `@`, so a URL with a user name or password does not match.
-const MEDIA_URL = /^(https?):\/\/([^/?#@:]+)(?::\d{1,5})?(?:\/[^?#]*)?(\?[^#]*)?(#.*)?$/;
+const MEDIA_URL = /^(https?):\/\/([^/?#@:]+)(:\d{1,5})?(?:\/[^?#]*)?(\?[^#]*)?(#.*)?$/;
 
 type MediaUrlParts = {
   readonly isHttps: boolean;
   readonly host: string;
+  readonly origin: string;
   readonly hasExtra: boolean;
 };
 
 const mediaUrlParts = (url: string): MediaUrlParts | undefined => {
   const match = MEDIA_URL.exec(url);
   if (!match) return undefined;
-  const [, scheme, host = '', query, hash] = match;
-  return { isHttps: scheme === 'https', host, hasExtra: query !== undefined || hash !== undefined };
+  const [, scheme = '', host = '', port = '', query, hash] = match;
+  return {
+    isHttps: scheme === 'https',
+    host,
+    origin: `${scheme}://${host}${port}`,
+    hasExtra: query !== undefined || hash !== undefined,
+  };
 };
+
+/**
+ * The scheme, host and port of a media URL, as in `https://media.example.com`. Anything that is not
+ * an http(s) URL, such as `about:blank`, has none.
+ */
+export const mediaOrigin = (url: string): string | undefined => mediaUrlParts(url)?.origin;
 
 // The API serves https; plain http is only for test servers on this computer. Media URLs are
 // printable ASCII (the API percent-encodes the rest).
