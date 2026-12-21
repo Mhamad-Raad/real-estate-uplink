@@ -254,7 +254,8 @@ clustering on device. Exact location is never returned when `location_precision 
 
 **City.** Home, search, map, similar houses and the home sections show one city at a time.
 
-- On first launch, after the language, the app explains why and asks for approximate location. It picks
+- On first launch, after the language and a three-screen intro (360° tours, price through us, contact only
+  us; see `DESIGN.md`), the app explains why and asks for approximate location. It picks
   the nearest city we serve, within 60 km. If the customer says no, or is somewhere else, they pick
   Slemani or Erbil themselves.
 - The city is always visible on Home and can be changed there and in Settings. A manual choice wins over

@@ -12,8 +12,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
 - **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's measuring screen is
-  built (steps below); it is not ticked until the phones are measured. Also open: a first-launch intro
-  (proposed, waiting on the owner's OK)
+  built (steps below); it is not ticked until the phones are measured. The owner approved a three-screen
+  first-launch intro (built in Iteration 1, see `DESIGN.md` §3) and asked for a free map instead of Google Maps
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
