@@ -79,39 +79,21 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
-- 2026-12-21: the mobile app bundles the tour viewer page from `packages/tour-viewer/dist`. Build it before
-  any native build, or Metro cannot find `@uplink/tour-viewer/webview-html`. `pnpm viewer` in `apps/mobile`
-  (also run by its `dev`, `ios` and `android` scripts) follows `EXPO_PUBLIC_SHOW_KIT`: with `=1` a team page
-  that also loads the test panoramas over local http, without it a store page (https only). A team page in
-  a build without the kit refuses to start (`unsafePage`). The EAS pre-install step must build the store
-  page (`pnpm viewer` without the flag) before store builds.
-- 2026-12-21: the viewer page is an 820 KB string in the app bundle. Measure its cost on cold start on the
-  mid-range Android before the tour ships.
-- 2026-12-21: `WebView` types turn into "no props" under our strict settings. Write `<WebView<object> …>` and
-  `useRef<WebView<object>>`.
-- 2026-12-21: Android release builds block plain http, also inside the WebView. Team builds
-  (`EXPO_PUBLIC_SHOW_KIT=1`) allow it for this computer only (`local-cleartext.config.ts`); run `expo prebuild`
-  after changing that env.
-- 2026-12-21: a WebView page loaded from a string has no origin, so web storage throws and Photo Sphere Viewer
-  shows "no WebGL". `TourView` gives the page the media host as `baseUrl`. `originWhitelist` is `['*']` and
-  `onShouldStartLoadWithRequest` refuses everything but the page: react-native-webview 14 matches the list
-  by prefix and opens unlisted origins in the browser before asking.
-- 2026-12-21: Reanimated's `useReducedMotion` reads the setting once at startup. Use `useReduceMotion` from
-  `src/lib/reduce-motion.ts`, which follows changes.
-- 2026-12-21: known limit of the tour spike: after a reload (restart, new language or setting) the room opens
-  at its start direction, not where the visitor was looking.
-- 2026-12-21: the viewer container must stay `dir="ltr"`: doors are placed from the start edge and land off
-  screen in right-to-left. Each name uses `dir="auto"`.
-- 2026-12-21: Photo Sphere Viewer needs WebGL 2. On Android, read memory per process: the app's own viewer page
-  is the `sandboxed_process` whose record ends in the app's `u0a<id>i<n>`; other apps have their own.
-- 2026-12-21: the tour spike needs its test panoramas: `pnpm --filter @uplink/tour-viewer test-tour` (makes them,
-  git-ignored), then `serve-test-tour` (port 8790, or `TEST_TOUR_PORT`) and on Android
-  `adb reverse tcp:8790 tcp:8790`. The app reads them from `EXPO_PUBLIC_TOUR_SPIKE_URL` (default
-  `http://127.0.0.1:8790`). A real iPhone cannot load them yet: the server listens on this computer only and
-  http is allowed only for local addresses. The real-phone check needs the panoramas on https.
-- 2026-12-21: on Android, kill the app's viewer page to test recovery: `adb shell kill <pid>` of the
-  `sandboxed_process` whose record ends in the app's `u0a<id>i<n>`. The app must stay open and show the same
-  room again with small tiles. A WebView whose page died must never be used again (`TourView` remounts it).
+- 2026-12-21: tour viewer page (`packages/tour-viewer/dist`) must be built before native builds:
+  `pnpm viewer:team` in `apps/mobile` for debug and team builds (the `dev`, `ios`, `android` scripts do it),
+  `pnpm viewer` (follows `EXPO_PUBLIC_SHOW_KIT`, store page without it) for EAS/CI/release. The EAS
+  pre-install step must build the store page. Page modes, CSP and cleartext: see DECISIONS.
+- 2026-12-21: tour gotchas, details in DECISIONS: write `WebView<object>` (strict types); the page needs
+  the media host as `baseUrl` (no origin, no storage, no WebGL); `originWhitelist={['*']}` plus
+  `isViewerPage`; viewer container stays `dir="ltr"`; PSV needs WebGL 2; use `useReduceMotion` from
+  `src/lib`, not Reanimated's.
+- 2026-12-21: tour spike test panoramas: `pnpm --filter @uplink/tour-viewer test-tour`, then `serve-test-tour`
+  (port 8790 or `TEST_TOUR_PORT`; app reads `EXPO_PUBLIC_TOUR_SPIKE_URL`); on Android also
+  `adb reverse tcp:8790 tcp:8790`. A real iPhone needs them on https first. Recovery test on Android:
+  `adb shell su 0 kill` the app's `sandboxed_process` (record ends `u0a<id>i<n>`).
+- 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
+  after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
+  Iteration 1.
 
 ## Conventions agreed during the work
 
