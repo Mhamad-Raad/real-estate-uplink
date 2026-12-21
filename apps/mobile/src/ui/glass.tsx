@@ -4,11 +4,15 @@ import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'ex
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTheme } from '@/lib/theme';
+import { useGlassMode } from './glass-mode';
+import { chooseGlassSurface } from './glass-surface';
 import { useReduceTransparency } from './use-reduce-transparency';
 
 // Some iOS 26 versions ship without the glass API and crash when it is used.
 const hasLiquidGlass =
   Platform.OS === 'ios' && isLiquidGlassAvailable() && isGlassEffectAPIAvailable();
+
+type BlurTarget = RefObject<ComponentRef<typeof View> | null>;
 
 type GlassProps = {
   readonly level: GlassLevel;
@@ -18,9 +22,18 @@ type GlassProps = {
   /** False fades the glass away and leaves the content, as in a top bar over a photo. */
   readonly isVisible?: boolean;
   /** Android only: the view to blur. Without it Android shows the tint alone, which is faster. */
-  readonly blurTarget?: RefObject<ComponentRef<typeof View> | null>;
+  readonly blurTarget?: BlurTarget | undefined;
   readonly style?: StyleProp<ViewStyle>;
   readonly children?: ReactNode;
+};
+
+/** Which way a glass surface of this level is drawn on this phone, with these settings. */
+export const useGlassSurface = (level: GlassLevel, hasBlurTarget: boolean) => {
+  const mode = useGlassMode();
+  const isReduceTransparency = useReduceTransparency();
+  const { glass } = useTheme();
+  const canBlur = glass[level].blur > 0 && (Platform.OS === 'ios' || hasBlurTarget);
+  return chooseGlassSurface({ mode, hasLiquidGlass, isReduceTransparency, canBlur });
 };
 
 /** The one glass surface of the app: Liquid Glass, blur or solid, whatever the phone allows. */
@@ -33,13 +46,13 @@ export const Glass = ({
   style,
   children,
 }: GlassProps) => {
-  const isSolid = useReduceTransparency();
+  const surface = useGlassSurface(level, blurTarget !== undefined);
   const { color, glass, solidGlass, scheme } = useTheme();
   const token = glass[level];
   const scrim = { backgroundColor: color.scrim };
   const shape = { borderRadius: radius };
 
-  if (hasLiquidGlass && !isSolid) {
+  if (surface === 'liquid') {
     return (
       <GlassView
         colorScheme={scheme}
@@ -60,13 +73,13 @@ export const Glass = ({
     );
   }
 
-  const surface = isSolid ? solidGlass : token;
-  const canBlur = !isSolid && token.blur > 0 && (Platform.OS === 'ios' || blurTarget);
+  const isSolid = surface === 'solid';
+  const { tint, border } = isSolid ? solidGlass : token;
   return (
     <View style={[shape, styles.clip, style]}>
       {isVisible && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          {canBlur && (
+          {surface === 'blur' && (
             <BlurView
               intensity={token.blur * 2}
               tint={scheme}
@@ -80,7 +93,7 @@ export const Glass = ({
               StyleSheet.absoluteFill,
               shape,
               styles.edge,
-              { backgroundColor: surface.tint, borderColor: surface.border },
+              { backgroundColor: tint, borderColor: border },
             ]}
           />
         </View>

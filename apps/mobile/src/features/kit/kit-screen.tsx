@@ -60,6 +60,15 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="Spike A: glass">
+          <Button
+            variant="secondary"
+            label="Glass spike"
+            onPress={() => {
+              router.push('/kit/glass');
+            }}
+          />
+        </Section>
         <ContentSections />
       </Animated.ScrollView>
       <TopBar
