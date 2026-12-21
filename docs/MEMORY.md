@@ -11,8 +11,9 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Also open: a first-launch intro
-  (proposed, waiting on the owner's OK)
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike C's map screen is built
+  (Settings → Kit → Map, MapLibre on free OpenFreeMap tiles) and waits for a device run to record results.
+  Also open: a first-launch intro (proposed, waiting on the owner's OK)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -62,6 +63,14 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
 
+- 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
+  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
+- 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
+  `mapLabel()` (`src/features/map/pin-features.ts`).
+- 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
+- 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
+  not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
+  Testing Library 14's `act` and `fireEvent` are async: await them.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
@@ -116,6 +125,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
+  bounds live in `src/features/map/cities.ts` until the API sends the city list.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
