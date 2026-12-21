@@ -11,8 +11,9 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Also open: a first-launch intro
-  (proposed, waiting on the owner's OK)
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike B is built and
+  measured on the emulator and simulator (branch `feat/i0-spike-b-tour`, numbers in `DECISIONS.md`); it passes
+  only after the real-phone check. Also open: a first-launch intro (proposed, waiting on the owner's OK)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -78,6 +79,23 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
+- 2026-12-21: the mobile app bundles the tour viewer page from `packages/tour-viewer/dist`. Run
+  `pnpm --filter @uplink/tour-viewer build` (the mobile `dev`, `ios` and `android` scripts do) before any
+  native build, or Metro cannot find `@uplink/tour-viewer/webview-html`.
+- 2026-12-21: `WebView` types turn into "no props" under our strict settings. Write `<WebView<object> …>` and
+  `useRef<WebView<object>>`.
+- 2026-12-21: Android release builds block plain http, also inside the WebView. Team builds
+  (`EXPO_PUBLIC_SHOW_KIT=1`) allow it for this computer only (`local-cleartext.config.ts`); run `expo prebuild`
+  after changing that env.
+- 2026-12-21: a WebView page loaded from a string has no origin, so web storage throws and Photo Sphere Viewer
+  shows "no WebGL". `TourView` gives the page the media host as `baseUrl`. `originWhitelist` takes origins
+  (no trailing slash); any other URL opens in the browser.
+- 2026-12-21: the viewer container must stay `dir="ltr"`: doors are placed from the start edge and land off
+  screen in right-to-left. Each name uses `dir="auto"`.
+- 2026-12-21: Photo Sphere Viewer needs WebGL 2. On Android, read memory per process: the app's own viewer page
+  is the `sandboxed_process` whose record ends in the app's `u0a<id>i<n>`; other apps have their own.
+- 2026-12-21: the tour spike needs its test panoramas: `pnpm --filter @uplink/tour-viewer test-tour` (makes them,
+  git-ignored), then `serve-test-tour` (port 8790) and on Android `adb reverse tcp:8790 tcp:8790`.
 
 ## Conventions agreed during the work
 
