@@ -15,18 +15,21 @@ type PinLayer = Extract<LayerSpecification, { type: 'circle' | 'symbol' }>;
 
 const IS_CLUSTER = ['has', 'point_count'] as const;
 
+/** Purple is the same in both modes, so what sits on it needs a light colour in both. */
+const onPurple = ({ color, scheme }: Theme) => (scheme === 'dark' ? color.text : color.bg);
+
 /** Purple circles with the count, as in the design. */
-const clusterLayers = ({ color, scheme }: Theme): PinLayer[] => [
+const clusterLayers = (theme: Theme): PinLayer[] => [
   {
     id: 'cluster',
     type: 'circle',
     source: PIN_SOURCE,
     filter: [...IS_CLUSTER],
     paint: {
-      'circle-color': color.purple,
+      'circle-color': theme.color.purple,
       'circle-radius': ['step', ['get', 'point_count'], 18, 10, 22, 50, 27, 150, 32],
       'circle-stroke-width': 2,
-      'circle-stroke-color': color.accent,
+      'circle-stroke-color': onPurple(theme),
       'circle-stroke-opacity': 0.5,
     },
   },
@@ -41,44 +44,56 @@ const clusterLayers = ({ color, scheme }: Theme): PinLayer[] => [
       'text-size': 14,
       'text-allow-overlap': true,
     },
-    // Purple is the same in both modes, so the count needs a light colour in both.
-    paint: { 'text-color': scheme === 'dark' ? color.text : color.bg },
+    paint: { 'text-color': onPurple(theme) },
   },
 ];
 
 /**
  * A price on a pill. The pill is a distance-field image, so it takes token colours in both
- * modes and stays sharp at any size. The tapped pin turns to the accent colour.
+ * modes and stays sharp at any size.
  */
-const priceLayer = ({ color }: Theme, selectedId: string | undefined): PinLayer => {
-  const isSelected: Expression = ['==', ['get', 'id'], selectedId ?? ''];
-  return {
-    id: 'price',
-    type: 'symbol',
-    source: PIN_SOURCE,
-    filter: ['!', [...IS_CLUSTER]],
-    layout: {
-      'icon-image': PIN_IMAGE,
-      'icon-text-fit': 'both',
-      'icon-text-fit-padding': [5, 10, 5, 10],
-      'icon-allow-overlap': true,
-      'text-allow-overlap': true,
-      'text-field': ['get', 'label'],
-      'text-font': [...FONTS.bold],
-      'text-size': 13,
-      'symbol-sort-key': ['case', isSelected, 1, 0],
-    },
-    paint: {
-      'icon-color': ['case', isSelected, color.accent, color.surface],
-      'icon-halo-color': color.lineStrong,
-      'icon-halo-width': 1,
-      'text-color': ['case', isSelected, color.onAccent, color.accent],
-    },
-  };
-};
+type PillColours = { readonly fill: string; readonly edge: string; readonly text: string };
 
-/** Clusters first and prices on top. */
-export const pinLayers = (theme: Theme, selectedId: string | undefined): PinLayer[] => [
-  ...clusterLayers(theme),
-  priceLayer(theme, selectedId),
-];
+const priceLayer = (
+  id: string,
+  filter: Expression,
+  { fill, edge, text }: PillColours,
+): PinLayer => ({
+  id,
+  type: 'symbol',
+  source: PIN_SOURCE,
+  filter,
+  layout: {
+    'icon-image': PIN_IMAGE,
+    'icon-text-fit': 'both',
+    'icon-text-fit-padding': [5, 10, 5, 10],
+    'icon-allow-overlap': true,
+    'text-allow-overlap': true,
+    'text-field': ['get', 'label'],
+    'text-font': [...FONTS.bold],
+    'text-size': 13,
+  },
+  paint: { 'icon-color': fill, 'icon-halo-color': edge, 'icon-halo-width': 1, 'text-color': text },
+});
+
+/**
+ * Clusters first and prices on top. The tapped pin has its own top layer in the accent colour,
+ * so a tap changes one filter and never lays out the other pins again.
+ */
+export const pinLayers = (theme: Theme, selectedId: string | undefined): PinLayer[] => {
+  const { color } = theme;
+  const isSelected: Expression = ['==', ['get', 'id'], selectedId ?? ''];
+  return [
+    ...clusterLayers(theme),
+    priceLayer('price', ['all', ['!', [...IS_CLUSTER]], ['!', isSelected]], {
+      fill: color.surface,
+      edge: color.lineStrong,
+      text: color.accent,
+    }),
+    priceLayer('price-selected', ['all', ['!', [...IS_CLUSTER]], isSelected], {
+      fill: color.accent,
+      edge: color.accent,
+      text: color.onAccent,
+    }),
+  ];
+};

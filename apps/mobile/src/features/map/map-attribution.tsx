@@ -2,7 +2,7 @@ import { radius, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppText, Glass } from '@/ui';
+import { AppText, Glass, useToast } from '@/ui';
 
 const COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 
@@ -10,11 +10,17 @@ const COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 export const MapAttribution = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const openCopyright = () => {
+    Linking.openURL(COPYRIGHT).catch(() => {
+      toast({ text: t('states.errorTitle'), tone: 'error' });
+    });
+  };
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityHint={t('map.attributionHint')}
-      onPress={() => void Linking.openURL(COPYRIGHT)}
+      onPress={openCopyright}
       // The line is small so it hides little of the map; the touch area is still 44 pt.
       hitSlop={space[3]}
       style={[styles.place, { bottom: insets.bottom + space[1] }]}

@@ -1,4 +1,5 @@
 import { radius, space } from '@uplink/design-tokens';
+import { formatNumber } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import { AppText, Glass } from '@/ui';
@@ -11,7 +12,7 @@ export const FrameRateMeter = () => {
   return (
     <Glass level="pill" radius={radius.chip} hasText style={styles.meter}>
       <AppText variant="caption" tone="text2" testID="map-frame-rate">
-        {t('map.frameRate', { fps, slow: slowFrames })}
+        {t('map.frameRate', { fps: formatNumber(fps), count: slowFrames })}
       </AppText>
     </Glass>
   );

@@ -5,14 +5,21 @@ import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { ToastProvider } from '@/ui';
 import { CITIES } from './cities';
 import { CityMap } from './city-map';
 import { PinCard } from './pin-card';
 import { samplePins } from './sample-pins';
+import { LOAD_TIMEOUT_MS } from './use-map-load';
 
 // The mocked components run only at render time, after these exist.
 const mockUseImperativeHandle = useImperativeHandle;
 const mockCamera = { jumpTo: jest.fn(), easeTo: jest.fn() };
+type MapEvents = {
+  readonly onDidFinishRenderingMapFully: () => void;
+  readonly onDidFailLoadingMap: () => void;
+};
+const mockMap: { events?: MapEvents; start?: unknown } = {};
 const mockSource = { getClusterExpansionZoom: jest.fn<Promise<number>, [number]>() };
 /** The parts of the press event the map code reads. */
 type Press = { readonly nativeEvent: PressEventWithFeatures; readonly stopPropagation: () => void };
@@ -23,9 +30,19 @@ const mockPress: { current?: (event: Press) => void } = {};
 jest.mock('react-native-gesture-handler', () => ({}));
 
 jest.mock('@maplibre/maplibre-react-native', () => ({
-  Map: ({ children }: { readonly children: ReactNode }) => children,
-  Camera: ({ ref }: { readonly ref: Ref<typeof mockCamera> }) => {
+  Map: ({ children, ...events }: MapEvents & { readonly children: ReactNode }) => {
+    mockMap.events = events;
+    return children;
+  },
+  Camera: ({
+    ref,
+    initialViewState,
+  }: {
+    readonly ref: Ref<typeof mockCamera>;
+    readonly initialViewState: unknown;
+  }) => {
     mockUseImperativeHandle(ref, () => mockCamera);
+    mockMap.start = initialViewState;
     return null;
   },
   GeoJSONSource: ({
@@ -50,7 +67,9 @@ const METRICS = {
 
 const inApp = (element: ReactNode) => (
   <SafeAreaProvider initialMetrics={METRICS}>
-    <I18nextProvider i18n={createTranslator('en')}>{element}</I18nextProvider>
+    <I18nextProvider i18n={createTranslator('en')}>
+      <ToastProvider>{element}</ToastProvider>
+    </I18nextProvider>
   </SafeAreaProvider>
 );
 
@@ -111,19 +130,62 @@ describe('CityMap', () => {
     expect(mockCamera.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 16 }));
   });
 
-  it('moves to the new city when it changes', async () => {
+  it('starts a fresh map at the new city when it changes', async () => {
     const view = await show(
       <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={jest.fn()} />,
     );
+    expect(mockMap.start).toEqual({ center: CITIES.slemani.center, zoom: CITIES.slemani.zoom });
     await view.rerender(
       inApp(
         <CityMap city={CITIES.erbil} pins={pins} selectedId={undefined} onSelect={jest.fn()} />,
       ),
     );
-    expect(mockCamera.jumpTo).toHaveBeenLastCalledWith({
-      center: CITIES.erbil.center,
-      zoom: CITIES.erbil.zoom,
+    expect(mockMap.start).toEqual({ center: CITIES.erbil.center, zoom: CITIES.erbil.zoom });
+  });
+});
+
+describe('CityMap loading', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const showMap = () =>
+    show(<CityMap city={CITIES.erbil} pins={pins} selectedId={undefined} onSelect={jest.fn()} />);
+
+  it('offers a retry when the map fails, and starts it again', async () => {
+    await showMap();
+    await act(async () => {
+      mockMap.events?.onDidFailLoadingMap();
+      await Promise.resolve();
     });
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(screen.queryByText('Try again')).toBeNull();
+    expect(screen.getByText(/OpenStreetMap/)).toBeTruthy();
+  });
+
+  it('counts a map that never finishes drawing as failed', async () => {
+    await showMap();
+    await act(async () => {
+      jest.advanceTimersByTime(LOAD_TIMEOUT_MS);
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Try again')).toBeTruthy();
+  });
+
+  it('keeps a drawn map, however long it stays open', async () => {
+    await showMap();
+    await act(async () => {
+      mockMap.events?.onDidFinishRenderingMapFully();
+      await Promise.resolve();
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(LOAD_TIMEOUT_MS * 2);
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Try again')).toBeNull();
   });
 });
 
