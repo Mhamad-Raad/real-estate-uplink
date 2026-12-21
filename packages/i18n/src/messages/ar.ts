@@ -67,6 +67,13 @@ export const ar = {
     hasTour: 'فيه جولة 360°',
     tourBadge: '360°',
   },
+  cities: { label: 'المدينة', slemani: 'السليمانية', erbil: 'أربيل' },
+  map: {
+    title: 'الخريطة',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
+    attributionHint: 'يعرض مصدر بيانات الخريطة',
+    frameRate: 'JS: {{fps}} إطار في الثانية، {{slow}} إطارات بطيئة',
+  },
   range: { from: 'من', to: 'إلى' },
   phone: { label: 'رقم الموبايل', invalid: 'الرقم ناقص أو غير صحيح.' },
   units: {

@@ -60,6 +60,15 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="CityMap">
+          <Button
+            variant="secondary"
+            label="Map"
+            onPress={() => {
+              router.push('/kit/map');
+            }}
+          />
+        </Section>
         <ContentSections />
       </Animated.ScrollView>
       <TopBar

@@ -14,6 +14,7 @@ export { OfflineBanner } from './offline-banner';
 export { PhoneField } from './phone-field';
 export type { Price } from './price';
 export { PriceTag } from './price-tag';
+export { PriceText } from './price-text';
 export type { Range } from './range';
 export { RangeSlider } from './range-slider';
 export { SavingsChip } from './savings-chip';

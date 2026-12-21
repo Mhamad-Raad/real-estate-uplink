@@ -67,6 +67,13 @@ export const en = {
     hasTour: 'Has a 360° tour',
     tourBadge: '360°',
   },
+  cities: { label: 'City', slemani: 'Slemani', erbil: 'Erbil' },
+  map: {
+    title: 'Map',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
+    attributionHint: 'Shows who made the map data',
+    frameRate: 'JS thread: {{fps}} fps, {{slow}} slow frames',
+  },
   range: { from: 'From', to: 'To' },
   phone: { label: 'Mobile number', invalid: 'This number is not complete or not correct.' },
   units: {

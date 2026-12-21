@@ -72,6 +72,13 @@ export const ckb = {
     hasTour: 'گەشتی 360° هەیە',
     tourBadge: '360°',
   },
+  cities: { label: 'شار', slemani: 'سلێمانی', erbil: 'هەولێر' },
+  map: {
+    title: 'نەخشە',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
+    attributionHint: 'نیشانت دەدات زانیاریی نەخشەکە هی کێیە',
+    frameRate: 'JS: {{fps}} فریم لە چرکەیەکدا، {{slow}} فریمی خاو',
+  },
   range: { from: 'لە', to: 'تا' },
   phone: { label: 'ژمارەی مۆبایل', invalid: 'ژمارەکە تەواو نییە یان هەڵەیە.' },
   units: {

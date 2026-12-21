@@ -28,6 +28,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // The map library asks for exact location. We only ever use the approximate one.
+    blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
     adaptiveIcon: {
       foregroundImage: `${BRAND}/adaptive-foreground.png`,
       monochromeImage: `${BRAND}/adaptive-monochrome.png`,
@@ -43,6 +45,7 @@ const config: ExpoConfig = {
     ],
     'expo-status-bar',
     ['expo-font', fontPlugin],
+    '@maplibre/maplibre-react-native',
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };

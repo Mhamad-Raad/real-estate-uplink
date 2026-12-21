@@ -1,0 +1,41 @@
+# Spike C: opens the map, switches city and opens a cluster. Needs a build with
+# EXPO_PUBLIC_SHOW_KIT=1 and a network connection for the map tiles.
+# The pins are drawn by the map, not as views, so they are tapped by position: at the opening
+# zoom the middle of each city is covered by a cluster.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'ڕێکخستن'
+- tapOn: 'Kit'
+- scrollUntilVisible:
+    element: 'Map'
+    direction: DOWN
+- tapOn: 'Map'
+- extendedWaitUntil:
+    visible: { id: 'map-frame-rate' }
+    timeout: 20000
+# Lets the tiles and fonts arrive before the screenshot.
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 'map-slemani'
+- tapOn: 'هەولێر'
+- waitForAnimationToEnd:
+    timeout: 8000
+- takeScreenshot: 'map-erbil'
+- tapOn:
+    point: '50%,52%'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 'map-erbil-cluster-open'
+- tapOn:
+    point: '50%,52%'
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: 'map-erbil-closer'
+- tapOn: { id: 'map-back' }
+- assertVisible: 'Map'
