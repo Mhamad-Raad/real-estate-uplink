@@ -12,6 +12,7 @@ catalog:
   # typescript-eslint supports TypeScript below 6.1; move to 7 when it does.
   typescript: ~6.0.3
   vitest: ^5.1.2
+  zod: ^4.6.7
 
 # Install scripts run only for packages listed as true.
 allowBuilds:
