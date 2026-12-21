@@ -4,7 +4,13 @@ import '@photo-sphere-viewer/virtual-tour-plugin/index.css';
 import './styles.css';
 import type { TourCommand } from '@uplink/contracts';
 import { applyBrandColors } from '../src/colors.ts';
-import { describeError, mountTourViewer, webglSupport, type TourViewer } from '../src/viewer.ts';
+import {
+  describeError,
+  isAbortError,
+  mountTourViewer,
+  webglSupport,
+  type TourViewer,
+} from '../src/viewer.ts';
 import { listen, post } from './bridge.ts';
 
 type LoadCommand = Extract<TourCommand, { type: 'load' }>;
@@ -64,6 +70,7 @@ window.addEventListener('error', ({ error }: ErrorEvent) => {
   post({ type: 'error', code: 'viewer', detail: describeError(error) });
 });
 window.addEventListener('unhandledrejection', ({ reason }: PromiseRejectionEvent) => {
+  if (isAbortError(reason)) return;
   post({ type: 'error', code: 'viewer', detail: describeError(reason) });
 });
 // The GPU dropped the drawing, most often for memory. The app starts the page again, smaller.

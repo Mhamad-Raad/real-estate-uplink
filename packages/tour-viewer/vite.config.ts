@@ -40,7 +40,8 @@ const asModule = (allowsLocalMedia: boolean): Plugin => ({
       this.emitFile({
         type: 'asset',
         fileName: 'webview-html.js',
-        source: `export default ${JSON.stringify(html)};\n`,
+        // The app refuses a team page in a store build (see TourView).
+        source: `export default ${JSON.stringify(html)};\nexport const allowsLocalMedia = ${String(allowsLocalMedia)};\n`,
       });
     },
   },

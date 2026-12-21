@@ -34,6 +34,10 @@ export const webglSupport = () => {
   return { webgl2: has('webgl2'), webgl1: has('webgl') };
 };
 
+/** A room change stopped by a newer one, as when a door is tapped during a change. Not a failure. */
+export const isAbortError = (error: unknown) =>
+  error instanceof Error && error.name === 'AbortError';
+
 export const describeError = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
@@ -85,14 +89,25 @@ export const mountTourViewer = (
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   let isLowMemory = setup.options.lowMemory;
+  // The plugin has no current room before the first one loads or after new nodes are set, so the
+  // last room the viewer reached is kept here.
+  let currentSceneId = setup.sceneId ?? setup.tour.startSceneId;
+  // A failed room arrives both as a panorama error and as a rejected change; report it once.
+  const reported = new WeakSet<object>();
   const onFailure = (error: unknown) => {
+    if (isAbortError(error)) return;
+    if (typeof error === 'object' && error !== null) {
+      if (reported.has(error)) return;
+      reported.add(error);
+    }
     events.onError('panorama', describeError(error));
   };
   tour.addEventListener('node-changed', ({ node }) => {
+    currentSceneId = node.id;
     events.onSceneChanged(node.id);
   });
   markers.addEventListener('select-marker', ({ marker }) => {
-    events.onHotspotTapped(tour.getCurrentNode().id, marker.id);
+    events.onHotspotTapped(currentSceneId, marker.id);
   });
   viewer.addEventListener('panorama-error', ({ error }) => {
     onFailure(error);
@@ -103,9 +118,8 @@ export const mountTourViewer = (
     },
     switchToLowMemory: () => {
       if (isLowMemory) return;
+      tour.setNodes(toNodes(setup.tour, true, hotspotElement), currentSceneId);
       isLowMemory = true;
-      const current = tour.getCurrentNode().id;
-      tour.setNodes(toNodes(setup.tour, true, hotspotElement), current);
     },
     destroy: () => {
       viewer.destroy();
