@@ -4,9 +4,9 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "android": "pnpm viewer && expo run:android",
-    "dev": "pnpm viewer && expo start --dev-client",
-    "ios": "pnpm viewer && expo run:ios",
+    "android": "pnpm viewer:team && expo run:android",
+    "dev": "pnpm viewer:team && expo start --dev-client",
+    "ios": "pnpm viewer:team && expo run:ios",
     "lint": "eslint --max-warnings 0 .",
     "test": "jest",
     "typecheck": "tsc --noEmit",

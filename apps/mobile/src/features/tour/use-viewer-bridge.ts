@@ -1,11 +1,9 @@
 import type { Tour, TourCommand, TourErrorCode, ViewerLocale } from '@uplink/contracts';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AppState } from 'react-native';
-import type { WebView, WebViewMessageEvent } from 'react-native-webview';
 import { commandScript } from './command-script';
 import {
   afterRestart,
-  afterSceneChanged,
   isSameLoad,
   loadCommand,
   NEW_SESSION,
@@ -49,10 +47,18 @@ const useMemoryWarning = (onWarning: () => void) => {
   }, []);
 };
 
+/** What the bridge needs of the WebView: a way to run the command script in the page. */
+export type PageHandle = { readonly injectJavaScript: (script: string) => void };
+
+/** The page's message, as the WebView hands it over. */
+export type PageMessage = { readonly nativeEvent: { readonly data: string } };
+
 /** The page in the WebView: sends commands, and loads the tour when it is ready or changes. */
-const usePage = (load: LoadInput, session: RefObject<TourSession>) => {
-  // The library's default extra props are `undefined`, which strict types turn into no props.
-  const webView = useRef<WebView<object>>(null);
+const usePage = (
+  load: LoadInput,
+  session: RefObject<TourSession>,
+  webView: RefObject<PageHandle | null>,
+) => {
   // What the page has now, or null before it is ready.
   const loaded = useRef<LoadInput | null>(null);
   const send = (command: TourCommand) => {
@@ -69,24 +75,24 @@ const usePage = (load: LoadInput, session: RefObject<TourSession>) => {
   const forget = () => {
     loaded.current = null;
   };
-  return { webView, send, sendLoad, forget };
+  return { send, sendLoad, forget };
 };
 
 /** A WebView whose page process died cannot be used again, so a restart mounts a new one. */
 const useRestarts = (
-  onRestarted: (reason: RestartReason) => void,
+  onRestarted: ViewerBridgeInput['onRestarted'],
   onError: ViewerBridgeInput['onError'],
 ) => {
   const [generation, setGeneration] = useState(0);
   const [hasStopped, setHasStopped] = useState(false);
   /** Starts a new page, or gives up, and returns the session to carry on with. */
   const restart = (reason: RestartReason, session: TourSession) => {
-    const next = afterRestart(session);
+    const next = afterRestart(session, Date.now());
     if (next.hasStopped) {
       setHasStopped(true);
       onError('stopped', `The viewer page stopped (${reason}).`);
     } else {
-      onRestarted(reason);
+      onRestarted?.(reason);
       setGeneration((count) => count + 1);
     }
     return next.session;
@@ -98,28 +104,28 @@ const useRestarts = (
  * The app's side of the bridge: loads the tour when the page is ready and again when it changes,
  * and starts a new page, with small tiles, when the old one died.
  */
-export const useViewerBridge = ({ tour, locale, reduceMotion, ...on }: ViewerBridgeInput) => {
+export const useViewerBridge = (
+  { tour, locale, reduceMotion, ...on }: ViewerBridgeInput,
+  webView: RefObject<PageHandle | null>,
+) => {
   const session = useRef<TourSession>(NEW_SESSION);
-  const page = usePage({ tour, locale, reduceMotion }, session);
-  const restarts = useRestarts((reason) => {
-    page.forget();
-    on.onRestarted?.(reason);
-  }, on.onError);
+  const page = usePage({ tour, locale, reduceMotion }, session, webView);
+  const restarts = useRestarts(on.onRestarted, on.onError);
   const restart = (reason: RestartReason) => {
+    page.forget();
     session.current = restarts.restart(reason, session.current);
   };
   useMemoryWarning(() => {
     session.current = { ...session.current, isLowMemory: true };
     page.send({ type: 'memoryWarning' });
   });
-
   const react = (reaction: ViewerReaction) => {
     switch (reaction.kind) {
       case 'load':
         page.sendLoad();
         break;
       case 'sceneChanged':
-        session.current = afterSceneChanged(session.current, reaction.sceneId);
+        session.current = { ...session.current, sceneId: reaction.sceneId };
         on.onSceneChanged(reaction.sceneId);
         break;
       case 'hotspotTapped':
@@ -135,10 +141,9 @@ export const useViewerBridge = ({ tour, locale, reduceMotion, ...on }: ViewerBri
   };
 
   return {
-    webView: page.webView,
     generation: restarts.generation,
     hasStopped: restarts.hasStopped,
-    onMessage: ({ nativeEvent }: WebViewMessageEvent) => {
+    onMessage: ({ nativeEvent }: PageMessage) => {
       react(reactionTo(nativeEvent.data));
     },
     onProcessGone: () => {

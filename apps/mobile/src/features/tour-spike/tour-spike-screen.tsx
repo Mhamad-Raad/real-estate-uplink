@@ -79,18 +79,19 @@ const TourSpike = ({ onRetry }: { readonly onRetry: () => void }) => {
   });
   const roomName = tour.scenes.find(({ id }) => id === sceneId)?.name ?? '';
 
-  if (problem?.code === 'noWebgl') {
+  // Trying again cannot help these: the phone or the build cannot show the tour.
+  if (problem?.code === 'noWebgl' || problem?.code === 'unsafePage') {
     return (
       <View style={[styles.screen, styles.centered]}>
         <EmptyState
-          title={t('tour.unsupported')}
+          title={t(problem.code === 'noWebgl' ? 'tour.unsupported' : 'states.errorTitle')}
           body={null}
           action={{ label: t('actions.close'), onPress: router.back }}
         />
       </View>
     );
   }
-  if (problem?.code === 'stopped' || problem?.code === 'unsafePage') {
+  if (problem?.code === 'stopped') {
     return (
       <View style={[styles.screen, styles.centered]}>
         <ErrorState onRetry={onRetry} />

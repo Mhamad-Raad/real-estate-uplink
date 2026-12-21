@@ -7,8 +7,14 @@ import {
   type ViewerOptions,
 } from '@uplink/contracts';
 
-/** How often the page may be started again after it died before the tour gives up. */
+/** How often the page may be started again within `RESTART_WINDOW_MS` before the tour gives up. */
 export const MAX_RESTARTS = 2;
+/**
+ * Deaths further apart than this are separate troubles (iOS ends background web pages now and then),
+ * so they never add up to giving up. A room arriving does not count as healthy: the base image shows
+ * before the tiles that may be what kills the page.
+ */
+export const RESTART_WINDOW_MS = 2 * 60 * 1000;
 
 /** What the app remembers about a tour across restarts of its page. */
 export type TourSession = {
@@ -16,10 +22,15 @@ export type TourSession = {
   readonly sceneId: string | undefined;
   /** Small tiles only, after a memory warning or a restart. Stays on. */
   readonly isLowMemory: boolean;
-  readonly restarts: number;
+  /** When the page died, in milliseconds, within the last `RESTART_WINDOW_MS`. */
+  readonly restartTimes: readonly number[];
 };
 
-export const NEW_SESSION: TourSession = { sceneId: undefined, isLowMemory: false, restarts: 0 };
+export const NEW_SESSION: TourSession = {
+  sceneId: undefined,
+  isLowMemory: false,
+  restartTimes: [],
+};
 
 /** Why the page had to be started again. */
 export type RestartReason = 'processGone' | 'contextLost';
@@ -69,23 +80,20 @@ export const loadCommand = (
   };
 };
 
-/**
- * A room arrived: the page works again, so the restart count starts over. Small tiles stay, and
- * only a page that dies again and again before it shows a room ends the tour.
- */
-export const afterSceneChanged = (session: TourSession, sceneId: string): TourSession => ({
-  ...session,
-  sceneId,
-  restarts: 0,
-});
-
 /** After the page died, most often for memory: start it again with small tiles, or give up. */
 export const afterRestart = (
   session: TourSession,
-): { readonly session: TourSession; readonly hasStopped: boolean } => ({
-  session: { ...session, isLowMemory: true, restarts: session.restarts + 1 },
-  hasStopped: session.restarts >= MAX_RESTARTS,
-});
+  now: number,
+): { readonly session: TourSession; readonly hasStopped: boolean } => {
+  const restartTimes = [
+    ...session.restartTimes.filter((time) => now - time < RESTART_WINDOW_MS),
+    now,
+  ];
+  return {
+    session: { ...session, isLowMemory: true, restartTimes },
+    hasStopped: restartTimes.length > MAX_RESTARTS,
+  };
+};
 
 /** What the page has been given: a change to any of these is loaded into it again. */
 export type LoadInput = {

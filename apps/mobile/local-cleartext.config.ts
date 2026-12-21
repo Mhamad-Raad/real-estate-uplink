@@ -80,8 +80,7 @@ export const withoutLocalCleartext: ConfigPlugin = (config) => {
   ]);
   return withAndroidManifest(withoutFiles, (modConfig) => {
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(modConfig.modResults);
-    if (application.$[ATTRIBUTE] === REFERENCE)
-      delete application.$['android:networkSecurityConfig'];
+    if (application.$[ATTRIBUTE] === REFERENCE) Reflect.deleteProperty(application.$, ATTRIBUTE);
     return modConfig;
   });
 };

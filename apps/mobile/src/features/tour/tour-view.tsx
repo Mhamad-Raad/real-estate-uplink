@@ -35,18 +35,19 @@ type TourViewProps = {
 
 /**
  * The 360° viewer page in a WebView, spoken to only through the typed bridge. A new tour, language
- * or Reduce Motion setting is loaded into the page as it changes.
+ * or Reduce Motion setting is loaded into the page as it changes. After the tour stopped, give the
+ * view a new `key` to start over.
  */
 export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { webView, generation, hasStopped, onMessage, onProcessGone, goToScene } = useViewerBridge({
-    tour,
-    locale,
-    reduceMotion: options.reduceMotion,
-    ...events,
-  });
-  const pageUrl = useMemo(() => viewerPageUrl(tour), [tour]);
+  // The library's default extra props are `undefined`, which strict types turn into no props.
+  const webView = useRef<WebView<object>>(null);
+  const { generation, hasStopped, onMessage, onProcessGone, goToScene } = useViewerBridge(
+    { tour, locale, reduceMotion: options.reduceMotion, ...events },
+    webView,
+  );
+  const source = useMemo(() => ({ html: viewerPage, baseUrl: viewerPageUrl(tour) }), [tour]);
   useImperativeHandle(ref, () => ({ goToScene }));
   // Reported once: callers often pass a new onError on every render.
   const hasReported = useRef(false);
@@ -61,11 +62,11 @@ export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
     <WebView<object>
       key={generation}
       ref={webView}
-      source={{ html: viewerPage, baseUrl: pageUrl }}
+      source={source}
       // Every origin reaches the check below, which refuses all but the page. A listed origin would
       // be matched by prefix, and an unlisted one opened in the browser before any check.
       originWhitelist={['*']}
-      onShouldStartLoadWithRequest={({ url }) => isViewerPage(url, pageUrl)}
+      onShouldStartLoadWithRequest={({ url }) => isViewerPage(url, source.baseUrl)}
       domStorageEnabled
       onMessage={onMessage}
       onRenderProcessGone={onProcessGone}

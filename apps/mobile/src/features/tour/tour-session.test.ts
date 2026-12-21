@@ -7,13 +7,13 @@ import {
 import { LOCALES } from '@uplink/i18n';
 import {
   afterRestart,
-  afterSceneChanged,
   isPageAllowed,
   isSameLoad,
   loadCommand,
   MAX_RESTARTS,
   NEW_SESSION,
   reactionTo,
+  RESTART_WINDOW_MS,
   type TourSession,
 } from './tour-session';
 
@@ -85,7 +85,7 @@ describe('loadCommand', () => {
   });
 
   it('opens the room the visitor was in, with small tiles, after the page died', () => {
-    const { session } = afterRestart({ ...NEW_SESSION, sceneId: 'kitchen' });
+    const { session } = afterRestart({ ...NEW_SESSION, sceneId: 'kitchen' }, 0);
     expect(loadCommand(tour, 'ar', options, session)).toMatchObject({
       sceneId: 'kitchen',
       options: { lowMemory: true },
@@ -100,34 +100,52 @@ describe('loadCommand', () => {
 });
 
 describe('afterRestart', () => {
-  it(`starts the page again ${String(MAX_RESTARTS)} times, then gives up`, () => {
+  const SECOND = 1000;
+  const HOUR = 60 * 60 * SECOND;
+
+  /** Deaths at these times, each followed by the room arriving again. */
+  const stoppedAfter = (times: readonly number[]) => {
     let session: TourSession = { ...NEW_SESSION, sceneId: 'kitchen' };
-    const stopped: boolean[] = [];
-    for (let i = 0; i <= MAX_RESTARTS; i++) {
-      const next = afterRestart(session);
-      session = { ...next.session };
-      stopped.push(next.hasStopped);
-    }
-    expect(stopped).toEqual([false, false, true]);
-    expect(session).toEqual({ sceneId: 'kitchen', isLowMemory: true, restarts: 3 });
+    return times.map((now) => {
+      const next = afterRestart(session, now);
+      session = { ...next.session, sceneId: 'kitchen' };
+      return next.hasStopped;
+    });
+  };
+
+  it('gives up when the page dies again soon after each room arrives', () => {
+    expect(stoppedAfter([0, 20 * SECOND, 40 * SECOND])).toEqual([false, false, true]);
+  });
+
+  it(`gives up at ${String(MAX_RESTARTS + 1)} deaths within the window, wherever they fall`, () => {
+    const justInside = RESTART_WINDOW_MS - SECOND;
+    expect(stoppedAfter([0, 10 * SECOND, justInside])).toEqual([false, false, true]);
+  });
+
+  it('never gives up for healthy recoveries hours apart', () => {
+    const times = Array.from({ length: 10 }, (_, i) => i * HOUR);
+    expect(stoppedAfter(times)).toEqual(times.map(() => false));
+  });
+
+  it('forgets deaths older than the window and keeps small tiles', () => {
+    const next = afterRestart(
+      { ...NEW_SESSION, restartTimes: [0, 10 * SECOND] },
+      RESTART_WINDOW_MS + 10 * SECOND,
+    );
+    expect(next).toEqual({
+      hasStopped: false,
+      session: {
+        ...NEW_SESSION,
+        isLowMemory: true,
+        restartTimes: [RESTART_WINDOW_MS + 10 * SECOND],
+      },
+    });
   });
 });
 
 describe('the viewer languages', () => {
   it('are the app languages', () => {
     expect(viewerLocaleSchema.options).toEqual([...LOCALES]);
-  });
-});
-
-describe('afterSceneChanged', () => {
-  it('starts the restart count over once a room arrives, and keeps small tiles', () => {
-    let session: TourSession = NEW_SESSION;
-    for (let i = 0; i < MAX_RESTARTS * 3; i++) {
-      const next = afterRestart(session);
-      expect(next.hasStopped).toBe(false);
-      session = afterSceneChanged(next.session, 'kitchen');
-    }
-    expect(session).toEqual({ sceneId: 'kitchen', isLowMemory: true, restarts: 0 });
   });
 });
 
