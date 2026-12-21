@@ -6,4 +6,4 @@ export {
   type AppearanceChoice,
 } from './appearance';
 export { createStyles } from './create-styles';
-export { useTheme } from './use-theme';
+export { AlwaysDark, useTheme } from './use-theme';

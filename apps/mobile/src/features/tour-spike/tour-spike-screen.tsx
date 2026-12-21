@@ -1,12 +1,14 @@
 import { radius, space } from '@uplink/design-tokens';
 import type { TourErrorCode } from '@uplink/contracts';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '@/lib/locale';
+import { AlwaysDark } from '@/lib/theme';
 import { AppText, Button, EmptyState, Glass, IconButton, LogoGridLoader } from '@/ui';
 import { PANORAMA_BACKGROUND, TourView, type TourViewHandle } from '../tour';
 import { nextRoom, sampleTour } from './sample-tour';
@@ -19,7 +21,7 @@ const runSummary = (times: readonly number[]) =>
   times.length === 0 ? '' : `${times.length}/${RUN_LENGTH} · ${times.join(' ')} ms`;
 
 /** The tour spike: ten test rooms in the WebView viewer, with an automatic run for measuring. */
-export const TourSpikeScreen = () => {
+const TourSpike = () => {
   const { t } = useTranslation();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -107,6 +109,14 @@ export const TourSpikeScreen = () => {
     </View>
   );
 };
+
+/** The tour is dark in both modes, with light status bar text. */
+export const TourSpikeScreen = () => (
+  <AlwaysDark>
+    <StatusBar style="light" />
+    <TourSpike />
+  </AlwaysDark>
+);
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PANORAMA_BACKGROUND },

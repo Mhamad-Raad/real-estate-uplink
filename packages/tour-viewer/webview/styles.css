@@ -78,3 +78,8 @@ body,
     animation: none;
   }
 }
+
+/* The app shows its own loader over the page, in the app's words. */
+.psv-loader-container {
+  display: none;
+}
