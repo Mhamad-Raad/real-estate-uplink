@@ -67,6 +67,10 @@ export const ar = {
     hasTour: 'فيه جولة 360°',
     tourBadge: '360°',
   },
+  tour: {
+    label: 'جولة 360°. اسحب لترى المكان من حولك.',
+    unsupported: 'هذا الهاتف لا يستطيع عرض جولة 360°.',
+  },
   range: { from: 'من', to: 'إلى' },
   phone: { label: 'رقم الموبايل', invalid: 'الرقم ناقص أو غير صحيح.' },
   units: {

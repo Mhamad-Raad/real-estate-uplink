@@ -1,0 +1,42 @@
+# Opens the tour spike, walks through a door, then lets the automatic run change one room.
+# Needs a build with EXPO_PUBLIC_SHOW_KIT=1 and the test panoramas served
+# (`pnpm --filter @uplink/tour-viewer serve-test-tour`). On Android, run
+# `adb reverse tcp:8790 tcp:8790` first.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'ڕێکخستن'
+- tapOn: 'Kit'
+- scrollUntilVisible:
+    element: 'Tour'
+    timeout: 120000
+- tapOn: 'Tour'
+# The room name shows once the viewer has the room.
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'هۆڵ' }
+    timeout: 30000
+- takeScreenshot: 'tour-first-room'
+# The door to the next room is straight ahead, below the middle. The viewer is a web page, so its
+# doors are not in the screen reader tree and are tapped by position.
+- tapOn:
+    point: '50%,63%'
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'ژووری دانیشتن' }
+    timeout: 15000
+- takeScreenshot: 'tour-through-door'
+- tapOn: 'Run 10 room changes'
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'چێشتخانە' }
+    timeout: 15000
+- extendedWaitUntil:
+    visible: '1/10.*'
+    timeout: 5000
+- tapOn: { id: tour-close }
+- extendedWaitUntil:
+    visible: 'Tour'
+    timeout: 5000

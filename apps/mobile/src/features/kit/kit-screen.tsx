@@ -60,6 +60,15 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="Tour (spike)">
+          <Button
+            variant="secondary"
+            label="Tour"
+            onPress={() => {
+              router.push('/kit/tour');
+            }}
+          />
+        </Section>
         <ContentSections />
       </Animated.ScrollView>
       <TopBar
