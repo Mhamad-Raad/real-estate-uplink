@@ -29,19 +29,41 @@ export type TourViewer = {
 
 /** The viewer draws with WebGL 2 and shows its own error page without it, so check first. */
 export const webglSupport = () => {
-  const has = (kind: 'webgl' | 'webgl2') =>
-    document.createElement('canvas').getContext(kind) !== null;
-  return { webgl2: has('webgl2'), webgl1: has('webgl') };
+  const canvas = () => document.createElement('canvas');
+  // Each probe gives its drawing context back at once: phones allow only a few at a time.
+  const release = (context: WebGLRenderingContext | WebGL2RenderingContext | null) => {
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return context !== null;
+  };
+  const webgl2 = release(canvas().getContext('webgl2'));
+  return { webgl2, webgl1: webgl2 || release(canvas().getContext('webgl')) };
 };
 
 /** A room change stopped by a newer one, as when a door is tapped during a change. Not a failure. */
 export const isAbortError = (error: unknown) =>
   error instanceof Error && error.name === 'AbortError';
 
+const reportedErrors = new WeakSet<object>();
+
+/**
+ * True the first time an error is seen, false after. A failed room arrives as a panorama error,
+ * as a rejected change and as an unhandled rejection; the app hears of it once.
+ */
+export const isFirstReport = (error: unknown) => {
+  if (typeof error !== 'object' || error === null) return true;
+  if (reportedErrors.has(error)) return false;
+  reportedErrors.add(error);
+  return true;
+};
+
 export const describeError = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
-const createViewer = (container: HTMLElement, { tour, sceneId, options }: TourViewerSetup) => {
+const createViewer = (
+  container: HTMLElement,
+  { tour, sceneId, options }: TourViewerSetup,
+  onDoor: (sceneId: string) => void,
+) => {
   const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
   const nodes = toNodes(tour, options.lowMemory, hotspotElement);
   return new Viewer({
@@ -66,7 +88,13 @@ const createViewer = (container: HTMLElement, { tour, sceneId, options }: TourVi
         preload: true,
         showLinkTooltip: false,
         arrowStyle: {
-          element: ({ nodeId }) => doorElement(names.get(nodeId) ?? ''),
+          element: ({ nodeId }) => {
+            const door = doorElement(names.get(nodeId) ?? '');
+            door.addEventListener('click', () => {
+              onDoor(nodeId);
+            });
+            return door;
+          },
           size: doorSize,
         },
         transitionOptions: transitionFor(tour, options),
@@ -85,25 +113,23 @@ export const mountTourViewer = (
   // name picks its own direction.
   container.dir = 'ltr';
   container.classList.toggle('uplink-reduce-motion', setup.options.reduceMotion);
-  const viewer = createViewer(container, setup);
-  const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-  const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   let isLowMemory = setup.options.lowMemory;
   // The plugin has no current room before the first one loads or after new nodes are set, so the
-  // last room the viewer reached is kept here.
+  // room last reached, and the one asked for (by the app or a door), are kept here.
   let currentSceneId = setup.sceneId ?? setup.tour.startSceneId;
-  // A failed room arrives both as a panorama error and as a rejected change; report it once.
-  const reported = new WeakSet<object>();
+  let requestedSceneId = currentSceneId;
+  const viewer = createViewer(container, setup, (sceneId) => {
+    requestedSceneId = sceneId;
+  });
+  const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
+  const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   const onFailure = (error: unknown) => {
-    if (isAbortError(error)) return;
-    if (typeof error === 'object' && error !== null) {
-      if (reported.has(error)) return;
-      reported.add(error);
-    }
+    if (isAbortError(error) || !isFirstReport(error)) return;
     events.onError('panorama', describeError(error));
   };
   tour.addEventListener('node-changed', ({ node }) => {
     currentSceneId = node.id;
+    requestedSceneId = node.id;
     events.onSceneChanged(node.id);
   });
   markers.addEventListener('select-marker', ({ marker }) => {
@@ -114,11 +140,13 @@ export const mountTourViewer = (
   });
   return {
     goToScene: (sceneId) => {
+      requestedSceneId = sceneId;
       tour.setCurrentNode(sceneId).catch(onFailure);
     },
     switchToLowMemory: () => {
       if (isLowMemory) return;
-      tour.setNodes(toNodes(setup.tour, true, hotspotElement), currentSceneId);
+      // Mid-change, the room asked for is the one to open, not the one being left.
+      tour.setNodes(toNodes(setup.tour, true, hotspotElement), requestedSceneId);
       isLowMemory = true;
     },
     destroy: () => {

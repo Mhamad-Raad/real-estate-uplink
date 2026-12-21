@@ -7,6 +7,7 @@ import { applyBrandColors } from '../src/colors.ts';
 import {
   describeError,
   isAbortError,
+  isFirstReport,
   mountTourViewer,
   webglSupport,
   type TourViewer,
@@ -70,7 +71,8 @@ window.addEventListener('error', ({ error }: ErrorEvent) => {
   post({ type: 'error', code: 'viewer', detail: describeError(error) });
 });
 window.addEventListener('unhandledrejection', ({ reason }: PromiseRejectionEvent) => {
-  if (isAbortError(reason)) return;
+  // A failed room was already reported by the viewer; a change cut short is no failure.
+  if (isAbortError(reason) || !isFirstReport(reason)) return;
   post({ type: 'error', code: 'viewer', detail: describeError(reason) });
 });
 // The GPU dropped the drawing, most often for memory. The app starts the page again, smaller.
