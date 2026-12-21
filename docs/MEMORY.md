@@ -80,9 +80,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
 - 2026-12-21: the mobile app bundles the tour viewer page from `packages/tour-viewer/dist`. Build it before
-  any native build, or Metro cannot find `@uplink/tour-viewer/webview-html`: `pnpm viewer` in `apps/mobile`
-  for store builds (https only), `pnpm viewer:team` for builds that load the test panoramas (the mobile
-  `dev`, `ios` and `android` scripts do this). `pnpm viewer` with `EXPO_PUBLIC_SHOW_KIT=1` is a team page too.
+  any native build, or Metro cannot find `@uplink/tour-viewer/webview-html`. `pnpm viewer` in `apps/mobile`
+  (also run by its `dev`, `ios` and `android` scripts) follows `EXPO_PUBLIC_SHOW_KIT`: with `=1` a team page
+  that also loads the test panoramas over local http, without it a store page (https only). A team page in
+  a build without the kit refuses to start (`unsafePage`). The EAS pre-install step must build the store
+  page (`pnpm viewer` without the flag) before store builds.
 - 2026-12-21: the viewer page is an 820 KB string in the app bundle. Measure its cost on cold start on the
   mid-range Android before the tour ships.
 - 2026-12-21: `WebView` types turn into "no props" under our strict settings. Write `<WebView<object> …>` and
@@ -91,8 +93,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`EXPO_PUBLIC_SHOW_KIT=1`) allow it for this computer only (`local-cleartext.config.ts`); run `expo prebuild`
   after changing that env.
 - 2026-12-21: a WebView page loaded from a string has no origin, so web storage throws and Photo Sphere Viewer
-  shows "no WebGL". `TourView` gives the page the media host as `baseUrl`. `originWhitelist` takes origins
-  (no trailing slash); any other URL opens in the browser.
+  shows "no WebGL". `TourView` gives the page the media host as `baseUrl`. `originWhitelist` is `['*']` and
+  `onShouldStartLoadWithRequest` refuses everything but the page: react-native-webview 14 matches the list
+  by prefix and opens unlisted origins in the browser before asking.
+- 2026-12-21: Reanimated's `useReducedMotion` reads the setting once at startup. Use `useReduceMotion` from
+  `src/lib/reduce-motion.ts`, which follows changes.
+- 2026-12-21: known limit of the tour spike: after a reload (restart, new language or setting) the room opens
+  at its start direction, not where the visitor was looking.
 - 2026-12-21: the viewer container must stay `dir="ltr"`: doors are placed from the start edge and land off
   screen in right-to-left. Each name uses `dir="auto"`.
 - 2026-12-21: Photo Sphere Viewer needs WebGL 2. On Android, read memory per process: the app's own viewer page
