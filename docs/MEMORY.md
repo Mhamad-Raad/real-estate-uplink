@@ -79,9 +79,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
-- 2026-12-21: the mobile app bundles the tour viewer page from `packages/tour-viewer/dist`. Run
-  `pnpm --filter @uplink/tour-viewer build` (the mobile `dev`, `ios` and `android` scripts do) before any
-  native build, or Metro cannot find `@uplink/tour-viewer/webview-html`.
+- 2026-12-21: the mobile app bundles the tour viewer page from `packages/tour-viewer/dist`. Build it before
+  any native build, or Metro cannot find `@uplink/tour-viewer/webview-html`: `pnpm viewer` in `apps/mobile`
+  for store builds (https only), `pnpm viewer:team` for builds that load the test panoramas (the mobile
+  `dev`, `ios` and `android` scripts do this). `pnpm viewer` with `EXPO_PUBLIC_SHOW_KIT=1` is a team page too.
+- 2026-12-21: the viewer page is an 820 KB string in the app bundle. Measure its cost on cold start on the
+  mid-range Android before the tour ships.
 - 2026-12-21: `WebView` types turn into "no props" under our strict settings. Write `<WebView<object> …>` and
   `useRef<WebView<object>>`.
 - 2026-12-21: Android release builds block plain http, also inside the WebView. Team builds
@@ -95,7 +98,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: Photo Sphere Viewer needs WebGL 2. On Android, read memory per process: the app's own viewer page
   is the `sandboxed_process` whose record ends in the app's `u0a<id>i<n>`; other apps have their own.
 - 2026-12-21: the tour spike needs its test panoramas: `pnpm --filter @uplink/tour-viewer test-tour` (makes them,
-  git-ignored), then `serve-test-tour` (port 8790) and on Android `adb reverse tcp:8790 tcp:8790`.
+  git-ignored), then `serve-test-tour` (port 8790, or `TEST_TOUR_PORT`) and on Android
+  `adb reverse tcp:8790 tcp:8790`. The app reads them from `EXPO_PUBLIC_TOUR_SPIKE_URL` (default
+  `http://127.0.0.1:8790`). A real iPhone cannot load them yet: the server listens on this computer only and
+  http is allowed only for local addresses. The real-phone check needs the panoramas on https.
+- 2026-12-21: on Android, kill the app's viewer page to test recovery: `adb shell kill <pid>` of the
+  `sandboxed_process` whose record ends in the app's `u0a<id>i<n>`. The app must stay open and show the same
+  room again with small tiles. A WebView whose page died must never be used again (`TourView` remounts it).
 
 ## Conventions agreed during the work
 
