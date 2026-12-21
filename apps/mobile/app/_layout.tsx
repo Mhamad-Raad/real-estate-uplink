@@ -49,6 +49,7 @@ const RootLayout = () => {
               </Stack.Protected>
               <Stack.Protected guard={hasChosenLanguage && isKitEnabled}>
                 <Stack.Screen name="kit/index" />
+                <Stack.Screen name="kit/glass" />
                 <Stack.Screen name="kit/sheet" options={sheetOptions(theme)} />
                 <Stack.Screen name="kit/map" />
               </Stack.Protected>
