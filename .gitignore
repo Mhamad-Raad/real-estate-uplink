@@ -21,3 +21,6 @@ coverage/
 expo-env.d.ts
 apps/mobile/ios/
 apps/mobile/android/
+
+# Test panoramas made by packages/tour-viewer/scripts/make-test-tour.ts
+packages/tour-viewer/.test-tour/
