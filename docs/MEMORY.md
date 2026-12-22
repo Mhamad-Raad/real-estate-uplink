@@ -13,6 +13,11 @@ Facts only. No secrets, keys, passwords or personal data.
   checks and the look approval moved to the end of Iteration 1
 - **Next task:** Iteration 1 milestone and issues, then `packages/contracts` schemas and sample data first
   (every screen depends on them), then screens in parallel
+- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has the API skeleton,
+  `packages/db` (every table, migrations), local Docker, `can()`, audit trail, rate limits and idempotency
+  keys. It does not touch the apps, i18n or contracts. Next there: Better Auth (staff login, TOTP); then
+  switch `apps/api/src/shared/kernel/api-error.ts` to the error schema in contracts, make the db enums use
+  the contract value lists, and fill `pnpm db:seed` from the Iteration 1 factories
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -86,6 +91,26 @@ Facts only. No secrets, keys, passwords or personal data.
   `mobile-dev-inc/maestro` releases. Run flows on a release build, which has no developer menu.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
+
+- 2026-12-22: drizzle-kit puts quotes around `geography(Point, 4326)` as if it were a type name. Run
+  `pnpm --filter @uplink/db generate`, never bare `drizzle-kit generate`: it unquotes them after.
+- 2026-12-22: PostGIS is not a trusted extension: the first migration needs a superuser (fine in Docker).
+  On the VPS, run migrations as the database owner with superuser, or create the extension once by hand.
+- 2026-12-22: the official PostGIS image is amd64 only. Compose and the test helper ask for
+  `linux/amd64`; Apple silicon runs it emulated. Keep its tag and digest the same in
+  `infra/docker/compose.local.yml` and `packages/db/src/testing.ts` (a test checks).
+- 2026-12-22: local services listen on 127.0.0.1 with uncommon ports (Postgres 55432, S3 59000, console
+  59001, SMTP 51025, mail web 58025), because this Mac already runs Postgres on 5432. The API defaults
+  to port 4000. To run a second copy, set `COMPOSE_PROJECT_NAME` and the `UPLINK_*_PORT` variables.
+- 2026-12-22: Testcontainers only looks at `/var/run/docker.sock`. Without `DOCKER_HOST`, the db test
+  helper asks the Docker CLI for its current context (Colima here) and sets it. Integration tests need
+  Docker running; `pnpm --filter @uplink/api test:unit` runs without it.
+- 2026-12-22: Hono 5: `c.req.json()` is `unknown`, adapters are separate packages, a thrown non-Error goes
+  to `onError`. A middleware that answers must go through `c` (`c.body`, `c.json`), or headers set
+  earlier (request id, security headers) are lost.
+- 2026-12-22: the migrate script takes a Postgres session lock, so two containers starting together do
+  not both migrate. Drizzle tracks migrations by the time in `meta/_journal.json`: never edit a migration
+  that has run anywhere; add a new one.
 
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
@@ -178,6 +203,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+- API: one module per feature in `apps/api/src/modules/<name>/{domain,application,infrastructure,interface}`.
+  Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`
+  and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
+  first and record staff writes through the audit trail, with an adapter bound to the same transaction.
+- API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
+  integration tests in `apps/api/tests/integration` against the Testcontainers database.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
   bounds live in `src/features/map/cities.ts` until the API sends the city list.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
