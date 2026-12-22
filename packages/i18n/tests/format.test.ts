@@ -40,6 +40,17 @@ describe('money', () => {
   it('shortens dinars', () => {
     expect(formatMoneyShort(iqd(150_000_000), 'en')).toBe(isolate('150M IQD'));
   });
+
+  it.each([
+    ['ckb', 'دینار'],
+    ['ar', 'دينار'],
+    ['en', 'IQD'],
+  ] as const)('shortens billions of dinars in %s', (locale, dinar) => {
+    expect(formatMoneyShort(iqd(999_949_999), locale)).toBe(isolate(`999.9M ${dinar}`));
+    expect(formatMoneyShort(iqd(999_950_000), locale)).toBe(isolate(`1B ${dinar}`));
+    expect(formatMoneyShort(iqd(1_500_000_000), locale)).toBe(isolate(`1.5B ${dinar}`));
+    expect(formatMoneyShort(iqd(12_250_000_000), locale)).toBe(isolate(`12.3B ${dinar}`));
+  });
 });
 
 describe('numbers, areas and dates', () => {

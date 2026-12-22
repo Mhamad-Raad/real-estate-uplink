@@ -89,7 +89,8 @@ export const formatMoney = ({ amount, currency }: Money, locale: Locale) => {
 };
 
 const shorten = (value: number) => {
-  // 999,950 and up would round to "1,000k".
+  // Each step starts where the one below would round to "1,000": 999,950 would be "1,000k".
+  if (Math.abs(value) >= 999_950_000) return `${shortNumber.format(value / 1_000_000_000)}B`;
   if (Math.abs(value) >= 999_950) return `${shortNumber.format(value / 1_000_000)}M`;
   if (Math.abs(value) >= 1_000) return `${shortNumber.format(value / 1_000)}k`;
   return wholeNumber.format(value);
