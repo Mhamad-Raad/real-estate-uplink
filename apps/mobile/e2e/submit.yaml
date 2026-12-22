@@ -1,0 +1,74 @@
+# List your house in Kurdish: each step checked, the area picker, sending, and the reference.
+# Then the privacy, terms and about pages from Settings.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'خانووەکەت دابنێ'
+- assertVisible: 'هەنگاوی 1 لە 4'
+# Nothing filled in: the step says what is missing and stays.
+- tapOn: 'دواتر'
+- assertVisible: 'ناوت بنووسە.'
+- takeScreenshot: ckb-submit-owner-errors
+- tapOn: { id: submit-name }
+- inputText: 'Hama Karim'
+- tapOn: { id: submit-phone }
+- inputText: '07501234567'
+- hideKeyboard
+- tapOn: 'دواتر'
+- extendedWaitUntil:
+    visible: 'سلێمانی'
+    timeout: 5000
+- tapOn: 'سلێمانی'
+- tapOn: { id: submit-area }
+- tapOn: { id: area-search }
+- inputText: 'sarch'
+- tapOn: 'سەرچنار'
+- tapOn: { id: submit-type-house }
+- tapOn: { id: submit-deal-sale }
+- takeScreenshot: ckb-submit-house
+- scrollUntilVisible:
+    element: 'دواتر'
+- tapOn: 'دواتر'
+- tapOn: { id: submit-price }
+- inputText: '120000'
+- hideKeyboard
+- assertVisible: '.*120,000.*'
+- takeScreenshot: ckb-submit-price
+- scrollUntilVisible:
+    element: 'دواتر'
+- tapOn: 'دواتر'
+- tapOn: { id: submit-consent }
+- scrollUntilVisible:
+    element: 'بینێرە'
+- tapOn: 'بینێرە'
+- extendedWaitUntil:
+    visible: 'خانووەکەتمان پێگەیشت'
+    timeout: 10000
+- assertVisible: { id: submission-reference, text: '.*SUB-\d{4}.*' }
+- tapOn: 'کۆپی بکە'
+- assertVisible: 'ژمارەکە کۆپی کرا'
+- takeScreenshot: ckb-submission-sent
+- scrollUntilVisible:
+    element: 'سەرەکی'
+- tapOn: 'سەرەکی'
+# The legal pages, read in Kurdish.
+- tapOn: 'ڕێکخستن'
+- scrollUntilVisible:
+    element: { id: settings-privacy }
+- tapOn: { id: settings-privacy }
+- scrollUntilVisible:
+    element: '.*tiles\.openfreemap\.org.*'
+- takeScreenshot: ckb-privacy
+- tapOn: { id: top-bar-back }
+- tapOn: { id: settings-terms }
+- assertVisible: 'نرخەکان'
+- tapOn: { id: top-bar-back }
+- tapOn: { id: settings-about }
+- assertVisible: 'بە ناو هەموو خانوویەکدا بگەڕێ'
+- takeScreenshot: ckb-about
+- tapOn: { id: top-bar-back }
