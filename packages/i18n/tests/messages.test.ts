@@ -35,10 +35,22 @@ describe.each(LOCALES)('%s messages', (locale) => {
     expect(entries.filter(([, text]) => text.trim() === '')).toEqual([]);
   });
 
+  const expected = new Map(english.map(([key, text]) => [key, variables(text)]));
+
   it('uses the same variables as English', () => {
-    const expected = new Map(english.map(([key, text]) => [key, variables(text)]));
     const plain = entries.filter(([key]) => !PLURAL.test(key));
     for (const [key, text] of plain) expect(variables(text), key).toEqual(expected.get(key));
+  });
+
+  it('uses the English variables in every plural form', () => {
+    // A form for one exact number may leave the count out ("شهر واحد"), never another variable.
+    for (const [key, text] of entries.filter(([name]) => PLURAL.test(name))) {
+      const english = expected.get(key.replace(PLURAL, '_other'));
+      if (english === undefined) throw new Error(`${key} has no English words`);
+      const needed = english.filter((name) => name !== 'count');
+      expect(english, key).toEqual(expect.arrayContaining(variables(text)));
+      expect(variables(text), key).toEqual(expect.arrayContaining(needed));
+    }
   });
 
   it('has every plural form the language needs', () => {
