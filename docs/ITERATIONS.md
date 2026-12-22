@@ -100,8 +100,8 @@ Estimates are working days for one developer with coding agents.
   - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
   - [ ] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
   - [ ] Saved houses
-  - [ ] List your house: multi-step form, photo picker, consent, success screen with reference
-  - [ ] Settings, About, Privacy, Terms
+  - [x] List your house: multi-step form, photo picker, consent, success screen with reference
+  - [x] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
 - [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),

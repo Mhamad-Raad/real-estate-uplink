@@ -19,6 +19,12 @@ Facts only. No secrets, keys, passwords or personal data.
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+- **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
+  (`packages/i18n/src/messages/*/settings.ts`, `legal`), and the List your house words (`*/submit.ts`).
+  Privacy follows PLAN §10 (forms, install number, counted events, location, `tiles.openfreemap.org`,
+  error reports, 24-month deletion); a lawyer or the owner must approve it before beta
+- **Owner to word:** the iOS photos reason (`NSPhotoLibraryUsageDescription`, now the image picker's English
+  default). The system picker does not ask, but the store upload checks the text is there
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
   and en. Needed before the first TestFlight upload, because the map library uses the location API
 
@@ -157,6 +163,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`tests/react-version.test.ts`). Upgrade both together, or Metro loads two Reacts and every hook breaks.
 - 2026-12-22: zod 4 refuses `.extend()` on a refined schema. Contracts keep the plain shape
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
+- 2026-12-23: `expo-image-picker` and `expo-clipboard` are native modules and the picker has a config plugin
+  (camera and microphone off): run `expo prebuild` before the next build.
+- 2026-12-23: a Jest test that renders with `createQueryClient()` must `clear()` the client after each test,
+  or cached queries keep timers and Jest reports a worker that did not exit (`submit-screen.test.tsx`).
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 
@@ -174,7 +184,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | `onboarding` | language, intro, cityPicker |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
   | `map` | map (only words customers see) |
-  | `settings` | appearance, settings |
+  | `settings` | appearance, settings, legal (About, Privacy, Terms) |
   | `update` | updateRequired |
   | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
   | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
@@ -255,6 +265,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Forms show a field's problem only after the step was tried (Next or Send), from the contract schema, with
+  words chosen per field (`src/features/submit/submission-form.ts`). `PhoneField` takes an `error` for that;
+  `useIsOffline` comes from `src/ui`.
+- A choice that restarts the app (`needsRestartFor` in `src/lib/locale`) asks first when it would lose a
+  half-filled form; `LanguageList` takes `onSelect` for it.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
