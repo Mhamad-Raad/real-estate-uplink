@@ -16,6 +16,9 @@ const arabicForm = (count: number): Intl.LDMLPluralRule => {
   return 'other';
 };
 
+/** The plural forms a language has, as a type. */
+export type PluralFormOf<L extends Locale> = (typeof PLURAL_FORMS)[L][number];
+
 export const pluralForms = (locale: Locale): readonly Intl.LDMLPluralRule[] => PLURAL_FORMS[locale];
 
 /**

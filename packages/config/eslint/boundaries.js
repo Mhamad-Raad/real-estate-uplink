@@ -132,11 +132,35 @@ export const apiBoundaries = defineConfig(
 );
 
 /**
+ * Sample data reaches the app only through `src/mocks`, so it can be removed in one place.
+ * @type {import('eslint').Linter.Config}
+ */
+const SAMPLES_ONLY_IN_MOCKS = {
+  files: SOURCE,
+  ignores: [...TESTS, '**/src/mocks/**'],
+  rules: {
+    'no-restricted-imports': [
+      'error',
+      {
+        patterns: [
+          {
+            group: ['@uplink/api-client/sample', '@uplink/contracts/samples'],
+            message: 'Sample data comes in through src/mocks only.',
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/**
  * App layers: routes -> features -> ui and lib. Features use each other only through index.ts.
+ * Sample data only in mocks.
  * @param {{ routes: string }} options folder that holds the route files
  */
 export const appBoundaries = ({ routes }) =>
   defineConfig(
+    SAMPLES_ONLY_IN_MOCKS,
     layers(
       [
         { type: 'routes', pattern: routes },

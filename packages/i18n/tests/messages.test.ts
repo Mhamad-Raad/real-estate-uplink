@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LOCALES } from '../src/index.ts';
+import { arParts } from '../src/messages/ar/index.ts';
+import { ckbParts } from '../src/messages/ckb/index.ts';
+import { composeMessages } from '../src/messages/compose.ts';
+import { enParts } from '../src/messages/en/index.ts';
 import { createTranslator, messages } from '../src/messages/index.ts';
 import { pluralForm, pluralForms } from '../src/plural-form.ts';
 
@@ -31,10 +35,22 @@ describe.each(LOCALES)('%s messages', (locale) => {
     expect(entries.filter(([, text]) => text.trim() === '')).toEqual([]);
   });
 
+  const expected = new Map(english.map(([key, text]) => [key, variables(text)]));
+
   it('uses the same variables as English', () => {
-    const expected = new Map(english.map(([key, text]) => [key, variables(text)]));
     const plain = entries.filter(([key]) => !PLURAL.test(key));
     for (const [key, text] of plain) expect(variables(text), key).toEqual(expected.get(key));
+  });
+
+  it('uses the English variables in every plural form', () => {
+    // A form for one exact number may leave the count out ("شهر واحد"), never another variable.
+    for (const [key, text] of entries.filter(([name]) => PLURAL.test(name))) {
+      const english = expected.get(key.replace(PLURAL, '_other'));
+      if (english === undefined) throw new Error(`${key} has no English words`);
+      const needed = english.filter((name) => name !== 'count');
+      expect(english, key).toEqual(expect.arrayContaining(variables(text)));
+      expect(variables(text), key).toEqual(expect.arrayContaining(needed));
+    }
   });
 
   it('has every plural form the language needs', () => {
@@ -83,5 +99,35 @@ describe('translator', () => {
       '5 أشهر',
       '60 شهراً',
     ]);
+  });
+});
+
+describe.each(LOCALES)('%s feature files', (locale) => {
+  const parts: Readonly<Record<string, object>> = { ckb: ckbParts, ar: arParts, en: enParts }[
+    locale
+  ];
+
+  it('all end up in the messages, none replaced by another', () => {
+    const expected = Object.values(parts).flatMap((part): [string, unknown][] =>
+      Object.entries(part),
+    );
+    expect(Object.keys(messages[locale])).toHaveLength(expected.length);
+    for (const [namespace, words] of expected) {
+      expect(messages[locale], namespace).toHaveProperty([namespace], words);
+    }
+  });
+
+  it('match the Kurdish feature files', () => {
+    const namespacesOf = (all: Readonly<Record<string, object>>) =>
+      Object.fromEntries(Object.entries(all).map(([part, words]) => [part, Object.keys(words)]));
+    expect(namespacesOf(parts)).toEqual(namespacesOf(ckbParts));
+  });
+});
+
+describe('composing feature files', () => {
+  it('stops when two files hold the same words', () => {
+    expect(() =>
+      composeMessages({ home: { home: { title: 'a' } }, other: { home: { title: 'b' } } }),
+    ).toThrow('The "home" words are in both "home" and "other".');
   });
 });

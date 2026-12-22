@@ -80,7 +80,7 @@ Estimates are working days for one developer with coding agents.
 
 ## Iteration 1: Every screen with sample data (12–16 days) — UI
 
-- [ ] `packages/contracts`: schemas for listing (public + staff), filters, home sections, tour
+- [x] `packages/contracts`: schemas for listing (public + staff), filters, home sections, tour
       (scenes, links, hotspots), submission, lead, area, settings/app-config, errors, pagination.
       Factories for sample data built from these schemas.
 - [ ] Sample content: 20 sample listings (owner provides 2–3 real houses with 360° photos; the rest
@@ -104,9 +104,10 @@ Estimates are working days for one developer with coding agents.
   - [ ] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (MSW mocks): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
+- [ ] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
 - [ ] Real-phone checks moved from Iteration 0: spikes A–C on a real iOS 26 iPhone and a mid-range
       Android (glass fps, tour memory and room changes, map fps with 500 pins, Sorani labels), numbers in

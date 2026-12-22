@@ -9,7 +9,8 @@ import { NAV_ITEMS, type NavItem } from './nav-items';
 const useLabel = () => {
   const { t } = useTranslation();
   // The kit page is for the team only, so its name is not translated.
-  return (item: NavItem) => (item.key === 'kit' ? 'Kit' : t(`dashboard.nav.${item.key}`));
+  return (item: NavItem) =>
+    item.key === 'kit' ? <span lang="en">Kit</span> : t(`dashboard.nav.${item.key}`);
 };
 
 export const NavList = ({ onNavigate }: { readonly onNavigate?: () => void }) => {

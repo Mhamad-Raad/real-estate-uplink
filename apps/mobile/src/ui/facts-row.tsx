@@ -1,15 +1,13 @@
 import { space } from '@uplink/design-tokens';
+import type { ListingCard } from '@uplink/contracts';
 import { formatArea, formatNumber } from '@uplink/i18n';
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { AppText } from './app-text';
 import { Icon, type IconName } from './icon';
 
-export type Facts = {
-  readonly bedrooms: number;
-  readonly bathrooms: number;
-  readonly squareMeters: number;
-};
+/** Farms may have no bedrooms or bathrooms; then they are left out. */
+export type Facts = ListingCard['facts'];
 
 const Fact = ({ icon, text }: { readonly icon: IconName; readonly text: string }) => (
   <View style={styles.fact}>
@@ -21,13 +19,13 @@ const Fact = ({ icon, text }: { readonly icon: IconName; readonly text: string }
 );
 
 /** Bedrooms, bathrooms and size. The card around it says them in words for screen readers. */
-export const FactsRow = ({ bedrooms, bathrooms, squareMeters }: Facts) => {
+export const FactsRow = ({ bedrooms, bathrooms, sizeM2 }: Facts) => {
   const locale = useLocale();
   return (
     <View style={styles.row}>
-      <Fact icon="bed" text={formatNumber(bedrooms)} />
-      <Fact icon="bath" text={formatNumber(bathrooms)} />
-      <Fact icon="size" text={formatArea(squareMeters, locale)} />
+      {bedrooms !== undefined && <Fact icon="bed" text={formatNumber(bedrooms)} />}
+      {bathrooms !== undefined && <Fact icon="bath" text={formatNumber(bathrooms)} />}
+      <Fact icon="size" text={formatArea(sizeM2, locale)} />
     </View>
   );
 };

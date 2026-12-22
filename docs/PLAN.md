@@ -63,7 +63,7 @@ break native builds, set `node-linker=hoisted` for the repo and record it in `DE
 | UI state | Zustand for filters and small UI state only |
 | Maps | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
 | 360° tour | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
-| i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `Updates.reloadAsync()` after language change |
+| i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `reloadAppAsync()` from `expo` after a language change that flips the direction |
 | Fonts | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time) |
 | Storage | MMKV (cache, saved houses, install id); SecureStore not needed in v1 (no user accounts) |
 | Builds | EAS Build (profiles: development, preview, production); local builds as fallback |
@@ -79,7 +79,8 @@ apps/mobile/
   src/
     features/
       home/  search/  map/  listing/  tour/  contact/  saved/  submit/  settings/  onboarding/
-        components/  hooks/  screens/  view-models/
+        flat files (components, hooks, view models) plus index.ts;
+        screens/ for the route screens once a feature has more than one
     ui/                    the kit (Glass, Button, Chip, Card, PriceTag, Badge360, Sheet, …)
     lib/                   install id, analytics events queue, version check, deep links
     mocks/                 Iteration 1 mock repository (built from packages/contracts factories)
@@ -107,7 +108,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Charts | small, for the overview only (follow `dataviz` guidance) |
 | API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
 | Tests | Vitest + Testing Library; Playwright for flows |
-| Mocks (Iteration 1) | MSW handlers built from `contracts` factories |
+| Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
 
 Screens: Login (+ TOTP), Overview, Houses (table + editor: Details, Prices, Location, Photos,
 360° tour, Translations, History), Tour editor, Submissions, Leads, Home sections, Areas, Team, Settings,
@@ -248,7 +249,7 @@ signed GET URLs.
 (map), price_min/max (USD), down_payment_max, monthly_max, rent_period, bedrooms_min, bathrooms_min,
 size_min/max, furnished, features[], has_tour, q (text), sort (`newest`, `price_asc`, `price_desc`,
 `hot`). Text search uses the normalized `search_text` (title, area names, aliases, code) with trigram
-similarity. Map uses bbox + `ST_Intersects`, returns compact pins `{id, lat, lng, price, currency}`;
+similarity. Map uses bbox + `ST_Intersects` on the public point (snapped when the location is hidden, so a shrinking box cannot find the exact place), returns compact pins `{id, lat, lng, price, currency}`;
 clustering on device. Exact location is never returned when `location_precision = approximate`
 (the API returns a point snapped to a ~300 m grid and `precision: "approximate"`).
 

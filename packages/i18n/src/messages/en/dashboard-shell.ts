@@ -1,0 +1,39 @@
+import type { LocaleMessages } from '../locale-messages.ts';
+import type { dashboardShell as source } from '../ckb/dashboard-shell.ts';
+
+export const dashboardShell = {
+  dashboard: {
+    skipToContent: 'Skip to content',
+    notifications: 'Notifications',
+    nav: {
+      label: 'Sections',
+      open: 'Open sections',
+      houses: 'Houses',
+      tours: '360° tours',
+      submissions: 'Submitted houses',
+      leads: 'Leads',
+      settings: 'Settings',
+      overview: 'Overview',
+      homeSections: 'Home sections',
+      areas: 'Areas',
+      team: 'Team',
+      activity: 'Activity log',
+    },
+    account: { label: 'Your account', staff: 'Staff', signOut: 'Sign out' },
+    soon: { title: 'This part is coming soon', body: 'We build it in the next step.' },
+    notFound: {
+      title: 'This page does not exist',
+      body: 'The link is wrong or the page was removed.',
+      home: 'Go to houses',
+    },
+    table: { code: 'Code', house: 'House', area: 'Area', status: 'Status', price: 'Price' },
+    form: {
+      title: 'House title',
+      titleHint: 'Short and clear, like "New house with a garden".',
+      notes: 'Internal notes',
+      type: 'Type',
+      choose: 'Choose',
+      published: 'Published',
+    },
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

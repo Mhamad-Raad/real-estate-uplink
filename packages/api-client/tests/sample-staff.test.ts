@@ -1,0 +1,308 @@
+import {
+  type AreaWrite,
+  overviewSchema,
+  staffListingSchema,
+  type ListingWrite,
+  type StaffListing,
+} from '@uplink/contracts';
+import { sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { describe, expect, it } from 'vitest';
+import { isUplinkApiError } from '../src/index.ts';
+import { createSampleApi } from '../src/sample/index.ts';
+
+const fresh = () => createSampleApi({ now: () => SAMPLE_EPOCH });
+
+const codeOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+    return 'resolved';
+  } catch (error) {
+    return isUplinkApiError(error) ? error.code : 'other';
+  }
+};
+
+const writeOf = (listing: StaffListing): ListingWrite => ({
+  propertyType: listing.propertyType,
+  price: listing.price,
+  facts: listing.facts,
+  features: listing.features,
+  areaId: listing.areaId,
+  location: listing.location,
+  locationPrecision: listing.locationPrecision,
+  title: listing.title,
+  description: listing.description,
+  owner: listing.owner,
+  featured: listing.featured,
+});
+
+describe('sample staff listings', () => {
+  it('counts what the Overview shows', async () => {
+    const overview = overviewSchema.parse(await fresh().staff.getOverview());
+    expect(overview.listings.published).toBe(16);
+    expect(overview.leadsPerDay).toHaveLength(14);
+  });
+
+  it('finds houses by status, city and text', async () => {
+    const api = fresh();
+    const drafts = await api.staff.listListings({ status: 'draft' }, {});
+    expect(drafts.items.map(({ code }) => code)).toEqual(['UPL-0010']);
+    const byCode = await api.staff.listListings({ q: 'upl 0012' }, {});
+    expect(byCode.items.map(({ code }) => code)).toEqual(['UPL-0012']);
+  });
+
+  it('saves a new version and refuses a stale one', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const title = { ckb: 'ناوی نوێ' };
+    const saved = await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: { ...writeOf(listing), title },
+    });
+    expect(staffListingSchema.parse(saved)).toMatchObject({ version: 2, title });
+    expect(saved.address).toBeUndefined();
+    const stale = api.staff.saveListing(listing.id, { version: 1, listing: writeOf(listing) });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+    const [entry] = (await api.staff.listActivity({ entityId: listing.id }, {})).items;
+    expect(entry?.action).toBe('update');
+  });
+
+  it('refuses our price above the official price with its own code', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const price = { ...listing.price, ours: listing.price.official + 1 };
+    const request = { version: listing.version, listing: { ...writeOf(listing), price } };
+    expect(await codeOf(api.staff.saveListing(listing.id, request))).toBe('LISTING_PRICE_INVALID');
+  });
+
+  it('follows the status machine and the publish rules', async () => {
+    const api = fresh();
+    const draft = await api.staff.getListing(sampleListingId(10));
+    const skip = api.staff.changeListingStatus(draft.id, { version: 1, status: 'published' });
+    expect(await codeOf(skip)).toBe('LISTING_STATUS_INVALID');
+    const review = await api.staff.changeListingStatus(draft.id, {
+      version: 1,
+      status: 'in_review',
+    });
+    // The draft has no owner agreement yet.
+    const publish = api.staff.changeListingStatus(draft.id, {
+      version: review.version,
+      status: 'published',
+    });
+    expect(await codeOf(publish)).toBe('LISTING_STATUS_INVALID');
+  });
+
+  it('dates a sale when it closes', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const sold = await api.staff.changeListingStatus(listing.id, { version: 1, status: 'sold' });
+    expect(sold.closedAt).toBe(SAMPLE_EPOCH.toISOString());
+    expect(await codeOf(api.public.getListing('UPL-0001'))).toBe('resolved');
+  });
+
+  it('creates a draft with the next code', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const created = await api.staff.createListing(writeOf(listing));
+    expect(staffListingSchema.parse(created)).toMatchObject({
+      code: 'UPL-0021',
+      status: 'draft',
+      version: 1,
+    });
+  });
+
+  it('starts a tour as a draft and saves new versions', async () => {
+    const api = fresh();
+    const listingId = sampleListingId(3);
+    expect(await api.staff.getTour(listingId)).toBeNull();
+    const source = await api.staff.getTour(sampleListingId(1));
+    if (!source) throw new Error('Listing 1 has a tour.');
+    const tour = { startSceneId: source.startSceneId, scenes: source.scenes };
+    const draft = await api.staff.saveTour(listingId, { version: 1, tour });
+    expect(draft).toMatchObject({ status: 'draft', version: 1, listingId });
+    const next = await api.staff.saveTour(listingId, { version: 1, tour });
+    expect(next.version).toBe(2);
+    expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('NOT_FOUND');
+    const published = await api.staff.changeTourStatus(listingId, {
+      version: 2,
+      status: 'published',
+    });
+    expect(published.publishedAt).toBe(SAMPLE_EPOCH.toISOString());
+    expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('resolved');
+    const [entry] = (await api.staff.listActivity({ entity: 'tour' }, {})).items;
+    expect(entry?.action).toBe('publish');
+  });
+
+  it('logs every price field that changed, with its currency', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const price = { ...listing.price, official: listing.price.official + 100 };
+    await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: { ...writeOf(listing), price },
+    });
+    const [entry] = (await api.staff.listActivity({ entityId: listing.id }, {})).items;
+    expect(entry?.action).toBe('change_price');
+    expect(entry?.changes.map(({ field }) => field)).toEqual(['official']);
+    expect(String(entry?.changes[0]?.after)).toContain(listing.price.currency);
+  });
+});
+
+describe('sample staff records', () => {
+  it('needs a reason to reject a submission', async () => {
+    const api = fresh();
+    const [submission] = (await api.staff.listSubmissions({ status: 'new' }, {})).items;
+    if (!submission) throw new Error('The samples have new submissions.');
+    const update = { version: 1, status: 'rejected', assignedTo: null, listingId: null } as const;
+    expect(await codeOf(api.staff.updateSubmission(submission.id, update))).toBe(
+      'VALIDATION_FAILED',
+    );
+    const saved = await api.staff.updateSubmission(submission.id, {
+      ...update,
+      rejectReason: 'Too far.',
+    });
+    expect(saved).toMatchObject({ status: 'rejected', rejectReason: 'Too far.', version: 2 });
+    const reopened = await api.staff.updateSubmission(submission.id, {
+      version: 2,
+      status: 'contacted',
+      assignedTo: null,
+      listingId: null,
+    });
+    expect(reopened.rejectReason).toBeUndefined();
+  });
+
+  it('converts a submission into the draft house made from it', async () => {
+    const api = fresh();
+    const [submission] = (await api.staff.listSubmissions({ status: 'contacted' }, {})).items;
+    if (!submission) throw new Error('The samples have contacted submissions.');
+    const convert = { version: 1, status: 'converted', assignedTo: null } as const;
+    const missing = api.staff.updateSubmission(submission.id, { ...convert, listingId: null });
+    expect(await codeOf(missing)).toBe('VALIDATION_FAILED');
+    const unknown = api.staff.updateSubmission(submission.id, {
+      ...convert,
+      listingId: sampleListingId(999),
+    });
+    expect(await codeOf(unknown)).toBe('NOT_FOUND');
+    const listingId = sampleListingId(10);
+    const saved = await api.staff.updateSubmission(submission.id, { ...convert, listingId });
+    expect(saved).toMatchObject({ status: 'converted', listingId });
+  });
+
+  it('assigns work only to active team members', async () => {
+    const api = fresh();
+    const [lead] = (await api.staff.listLeads({ status: 'new' }, {})).items;
+    const inactive = (await api.staff.listTeam()).find(({ isActive }) => !isActive);
+    if (!lead || !inactive) throw new Error('The samples have new leads and an inactive member.');
+    const update = { version: 1, status: 'contacted', notes: null } as const;
+    const toInactive = api.staff.updateLead(lead.id, { ...update, assignedTo: inactive.id });
+    expect(await codeOf(toInactive)).toBe('VALIDATION_FAILED');
+  });
+
+  it('keeps lead notes unless they are cleared', async () => {
+    const api = fresh();
+    const lead = (await api.staff.listLeads({}, { limit: 50 })).items.find(({ notes }) => notes);
+    if (!lead?.notes) throw new Error('The samples have a lead with notes.');
+    const { version, status, assignedTo, notes } = lead;
+    const kept = await api.staff.updateLead(lead.id, { version, status, assignedTo, notes });
+    expect(kept.notes).toBe(notes);
+    const cleared = await api.staff.updateLead(lead.id, {
+      version: kept.version,
+      status,
+      assignedTo,
+      notes: null,
+    });
+    expect(cleared.notes).toBeUndefined();
+  });
+
+  it('assigns a lead and records it', async () => {
+    const api = fresh();
+    const [lead] = (await api.staff.listLeads({ status: 'new' }, {})).items;
+    const [agent] = (await api.staff.listTeam()).filter(({ role }) => role === 'agent');
+    if (!lead || !agent) throw new Error('The samples have new leads and agents.');
+    const saved = await api.staff.updateLead(lead.id, {
+      version: 1,
+      status: 'contacted',
+      assignedTo: agent.id,
+      notes: null,
+    });
+    expect(saved.assignedTo).toBe(agent.id);
+    const [entry] = (await api.staff.listActivity({ entity: 'lead' }, {})).items;
+    expect(entry).toMatchObject({ action: 'assign', entityId: lead.id });
+  });
+
+  it('reorders every home section, and only every one', async () => {
+    const api = fresh();
+    const sections = await api.staff.listHomeSections();
+    const ids = sections.map(({ id }) => id).reverse();
+    const reordered = await api.staff.reorderHomeSections({ ids });
+    expect(reordered.map(({ id }) => id)).toEqual(ids);
+    expect(await codeOf(api.staff.reorderHomeSections({ ids: ids.slice(1) }))).toBe(
+      'VALIDATION_FAILED',
+    );
+    const log = await api.staff.listActivity({ entity: 'home_section' }, {});
+    expect(log.items.length).toBeGreaterThan(0);
+  });
+
+  it('keeps areas in their place', async () => {
+    const api = fresh();
+    const city = (await api.staff.listAreas()).find(({ kind }) => kind === 'city');
+    if (!city) throw new Error('The samples have cities.');
+    const area = {
+      parentId: city.id,
+      kind: 'neighborhood',
+      name: { ckb: 'گەڕەکی نوێ' },
+      aliases: [],
+      centroid: null,
+    } satisfies AreaWrite;
+    expect((await api.staff.saveArea(null, { area })).version).toBe(1);
+    const wrong: AreaWrite = { ...area, kind: 'city' };
+    expect(await codeOf(api.staff.saveArea(null, { area: wrong }))).toBe('VALIDATION_FAILED');
+    const own = api.staff.saveArea(city.id, {
+      version: city.version,
+      area: { ...area, parentId: city.id },
+    });
+    expect(await codeOf(own)).toBe('VALIDATION_FAILED');
+  });
+
+  it('puts houses in a city, never straight in a governorate', async () => {
+    const api = fresh();
+    const governorate = (await api.staff.listAreas()).find(({ kind }) => kind === 'governorate');
+    const listing = await api.staff.getListing(sampleListingId(1));
+    if (!governorate) throw new Error('The samples have governorates.');
+    const request = {
+      version: listing.version,
+      listing: { ...writeOf(listing), areaId: governorate.id },
+    };
+    expect(await codeOf(api.staff.saveListing(listing.id, request))).toBe('VALIDATION_FAILED');
+  });
+
+  it('keeps an active owner on the team', async () => {
+    const api = fresh();
+    const [owner] = (await api.staff.listTeam()).filter(({ role }) => role === 'owner');
+    if (!owner) throw new Error('The samples have an owner.');
+    const demote = api.staff.updateStaff(owner.id, { version: 1, role: 'admin', isActive: true });
+    expect(await codeOf(demote)).toBe('VALIDATION_FAILED');
+    const [agent] = (await api.staff.listTeam()).filter(({ role }) => role === 'agent');
+    if (!agent) throw new Error('The samples have agents.');
+    await api.staff.updateStaff(agent.id, { version: 1, role: 'agent', isActive: false });
+    const [entry] = (await api.staff.listActivity({ entity: 'staff' }, {})).items;
+    expect(entry?.changes).toEqual([{ field: 'isActive', before: true, after: false }]);
+    const invite = { name: 'New Sample', email: 'Aram.Sample@example.com', role: 'agent' } as const;
+    expect(await codeOf(api.staff.inviteStaff(invite))).toBe('VALIDATION_FAILED');
+  });
+
+  it('moves US prices when the exchange rate changes', async () => {
+    const api = fresh();
+    const settings = await api.staff.getSettings();
+    const { contact, minSupportedVersion, featureFlags } = settings;
+    await api.staff.updateSettings({
+      contact,
+      minSupportedVersion,
+      featureFlags,
+      usdToIqd: 1_000,
+      version: 1,
+    });
+    const iqd = await api.staff.getListing(sampleListingId(4));
+    expect(iqd.priceUsdCents).toBe(43_000_000);
+    expect((await api.staff.getSettings()).usdToIqdUpdatedAt).toBe(SAMPLE_EPOCH.toISOString());
+  });
+});

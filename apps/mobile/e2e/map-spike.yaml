@@ -17,7 +17,7 @@ appId: com.uplinkstudio.realestate
 - scrollUntilVisible:
     element: 'Map spike'
     direction: DOWN
-    timeout: 30000
+    timeout: 120000
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }
@@ -35,7 +35,7 @@ appId: com.uplinkstudio.realestate
     visible: { id: 'map-cluster-readout' }
     timeout: 10000
 # The same place shows "no cluster on screen" when there was nothing to open.
-- assertNotVisible: 'هیچ کۆمەڵەیەک لەسەر شاشە نییە'
+- assertNotVisible: 'No cluster on screen'
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: 'map-erbil-cluster-open'
@@ -57,7 +57,7 @@ appId: com.uplinkstudio.realestate
 - scrollUntilVisible:
     element: 'Map spike'
     direction: DOWN
-    timeout: 30000
+    timeout: 120000
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }

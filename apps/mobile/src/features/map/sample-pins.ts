@@ -1,11 +1,9 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
-import type { Money } from '@uplink/i18n';
+import type { Money, PropertyType } from '@uplink/contracts';
 import { CITIES, CITY_IDS, type CityId } from './cities';
 import { between, gaussian, seededRandom, seedFrom, type Random } from './seeded-random';
 
 export const SAMPLE_PINS_PER_CITY = 500;
-
-export type PinType = 'house' | 'apartment' | 'farm';
 
 /** The compact pin the API will send for the map: where it is and what it costs. */
 export type MapPin = {
@@ -13,7 +11,7 @@ export type MapPin = {
   readonly code: string;
   readonly lngLat: LngLat;
   readonly price: Money;
-  readonly type: PinType;
+  readonly type: PropertyType;
   readonly bedrooms: number;
 };
 
@@ -31,7 +29,7 @@ const samplePrice = (random: Random): Money =>
     ? { amount: roundTo(between(random, 45_000, 650_000), 1_000) * 100, currency: 'USD' }
     : { amount: roundTo(between(random, 60_000_000, 900_000_000), 5_000_000), currency: 'IQD' };
 
-const sampleType = (random: Random): PinType => {
+const sampleType = (random: Random): PropertyType => {
   const draw = random();
   if (draw < 0.65) return 'house';
   return draw < 0.95 ? 'apartment' : 'farm';
