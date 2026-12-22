@@ -1,6 +1,6 @@
 import { radius, screenPadding, space } from '@uplink/design-tokens';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,8 +8,10 @@ import { AppText, Glass, IconButton, OfflineBanner, SegmentedControl } from '@/u
 import { CITIES, CITY_IDS, type CityId } from './cities';
 import { CityMap } from './city-map';
 import { FrameRateMeter } from './frame-rate/frame-rate-meter';
+import { MapSpikeControls } from './map-spike-controls';
 import { PinCard } from './pin-card';
 import { samplePins } from './sample-pins';
+import type { CityMapHandle, OpenedCluster } from './use-map-actions';
 
 /** Spike C: our map style, both cities and 500 clustered pins each. Team builds only. */
 export const MapSpikeScreen = () => {
@@ -18,11 +20,20 @@ export const MapSpikeScreen = () => {
   const insets = useSafeAreaInsets();
   const [cityId, setCityId] = useState<CityId>('slemani');
   const [selectedId, setSelectedId] = useState<string>();
+  const [opened, setOpened] = useState<OpenedCluster | null>(null);
+  const map = useRef<CityMapHandle>(null);
   const pins = useMemo(() => samplePins(cityId), [cityId]);
   const selected = pins.find((pin) => pin.id === selectedId);
   return (
     <View style={styles.screen}>
-      <CityMap city={CITIES[cityId]} pins={pins} selectedId={selectedId} onSelect={setSelectedId} />
+      <CityMap
+        ref={map}
+        city={CITIES[cityId]}
+        pins={pins}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        onClusterOpen={setOpened}
+      />
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + space[2] }]}>
         <View pointerEvents="box-none" style={styles.row}>
           <IconButton
@@ -41,6 +52,7 @@ export const MapSpikeScreen = () => {
               value={cityId}
               onChange={(id) => {
                 setSelectedId(undefined);
+                setOpened(null);
                 setCityId(id);
               }}
             />
@@ -54,6 +66,7 @@ export const MapSpikeScreen = () => {
             </AppText>
           </Glass>
         </View>
+        <MapSpikeControls map={map} pin={pins[0]} opened={opened} />
         <OfflineBanner />
       </View>
       {selected && (

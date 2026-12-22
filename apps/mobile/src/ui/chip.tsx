@@ -13,15 +13,17 @@ type ChipProps = {
   readonly icon?: IconName;
   /** The language of the label, when it is not the language of the app. */
   readonly language?: Locale;
+  readonly testID?: string;
 };
 
-export const Chip = ({ label, isActive, onPress, icon, language }: ChipProps) => {
+export const Chip = ({ label, isActive, onPress, icon, language, testID }: ChipProps) => {
   const styles = useStyles();
   const tone = isActive ? 'onAccent' : 'text2';
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isActive }}
+      {...(testID !== undefined && { testID })}
       onPress={() => {
         haptics.selection();
         onPress();

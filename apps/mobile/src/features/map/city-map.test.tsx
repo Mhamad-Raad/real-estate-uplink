@@ -1,13 +1,14 @@
 import type { PressEventWithFeatures } from '@maplibre/maplibre-react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createTranslator } from '@uplink/i18n/messages';
-import { useImperativeHandle, type ReactNode, type Ref } from 'react';
+import { createRef, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/ui';
 import { CITIES } from './cities';
 import { CityMap } from './city-map';
+import type { CityMapHandle } from './use-map-actions';
 import { PinCard } from './pin-card';
 import { samplePins } from './sample-pins';
 import { LOAD_TIMEOUT_MS } from './use-map-load';
@@ -20,6 +21,7 @@ type MapEvents = {
   readonly onDidFailLoadingMap: () => void;
 };
 const mockMap: { events?: MapEvents; start?: unknown } = {};
+const mockMapView = { queryRenderedFeatures: jest.fn<Promise<GeoJSON.Feature[]>, [unknown]>() };
 const mockSource = { getClusterExpansionZoom: jest.fn<Promise<number>, [number]>() };
 /** The parts of the press event the map code reads. */
 type Press = { readonly nativeEvent: PressEventWithFeatures; readonly stopPropagation: () => void };
@@ -30,7 +32,12 @@ const mockPress: { current?: (event: Press) => void } = {};
 jest.mock('react-native-gesture-handler', () => ({}));
 
 jest.mock('@maplibre/maplibre-react-native', () => ({
-  Map: ({ children, ...events }: MapEvents & { readonly children: ReactNode }) => {
+  Map: ({
+    children,
+    ref,
+    ...events
+  }: MapEvents & { readonly children: ReactNode; readonly ref: Ref<typeof mockMapView> }) => {
+    mockUseImperativeHandle(ref, () => mockMapView);
     mockMap.events = events;
     return children;
   },
@@ -114,7 +121,7 @@ describe('CityMap', () => {
     await show(
       <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={jest.fn()} />,
     );
-    await tap({ cluster: true, cluster_id: 3 });
+    await tap({ cluster: true, cluster_id: 3, point_count: 12 });
     expect(mockSource.getClusterExpansionZoom).toHaveBeenCalledWith(3);
     expect(mockCamera.easeTo).toHaveBeenCalledWith(
       expect.objectContaining({ center: [45.4, 35.5], zoom: 14 }),
@@ -126,7 +133,7 @@ describe('CityMap', () => {
     await show(
       <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={jest.fn()} />,
     );
-    await tap({ cluster: true, cluster_id: 3 });
+    await tap({ cluster: true, cluster_id: 3, point_count: 12 });
     expect(mockCamera.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 16 }));
   });
 
@@ -141,6 +148,80 @@ describe('CityMap', () => {
       ),
     );
     expect(mockMap.start).toEqual({ center: CITIES.erbil.center, zoom: CITIES.erbil.zoom });
+  });
+});
+
+describe('CityMap team controls', () => {
+  const feature = (properties: GeoJSON.GeoJsonProperties, lngLat: [number, number]) => ({
+    type: 'Feature' as const,
+    geometry: { type: 'Point' as const, coordinates: lngLat },
+    properties,
+  });
+
+  const showWithHandle = async (onSelect = jest.fn(), onClusterOpen = jest.fn()) => {
+    const handle = createRef<CityMapHandle>();
+    await show(
+      <CityMap
+        ref={handle}
+        city={CITIES.erbil}
+        pins={pins}
+        selectedId={undefined}
+        onSelect={onSelect}
+        onClusterOpen={onClusterOpen}
+      />,
+    );
+    return handle;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('opens the biggest cluster on screen the way a tap does', async () => {
+    mockSource.getClusterExpansionZoom.mockResolvedValue(13);
+    mockMapView.queryRenderedFeatures.mockResolvedValue([
+      feature({ cluster: true, cluster_id: 1, point_count: 8 }, [44.0, 36.2]),
+      feature({ cluster: true, cluster_id: 2, point_count: 90 }, [44.1, 36.3]),
+    ]);
+    const onClusterOpen = jest.fn();
+    const handle = await showWithHandle(jest.fn(), onClusterOpen);
+    let didOpen: boolean | undefined;
+    await act(async () => {
+      didOpen = await handle.current?.openLargestCluster();
+    });
+    expect(didOpen).toBe(true);
+    expect(mockMapView.queryRenderedFeatures).toHaveBeenCalledWith({ layers: ['cluster'] });
+    expect(mockSource.getClusterExpansionZoom).toHaveBeenCalledWith(2);
+    expect(mockCamera.easeTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: [44.1, 36.3], zoom: 13 }),
+    );
+    expect(onClusterOpen).toHaveBeenCalledWith({ count: 90, zoom: 13 });
+  });
+
+  it('says so when there is no cluster to open', async () => {
+    mockMapView.queryRenderedFeatures.mockResolvedValue([]);
+    const handle = await showWithHandle();
+    let didOpen: boolean | undefined;
+    await act(async () => {
+      didOpen = await handle.current?.openLargestCluster();
+    });
+    expect(didOpen).toBe(false);
+    expect(mockCamera.easeTo).not.toHaveBeenCalled();
+  });
+
+  it('shows one house close up and selects it', async () => {
+    const onSelect = jest.fn();
+    const handle = await showWithHandle(onSelect);
+    const [pin] = pins;
+    if (!pin) throw new Error('no sample pin');
+    await act(async () => {
+      handle.current?.showPin(pin);
+      await Promise.resolve();
+    });
+    expect(onSelect).toHaveBeenCalledWith(pin.id);
+    expect(mockCamera.easeTo).toHaveBeenCalledWith(
+      expect.objectContaining({ center: pin.lngLat, zoom: 16 }),
+    );
   });
 });
 

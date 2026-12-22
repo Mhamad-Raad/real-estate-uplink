@@ -1,4 +1,4 @@
-import { clusterZoom, pressedFeature } from './pressed-feature';
+import { clusterZoom, largestCluster, pressedFeature } from './pressed-feature';
 
 const point = (properties: GeoJSON.GeoJsonProperties): GeoJSON.Feature => ({
   type: 'Feature',
@@ -14,6 +14,7 @@ describe('pressedFeature', () => {
     expect(pressedFeature([cluster])).toEqual({
       kind: 'cluster',
       clusterId: 7,
+      count: 12,
       lngLat: [45.43, 35.56],
     });
   });
@@ -42,6 +43,19 @@ describe('pressedFeature', () => {
       properties: { cluster: true, cluster_id: 1 },
     };
     expect(pressedFeature([line])).toBeUndefined();
+  });
+});
+
+describe('largestCluster', () => {
+  it('picks the cluster with the most houses and skips pins', () => {
+    const big = point({ cluster: true, cluster_id: 9, point_count: 40 });
+    expect(largestCluster([cluster, pin, big])).toMatchObject({ clusterId: 9, count: 40 });
+  });
+
+  it('keeps the first of two equal clusters, and finds none among pins', () => {
+    const twin = point({ cluster: true, cluster_id: 8, point_count: 12 });
+    expect(largestCluster([cluster, twin])).toMatchObject({ clusterId: 7 });
+    expect(largestCluster([pin])).toBeUndefined();
   });
 });
 

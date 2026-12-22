@@ -5,6 +5,7 @@ import type { Expression } from './map-style/expression';
 
 export const PIN_IMAGE = 'price-pin';
 export const PIN_SOURCE = 'pins';
+export const CLUSTER_LAYER = 'cluster';
 
 /** Past this zoom every house has its own price pin. */
 export const CLUSTER_MAX_ZOOM = 15;
@@ -21,7 +22,7 @@ const onPurple = ({ color, scheme }: Theme) => (scheme === 'dark' ? color.text :
 /** Purple circles with the count, as in the design. */
 const clusterLayers = (theme: Theme): PinLayer[] => [
   {
-    id: 'cluster',
+    id: CLUSTER_LAYER,
     type: 'circle',
     source: PIN_SOURCE,
     filter: [...IS_CLUSTER],
