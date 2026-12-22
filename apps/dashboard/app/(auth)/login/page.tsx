@@ -1,10 +1,5 @@
-import type { Metadata } from 'next';
-import { LoginPage } from '@/features/auth';
-import { getTranslate } from '@/lib/translate';
+import { authMetadata, LoginPage } from '@/features/auth';
 
-export const generateMetadata = async (): Promise<Metadata> => {
-  const t = await getTranslate();
-  return { title: t('dashboardAuth.title') };
-};
+export const generateMetadata = authMetadata('password');
 
 export default LoginPage;
