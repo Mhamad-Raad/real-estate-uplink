@@ -1,8 +1,9 @@
-export const ar = {
+import type { LocaleMessages } from '../locale-messages.ts';
+import type { common as source } from '../ckb/common.ts';
+
+export const common = {
   app: { name: 'Uplink Real Estate' },
   tabs: { home: 'الرئيسية', saved: 'المحفوظات', submit: 'اعرض بيتك', settings: 'الإعدادات' },
-  language: { title: 'اختر لغتك', label: 'اللغة' },
-  appearance: { label: 'المظهر', system: 'تلقائي', light: 'فاتح', dark: 'داكن' },
   actions: {
     back: 'رجوع',
     cancel: 'إلغاء',
@@ -21,35 +22,7 @@ export const ar = {
     sentBody: 'سنتصل بك قريباً.',
     offline: 'أنت غير متصل بالإنترنت. هذه آخر معلومات عندنا.',
   },
-  dashboard: {
-    skipToContent: 'انتقل إلى المحتوى',
-    notifications: 'الإشعارات',
-    nav: {
-      label: 'الأقسام',
-      open: 'فتح الأقسام',
-      houses: 'العقارات',
-      tours: 'جولات 360°',
-      submissions: 'العقارات المرسلة',
-      leads: 'الطلبات',
-      settings: 'الإعدادات',
-    },
-    account: { label: 'حسابك', staff: 'موظف', signOut: 'تسجيل الخروج' },
-    soon: { title: 'هذا القسم قريباً', body: 'سنبنيه في الخطوة القادمة.' },
-    notFound: {
-      title: 'هذه الصفحة غير موجودة',
-      body: 'الرابط خطأ أو الصفحة حُذفت.',
-      home: 'اذهب إلى العقارات',
-    },
-    table: { code: 'الرمز', house: 'العقار', area: 'المنطقة', status: 'الحالة', price: 'السعر' },
-    form: {
-      title: 'عنوان العقار',
-      titleHint: 'قصير وواضح، مثل «بيت جديد مع حديقة».',
-      notes: 'ملاحظات داخلية',
-      type: 'النوع',
-      choose: 'اختر',
-      published: 'منشور',
-    },
-  },
+  building: { title: 'نعمل على هذه الشاشة', body: 'ستكون جاهزة قريباً.' },
   types: { house: 'بيت', apartment: 'شقة', farm: 'مزرعة' },
   deal: { buy: 'شراء', installments: 'أقساط', rent: 'إيجار' },
   status: { new: 'جديد', reserved: 'محجوز', sold: 'مباع', rented: 'مؤجّر' },
@@ -68,25 +41,6 @@ export const ar = {
     tourBadge: '360°',
   },
   cities: { label: 'المدينة', slemani: 'السليمانية', erbil: 'أربيل' },
-  map: {
-    title: 'الخريطة',
-    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
-    openCluster: 'افتح أكبر مجموعة',
-    openPin: 'افتح بيتاً',
-    clusterOpened: 'فُتحت {{houses}} عند التكبير {{zoom}}',
-    noCluster: 'لا توجد مجموعة على الشاشة',
-    attributionHint: 'يعرض مصدر بيانات الخريطة',
-    frameRate_zero: 'JS: {{fps}} إطار في الثانية، بلا إطارات بطيئة',
-    frameRate_one: 'JS: {{fps}} إطار في الثانية، إطار بطيء واحد',
-    frameRate_two: 'JS: {{fps}} إطار في الثانية، إطاران بطيئان',
-    frameRate_few: 'JS: {{fps}} إطار في الثانية، {{count}} إطارات بطيئة',
-    frameRate_many: 'JS: {{fps}} إطار في الثانية، {{count}} إطاراً بطيئاً',
-    frameRate_other: 'JS: {{fps}} إطار في الثانية، {{count}} إطار بطيء',
-  },
-  tour: {
-    label: 'جولة 360°. اسحب لترى المكان من حولك.',
-    unsupported: 'هذا الهاتف لا يستطيع عرض جولة 360°.',
-  },
   range: { from: 'من', to: 'إلى' },
   phone: { label: 'رقم الموبايل', invalid: 'الرقم ناقص أو غير صحيح.' },
   units: {
@@ -115,4 +69,4 @@ export const ar = {
     bathrooms_many: '{{count}} حماماً',
     bathrooms_other: '{{count}} حمام',
   },
-} as const;
+} as const satisfies LocaleMessages<typeof source, 'ar'>;

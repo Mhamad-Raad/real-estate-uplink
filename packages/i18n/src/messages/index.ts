@@ -1,9 +1,9 @@
 import { createInstance, type i18n } from 'i18next';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '../locale.ts';
 import { pluralForm, pluralForms } from '../plural-form.ts';
-import { ar } from './ar.ts';
-import { ckb } from './ckb.ts';
-import { en } from './en.ts';
+import { ar } from './ar/index.ts';
+import { ckb } from './ckb/index.ts';
+import { en } from './en/index.ts';
 
 export const messages = { ckb, ar, en } as const satisfies Record<Locale, object>;
 

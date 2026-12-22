@@ -1,8 +1,9 @@
-export const en = {
+import type { LocaleMessages } from '../locale-messages.ts';
+import type { common as source } from '../ckb/common.ts';
+
+export const common = {
   app: { name: 'Uplink Real Estate' },
   tabs: { home: 'Home', saved: 'Saved', submit: 'List your house', settings: 'Settings' },
-  language: { title: 'Choose your language', label: 'Language' },
-  appearance: { label: 'Appearance', system: 'Automatic', light: 'Light', dark: 'Dark' },
   actions: {
     back: 'Back',
     cancel: 'Cancel',
@@ -21,35 +22,7 @@ export const en = {
     sentBody: 'We will contact you soon.',
     offline: 'You are offline. This is the last information we have.',
   },
-  dashboard: {
-    skipToContent: 'Skip to content',
-    notifications: 'Notifications',
-    nav: {
-      label: 'Sections',
-      open: 'Open sections',
-      houses: 'Houses',
-      tours: '360° tours',
-      submissions: 'Submitted houses',
-      leads: 'Leads',
-      settings: 'Settings',
-    },
-    account: { label: 'Your account', staff: 'Staff', signOut: 'Sign out' },
-    soon: { title: 'This part is coming soon', body: 'We build it in the next step.' },
-    notFound: {
-      title: 'This page does not exist',
-      body: 'The link is wrong or the page was removed.',
-      home: 'Go to houses',
-    },
-    table: { code: 'Code', house: 'House', area: 'Area', status: 'Status', price: 'Price' },
-    form: {
-      title: 'House title',
-      titleHint: 'Short and clear, like "New house with a garden".',
-      notes: 'Internal notes',
-      type: 'Type',
-      choose: 'Choose',
-      published: 'Published',
-    },
-  },
+  building: { title: 'We are building this screen', body: 'It will be ready soon.' },
   types: { house: 'House', apartment: 'Apartment', farm: 'Farm' },
   deal: { buy: 'Buy', installments: 'Installments', rent: 'Rent' },
   status: { new: 'New', reserved: 'Reserved', sold: 'Sold', rented: 'Rented' },
@@ -68,21 +41,6 @@ export const en = {
     tourBadge: '360°',
   },
   cities: { label: 'City', slemani: 'Slemani', erbil: 'Erbil' },
-  map: {
-    title: 'Map',
-    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
-    openCluster: 'Open the biggest cluster',
-    openPin: 'Open a house',
-    clusterOpened: 'Opened {{houses}} at zoom {{zoom}}',
-    noCluster: 'No cluster on screen',
-    attributionHint: 'Shows who made the map data',
-    frameRate_one: 'JS thread: {{fps}} fps, {{count}} slow frame',
-    frameRate_other: 'JS thread: {{fps}} fps, {{count}} slow frames',
-  },
-  tour: {
-    label: '360° tour. Drag to look around.',
-    unsupported: 'This phone cannot show the 360° tour.',
-  },
   range: { from: 'From', to: 'To' },
   phone: { label: 'Mobile number', invalid: 'This number is not complete or not correct.' },
   units: {
@@ -95,4 +53,4 @@ export const en = {
     bathrooms_one: '{{count}} bathroom',
     bathrooms_other: '{{count}} bathrooms',
   },
-} as const;
+} as const satisfies LocaleMessages<typeof source, 'en'>;
