@@ -1,6 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
 import { InMemoryIdempotencyStore } from '../../../tests/support/in-memory-idempotency-store.ts';
+import { inMemoryTransactions } from '../../../tests/support/in-memory-transactions.ts';
 import { memoryLogger } from '../../../tests/support/logger.ts';
 import { apiErrorSchema } from '@uplink/contracts';
 import { handleError } from './error-handler.ts';
@@ -17,6 +18,7 @@ const route = createRoute({
 
 const setup = (status: 201 | 409 | 500 = 201) => {
   const store = new InMemoryIdempotencyStore();
+  const { transactions, counts } = inMemoryTransactions();
   let now = new Date('2026-12-22T10:00:00Z');
   let runs = 0;
   const app = createRouter();
@@ -26,7 +28,12 @@ const setup = (status: 201 | 409 | 500 = 201) => {
   app.onError(handleError);
   app.use(
     '/v1/public/*',
-    idempotent({ store, clock: { now: () => now }, scopeOf: () => 'callbacks:install-1' }),
+    idempotent({
+      store,
+      transactions,
+      clock: { now: () => now },
+      scopeOf: () => 'callbacks:install-1',
+    }),
   );
   app.openapi(route, (c) => {
     runs += 1;
@@ -47,6 +54,7 @@ const setup = (status: 201 | 409 | 500 = 201) => {
     send,
     runs: () => runs,
     store,
+    counts,
     later: (ms: number) => {
       now = new Date(now.getTime() + ms);
     },
@@ -111,18 +119,27 @@ describe('idempotent', () => {
     expect(runs()).toBe(2);
   });
 
-  it('forgets a failed request, so it can be retried', async () => {
-    const { send, runs } = setup(500);
+  it('forgets a failed request and undoes its writes, so it can be retried', async () => {
+    const { send, runs, counts } = setup(500);
     expect((await send(KEY)).status).toBe(500);
     expect((await send(KEY)).status).toBe(500);
     expect(runs()).toBe(2);
+    expect(counts).toEqual({ started: 2, undone: 2 });
   });
 
-  it('does not save a conflict answer', async () => {
-    const { send, runs } = setup(409);
+  it('keeps the writes of an answer it saves', async () => {
+    const { send, counts } = setup();
+    await send(KEY);
+    await send(KEY);
+    expect(counts).toEqual({ started: 1, undone: 0 });
+  });
+
+  it('does not save a conflict answer, and undoes its writes', async () => {
+    const { send, runs, counts } = setup(409);
     await send(KEY);
     await send(KEY);
     expect(runs()).toBe(2);
+    expect(counts.undone).toBe(2);
   });
 
   it('runs again once the saved answer has expired', async () => {

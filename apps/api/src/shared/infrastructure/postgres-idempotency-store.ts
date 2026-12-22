@@ -2,6 +2,7 @@ import { idempotencyKeys, type Database } from '@uplink/db';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { createHash, randomUUID } from 'node:crypto';
 import type { IdempotencyStore } from '../kernel/idempotency.ts';
+import type { Executor } from './drizzle-transactions.ts';
 
 // Scopes hold an install id or an address, so only their hash is stored.
 const hashScope = (scope: string) => createHash('sha256').update(scope).digest('base64url');
@@ -11,8 +12,9 @@ const hashScope = (scope: string) => createHash('sha256').update(scope).digest('
  * requests with the same key can never both win, because the primary key serialises them. Saving
  * and releasing match the claim id, so a request that lost its key cannot touch the new claim.
  */
-export const createPostgresIdempotencyStore = (db: Database): IdempotencyStore => ({
+export const createPostgresIdempotencyStore = (executor: () => Executor): IdempotencyStore => ({
   claim: async ({ scope, key, requestHash }, { now, expiresAt, staleBefore }) => {
+    const db = executor();
     const claimId = randomUUID();
     const fresh = {
       requestHash,
@@ -45,14 +47,15 @@ export const createPostgresIdempotencyStore = (db: Database): IdempotencyStore =
       response: { status: existing.responseStatus, body: existing.responseBody },
     };
   },
+  // Saved on the open transaction, so the answer commits together with the write it answers.
   save: async (claimId, { status, body }) => {
-    await db
+    await executor()
       .update(idempotencyKeys)
       .set({ responseStatus: status, responseBody: body })
       .where(eq(idempotencyKeys.claimId, claimId));
   },
   release: async (claimId) => {
-    await db.delete(idempotencyKeys).where(eq(idempotencyKeys.claimId, claimId));
+    await executor().delete(idempotencyKeys).where(eq(idempotencyKeys.claimId, claimId));
   },
 });
 

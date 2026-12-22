@@ -15,7 +15,7 @@ const { db, close } = connectDatabase(
 );
 afterAll(close);
 
-const store = createPostgresIdempotencyStore(db);
+const store = createPostgresIdempotencyStore(() => db);
 const times = {
   now: new Date('2026-12-22T10:00:00Z'),
   expiresAt: new Date('2026-12-23T10:00:00Z'),

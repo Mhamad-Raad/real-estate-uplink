@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from '../../src/modules/audit/infrastructure/drizzle-audit-log.ts';
+import { createDrizzleTransactions } from '../../src/shared/infrastructure/drizzle-transactions.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { memoryLogger } from '../support/logger.ts';
 
@@ -13,6 +14,7 @@ const { db, close } = connectDatabase(
 );
 afterAll(close);
 
+const { transactions, executor } = createDrizzleTransactions(db);
 const at = new Date('2026-12-22T10:00:00.123Z');
 const clock = { now: () => at };
 
@@ -23,7 +25,7 @@ describe('Drizzle audit log', () => {
       .values({ name: 'Audit', email: 'audit@example.com', role: 'admin' })
       .returning({ id: staff.id });
     const actorId = author?.id ?? '';
-    const trail = createAuditTrail(createDrizzleAuditLog(db), clock);
+    const trail = createAuditTrail(createDrizzleAuditLog(executor), clock);
     await trail.recordStaffWrite(
       { actor: { id: actorId, role: 'admin' }, ip: '203.0.113.7', requestId: 'r-1' },
       {
@@ -53,8 +55,8 @@ describe('Drizzle audit log', () => {
 
   it('saves the write and its entry together, or neither', async () => {
     await expect(
-      db.transaction(async (tx) => {
-        await createAuditTrail(createDrizzleAuditLog(tx), clock).recordSystemWrite({
+      transactions.run(async () => {
+        await createAuditTrail(createDrizzleAuditLog(executor), clock).recordSystemWrite({
           action: 'listing.archive',
           entity: 'listing',
           entityId: 'rolled-back',

@@ -3,6 +3,7 @@ import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { createHash } from 'node:crypto';
 import { assertNever } from '../kernel/assert-never.ts';
 import type { Clock } from '../kernel/clock.ts';
+import type { Transactions } from '../kernel/transactions.ts';
 import {
   IdempotencyInProgressError,
   IdempotencyKeyReusedError,
@@ -14,6 +15,8 @@ import { errorBody } from './error-body.ts';
 
 export type IdempotencyOptions = {
   readonly store: IdempotencyStore;
+  /** The route's writes and its saved answer run in one of these, so they commit together. */
+  readonly transactions: Transactions;
   readonly clock: Clock;
   /** Who the key belongs to, for example `submissions:<install id>`. Keys never cross scopes. */
   readonly scopeOf: (c: Context<AppEnv>) => string;
@@ -51,6 +54,11 @@ const hashRequest = async (c: Context<AppEnv>) => {
 
 const readBody = async (response: Response): Promise<unknown> => response.clone().json();
 
+/** Thrown inside the transaction to undo the route's writes when its answer is not kept. */
+class NotKept extends Error {
+  override readonly name = 'NotKept';
+}
+
 const replay = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
   if (!isContentful(status)) throw new Error('Saved idempotent answer has a bad status');
   c.header('Idempotent-Replayed', 'true');
@@ -61,6 +69,10 @@ const replay = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
 /**
  * Public writes send an `Idempotency-Key` header. The first request with a key runs and its answer
  * is saved; a retry with the same key and body gets the saved answer instead of running again.
+ *
+ * The route runs in a transaction with the saving of its answer: a write is never kept without
+ * its answer, so a retry can never run it twice. When the answer is not kept (a failure, or an
+ * answer a retry must not get), the route's writes are undone and the key is freed.
  */
 export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEnv> => {
   const ttl = (options.ttlSeconds ?? DAY_SECONDS) * 1000;
@@ -95,11 +107,15 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
       default:
         return assertNever(claim);
     }
-    await next();
-    if (shouldSave(c.res)) {
-      await options.store.save(claimId, { status: c.res.status, body: await readBody(c.res) });
-    } else {
+    try {
+      await options.transactions.run(async () => {
+        await next();
+        if (!shouldSave(c.res)) throw new NotKept();
+        await options.store.save(claimId, { status: c.res.status, body: await readBody(c.res) });
+      });
+    } catch (error) {
       await options.store.release(claimId);
+      if (!(error instanceof NotKept)) throw error;
     }
     return undefined;
   };
