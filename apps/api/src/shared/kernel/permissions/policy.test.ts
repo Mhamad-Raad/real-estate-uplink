@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError } from '../errors.ts';
-import { can, ensureCan } from './policy.ts';
+import { can, ensureCan, viewScope } from './policy.ts';
 import {
   STAFF_ACTIONS,
   STAFF_ROLES,
@@ -75,5 +75,18 @@ describe('ensureCan', () => {
     expect(() => {
       ensureCan(actor('viewer'), 'listing.edit');
     }).toThrow('Not allowed to listing.edit');
+  });
+});
+
+describe('viewScope', () => {
+  it('keeps photographers to the houses assigned to them', () => {
+    expect(viewScope(actor('photographer'))).toEqual({
+      kind: 'assignedTo',
+      staffId: 'photographer-1',
+    });
+  });
+
+  it.each(['owner', 'admin', 'agent', 'viewer'] as const)('lets %s see every house', (role) => {
+    expect(viewScope(actor(role))).toEqual({ kind: 'all' });
   });
 });

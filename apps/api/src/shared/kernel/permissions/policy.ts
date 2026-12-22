@@ -39,3 +39,17 @@ export const can = (actor: Actor, action: StaffAction, resource?: Resource): boo
 export const ensureCan = (actor: Actor, action: StaffAction, resource?: Resource): void => {
   if (!can(actor, action, resource)) throw new ForbiddenError(action);
 };
+
+/** Which houses a list may show. */
+export type ViewScope =
+  { readonly kind: 'all' } | { readonly kind: 'assignedTo'; readonly staffId: string };
+
+/**
+ * The houses `actor` may see in a list. List repositories take this as an argument, so a use case
+ * cannot forget to keep photographers to their own tasks.
+ */
+export const viewScope = (actor: Actor): ViewScope => {
+  if (actor.role === 'photographer') return { kind: 'assignedTo', staffId: actor.id };
+  ensureCan(actor, 'dashboard.view');
+  return { kind: 'all' };
+};

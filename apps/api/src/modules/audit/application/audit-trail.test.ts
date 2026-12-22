@@ -14,8 +14,8 @@ const change: AuditChange = {
   action: 'area.rename',
   entity: 'area',
   entityId: 'area-1',
-  before: { name: 'Old' },
-  after: { name: 'New' },
+  before: { title: 'Old' },
+  after: { title: 'New' },
 };
 
 describe('audit trail', () => {

@@ -133,3 +133,29 @@ describe('API docs', () => {
     expect(apiErrorSchema.parse(await res.json()).error.code).toBe('NOT_FOUND');
   });
 });
+
+describe('request bodies', () => {
+  it('refuses a write that does not send JSON', async () => {
+    const { app } = build();
+    for (const headers of [
+      {},
+      { 'Content-Type': 'text/plain' },
+      { 'Content-Type': 'application/jsonp' },
+    ]) {
+      const res = await app.request('/v1/nothing', { method: 'POST', headers, body: 'phone=1' });
+      expect(res.status).toBe(415);
+      expect(apiErrorSchema.parse(await res.json()).error.code).toBe('UNSUPPORTED_MEDIA_TYPE');
+    }
+  });
+
+  it('lets JSON writes and reads through', async () => {
+    const { app } = build();
+    const json = await app.request('/v1/nothing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: '{}',
+    });
+    expect(json.status).toBe(404);
+    expect((await app.request('/v1/docs')).status).toBe(200);
+  });
+});

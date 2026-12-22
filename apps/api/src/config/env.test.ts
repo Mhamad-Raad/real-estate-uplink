@@ -78,10 +78,18 @@ describe('loadEnv', () => {
   });
 
   it('wants https origins in production', () => {
-    const production = { ...valid, NODE_ENV: 'production' };
+    const production = { ...valid, NODE_ENV: 'production', TRUST_PROXY: 'true' };
     expect(problemsOf({ ...production, CORS_ORIGINS: 'http://admin.example.com' })).toEqual([
       'CORS_ORIGINS: must use https in production',
     ]);
     expect(problemsOf({ ...production, CORS_ORIGINS: 'https://admin.example.com' })).toEqual([]);
+  });
+
+  it('wants the proxy setting spelled out in production', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    expect(problemsOf(production)).toEqual([
+      'TRUST_PROXY: must be set in production (true behind Caddy)',
+    ]);
+    expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
   });
 });

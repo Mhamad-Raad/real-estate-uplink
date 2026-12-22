@@ -29,6 +29,19 @@ export const allowOrigins = (origins: readonly string[]): MiddlewareHandler<AppE
 export const securityHeaders = (): MiddlewareHandler<AppEnv> =>
   secureHeaders({ crossOriginResourcePolicy: 'same-site' });
 
+const WRITES = new Set(['POST', 'PUT', 'PATCH']);
+
+/** Writes must send JSON; anything else is refused before any route reads it. */
+export const requireJson = (): MiddlewareHandler<AppEnv> => async (c, next) => {
+  const type = c.req.header('Content-Type') ?? '';
+  if (WRITES.has(c.req.method) && !/^application\/json(;|$)/i.test(type)) {
+    const message = 'Send the body as application/json';
+    return c.json(errorBody('UNSUPPORTED_MEDIA_TYPE', message, c.var.requestId), 415);
+  }
+  await next();
+  return undefined;
+};
+
 /** Answers 404 as if the route did not exist. Used where a feature is off. */
 export const hidden: MiddlewareHandler<AppEnv> = (c) =>
   Promise.resolve(c.json(errorBody('NOT_FOUND', 'No such route', c.var.requestId), 404));

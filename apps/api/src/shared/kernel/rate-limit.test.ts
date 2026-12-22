@@ -54,4 +54,10 @@ describe('rate limiter', () => {
     now = new Date('2026-12-22T10:01:00Z');
     await expect(limit(rule, 'install-1')).resolves.toBeUndefined();
   });
+
+  it('refuses a rule with no limit or window', async () => {
+    const limit = createRateLimiter(memoryStore().store, { now: () => new Date() });
+    await expect(limit({ ...rule, windowSeconds: 0 }, 'x')).rejects.toThrow('above zero');
+    await expect(limit({ ...rule, limit: 1.5 }, 'x')).rejects.toThrow('above zero');
+  });
 });

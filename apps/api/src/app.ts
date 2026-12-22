@@ -5,7 +5,13 @@ import { createHealthRoutes } from './modules/health/interface/http/health-route
 import type { Logger } from './shared/kernel/logger.ts';
 import type { AppEnv } from './shared/http/app-env.ts';
 import { handleError, handleNotFound } from './shared/http/error-handler.ts';
-import { allowOrigins, hidden, limitBody, securityHeaders } from './shared/http/guards.ts';
+import {
+  allowOrigins,
+  hidden,
+  limitBody,
+  requireJson,
+  securityHeaders,
+} from './shared/http/guards.ts';
 import { requestContext } from './shared/http/request-context.ts';
 import { createRouter } from './shared/http/router.ts';
 
@@ -28,6 +34,7 @@ export const createApp = ({ env, logger, socketAddress, checkReadiness }: AppDep
   app.use(securityHeaders());
   app.use('/v1/*', allowOrigins(env.CORS_ORIGINS));
   app.use('/v1/*', limitBody());
+  app.use('/v1/*', requireJson());
   app.onError(handleError);
   app.notFound(handleNotFound);
 

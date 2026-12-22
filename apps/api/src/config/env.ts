@@ -22,7 +22,10 @@ export const envSchema = z
     DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
     CORS_ORIGINS: origins.default([]),
-    TRUST_PROXY: flag.default(false),
+    // Behind our proxy (Caddy) the client address comes from X-Forwarded-For. Production must say
+    // which it is: guessing wrong either puts every client in one rate limit bucket or lets
+    // clients fake their address.
+    TRUST_PROXY: flag.optional(),
   })
   .superRefine((env, context) => {
     const insecure = env.CORS_ORIGINS.filter((value) => !value.startsWith('https://'));
@@ -33,7 +36,15 @@ export const envSchema = z
         message: 'must use https in production',
       });
     }
-  });
+    if (env.NODE_ENV === 'production' && env.TRUST_PROXY === undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['TRUST_PROXY'],
+        message: 'must be set in production (true behind Caddy)',
+      });
+    }
+  })
+  .transform((env) => ({ ...env, TRUST_PROXY: env.TRUST_PROXY ?? false }));
 
 export type Env = z.infer<typeof envSchema>;
 

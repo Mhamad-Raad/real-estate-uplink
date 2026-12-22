@@ -6,14 +6,12 @@ import { apiErrorSchema } from '../kernel/api-error.ts';
 import { handleError } from './error-handler.ts';
 import { idempotent } from './idempotency.ts';
 import { requestContext } from './request-context.ts';
-import { createRouter } from './router.ts';
+import { createRouter, jsonBody } from './router.ts';
 
 const route = createRoute({
   method: 'post',
   path: '/v1/public/callbacks',
-  request: {
-    body: { content: { 'application/json': { schema: z.object({ phone: z.string() }) } } },
-  },
+  request: { body: jsonBody(z.object({ phone: z.string() })) },
   responses: { 201: { description: 'Created' } },
 });
 
