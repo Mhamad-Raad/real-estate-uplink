@@ -41,11 +41,13 @@ const shouldSave = (response: Response) =>
   !NOT_SAVED.has(response.status) &&
   (response.headers.get('Content-Type') ?? '').startsWith('application/json');
 
-const hashRequest = async (c: Context<AppEnv>) =>
-  createHash('sha256')
-    .update(`${c.req.method} ${c.req.path}\n`)
+const hashRequest = async (c: Context<AppEnv>) => {
+  const { pathname, search } = new URL(c.req.url);
+  return createHash('sha256')
+    .update(`${c.req.method} ${pathname}${search}\n`)
     .update(await c.req.text())
     .digest('base64url');
+};
 
 const readBody = async (response: Response): Promise<unknown> => response.clone().json();
 

@@ -34,8 +34,8 @@ const setup = (status: 201 | 409 | 500 = 201) => {
     const { phone } = c.req.valid('json');
     return c.json({ reference: `CB-${String(runs)}`, phone: phone.length }, status);
   });
-  const send = (key: string | undefined, phone = '+9647501234567') =>
-    app.request('/v1/public/callbacks', {
+  const send = (key: string | undefined, phone = '+9647501234567', query = '') =>
+    app.request(`/v1/public/callbacks${query}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -89,6 +89,13 @@ describe('idempotent', () => {
     await send(KEY);
     const res = await send(KEY, '+9647700000000');
     expect(res.status).toBe(422);
+    expect(await codeOf(res)).toBe('IDEMPOTENCY_KEY_REUSED');
+  });
+
+  it('refuses the same key with a different query', async () => {
+    const { send } = setup();
+    await send(KEY, undefined, '?listing=UPL-0001');
+    const res = await send(KEY, undefined, '?listing=UPL-0002');
     expect(await codeOf(res)).toBe('IDEMPOTENCY_KEY_REUSED');
   });
 
