@@ -1,6 +1,7 @@
 import boundaries from 'eslint-plugin-boundaries';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { NO_DATABASE_PACKAGE } from './base.js';
 import { NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT } from './restricted-syntax.js';
 
 const SOURCE = ['**/*.{ts,tsx}'];
@@ -150,6 +151,8 @@ const SAMPLES_ONLY_IN_MOCKS = {
             group: ['@uplink/api-client/sample', '@uplink/contracts/samples'],
             message: 'Sample data comes in through src/mocks only.',
           },
+          // Setting this rule replaces the shared list, so the database ban is repeated here.
+          NO_DATABASE_PACKAGE,
         ],
       },
     ],

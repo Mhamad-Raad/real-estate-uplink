@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import apiClientConfig from '../../api-client/eslint.config.mjs';
 import { apiBoundaries, appBoundaries, base } from '../eslint/index.js';
 import { createLinter } from './lint.ts';
 
@@ -142,4 +143,31 @@ describe('app layers', () => {
       expect(await lint('app/value.ts', using(path))).toEqual([PACKAGE]);
     },
   );
+});
+
+describe('database package outside the API', () => {
+  const app = createLinter('app', [...base, ...appBoundaries({ routes: 'app' })]);
+  const apiClient = createLinter('api-client', apiClientConfig);
+
+  it.each(['app/value.ts', 'src/features/home/value.ts', 'src/mocks/value.ts', 'src/ui/value.ts'])(
+    'is refused in the app file %s, next to the sample rule',
+    async (file) => {
+      expect(await app(file, using('@uplink/db'))).toContain(PACKAGE);
+      expect(await app(file, using('@uplink/db/testing'))).toContain(PACKAGE);
+    },
+  );
+
+  it.each(['src/value.ts', 'src/sample/value.ts'])(
+    'is refused in the api client file %s',
+    async (file) => {
+      expect(await apiClient(file, using('@uplink/db'))).toContain(PACKAGE);
+    },
+  );
+
+  it('still keeps sample data in the sample adapter of the api client', async () => {
+    expect(await apiClient('src/value.ts', using('@uplink/contracts/samples'))).toContain(PACKAGE);
+    expect(
+      await apiClient('src/sample/value.ts', using('@uplink/contracts/samples')),
+    ).not.toContain(PACKAGE);
+  });
 });
