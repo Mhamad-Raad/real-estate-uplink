@@ -47,6 +47,8 @@ const config: ExpoConfig = {
     'expo-status-bar',
     ['expo-font', fontPlugin],
     '@maplibre/maplibre-react-native',
+    // The app only uses the system photo picker: no camera, no microphone.
+    ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };
