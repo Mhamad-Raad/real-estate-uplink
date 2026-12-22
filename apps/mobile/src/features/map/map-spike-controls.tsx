@@ -1,33 +1,37 @@
 import { radius, space } from '@uplink/design-tokens';
 import { formatNumber } from '@uplink/i18n';
-import { useState, type RefObject } from 'react';
+import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Chip, Glass } from '@/ui';
 import type { MapPin } from './sample-pins';
 import type { CityMapHandle, OpenedCluster } from './use-map-actions';
 
+/** What the last cluster opening did: the cluster, `none` when nothing could be opened, or nothing yet. */
+export type ClusterReadout = OpenedCluster | 'none' | null;
+
 type MapSpikeControlsProps = {
   readonly map: RefObject<CityMapHandle | null>;
   /** The house "Open a house" shows. Fixed by the seeded data, so every run opens the same one. */
   readonly pin: MapPin | undefined;
-  readonly opened: OpenedCluster | null;
+  readonly readout: ClusterReadout;
+  readonly onNoCluster: () => void;
 };
 
 /**
  * Team controls that open a cluster or a house the way a tap does. The pins are drawn by the
  * map and cannot be found by a test, so the flow uses these instead.
  */
-export const MapSpikeControls = ({ map, pin, opened }: MapSpikeControlsProps) => {
+export const MapSpikeControls = ({ map, pin, readout, onNoCluster }: MapSpikeControlsProps) => {
   const { t } = useTranslation();
-  const [hasNoCluster, setHasNoCluster] = useState(false);
-  const readout = hasNoCluster
-    ? t('map.noCluster')
-    : opened &&
-      t('map.clusterOpened', {
-        houses: t('units.houses', { count: opened.count }),
-        zoom: formatNumber(opened.zoom),
-      });
+  const text =
+    readout === 'none'
+      ? t('map.noCluster')
+      : readout &&
+        t('map.clusterOpened', {
+          houses: t('units.houses', { count: readout.count }),
+          zoom: formatNumber(readout.zoom),
+        });
   return (
     <View pointerEvents="box-none" style={styles.controls}>
       <View pointerEvents="box-none" style={styles.row}>
@@ -36,9 +40,10 @@ export const MapSpikeControls = ({ map, pin, opened }: MapSpikeControlsProps) =>
           isActive={false}
           testID="map-open-cluster"
           onPress={() => {
-            void map.current?.openLargestCluster().then((didOpen) => {
-              setHasNoCluster(!didOpen);
-            });
+            // A cluster that opens reports itself through the map; only "none" is left to show.
+            void map.current?.openLargestCluster().then((result) => {
+              if (result === 'none') onNoCluster();
+            }, onNoCluster);
           }}
         />
         {pin && (
@@ -52,10 +57,10 @@ export const MapSpikeControls = ({ map, pin, opened }: MapSpikeControlsProps) =>
           />
         )}
       </View>
-      {readout !== null && (
+      {text !== null && (
         <Glass level="pill" radius={radius.chip} hasText style={styles.pill}>
           <AppText variant="caption" tone="text2" testID="map-cluster-readout">
-            {readout}
+            {text}
           </AppText>
         </Glass>
       )}

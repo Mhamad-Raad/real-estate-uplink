@@ -5,9 +5,9 @@ import type {
   PressEventWithFeatures,
 } from '@maplibre/maplibre-react-native';
 import { duration } from '@uplink/design-tokens';
-import { useImperativeHandle, useRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import type { City } from './cities';
 import { CLUSTER_LAYER, CLUSTER_MAX_ZOOM, MAX_ZOOM } from './pin-layers';
 import {
@@ -25,10 +25,13 @@ type Cluster = Extract<PressedFeature, { kind: 'cluster' }>;
 
 export type OpenedCluster = { readonly count: number; readonly zoom: number };
 
+/** `stale`: the map closed (another city, another screen) before the answer came. */
+export type ClusterResult = 'opened' | 'none' | 'stale';
+
 /** What a team screen can do with the map, through the same steps as a tap. */
 export type CityMapHandle = {
-  /** Opens the biggest cluster on screen. False when there is none to open. */
-  readonly openLargestCluster: () => Promise<boolean>;
+  /** Opens the biggest cluster on screen, if there is one. */
+  readonly openLargestCluster: () => Promise<ClusterResult>;
   readonly showPin: (pin: MapPin) => void;
 };
 
@@ -38,12 +41,25 @@ type MapActions = {
   readonly onClusterOpen: ((opened: OpenedCluster) => void) | undefined;
 };
 
+/** Whether the map has closed. A function, because the map can close while an answer is awaited. */
+const useHasClosed = () => {
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  return () => !isOpen.current;
+};
+
 /** Taps on pins and clusters, and the camera moves they lead to. */
 export const useMapActions = ({ ref, onSelect, onClusterOpen }: MapActions) => {
-  const isStill = useReducedMotion();
+  const isStill = useReduceMotion();
   const map = useRef<MapRef>(null);
   const camera = useRef<CameraRef>(null);
   const source = useRef<GeoJSONSourceRef>(null);
+  const hasClosed = useHasClosed();
 
   const moveTo = (center: City['center'], zoom: number) => {
     if (isStill) camera.current?.jumpTo({ center, zoom });
@@ -53,11 +69,12 @@ export const useMapActions = ({ ref, onSelect, onClusterOpen }: MapActions) => {
   const openCluster = async ({ clusterId, count, lngLat }: Cluster) => {
     onSelect(undefined);
     const expansion = source.current?.getClusterExpansionZoom(clusterId);
-    // Without an answer from the map the cluster still opens. A move for a city that is no
-    // longer shown goes nowhere: its camera is gone.
+    // Without an answer from the map the cluster still opens.
     const answer = await (expansion ?? Promise.resolve(OPENS_EVERY_CLUSTER)).catch(
       () => OPENS_EVERY_CLUSTER,
     );
+    // An answer for a map that has closed is dropped, so it cannot report or move anything.
+    if (hasClosed()) return;
     const zoom = clusterZoom(answer, MAX_ZOOM);
     moveTo(lngLat, zoom);
     onClusterOpen?.({ count, zoom });
@@ -72,11 +89,15 @@ export const useMapActions = ({ ref, onSelect, onClusterOpen }: MapActions) => {
   };
 
   useImperativeHandle(ref, () => ({
-    openLargestCluster: async () => {
-      const shown = (await map.current?.queryRenderedFeatures({ layers: [CLUSTER_LAYER] })) ?? [];
+    openLargestCluster: async (): Promise<ClusterResult> => {
+      // A map that cannot say what it shows counts as showing no cluster.
+      const query = map.current?.queryRenderedFeatures({ layers: [CLUSTER_LAYER] });
+      const shown = (await query?.catch(() => [])) ?? [];
+      if (hasClosed()) return 'stale';
       const largest = largestCluster(shown);
-      if (largest) await openCluster(largest);
-      return largest !== undefined;
+      if (!largest) return 'none';
+      await openCluster(largest);
+      return hasClosed() ? 'stale' : 'opened';
     },
     showPin: (pin) => {
       moveTo(pin.lngLat, OPENS_EVERY_CLUSTER);

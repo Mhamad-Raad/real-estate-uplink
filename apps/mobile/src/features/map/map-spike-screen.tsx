@@ -8,10 +8,10 @@ import { AppText, Glass, IconButton, OfflineBanner, SegmentedControl } from '@/u
 import { CITIES, CITY_IDS, type CityId } from './cities';
 import { CityMap } from './city-map';
 import { FrameRateMeter } from './frame-rate/frame-rate-meter';
-import { MapSpikeControls } from './map-spike-controls';
+import { MapSpikeControls, type ClusterReadout } from './map-spike-controls';
 import { PinCard } from './pin-card';
 import { samplePins } from './sample-pins';
-import type { CityMapHandle, OpenedCluster } from './use-map-actions';
+import type { CityMapHandle } from './use-map-actions';
 
 /** Spike C: our map style, both cities and 500 clustered pins each. Team builds only. */
 export const MapSpikeScreen = () => {
@@ -20,7 +20,7 @@ export const MapSpikeScreen = () => {
   const insets = useSafeAreaInsets();
   const [cityId, setCityId] = useState<CityId>('slemani');
   const [selectedId, setSelectedId] = useState<string>();
-  const [opened, setOpened] = useState<OpenedCluster | null>(null);
+  const [readout, setReadout] = useState<ClusterReadout>(null);
   const map = useRef<CityMapHandle>(null);
   const pins = useMemo(() => samplePins(cityId), [cityId]);
   const selected = pins.find((pin) => pin.id === selectedId);
@@ -32,7 +32,7 @@ export const MapSpikeScreen = () => {
         pins={pins}
         selectedId={selectedId}
         onSelect={setSelectedId}
-        onClusterOpen={setOpened}
+        onClusterOpen={setReadout}
       />
       <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + space[2] }]}>
         <View pointerEvents="box-none" style={styles.row}>
@@ -52,7 +52,7 @@ export const MapSpikeScreen = () => {
               value={cityId}
               onChange={(id) => {
                 setSelectedId(undefined);
-                setOpened(null);
+                setReadout(null);
                 setCityId(id);
               }}
             />
@@ -66,7 +66,14 @@ export const MapSpikeScreen = () => {
             </AppText>
           </Glass>
         </View>
-        <MapSpikeControls map={map} pin={pins[0]} opened={opened} />
+        <MapSpikeControls
+          map={map}
+          pin={pins[0]}
+          readout={readout}
+          onNoCluster={() => {
+            setReadout('none');
+          }}
+        />
         <OfflineBanner />
       </View>
       {selected && (

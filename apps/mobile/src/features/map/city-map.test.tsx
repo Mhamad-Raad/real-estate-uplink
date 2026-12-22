@@ -8,7 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/ui';
 import { CITIES } from './cities';
 import { CityMap } from './city-map';
-import type { CityMapHandle } from './use-map-actions';
+import type { CityMapHandle, ClusterResult } from './use-map-actions';
 import { PinCard } from './pin-card';
 import { samplePins } from './sample-pins';
 import { LOAD_TIMEOUT_MS } from './use-map-load';
@@ -185,11 +185,11 @@ describe('CityMap team controls', () => {
     ]);
     const onClusterOpen = jest.fn();
     const handle = await showWithHandle(jest.fn(), onClusterOpen);
-    let didOpen: boolean | undefined;
+    let result: ClusterResult | undefined;
     await act(async () => {
-      didOpen = await handle.current?.openLargestCluster();
+      result = await handle.current?.openLargestCluster();
     });
-    expect(didOpen).toBe(true);
+    expect(result).toBe('opened');
     expect(mockMapView.queryRenderedFeatures).toHaveBeenCalledWith({ layers: ['cluster'] });
     expect(mockSource.getClusterExpansionZoom).toHaveBeenCalledWith(2);
     expect(mockCamera.easeTo).toHaveBeenCalledWith(
@@ -201,11 +201,44 @@ describe('CityMap team controls', () => {
   it('says so when there is no cluster to open', async () => {
     mockMapView.queryRenderedFeatures.mockResolvedValue([]);
     const handle = await showWithHandle();
-    let didOpen: boolean | undefined;
+    let result: ClusterResult | undefined;
     await act(async () => {
-      didOpen = await handle.current?.openLargestCluster();
+      result = await handle.current?.openLargestCluster();
     });
-    expect(didOpen).toBe(false);
+    expect(result).toBe('none');
+    expect(mockCamera.easeTo).not.toHaveBeenCalled();
+  });
+
+  it('counts a map that cannot say what it shows as showing no cluster', async () => {
+    mockMapView.queryRenderedFeatures.mockRejectedValue(new Error('not ready'));
+    const handle = await showWithHandle();
+    let result: ClusterResult | undefined;
+    await act(async () => {
+      result = await handle.current?.openLargestCluster();
+    });
+    expect(result).toBe('none');
+  });
+
+  it('drops an answer that comes after the map has closed', async () => {
+    let answer: (zoom: number) => void = () => undefined;
+    mockSource.getClusterExpansionZoom.mockReturnValue(
+      new Promise<number>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    mockMapView.queryRenderedFeatures.mockResolvedValue([
+      feature({ cluster: true, cluster_id: 3, point_count: 12 }, [44.0, 36.2]),
+    ]);
+    const onClusterOpen = jest.fn();
+    const handle = await showWithHandle(jest.fn(), onClusterOpen);
+    const opening = handle.current?.openLargestCluster();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await screen.unmount();
+    answer(13);
+    expect(await opening).toBe('stale');
+    expect(onClusterOpen).not.toHaveBeenCalled();
     expect(mockCamera.easeTo).not.toHaveBeenCalled();
   });
 
@@ -242,18 +275,34 @@ describe('CityMap loading', () => {
       mockMap.events?.onDidFailLoadingMap();
       await Promise.resolve();
     });
+    expect(screen.queryByText(/OpenStreetMap/)).toBeNull();
     await fireEvent.press(screen.getByText('Try again'));
     expect(screen.queryByText('Try again')).toBeNull();
     expect(screen.getByText(/OpenStreetMap/)).toBeTruthy();
   });
 
-  it('counts a map that never finishes drawing as failed', async () => {
+  it('offers a retry over a slow map, and keeps the map underneath', async () => {
     await showMap();
     await act(async () => {
       jest.advanceTimersByTime(LOAD_TIMEOUT_MS);
       await Promise.resolve();
     });
     expect(screen.getByText('Try again')).toBeTruthy();
+    expect(screen.getByText(/OpenStreetMap/)).toBeTruthy();
+  });
+
+  it('removes the retry when a slow map finishes drawing after all', async () => {
+    await showMap();
+    await act(async () => {
+      jest.advanceTimersByTime(LOAD_TIMEOUT_MS);
+      await Promise.resolve();
+    });
+    await act(async () => {
+      mockMap.events?.onDidFinishRenderingMapFully();
+      await Promise.resolve();
+    });
+    expect(screen.queryByText('Try again')).toBeNull();
+    expect(screen.getByText(/OpenStreetMap/)).toBeTruthy();
   });
 
   it('keeps a drawn map, however long it stays open', async () => {

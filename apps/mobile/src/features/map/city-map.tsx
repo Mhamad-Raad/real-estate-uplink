@@ -75,6 +75,11 @@ const CityMapView = ({ city, pins, selectedId, onSelect, onClusterOpen, ref }: C
           <LogoGridLoader />
         </View>
       )}
+      {load.state === 'slow' && (
+        <View style={[StyleSheet.absoluteFill, styles.centered, { backgroundColor: color.scrim }]}>
+          <ErrorState onRetry={load.retry} />
+        </View>
+      )}
       <MapAttribution />
     </View>
   );
