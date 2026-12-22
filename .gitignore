@@ -24,3 +24,6 @@ apps/mobile/android/
 
 # Test panoramas made by packages/tour-viewer/scripts/make-test-tour.ts
 packages/tour-viewer/.test-tour/
+
+# Worktrees made by local tooling
+.claude/worktrees/
