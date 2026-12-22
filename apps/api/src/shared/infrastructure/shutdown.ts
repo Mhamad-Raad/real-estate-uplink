@@ -1,3 +1,4 @@
+import { describeError } from '../kernel/describe-error.ts';
 import type { Logger } from '../kernel/logger.ts';
 
 const GRACE_MS = 10_000;
@@ -19,10 +20,7 @@ export const onShutdown = (logger: Logger, close: () => Promise<void>) => {
     close().then(
       () => process.exit(0),
       (error: unknown) => {
-        logger.error(
-          { error: error instanceof Error ? error.message : 'unknown' },
-          'shutdown failed',
-        );
+        logger.error({ error: describeError(error) }, 'shutdown failed');
         process.exit(1);
       },
     );

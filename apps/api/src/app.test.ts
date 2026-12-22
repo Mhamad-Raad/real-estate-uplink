@@ -30,7 +30,13 @@ describe('health routes', () => {
       checkReadiness: () =>
         Promise.resolve({
           ready: false,
-          components: [{ component: 'database', ok: false, reason: 'password authentication' }],
+          components: [
+            {
+              component: 'database',
+              ok: false,
+              error: { type: 'Error', message: 'password authentication failed' },
+            },
+          ],
         }),
     });
     const res = await app.request('/ready');

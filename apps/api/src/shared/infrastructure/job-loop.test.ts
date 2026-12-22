@@ -31,7 +31,10 @@ describe('createJobLoop', () => {
     loop.start();
     await vi.advanceTimersByTimeAsync(2500);
     expect(runs).toEqual(['prune', 'prune']);
-    expect(logger.error).toHaveBeenCalledWith({ job: 'broken', error: 'boom' }, 'job failed');
+    expect(logger.error).toHaveBeenCalledWith(
+      { job: 'broken', error: expect.objectContaining({ message: 'boom' }) as unknown },
+      'job failed',
+    );
     await loop.stop();
   });
 

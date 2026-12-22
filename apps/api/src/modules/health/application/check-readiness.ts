@@ -1,3 +1,5 @@
+import { describeError, type ErrorDescription } from '../../../shared/kernel/describe-error.ts';
+
 /** Something the API needs before it can serve traffic, such as the database. */
 export type ReadinessProbe = {
   readonly component: string;
@@ -6,7 +8,7 @@ export type ReadinessProbe = {
 
 export type ComponentReadiness =
   | { readonly component: string; readonly ok: true }
-  | { readonly component: string; readonly ok: false; readonly reason: string };
+  | { readonly component: string; readonly ok: false; readonly error: ErrorDescription };
 
 export type Readiness = {
   readonly ready: boolean;
@@ -35,7 +37,7 @@ const probe = async (
     await withTimeout(check, timeoutMs);
     return { component, ok: true };
   } catch (error) {
-    return { component, ok: false, reason: error instanceof Error ? error.message : 'failed' };
+    return { component, ok: false, error: describeError(error) };
   }
 };
 

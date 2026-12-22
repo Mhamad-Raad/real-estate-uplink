@@ -2,6 +2,7 @@ import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { assertNever } from '../kernel/assert-never.ts';
+import { describeError } from '../kernel/describe-error.ts';
 import { DomainError, RateLimitedError, type ErrorKind } from '../kernel/errors.ts';
 import type { AppEnv } from './app-env.ts';
 import { errorBody } from './error-body.ts';
@@ -60,17 +61,6 @@ const fromDomainError = (c: Context<AppEnv>, error: DomainError) => {
   return c.json(body, STATUS[error.kind]);
 };
 
-// Only the error's name, message, database code and stack are logged: other fields (such as a
-// database error's `detail`) can repeat the values that were sent.
-const safeFields = (error: Error) => ({
-  error: {
-    type: error.name,
-    message: error.message,
-    code: 'code' in error && typeof error.code === 'string' ? error.code : undefined,
-    stack: error.stack,
-  },
-});
-
 /** Turns every thrown error into the one API error format. Unknown errors reveal nothing. */
 export const handleError: ErrorHandler<AppEnv> = (error, c) => {
   if (error instanceof DomainError) return fromDomainError(c, error);
@@ -79,7 +69,7 @@ export const handleError: ErrorHandler<AppEnv> = (error, c) => {
     c.var.logger.warn({ code }, 'request refused');
     return c.json(errorBody(code, error.message || code, c.var.requestId), error.status);
   }
-  c.var.logger.error(safeFields(error), 'request failed');
+  c.var.logger.error({ error: describeError(error) }, 'request failed');
   return c.json(errorBody('INTERNAL_ERROR', 'Something went wrong', c.var.requestId), 500);
 };
 

@@ -45,7 +45,7 @@ export const createHealthRoutes = (checkReadiness: CheckReadiness) =>
       const readiness = await checkReadiness();
       for (const item of readiness.components) {
         if (!item.ok)
-          c.var.logger.error({ component: item.component, reason: item.reason }, 'not ready');
+          c.var.logger.error({ component: item.component, error: item.error }, 'not ready');
       }
       return readiness.ready
         ? c.json(presentReadiness(readiness), 200)

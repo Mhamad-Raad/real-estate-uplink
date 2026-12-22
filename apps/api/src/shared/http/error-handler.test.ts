@@ -19,6 +19,7 @@ class PriceInvalidError extends DomainError {
 }
 
 class DatabaseError extends Error {
+  readonly severity = 'ERROR';
   readonly code = '23505';
   readonly detail = 'Key (phone)=(+9647501234567) already exists.';
 }
@@ -69,7 +70,7 @@ describe('handleError', () => {
   });
 
   it('hides unknown errors and logs them without the values sent', async () => {
-    const { request, log } = throwing(new DatabaseError('duplicate key value'));
+    const { request, log } = throwing(new DatabaseError('duplicate key (+9647501234567)'));
     const res = await request();
     expect(res.status).toBe(500);
     expect(await bodyOf(res)).toEqual({
@@ -80,7 +81,7 @@ describe('handleError', () => {
     const failure = log.lines.find((line) => line.message === 'request failed');
     expect(failure?.fields).toMatchObject({
       requestId: 'r-9',
-      error: { type: 'Error', message: 'duplicate key value', code: '23505' },
+      error: { type: 'Error', code: '23505' },
     });
     expect(JSON.stringify(log.lines)).not.toContain('+964');
   });

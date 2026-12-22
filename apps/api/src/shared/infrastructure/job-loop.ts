@@ -1,3 +1,4 @@
+import { describeError } from '../kernel/describe-error.ts';
 import type { Logger } from '../kernel/logger.ts';
 
 export type Job = { readonly id: string; readonly run: () => Promise<void> };
@@ -21,8 +22,7 @@ export const createJobLoop = ({ logger, tickMs, jobs }: JobLoopOptions) => {
     try {
       await job.run();
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'unknown';
-      logger.error({ job: job.id, error: message }, 'job failed');
+      logger.error({ job: job.id, error: describeError(error) }, 'job failed');
     }
   };
 

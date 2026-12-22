@@ -30,18 +30,20 @@ describe('checkReadiness', () => {
   it('is not ready when a probe fails, and says why', async () => {
     const result = await createCheckReadiness([ok('storage'), failing('database')], 100)();
     expect(result.ready).toBe(false);
-    expect(result.components).toContainEqual({
+    expect(result.components[1]).toMatchObject({
       component: 'database',
       ok: false,
-      reason: 'connection refused',
+      error: { message: 'connection refused' },
     });
   });
 
   it('gives up on a probe that does not answer in time', async () => {
     const result = await createCheckReadiness([silent('database')], 20)();
-    expect(result).toEqual({
-      ready: false,
-      components: [{ component: 'database', ok: false, reason: 'no answer within 20 ms' }],
+    expect(result.ready).toBe(false);
+    expect(result.components[0]).toMatchObject({
+      component: 'database',
+      ok: false,
+      error: { message: 'no answer within 20 ms' },
     });
   });
 });

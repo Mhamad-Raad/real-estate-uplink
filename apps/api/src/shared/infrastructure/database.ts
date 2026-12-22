@@ -1,5 +1,6 @@
 import { createDatabase, type DatabaseHandle } from '@uplink/db';
 import type { Env } from '../../config/env.ts';
+import { describeError } from '../kernel/describe-error.ts';
 import type { Logger } from '../kernel/logger.ts';
 
 export const connectDatabase = (
@@ -12,6 +13,6 @@ export const connectDatabase = (
     maxConnections: env.DATABASE_POOL_MAX,
     applicationName: `uplink-${service}`,
     onConnectionError: (error) => {
-      logger.error({ error: error.message }, 'idle database connection failed');
+      logger.error({ error: describeError(error) }, 'idle database connection failed');
     },
   });
