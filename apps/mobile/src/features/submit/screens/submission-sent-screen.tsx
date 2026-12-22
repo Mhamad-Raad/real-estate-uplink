@@ -6,7 +6,7 @@ import { AppText, BuildingScreen } from '@/ui';
 export const SubmissionSentScreen = () => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { reference } = useLocalSearchParams<'/submission/[reference]'>();
+  const { reference } = useLocalSearchParams<{ reference: string }>();
   return (
     <BuildingScreen
       title={t('submit.sentTitle')}

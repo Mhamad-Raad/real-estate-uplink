@@ -6,7 +6,7 @@ import { AppText, BuildingScreen } from '@/ui';
 export const TourScreen = () => {
   const { t } = useTranslation();
   const router = useRouter();
-  const { code } = useLocalSearchParams<'/house/[code]/tour'>();
+  const { code } = useLocalSearchParams<{ code: string }>();
   return (
     <BuildingScreen
       title={t('tour.title')}
