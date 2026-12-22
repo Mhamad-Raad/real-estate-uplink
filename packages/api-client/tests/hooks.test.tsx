@@ -1,0 +1,150 @@
+import { QueryClient } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { sampleAreaId, sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import type { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
+import {
+  createIdempotencyKey,
+  isRetryable,
+  queryKeys,
+  UplinkApiError,
+  UplinkApiProvider,
+  useCreateLead,
+  useHome,
+  useListing,
+  useOverview,
+  useSaveListing,
+  useSearchListings,
+  useStaffListing,
+  useUplinkApi,
+} from '../src/index.ts';
+import { createSampleApi, type SampleApi } from '../src/sample/index.ts';
+
+const slemani = sampleAreaId('slemani');
+
+const setup = (api: SampleApi = createSampleApi({ now: () => SAMPLE_EPOCH })) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { readonly children: ReactNode }) => (
+    <UplinkApiProvider api={api} queryClient={client}>
+      {children}
+    </UplinkApiProvider>
+  );
+  return { api, client, wrapper };
+};
+
+describe('hooks', () => {
+  it('loads the home sections', async () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useHome(slemani), { wrapper });
+    expect(result.current.isPending).toBe(true);
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(result.current.data?.sections.length).toBeGreaterThan(0);
+  });
+
+  it('waits while the city is not known', () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useHome(undefined), { wrapper });
+    expect(result.current.fetchStatus).toBe('idle');
+  });
+
+  it('shows the error code when the API fails', async () => {
+    const api = createSampleApi({ failure: 'NETWORK', now: () => SAMPLE_EPOCH });
+    const { wrapper } = setup(api);
+    const { result } = renderHook(() => useListing('UPL-0001'), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isError).toBe(true);
+    });
+    expect(result.current.error).toBeInstanceOf(UplinkApiError);
+    expect(result.current.error).toMatchObject({ code: 'NETWORK' });
+  });
+
+  it('loads search results page by page', async () => {
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useSearchListings({ cityId: slemani }, 4), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    // Reading `data` here also makes the hook re-render when it changes (tracked properties).
+    expect(result.current.data?.pages).toHaveLength(1);
+    expect(result.current.hasNextPage).toBe(true);
+    await act(() => result.current.fetchNextPage());
+    await waitFor(() => {
+      expect(result.current.data?.pages).toHaveLength(2);
+    });
+    const codes = result.current.data?.pages.flatMap(({ items }) => items.map(({ code }) => code));
+    expect(new Set(codes).size).toBe(8);
+  });
+
+  it('sends a call-back request', async () => {
+    const { wrapper, api } = setup();
+    const { result } = renderHook(() => useCreateLead(), { wrapper });
+    const request = {
+      channel: 'callback',
+      listingCode: 'UPL-0002',
+      locale: 'ar',
+      name: 'Sample',
+      phone: '+9647500000997',
+      preferredTime: 'any',
+    } as const;
+    await act(() =>
+      result.current.mutateAsync({ request, idempotencyKey: createIdempotencyKey() }),
+    );
+    const leads = await api.staff.listLeads({ listingId: sampleListingId(2) }, {});
+    expect(leads.items[0]).toMatchObject({ name: 'Sample', locale: 'ar' });
+  });
+
+  it('puts a saved listing in the cache and refreshes the counts', async () => {
+    const { wrapper, client, api } = setup();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const { result } = renderHook(
+      () => ({
+        save: useSaveListing(listing.id),
+        page: useStaffListing(listing.id),
+        overview: useOverview(),
+      }),
+      { wrapper },
+    );
+    await waitFor(() => {
+      expect(result.current.overview.isSuccess).toBe(true);
+    });
+    const { owner, title, price, facts, features, areaId, location } = listing;
+    const { locationPrecision, description, featured, propertyType } = listing;
+    const write = { owner, price, facts, features, areaId, location, locationPrecision };
+    await act(() =>
+      result.current.save.mutateAsync({
+        version: listing.version,
+        listing: {
+          ...write,
+          description,
+          featured,
+          propertyType,
+          title: { ...title, en: 'Saved' },
+        },
+      }),
+    );
+    expect(client.getQueryData(queryKeys.staff.listing(listing.id))).toMatchObject({ version: 2 });
+    await waitFor(() => {
+      expect(client.getQueryState(queryKeys.staff.overview())?.dataUpdateCount).toBe(2);
+    });
+  });
+
+  it('needs the provider', () => {
+    expect(() => renderHook(() => useUplinkApi())).toThrow('UplinkApiProvider');
+  });
+});
+
+describe('retries', () => {
+  it('retries network trouble but not a refused request', () => {
+    expect(isRetryable(new UplinkApiError('NETWORK', 'Offline.'))).toBe(true);
+    expect(isRetryable(new UplinkApiError('INTERNAL', 'Broken.'))).toBe(true);
+    expect(isRetryable(new UplinkApiError('NOT_FOUND', 'Gone.'))).toBe(false);
+    expect(isRetryable(new UplinkApiError('VERSION_CONFLICT', 'Stale.'))).toBe(false);
+  });
+
+  it('makes keys the API accepts', () => {
+    expect(createIdempotencyKey()).toMatch(/^[A-Za-z0-9]{32}$/);
+    expect(createIdempotencyKey()).not.toBe(createIdempotencyKey());
+  });
+});

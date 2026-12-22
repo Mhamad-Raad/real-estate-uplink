@@ -1,0 +1,143 @@
+import type {
+  ActivityEntry,
+  ActivityQuery,
+  AppConfig,
+  Area,
+  ChangeListingStatusRequest,
+  CreateLeadRequest,
+  CreateLeadResponse,
+  CreateSubmissionRequest,
+  CreateSubmissionResponse,
+  Home,
+  InviteStaffRequest,
+  ListingCard,
+  ListingDetail,
+  ListingFiltersInput,
+  ListingWrite,
+  Locale,
+  MapPin,
+  Overview,
+  Page,
+  PageRequest,
+  ReorderHomeSectionsRequest,
+  SaveAreaRequest,
+  SaveHomeSectionRequest,
+  SaveListingRequest,
+  SaveTourRequest,
+  StaffArea,
+  StaffHomeSection,
+  StaffLead,
+  StaffLeadQuery,
+  StaffListing,
+  StaffListingQuery,
+  StaffMember,
+  StaffSettings,
+  StaffSubmission,
+  StaffSubmissionQuery,
+  StaffTour,
+  Tour,
+  UpdateLeadRequest,
+  UpdateSettingsRequest,
+  UpdateStaffRequest,
+  UpdateSubmissionRequest,
+} from '@uplink/contracts';
+
+/** Lets a screen that goes away cancel what it asked for. */
+export type CallOptions = { readonly signal?: AbortSignal };
+
+/** Public writes carry a key made once per form send, so a retry is stored only once. */
+export type WriteOptions = CallOptions & { readonly idempotencyKey: string };
+
+/** What the customer app reads and writes. Answers never hold private fields. */
+export type PublicApi = {
+  getAppConfig(options?: CallOptions): Promise<AppConfig>;
+  getHome(cityId: string, options?: CallOptions): Promise<Home>;
+  searchListings(
+    filters: ListingFiltersInput,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<ListingCard>>;
+  listMapPins(filters: ListingFiltersInput, options?: CallOptions): Promise<MapPin[]>;
+  getListing(code: string, options?: CallOptions): Promise<ListingDetail>;
+  getTour(code: string, locale: Locale, options?: CallOptions): Promise<Tour>;
+  listSimilar(code: string, options?: CallOptions): Promise<ListingCard[]>;
+  listAreas(cityId: string, options?: CallOptions): Promise<Area[]>;
+  createLead(request: CreateLeadRequest, options: WriteOptions): Promise<CreateLeadResponse>;
+  createSubmission(
+    request: CreateSubmissionRequest,
+    options: WriteOptions,
+  ): Promise<CreateSubmissionResponse>;
+};
+
+/** What the dashboard reads and writes. Every write sends the version it read. */
+export type StaffApi = {
+  getOverview(options?: CallOptions): Promise<Overview>;
+  listListings(
+    query: StaffListingQuery,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<StaffListing>>;
+  getListing(id: string, options?: CallOptions): Promise<StaffListing>;
+  createListing(listing: ListingWrite, options?: CallOptions): Promise<StaffListing>;
+  saveListing(
+    id: string,
+    request: SaveListingRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  changeListingStatus(
+    id: string,
+    request: ChangeListingStatusRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  /** Null when the house has no tour yet. */
+  getTour(listingId: string, options?: CallOptions): Promise<StaffTour | null>;
+  saveTour(listingId: string, request: SaveTourRequest, options?: CallOptions): Promise<StaffTour>;
+  listSubmissions(
+    query: StaffSubmissionQuery,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<StaffSubmission>>;
+  getSubmission(id: string, options?: CallOptions): Promise<StaffSubmission>;
+  updateSubmission(
+    id: string,
+    request: UpdateSubmissionRequest,
+    options?: CallOptions,
+  ): Promise<StaffSubmission>;
+  listLeads(
+    query: StaffLeadQuery,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<StaffLead>>;
+  getLead(id: string, options?: CallOptions): Promise<StaffLead>;
+  updateLead(id: string, request: UpdateLeadRequest, options?: CallOptions): Promise<StaffLead>;
+  listHomeSections(options?: CallOptions): Promise<StaffHomeSection[]>;
+  /** A null id adds a new section. */
+  saveHomeSection(
+    id: string | null,
+    request: SaveHomeSectionRequest,
+    options?: CallOptions,
+  ): Promise<StaffHomeSection>;
+  reorderHomeSections(
+    request: ReorderHomeSectionsRequest,
+    options?: CallOptions,
+  ): Promise<StaffHomeSection[]>;
+  listAreas(options?: CallOptions): Promise<StaffArea[]>;
+  /** A null id adds a new area. */
+  saveArea(id: string | null, request: SaveAreaRequest, options?: CallOptions): Promise<StaffArea>;
+  listTeam(options?: CallOptions): Promise<StaffMember[]>;
+  inviteStaff(request: InviteStaffRequest, options?: CallOptions): Promise<StaffMember>;
+  updateStaff(id: string, request: UpdateStaffRequest, options?: CallOptions): Promise<StaffMember>;
+  getSettings(options?: CallOptions): Promise<StaffSettings>;
+  updateSettings(request: UpdateSettingsRequest, options?: CallOptions): Promise<StaffSettings>;
+  listActivity(
+    query: ActivityQuery,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<ActivityEntry>>;
+};
+
+/**
+ * The one way apps reach the API. Iteration 1 plugs in the sample adapter; Iteration 2 adds the
+ * HTTP adapter with the same shape.
+ */
+export type UplinkApi = { readonly public: PublicApi; readonly staff: StaffApi };

@@ -1,0 +1,37 @@
+{
+  "name": "@uplink/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./sample": "./src/sample/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.9",
+    "@uplink/contracts": "workspace:*",
+    "@uplink/i18n": "workspace:*",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "catalog:",
+    "@types/react": "~19.3.4",
+    "@uplink/config": "workspace:*",
+    "eslint": "catalog:",
+    "jsdom": "^31.3.0",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

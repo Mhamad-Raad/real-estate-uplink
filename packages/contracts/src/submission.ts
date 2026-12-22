@@ -29,6 +29,9 @@ const submissionShape = {
   locale: localeSchema,
 };
 
+/** The details of a submission without the consent; parsing drops any other field. */
+export const submissionDetailsSchema = z.object(submissionShape);
+
 /** The owner must agree to be contacted and to the terms before sending. */
 export const createSubmissionRequestSchema = z.strictObject({
   ...submissionShape,
