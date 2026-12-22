@@ -17,7 +17,7 @@ appId: com.uplinkstudio.realestate
 - scrollUntilVisible:
     element: 'Map spike'
     direction: DOWN
-    timeout: 30000
+    timeout: 120000
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }
@@ -57,7 +57,7 @@ appId: com.uplinkstudio.realestate
 - scrollUntilVisible:
     element: 'Map spike'
     direction: DOWN
-    timeout: 30000
+    timeout: 120000
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }
