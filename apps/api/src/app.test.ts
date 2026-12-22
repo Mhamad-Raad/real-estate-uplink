@@ -80,6 +80,8 @@ describe('errors', () => {
   it('answers an unknown route in the one error format', async () => {
     const res = await build().app.request('/v1/nothing', { headers: { 'X-Request-Id': 'r-1' } });
     expect(res.status).toBe(404);
+    expect(res.headers.get('X-Request-Id')).toBe('r-1');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     const body = apiErrorSchema.parse(await res.json());
     expect(body.error).toEqual({ code: 'NOT_FOUND', message: 'No such route', requestId: 'r-1' });
   });

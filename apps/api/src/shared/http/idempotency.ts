@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { createHash } from 'node:crypto';
 import { assertNever } from '../kernel/assert-never.ts';
 import type { Clock } from '../kernel/clock.ts';
@@ -6,6 +7,7 @@ import {
   IdempotencyInProgressError,
   IdempotencyKeyReusedError,
   type IdempotencyStore,
+  type SavedResponse,
 } from '../kernel/idempotency.ts';
 import type { AppEnv } from './app-env.ts';
 import { errorBody } from './error-body.ts';
@@ -25,7 +27,17 @@ const STALE_SECONDS = 60;
 // A retry must be able to try again after these, so they are not saved.
 const NOT_SAVED = new Set([408, 409, 425, 429]);
 
-const shouldSave = (status: number) => status < 500 && !NOT_SAVED.has(status);
+const CONTENTLESS = new Set([101, 204, 205, 304]);
+
+const isContentful = (status: number): status is ContentfulStatusCode =>
+  Number.isInteger(status) && status >= 200 && status <= 599 && !CONTENTLESS.has(status);
+
+/** Only JSON answers to requests that will not change on a retry are kept. */
+const shouldSave = (response: Response) =>
+  isContentful(response.status) &&
+  response.status < 500 &&
+  !NOT_SAVED.has(response.status) &&
+  (response.headers.get('Content-Type') ?? '').startsWith('application/json');
 
 const hashRequest = async (c: Context<AppEnv>) =>
   createHash('sha256')
@@ -33,16 +45,14 @@ const hashRequest = async (c: Context<AppEnv>) =>
     .update(await c.req.text())
     .digest('base64url');
 
-const readBody = async (response: Response): Promise<unknown> => {
-  const text = await response.clone().text();
-  return text === '' ? null : (JSON.parse(text) as unknown);
-};
+const readBody = async (response: Response): Promise<unknown> => response.clone().json();
 
-const replay = (status: number, body: unknown) =>
-  new Response(body === null ? null : JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json', 'Idempotent-Replayed': 'true' },
-  });
+const replay = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
+  if (!isContentful(status)) throw new Error('Saved idempotent answer has a bad status');
+  c.header('Idempotent-Replayed', 'true');
+  c.header('Content-Type', 'application/json');
+  return c.body(JSON.stringify(body), status);
+};
 
 /**
  * Public writes send an `Idempotency-Key` header. The first request with a key runs and its answer
@@ -71,7 +81,7 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
       case 'new':
         break;
       case 'replay':
-        return replay(claim.response.status, claim.response.body);
+        return replay(c, claim.response);
       case 'in_progress':
         throw new IdempotencyInProgressError();
       case 'mismatch':
@@ -80,7 +90,7 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
         return assertNever(claim);
     }
     await next();
-    if (shouldSave(c.res.status)) {
+    if (shouldSave(c.res)) {
       await options.store.save(scope, key, { status: c.res.status, body: await readBody(c.res) });
     } else {
       await options.store.release(scope, key);

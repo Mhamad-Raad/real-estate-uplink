@@ -66,6 +66,7 @@ describe('idempotent', () => {
     const retry = await send(KEY);
     expect(retry.status).toBe(201);
     expect(retry.headers.get('Idempotent-Replayed')).toBe('true');
+    expect(retry.headers.get('X-Request-Id')).not.toBeNull();
     expect(await retry.json()).toEqual(await first.json());
     expect(runs()).toBe(1);
   });
