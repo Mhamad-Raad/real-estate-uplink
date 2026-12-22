@@ -47,7 +47,7 @@ export const ChoiceGroup = <Value extends string>({
               key={option.value}
               type="button"
               aria-pressed={isCurrent}
-              // Disabled buttons lose focus; this keeps it while another press would only queue.
+              // aria-disabled, not disabled: focus stays on the button while presses are ignored.
               aria-disabled={isBusy || undefined}
               onClick={() => {
                 if (!isCurrent && !isBusy) onChange(option.value);
