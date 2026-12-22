@@ -8,6 +8,7 @@
     "./testing": "./src/testing.ts"
   },
   "scripts": {
+    "check:schema": "node src/schema-drift-cli.ts",
     "generate": "node src/generate-cli.ts",
     "lint": "eslint --max-warnings 0 .",
     "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts",
