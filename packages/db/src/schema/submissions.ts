@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -12,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { areas } from './areas.ts';
 import { at, E164, id, timestamps, version } from './columns.ts';
-import { currency, dealType, propertyType, submissionStatus } from './enums.ts';
+import { currency, dealType, locale, propertyType, submissionStatus } from './enums.ts';
 import { listings } from './listings.ts';
 import { staff } from './staff.ts';
 
@@ -37,12 +38,14 @@ export const submissions = pgTable(
     bedrooms: smallint(),
     sizeM2: integer('size_m2'),
     notes: text(),
+    locale: locale().notNull(),
     consentAt: at().notNull(),
     installId: text().notNull(),
     status: submissionStatus().notNull().default('new'),
     rejectReason: text(),
     listingId: uuid().references(() => listings.id, { onDelete: 'set null' }),
     assignedTo: uuid().references(() => staff.id, { onDelete: 'set null' }),
+    isSample: boolean().notNull().default(false),
     version: version(),
     ...timestamps(),
   },

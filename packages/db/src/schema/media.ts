@@ -16,8 +16,11 @@ import { mediaKind, mediaStatus } from './enums.ts';
 import { listings } from './listings.ts';
 import { submissions } from './submissions.ts';
 
-/** Sizes and keys written by the media worker; the shape is checked in contracts. */
-export type MediaVariants = Record<string, unknown>;
+/**
+ * The re-encoded sizes the media worker wrote, smallest first. `key` is the object's storage key;
+ * the API turns it into a URL.
+ */
+export type MediaVariant = { readonly width: number; readonly key: string };
 
 export const media = pgTable(
   'media',
@@ -31,7 +34,7 @@ export const media = pgTable(
     width: integer(),
     height: integer(),
     bytes: bigint({ mode: 'number' }),
-    variants: jsonb().$type<MediaVariants>(),
+    variants: jsonb().$type<MediaVariant[]>(),
     placeholder: text(),
     sortOrder: integer().notNull().default(0),
     isPrivate: boolean().notNull().default(false),

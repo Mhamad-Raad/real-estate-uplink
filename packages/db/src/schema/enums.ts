@@ -1,31 +1,56 @@
+import {
+  areaKindSchema,
+  currencySchema,
+  dealSchema,
+  deedTypeSchema,
+  featureCodeSchema,
+  homeSectionLayoutSchema,
+  homeSectionTypeSchema,
+  leadChannelSchema,
+  leadStatusSchema,
+  listingStatusSchema,
+  localeSchema,
+  locationPrecisionSchema,
+  paymentSchema,
+  preferredTimeSchema,
+  propertyTypeSchema,
+  rentPeriodSchema,
+  staffRoleSchema,
+  submissionStatusSchema,
+  tourStatusSchema,
+} from '@uplink/contracts';
 import { pgEnum } from 'drizzle-orm/pg-core';
 
-export const staffRole = pgEnum('staff_role', [
-  'owner',
-  'admin',
-  'agent',
-  'photographer',
-  'viewer',
-]);
+/** The values of a contracts enum, in its order, as Postgres enums need them. */
+const valuesOf = <T extends string>(schema: { readonly options: readonly T[] }): [T, ...T[]] => {
+  const [first, ...rest] = schema.options;
+  if (first === undefined) throw new Error('An enum needs at least one value.');
+  return [first, ...rest];
+};
 
-export const listingStatus = pgEnum('listing_status', [
-  'draft',
-  'in_review',
-  'rejected',
-  'published',
-  'reserved',
-  'sold',
-  'rented',
-  'archived',
-]);
+// Values shared with the apps come from packages/contracts, so the two cannot drift. Adding a
+// value there needs a migration here (`pnpm --filter @uplink/db generate`); CI fails until it has one.
+export const staffRole = pgEnum('staff_role', valuesOf(staffRoleSchema));
+export const listingStatus = pgEnum('listing_status', valuesOf(listingStatusSchema));
+export const propertyType = pgEnum('property_type', valuesOf(propertyTypeSchema));
+export const dealType = pgEnum('deal_type', valuesOf(dealSchema));
+export const paymentType = pgEnum('payment_type', valuesOf(paymentSchema));
+export const currency = pgEnum('currency', valuesOf(currencySchema));
+export const rentPeriod = pgEnum('rent_period', valuesOf(rentPeriodSchema));
+export const locationPrecision = pgEnum('location_precision', valuesOf(locationPrecisionSchema));
+export const deedType = pgEnum('deed_type', valuesOf(deedTypeSchema));
+export const featureCode = pgEnum('feature_code', valuesOf(featureCodeSchema));
+export const tourStatus = pgEnum('tour_status', valuesOf(tourStatusSchema));
+export const submissionStatus = pgEnum('submission_status', valuesOf(submissionStatusSchema));
+export const leadChannel = pgEnum('lead_channel', valuesOf(leadChannelSchema));
+export const leadStatus = pgEnum('lead_status', valuesOf(leadStatusSchema));
+export const preferredTime = pgEnum('preferred_time', valuesOf(preferredTimeSchema));
+export const locale = pgEnum('locale', valuesOf(localeSchema));
+export const homeSectionType = pgEnum('home_section_type', valuesOf(homeSectionTypeSchema));
+export const homeSectionLayout = pgEnum('home_section_layout', valuesOf(homeSectionLayoutSchema));
+export const areaKind = pgEnum('area_kind', valuesOf(areaKindSchema));
 
-export const propertyType = pgEnum('property_type', ['house', 'apartment', 'farm']);
-export const dealType = pgEnum('deal_type', ['sale', 'rent']);
-export const paymentType = pgEnum('payment_type', ['cash', 'installments']);
-export const currency = pgEnum('currency', ['USD', 'IQD']);
-export const rentPeriod = pgEnum('rent_period', ['monthly', 'yearly']);
-export const locationPrecision = pgEnum('location_precision', ['exact', 'approximate']);
-
+// Server-only values: no app sends or reads these.
 export const listingPriceField = pgEnum('listing_price_field', [
   'official_price',
   'our_price',
@@ -33,31 +58,8 @@ export const listingPriceField = pgEnum('listing_price_field', [
   'monthly_payment',
   'deposit',
 ]);
-
 export const mediaKind = pgEnum('media_kind', ['photo', 'panorama', 'document']);
 export const mediaStatus = pgEnum('media_status', ['uploading', 'processing', 'ready', 'failed']);
-
-export const tourStatus = pgEnum('tour_status', ['draft', 'published']);
-
-export const submissionStatus = pgEnum('submission_status', [
-  'new',
-  'contacted',
-  'visit_planned',
-  'converted',
-  'rejected',
-]);
-
-export const leadChannel = pgEnum('lead_channel', ['call', 'whatsapp', 'callback']);
-export const leadStatus = pgEnum('lead_status', [
-  'new',
-  'contacted',
-  'visit_booked',
-  'negotiating',
-  'won',
-  'lost',
-]);
-export const locale = pgEnum('locale', ['ckb', 'ar', 'en']);
-
 export const eventType = pgEnum('event_type', [
   'view',
   'tour_open',
@@ -66,12 +68,3 @@ export const eventType = pgEnum('event_type', [
   'call_tap',
   'whatsapp_tap',
 ]);
-
-export const homeSectionType = pgEnum('home_section_type', [
-  'manual',
-  'hot',
-  'latest',
-  'saved_filter',
-]);
-
-export const areaKind = pgEnum('area_kind', ['governorate', 'city', 'neighborhood']);

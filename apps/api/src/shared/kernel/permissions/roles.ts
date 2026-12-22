@@ -1,5 +1,7 @@
-export const STAFF_ROLES = ['owner', 'admin', 'agent', 'photographer', 'viewer'] as const;
-export type StaffRole = (typeof STAFF_ROLES)[number];
+import { staffRoleSchema, type StaffRole } from '@uplink/contracts';
+
+export type { StaffRole };
+export const STAFF_ROLES: readonly StaffRole[] = staffRoleSchema.options;
 
 /** Everything staff can do, one entry per row of the role table in PLAN §7. */
 export const STAFF_ACTIONS = [

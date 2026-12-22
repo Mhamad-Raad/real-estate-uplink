@@ -1,8 +1,11 @@
 CREATE TYPE "public"."area_kind" AS ENUM('governorate', 'city', 'neighborhood');--> statement-breakpoint
 CREATE TYPE "public"."currency" AS ENUM('USD', 'IQD');--> statement-breakpoint
 CREATE TYPE "public"."deal_type" AS ENUM('sale', 'rent');--> statement-breakpoint
+CREATE TYPE "public"."deed_type" AS ENUM('title_deed', 'agricultural', 'leasehold', 'other');--> statement-breakpoint
 CREATE TYPE "public"."event_type" AS ENUM('view', 'tour_open', 'save', 'share', 'call_tap', 'whatsapp_tap');--> statement-breakpoint
-CREATE TYPE "public"."home_section_type" AS ENUM('manual', 'hot', 'latest', 'saved_filter');--> statement-breakpoint
+CREATE TYPE "public"."feature_code" AS ENUM('parking', 'garden', 'balcony', 'elevator', 'generator', 'solar_power', 'water_tank', 'central_heating', 'air_conditioning', 'security', 'pool', 'storage', 'maid_room', 'well', 'fruit_trees', 'mountain_view');--> statement-breakpoint
+CREATE TYPE "public"."home_section_layout" AS ENUM('carousel', 'ranked_row', 'list');--> statement-breakpoint
+CREATE TYPE "public"."home_section_type" AS ENUM('manual', 'featured', 'hot', 'latest', 'saved_filter');--> statement-breakpoint
 CREATE TYPE "public"."lead_channel" AS ENUM('call', 'whatsapp', 'callback');--> statement-breakpoint
 CREATE TYPE "public"."lead_status" AS ENUM('new', 'contacted', 'visit_booked', 'negotiating', 'won', 'lost');--> statement-breakpoint
 CREATE TYPE "public"."listing_price_field" AS ENUM('official_price', 'our_price', 'down_payment', 'monthly_payment', 'deposit');--> statement-breakpoint
@@ -12,6 +15,7 @@ CREATE TYPE "public"."location_precision" AS ENUM('exact', 'approximate');--> st
 CREATE TYPE "public"."media_kind" AS ENUM('photo', 'panorama', 'document');--> statement-breakpoint
 CREATE TYPE "public"."media_status" AS ENUM('uploading', 'processing', 'ready', 'failed');--> statement-breakpoint
 CREATE TYPE "public"."payment_type" AS ENUM('cash', 'installments');--> statement-breakpoint
+CREATE TYPE "public"."preferred_time" AS ENUM('morning', 'afternoon', 'evening', 'any');--> statement-breakpoint
 CREATE TYPE "public"."property_type" AS ENUM('house', 'apartment', 'farm');--> statement-breakpoint
 CREATE TYPE "public"."rent_period" AS ENUM('monthly', 'yearly');--> statement-breakpoint
 CREATE TYPE "public"."staff_role" AS ENUM('owner', 'admin', 'agent', 'photographer', 'viewer');--> statement-breakpoint
@@ -28,6 +32,7 @@ CREATE TABLE "areas" (
 	"search_text" text DEFAULT '' NOT NULL,
 	"boundary" geography(Polygon, 4326),
 	"centroid" geography(Point, 4326),
+	"map_view" jsonb,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
@@ -78,7 +83,9 @@ CREATE TABLE "rate_limits" (
 CREATE TABLE "home_sections" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"type" "home_section_type" NOT NULL,
+	"layout" "home_section_layout" DEFAULT 'carousel' NOT NULL,
 	"title_i18n" jsonb NOT NULL,
+	"city_id" uuid,
 	"filter" jsonb,
 	"item_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
@@ -95,12 +102,13 @@ CREATE TABLE "leads" (
 	"channel" "lead_channel" NOT NULL,
 	"name" text,
 	"phone" text,
-	"preferred_time" text,
+	"preferred_time" "preferred_time",
 	"install_id" text,
 	"locale" "locale",
 	"status" "lead_status" DEFAULT 'new' NOT NULL,
 	"assigned_to" uuid,
 	"notes" text,
+	"is_sample" boolean DEFAULT false NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -148,10 +156,11 @@ CREATE TABLE "listings" (
 	"floor_number" smallint,
 	"year_built" smallint,
 	"furnished" boolean,
-	"features" text[] DEFAULT '{}'::text[] NOT NULL,
-	"deed_type" text,
+	"features" "feature_code"[] DEFAULT '{}'::feature_code[] NOT NULL,
+	"deed_type" "deed_type",
 	"area_id" uuid,
 	"location" geography(Point, 4326),
+	"public_location" geography(Point, 4326),
 	"location_precision" "location_precision" DEFAULT 'exact' NOT NULL,
 	"address_i18n" jsonb,
 	"title_i18n" jsonb NOT NULL,
@@ -164,10 +173,11 @@ CREATE TABLE "listings" (
 	"featured_until" timestamp with time zone,
 	"featured_rank" integer,
 	"published_at" timestamp with time zone,
-	"sold_at" timestamp with time zone,
+	"closed_at" timestamp with time zone,
 	"photographer_id" uuid,
 	"created_by" uuid NOT NULL,
 	"updated_by" uuid,
+	"is_sample" boolean DEFAULT false NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -204,6 +214,7 @@ CREATE TABLE "media" (
 CREATE TABLE "settings" (
 	"key" text PRIMARY KEY NOT NULL,
 	"value" jsonb NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_by" uuid
 );
@@ -219,6 +230,8 @@ CREATE TABLE "staff" (
 	"ban_reason" text,
 	"ban_expires" timestamp with time zone,
 	"two_factor_enabled" boolean DEFAULT false NOT NULL,
+	"is_sample" boolean DEFAULT false NOT NULL,
+	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "staff_email_unique" UNIQUE("email")
@@ -285,12 +298,14 @@ CREATE TABLE "submissions" (
 	"bedrooms" smallint,
 	"size_m2" integer,
 	"notes" text,
+	"locale" "locale" NOT NULL,
 	"consent_at" timestamp with time zone NOT NULL,
 	"install_id" text NOT NULL,
 	"status" "submission_status" DEFAULT 'new' NOT NULL,
 	"reject_reason" text,
 	"listing_id" uuid,
 	"assigned_to" uuid,
+	"is_sample" boolean DEFAULT false NOT NULL,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -302,6 +317,7 @@ CREATE TABLE "submissions" (
 CREATE TABLE "tour_hotspots" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"scene_id" uuid NOT NULL,
+	"key" text NOT NULL,
 	"yaw" double precision NOT NULL,
 	"pitch" double precision NOT NULL,
 	"title_i18n" jsonb NOT NULL,
@@ -323,6 +339,7 @@ CREATE TABLE "tour_links" (
 CREATE TABLE "tour_scenes" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"tour_id" uuid NOT NULL,
+	"key" text NOT NULL,
 	"media_id" uuid NOT NULL,
 	"name_i18n" jsonb NOT NULL,
 	"floor" smallint,
@@ -348,6 +365,7 @@ CREATE TABLE "tours" (
 ALTER TABLE "areas" ADD CONSTRAINT "areas_parent_id_areas_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."areas"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "audit_log" ADD CONSTRAINT "audit_log_actor_id_staff_id_fk" FOREIGN KEY ("actor_id") REFERENCES "public"."staff"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "events" ADD CONSTRAINT "events_listing_id_listings_id_fk" FOREIGN KEY ("listing_id") REFERENCES "public"."listings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "home_sections" ADD CONSTRAINT "home_sections_city_id_areas_id_fk" FOREIGN KEY ("city_id") REFERENCES "public"."areas"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "leads" ADD CONSTRAINT "leads_listing_id_listings_id_fk" FOREIGN KEY ("listing_id") REFERENCES "public"."listings"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "leads" ADD CONSTRAINT "leads_assigned_to_staff_id_fk" FOREIGN KEY ("assigned_to") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "listing_prices" ADD CONSTRAINT "listing_prices_listing_id_listings_id_fk" FOREIGN KEY ("listing_id") REFERENCES "public"."listings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -385,12 +403,14 @@ CREATE UNIQUE INDEX "events_once_per_hour_idx" ON "events" USING btree ("type","
 CREATE INDEX "events_listing_id_created_at_index" ON "events" USING btree ("listing_id","created_at");--> statement-breakpoint
 CREATE INDEX "idempotency_keys_expires_at_index" ON "idempotency_keys" USING btree ("expires_at");--> statement-breakpoint
 CREATE INDEX "rate_limits_expires_at_index" ON "rate_limits" USING btree ("expires_at");--> statement-breakpoint
+CREATE INDEX "home_sections_city_id_sort_order_index" ON "home_sections" USING btree ("city_id","sort_order");--> statement-breakpoint
 CREATE INDEX "leads_status_created_at_index" ON "leads" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "leads_listing_id_index" ON "leads" USING btree ("listing_id");--> statement-breakpoint
 CREATE INDEX "leads_assigned_to_index" ON "leads" USING btree ("assigned_to");--> statement-breakpoint
 CREATE INDEX "listing_prices_listing_id_changed_at_index" ON "listing_prices" USING btree ("listing_id","changed_at");--> statement-breakpoint
 CREATE INDEX "listing_prices_changed_by_index" ON "listing_prices" USING btree ("changed_by");--> statement-breakpoint
 CREATE INDEX "listings_location_gist_idx" ON "listings" USING gist ("location");--> statement-breakpoint
+CREATE INDEX "listings_public_location_gist_idx" ON "listings" USING gist ("public_location");--> statement-breakpoint
 CREATE INDEX "listings_search_text_trgm_idx" ON "listings" USING gin ("search_text" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "listings_published_filters_idx" ON "listings" USING btree ("deal","payment","property_type","area_id","price_usd_cents") WHERE status = 'published' and deleted_at is null;--> statement-breakpoint
 CREATE INDEX "listings_published_newest_idx" ON "listings" USING btree ("published_at" DESC NULLS LAST) WHERE status = 'published' and deleted_at is null;--> statement-breakpoint
@@ -414,9 +434,10 @@ CREATE INDEX "submissions_assigned_to_index" ON "submissions" USING btree ("assi
 CREATE INDEX "submissions_install_id_index" ON "submissions" USING btree ("install_id");--> statement-breakpoint
 CREATE INDEX "submissions_listing_id_index" ON "submissions" USING btree ("listing_id");--> statement-breakpoint
 CREATE INDEX "submissions_area_id_index" ON "submissions" USING btree ("area_id");--> statement-breakpoint
-CREATE INDEX "tour_hotspots_scene_id_index" ON "tour_hotspots" USING btree ("scene_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "tour_hotspots_scene_id_key_index" ON "tour_hotspots" USING btree ("scene_id","key");--> statement-breakpoint
 CREATE INDEX "tour_links_from_scene_id_index" ON "tour_links" USING btree ("from_scene_id");--> statement-breakpoint
 CREATE INDEX "tour_links_to_scene_id_index" ON "tour_links" USING btree ("to_scene_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "tour_scenes_tour_id_key_index" ON "tour_scenes" USING btree ("tour_id","key");--> statement-breakpoint
 CREATE INDEX "tour_scenes_tour_id_sort_order_index" ON "tour_scenes" USING btree ("tour_id","sort_order");--> statement-breakpoint
 CREATE INDEX "tour_scenes_media_id_index" ON "tour_scenes" USING btree ("media_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "tours_listing_id_index" ON "tours" USING btree ("listing_id");--> statement-breakpoint

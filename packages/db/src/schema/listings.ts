@@ -18,6 +18,8 @@ import { at, E164, geographyPoint, id, localized, timestamps, version } from './
 import {
   currency,
   dealType,
+  deedType,
+  featureCode,
   listingPriceField,
   listingStatus,
   locationPrecision,
@@ -61,13 +63,16 @@ export const listings = pgTable(
     floorNumber: smallint(),
     yearBuilt: smallint(),
     furnished: boolean(),
-    features: text()
+    features: featureCode()
       .array()
       .notNull()
-      .default(sql`'{}'::text[]`),
-    deedType: text(),
+      .default(sql`'{}'::feature_code[]`),
+    deedType: deedType(),
     areaId: uuid().references(() => areas.id, { onDelete: 'restrict' }),
     location: geographyPoint(),
+    // What the public sees and searches: the exact point, or the snapped one when the location is
+    // hidden. Searching the exact point would let a shrinking map box find a hidden house.
+    publicLocation: geographyPoint('public_location'),
     locationPrecision: locationPrecision().notNull().default('exact'),
     addressI18n: localized('address_i18n'),
     titleI18n: localized('title_i18n').notNull(),
@@ -83,13 +88,16 @@ export const listings = pgTable(
     featuredUntil: at(),
     featuredRank: integer(),
     publishedAt: at(),
-    soldAt: at(),
+    /** When it was sold or rented. */
+    closedAt: at(),
     // The photographer this house is assigned to; photographers see and work on these only.
     photographerId: uuid().references(() => staff.id, { onDelete: 'set null' }),
     createdBy: uuid()
       .notNull()
       .references(() => staff.id, { onDelete: 'restrict' }),
     updatedBy: uuid().references(() => staff.id, { onDelete: 'restrict' }),
+    // Sample content from Iteration 1, shown with a "Sample" badge and removed before launch.
+    isSample: boolean().notNull().default(false),
     version: version(),
     ...timestamps(),
     deletedAt: at(),
@@ -104,6 +112,7 @@ export const listings = pgTable(
     ),
     check('listings_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
     index('listings_location_gist_idx').using('gist', t.location),
+    index('listings_public_location_gist_idx').using('gist', t.publicLocation),
     index('listings_search_text_trgm_idx').using('gin', t.searchText.op('gin_trgm_ops')),
     index('listings_published_filters_idx')
       .on(t.deal, t.payment, t.propertyType, t.areaId, t.priceUsdCents)

@@ -1,3 +1,4 @@
+import type { SceneTiles } from '@uplink/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -16,9 +17,6 @@ import { at, id, localized, timestamps, version } from './columns.ts';
 import { tourStatus } from './enums.ts';
 import { listings } from './listings.ts';
 import { media } from './media.ts';
-
-/** Tile layout written by the media worker; the shape is checked in contracts. */
-export type SceneTiles = Record<string, unknown>;
 
 export const tours = pgTable(
   'tours',
@@ -43,6 +41,8 @@ export const tourScenes = pgTable(
     tourId: uuid()
       .notNull()
       .references((): AnyPgColumn => tours.id, { onDelete: 'cascade' }),
+    // The id the tour and the app use (`kitchen`), unique within the tour.
+    key: text().notNull(),
     mediaId: uuid()
       .notNull()
       .references(() => media.id, { onDelete: 'restrict' }),
@@ -54,7 +54,11 @@ export const tourScenes = pgTable(
     tiles: jsonb().$type<SceneTiles>(),
     ...timestamps(),
   },
-  (t) => [index().on(t.tourId, t.sortOrder), index().on(t.mediaId)],
+  (t) => [
+    uniqueIndex().on(t.tourId, t.key),
+    index().on(t.tourId, t.sortOrder),
+    index().on(t.mediaId),
+  ],
 );
 
 export const tourLinks = pgTable(
@@ -86,11 +90,13 @@ export const tourHotspots = pgTable(
     sceneId: uuid()
       .notNull()
       .references(() => tourScenes.id, { onDelete: 'cascade' }),
+    // The id the app uses (`oven`), unique within the scene.
+    key: text().notNull(),
     yaw: doublePrecision().notNull(),
     pitch: doublePrecision().notNull(),
     titleI18n: localized('title_i18n').notNull(),
     bodyI18n: localized('body_i18n'),
     icon: text(),
   },
-  (t) => [index().on(t.sceneId)],
+  (t) => [uniqueIndex().on(t.sceneId, t.key)],
 );

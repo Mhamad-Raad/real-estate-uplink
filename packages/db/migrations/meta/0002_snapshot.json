@@ -1,6 +1,6 @@
 {
-  "id": "1c5e656e-4d44-4e4b-b291-dd414cfc7076",
-  "prevId": "3bf6dab5-795a-4096-9fff-e9796c16bb00",
+  "id": "3af8b7e7-7bd6-4f47-9c6f-7625faed4639",
+  "prevId": "59af2671-f08f-4c7b-809f-5fa26186534e",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -57,6 +57,12 @@
         "centroid": {
           "name": "centroid",
           "type": "geography(Point, 4326)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "map_view": {
+          "name": "map_view",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -611,11 +617,25 @@
           "primaryKey": false,
           "notNull": true
         },
+        "layout": {
+          "name": "layout",
+          "type": "home_section_layout",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'carousel'"
+        },
         "title_i18n": {
           "name": "title_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
+        },
+        "city_id": {
+          "name": "city_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "filter": {
           "name": "filter",
@@ -673,8 +693,44 @@
           "default": "now()"
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "home_sections_city_id_sort_order_index": {
+          "name": "home_sections_city_id_sort_order_index",
+          "columns": [
+            {
+              "expression": "city_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "home_sections_city_id_areas_id_fk": {
+          "name": "home_sections_city_id_areas_id_fk",
+          "tableFrom": "home_sections",
+          "columnsFrom": [
+            "city_id"
+          ],
+          "tableTo": "areas",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -719,7 +775,8 @@
         },
         "preferred_time": {
           "name": "preferred_time",
-          "type": "text",
+          "type": "preferred_time",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": false
         },
@@ -755,6 +812,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "is_sample": {
+          "name": "is_sample",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "version": {
           "name": "version",
@@ -1198,14 +1262,16 @@
         },
         "features": {
           "name": "features",
-          "type": "text[]",
+          "type": "feature_code[]",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": true,
-          "default": "'{}'::text[]"
+          "default": "'{}'::feature_code[]"
         },
         "deed_type": {
           "name": "deed_type",
-          "type": "text",
+          "type": "deed_type",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": false
         },
@@ -1217,6 +1283,12 @@
         },
         "location": {
           "name": "location",
+          "type": "geography(Point, 4326)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "public_location": {
+          "name": "public_location",
           "type": "geography(Point, 4326)",
           "primaryKey": false,
           "notNull": false
@@ -1296,8 +1368,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "sold_at": {
-          "name": "sold_at",
+        "closed_at": {
+          "name": "closed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -1319,6 +1391,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "is_sample": {
+          "name": "is_sample",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "version": {
           "name": "version",
@@ -1354,6 +1433,21 @@
           "columns": [
             {
               "expression": "location",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "gist",
+          "concurrently": false
+        },
+        "listings_public_location_gist_idx": {
+          "name": "listings_public_location_gist_idx",
+          "columns": [
+            {
+              "expression": "public_location",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1871,6 +1965,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp with time zone",
@@ -1976,6 +2077,20 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "is_sample": {
+          "name": "is_sample",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
         },
         "created_at": {
           "name": "created_at",
@@ -2504,6 +2619,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "locale": {
+          "name": "locale",
+          "type": "locale",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
         "consent_at": {
           "name": "consent_at",
           "type": "timestamp with time zone",
@@ -2541,6 +2663,13 @@
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "is_sample": {
+          "name": "is_sample",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         },
         "version": {
           "name": "version",
@@ -2728,6 +2857,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "yaw": {
           "name": "yaw",
           "type": "double precision",
@@ -2760,17 +2895,23 @@
         }
       },
       "indexes": {
-        "tour_hotspots_scene_id_index": {
-          "name": "tour_hotspots_scene_id_index",
+        "tour_hotspots_scene_id_key_index": {
+          "name": "tour_hotspots_scene_id_key_index",
           "columns": [
             {
               "expression": "scene_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "with": {},
           "method": "btree",
           "concurrently": false
@@ -2933,6 +3074,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "media_id": {
           "name": "media_id",
           "type": "uuid",
@@ -2994,6 +3141,27 @@
         }
       },
       "indexes": {
+        "tour_scenes_tour_id_key_index": {
+          "name": "tour_scenes_tour_id_key_index",
+          "columns": [
+            {
+              "expression": "tour_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
         "tour_scenes_tour_id_sort_order_index": {
           "name": "tour_scenes_tour_id_sort_order_index",
           "columns": [
@@ -3217,6 +3385,16 @@
         "rent"
       ]
     },
+    "public.deed_type": {
+      "name": "deed_type",
+      "schema": "public",
+      "values": [
+        "title_deed",
+        "agricultural",
+        "leasehold",
+        "other"
+      ]
+    },
     "public.event_type": {
       "name": "event_type",
       "schema": "public",
@@ -3229,11 +3407,43 @@
         "whatsapp_tap"
       ]
     },
+    "public.feature_code": {
+      "name": "feature_code",
+      "schema": "public",
+      "values": [
+        "parking",
+        "garden",
+        "balcony",
+        "elevator",
+        "generator",
+        "solar_power",
+        "water_tank",
+        "central_heating",
+        "air_conditioning",
+        "security",
+        "pool",
+        "storage",
+        "maid_room",
+        "well",
+        "fruit_trees",
+        "mountain_view"
+      ]
+    },
+    "public.home_section_layout": {
+      "name": "home_section_layout",
+      "schema": "public",
+      "values": [
+        "carousel",
+        "ranked_row",
+        "list"
+      ]
+    },
     "public.home_section_type": {
       "name": "home_section_type",
       "schema": "public",
       "values": [
         "manual",
+        "featured",
         "hot",
         "latest",
         "saved_filter"
@@ -3327,6 +3537,16 @@
       "values": [
         "cash",
         "installments"
+      ]
+    },
+    "public.preferred_time": {
+      "name": "preferred_time",
+      "schema": "public",
+      "values": [
+        "morning",
+        "afternoon",
+        "evening",
+        "any"
       ]
     },
     "public.property_type": {

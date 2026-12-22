@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
-import { check, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, check, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 import { E164, id, timestamps, version } from './columns.ts';
-import { leadChannel, leadStatus, locale } from './enums.ts';
+import { leadChannel, leadStatus, locale, preferredTime } from './enums.ts';
 import { listings } from './listings.ts';
 import { staff } from './staff.ts';
 
@@ -14,12 +14,13 @@ export const leads = pgTable(
     channel: leadChannel().notNull(),
     name: text(),
     phone: text(),
-    preferredTime: text(),
+    preferredTime: preferredTime(),
     installId: text(),
     locale: locale(),
     status: leadStatus().notNull().default('new'),
     assignedTo: uuid().references(() => staff.id, { onDelete: 'set null' }),
     notes: text(),
+    isSample: boolean().notNull().default(false),
     version: version(),
     ...timestamps(),
   },

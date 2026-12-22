@@ -1,5 +1,5 @@
 import { boolean, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { at, id, timestamps } from './columns.ts';
+import { at, id, timestamps, version } from './columns.ts';
 import { staffRole } from './enums.ts';
 
 // Staff login tables, shaped for Better Auth (user, session, account, verification and the
@@ -16,6 +16,8 @@ export const staff = pgTable('staff', {
   banReason: text(),
   banExpires: at(),
   twoFactorEnabled: boolean().notNull().default(false),
+  isSample: boolean().notNull().default(false),
+  version: version(),
   ...timestamps(),
 });
 

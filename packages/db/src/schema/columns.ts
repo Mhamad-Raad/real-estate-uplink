@@ -1,9 +1,10 @@
+import type { I18nText } from '@uplink/contracts';
 import { sql } from 'drizzle-orm';
 import { customType, integer, jsonb, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { parsePointHex } from './ewkb.ts';
 
-/** Text per locale, for example `{ ckb: '…', ar: '…', en: '…' }`. Shapes are checked in contracts. */
-export type LocalizedText = Partial<Record<'ckb' | 'ar' | 'en', string>>;
+/** Text in every language; Kurdish is always there (contracts `I18nText`). */
+export type LocalizedText = I18nText;
 
 export type GeoPoint = { readonly lng: number; readonly lat: number };
 
