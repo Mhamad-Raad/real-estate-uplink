@@ -2,7 +2,7 @@ import { createRoute, z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
 import { InMemoryIdempotencyStore } from '../../../tests/support/in-memory-idempotency-store.ts';
 import { memoryLogger } from '../../../tests/support/logger.ts';
-import { apiErrorSchema } from '../kernel/api-error.ts';
+import { apiErrorSchema } from '@uplink/contracts';
 import { handleError } from './error-handler.ts';
 import { idempotent } from './idempotency.ts';
 import { requestContext } from './request-context.ts';

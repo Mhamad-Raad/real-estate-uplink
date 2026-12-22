@@ -1,5 +1,3 @@
-import { DomainError } from '../../../shared/kernel/errors.ts';
-
 /** A copy of the changed fields, before or after the write. */
 export type AuditSnapshot = Readonly<Record<string, unknown>>;
 
@@ -16,12 +14,12 @@ export type AuditEntry = {
   readonly at: Date;
 };
 
-export class InvalidAuditEntryError extends DomainError {
-  readonly code = 'AUDIT_ENTRY_INVALID';
-  readonly kind = 'invalid';
+/** A use case built a bad entry: a mistake in our code, so the client sees a plain 500. */
+export class InvalidAuditEntryError extends Error {
+  override readonly name = 'InvalidAuditEntryError';
 
   constructor(reason: string) {
-    super(`Audit entry is not valid: ${reason}`, { reason });
+    super(`Audit entry is not valid: ${reason}`);
   }
 }
 

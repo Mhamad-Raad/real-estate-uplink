@@ -1,3 +1,5 @@
+import type { ApiError, ApiErrorCode } from '@uplink/contracts';
+
 /** What kind of failure an error is. The HTTP layer maps each kind to one status code. */
 export type ErrorKind =
   | 'invalid'
@@ -8,14 +10,14 @@ export type ErrorKind =
   | 'rate_limited'
   | 'unavailable';
 
-export type ErrorDetails = Readonly<Record<string, unknown>>;
+export type ErrorDetails = NonNullable<ApiError['error']['details']>;
 
 /**
  * A rule of the business was broken. `code` is stable (apps translate by it), `message` is English
  * for logs, and `details` must never hold personal data.
  */
 export abstract class DomainError extends Error {
-  abstract readonly code: string;
+  abstract readonly code: ApiErrorCode;
   abstract readonly kind: ErrorKind;
   readonly details: ErrorDetails | undefined;
 

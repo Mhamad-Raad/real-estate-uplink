@@ -1,7 +1,7 @@
 import { HTTPException } from 'hono/http-exception';
 import { describe, expect, it } from 'vitest';
 import { memoryLogger } from '../../../tests/support/logger.ts';
-import { apiErrorSchema } from '../kernel/api-error.ts';
+import { apiErrorSchema } from '@uplink/contracts';
 import {
   DomainError,
   ForbiddenError,
@@ -74,7 +74,7 @@ describe('handleError', () => {
     const res = await request();
     expect(res.status).toBe(500);
     expect(await bodyOf(res)).toEqual({
-      code: 'INTERNAL_ERROR',
+      code: 'INTERNAL',
       message: 'Something went wrong',
       requestId: 'r-9',
     });
@@ -89,6 +89,6 @@ describe('handleError', () => {
   it('wraps a thrown non-error value as an internal error', async () => {
     const res = await throwing('just a string').request();
     expect(res.status).toBe(500);
-    expect((await bodyOf(res)).code).toBe('INTERNAL_ERROR');
+    expect((await bodyOf(res)).code).toBe('INTERNAL');
   });
 });

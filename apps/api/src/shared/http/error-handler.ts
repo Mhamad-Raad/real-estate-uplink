@@ -1,3 +1,4 @@
+import type { ApiErrorCode } from '@uplink/contracts';
 import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -17,7 +18,7 @@ const STATUS: Readonly<Record<ErrorKind, ContentfulStatusCode>> = {
   unavailable: 503,
 };
 
-const httpCode = (status: number) => {
+const httpCode = (status: number): ApiErrorCode => {
   switch (status) {
     case 400:
       return 'BAD_REQUEST';
@@ -34,7 +35,7 @@ const httpCode = (status: number) => {
     case 415:
       return 'UNSUPPORTED_MEDIA_TYPE';
     default:
-      return status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST';
+      return status >= 500 ? 'INTERNAL' : 'BAD_REQUEST';
   }
 };
 
@@ -70,7 +71,7 @@ export const handleError: ErrorHandler<AppEnv> = (error, c) => {
     return c.json(errorBody(code, error.message || code, c.var.requestId), error.status);
   }
   c.var.logger.error({ error: describeError(error) }, 'request failed');
-  return c.json(errorBody('INTERNAL_ERROR', 'Something went wrong', c.var.requestId), 500);
+  return c.json(errorBody('INTERNAL', 'Something went wrong', c.var.requestId), 500);
 };
 
 export const handleNotFound: NotFoundHandler<AppEnv> = (c) =>

@@ -227,6 +227,9 @@ importers:
       '@hono/zod-openapi':
         specifier: ^1.6.5
         version: 1.6.5(hono@5.0.4)(zod@4.6.7)
+      '@uplink/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@uplink/db':
         specifier: workspace:*
         version: link:../../packages/db

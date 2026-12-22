@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
-import { apiErrorSchema } from './shared/kernel/api-error.ts';
+import { apiErrorSchema } from '@uplink/contracts';
 
 const READY: Readiness = { ready: true, components: [{ component: 'database', ok: true }] };
 

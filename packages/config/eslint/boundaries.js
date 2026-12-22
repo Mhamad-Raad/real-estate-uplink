@@ -75,7 +75,7 @@ export const apiBoundaries = defineConfig(
     },
   },
   { files: TESTS, rules: { 'no-restricted-imports': 'off' } },
-  // The kernel is shared by every domain, so it takes no library but Zod.
+  // The kernel is shared by every domain, so it takes no library but Zod and the shared contracts.
   {
     files: ['**/src/shared/kernel/**/*.ts'],
     ignores: TESTS,
@@ -84,7 +84,10 @@ export const apiBoundaries = defineConfig(
         'error',
         {
           patterns: [
-            { regex: '^(?!\\.|zod$)', message: 'The kernel imports only itself and zod.' },
+            {
+              regex: '^(?!\\.|zod$|@uplink/contracts$)',
+              message: 'The kernel imports only itself, zod and @uplink/contracts.',
+            },
           ],
         },
       ],

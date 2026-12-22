@@ -1,7 +1,7 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import { describe, expect, it } from 'vitest';
 import { memoryLogger } from '../../../tests/support/logger.ts';
-import { apiErrorSchema } from '../kernel/api-error.ts';
+import { apiErrorSchema } from '@uplink/contracts';
 import { requestContext } from './request-context.ts';
 import { createRouter, jsonBody } from './router.ts';
 

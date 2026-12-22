@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { memoryLogger } from '../../../tests/support/logger.ts';
-import { apiErrorSchema } from '../kernel/api-error.ts';
+import { apiErrorSchema } from '@uplink/contracts';
 import { createRateLimiter, type RateLimitStore } from '../kernel/rate-limit.ts';
 import { handleError } from './error-handler.ts';
 import { byClientIp, rateLimit } from './rate-limit.ts';

@@ -103,9 +103,11 @@ describe('database package in the API', () => {
     expect(await lint('src/shared/infrastructure/value.ts', helpers)).toContain(PACKAGE);
   });
 
-  it('lets the kernel import zod and nothing else', async () => {
+  it('lets the kernel import zod and the contracts, nothing else', async () => {
     const file = 'src/shared/kernel/value.ts';
     expect(await lint(file, using('zod'))).not.toContain(PACKAGE);
+    expect(await lint(file, using('@uplink/contracts'))).not.toContain(PACKAGE);
+    expect(await lint(file, using('@uplink/contracts/samples'))).toContain(PACKAGE);
     expect(await lint(file, using('hono'))).toContain(PACKAGE);
     expect(await lint(file, using('node:crypto'))).toContain(PACKAGE);
   });
