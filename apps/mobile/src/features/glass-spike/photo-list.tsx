@@ -5,7 +5,7 @@ import Animated, { type AnimatedRef, type ScrollHandlerProcessed } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '@/lib/locale';
 import { AppText, ListingCard, type ListingCardData } from '@/ui';
-import { sampleListings } from '../samples';
+import { sampleListings } from '../kit';
 
 /** More than one run covers (20 s at 2,000 pt/s is about 90 cards), so every frame brings new rows. */
 const ROW_COUNT = 200;

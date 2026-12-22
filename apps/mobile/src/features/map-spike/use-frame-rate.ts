@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { frameRate, type FrameRate } from './frame-rate';
+import { addFrame, NO_FRAMES, summarizeFrames } from '@/lib/frame-stats';
+
+export type FrameRate = { readonly fps: number; readonly slowFrames: number };
+
+/** Frames per second and slow frames in one window, by the same rule as the glass spike. */
+const frameRate = (frameTimes: readonly number[]): FrameRate => {
+  const stats = frameTimes.reduce(addFrame, NO_FRAMES);
+  return { fps: Math.round(summarizeFrames(stats).averageFps), slowFrames: stats.slowFrames };
+};
 
 const WINDOW_MS = 1000;
 

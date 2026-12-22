@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { createTranslator } from '@uplink/i18n/messages';
 import { I18nextProvider } from 'react-i18next';
 import { MapSpikeControls, type ClusterReadout } from './map-spike-controls';
-import { samplePins } from './sample-pins';
-import type { CityMapHandle, ClusterResult } from './use-map-actions';
+import type { CityMapHandle, ClusterResult } from '../map';
+// The map's index loads the native map library, which these tests cannot start.
+import { samplePins } from '../map/sample-pins';
 
 // The kit's slider loads the gesture library, which starts native work these tests cannot do.
 jest.mock('react-native-gesture-handler', () => ({}));

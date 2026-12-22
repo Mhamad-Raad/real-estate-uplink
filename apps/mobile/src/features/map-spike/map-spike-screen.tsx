@@ -5,13 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Glass, IconButton, OfflineBanner, SegmentedControl } from '@/ui';
-import { CITIES, CITY_IDS, type CityId } from './cities';
-import { CityMap } from './city-map';
-import { FrameRateMeter } from './frame-rate/frame-rate-meter';
+import {
+  CITIES,
+  CITY_IDS,
+  CityMap,
+  PinCard,
+  samplePins,
+  type CityId,
+  type CityMapHandle,
+} from '../map';
+import { FrameRateMeter } from './frame-rate-meter';
 import { MapSpikeControls, type ClusterReadout } from './map-spike-controls';
-import { PinCard } from './pin-card';
-import { samplePins } from './sample-pins';
-import type { CityMapHandle } from './use-map-actions';
 
 /** Spike C: our map style, both cities and 500 clustered pins each. Team builds only. */
 export const MapSpikeScreen = () => {

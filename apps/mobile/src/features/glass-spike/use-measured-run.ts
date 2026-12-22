@@ -6,7 +6,7 @@ import {
   summarizeFrames,
   type FrameStats,
   type FrameSummary,
-} from './frame-stats';
+} from '@/lib/frame-stats';
 import { useScrollFrames, type ScrollFramesOptions } from './use-scroll-frames';
 
 export type RunResult = { readonly ui: FrameSummary; readonly js: FrameSummary };

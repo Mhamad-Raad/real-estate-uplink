@@ -2,7 +2,7 @@ import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { Platform, View } from 'react-native';
 import { AppText, type GlassSurface } from '@/ui';
 import { AUTO_SCROLL } from './auto-scroll';
-import type { FrameSummary } from './frame-stats';
+import type { FrameSummary } from '@/lib/frame-stats';
 import type { RunResult } from './use-measured-run';
 
 const SECONDS = AUTO_SCROLL.durationMs / 1000;

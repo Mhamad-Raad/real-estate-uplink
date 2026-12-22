@@ -1,1 +1,1 @@
-export { MapSpikeScreen as default } from '@/features/map';
+export { MapSpikeScreen as default } from '@/features/map-spike';

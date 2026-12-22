@@ -1,11 +1,9 @@
 import { radius, space } from '@uplink/design-tokens';
-import { formatNumber } from '@uplink/i18n';
 import type { RefObject } from 'react';
-import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Chip, Glass } from '@/ui';
-import type { MapPin } from './sample-pins';
-import type { CityMapHandle, OpenedCluster } from './use-map-actions';
+import type { CityMapHandle, MapPin, OpenedCluster } from '../map';
+import { TEAM_WORDS } from './team-words';
 
 /** What the last cluster opening did: the cluster, `none` when nothing could be opened, or nothing yet. */
 export type ClusterReadout = OpenedCluster | 'none' | null;
@@ -23,20 +21,16 @@ type MapSpikeControlsProps = {
  * map and cannot be found by a test, so the flow uses these instead.
  */
 export const MapSpikeControls = ({ map, pin, readout, onNoCluster }: MapSpikeControlsProps) => {
-  const { t } = useTranslation();
   const text =
     readout === 'none'
-      ? t('map.noCluster')
-      : readout &&
-        t('map.clusterOpened', {
-          houses: t('units.houses', { count: readout.count }),
-          zoom: formatNumber(readout.zoom),
-        });
+      ? TEAM_WORDS.noCluster
+      : readout && TEAM_WORDS.clusterOpened(readout.count, readout.zoom);
   return (
     <View pointerEvents="box-none" style={styles.controls}>
       <View pointerEvents="box-none" style={styles.row}>
         <Chip
-          label={t('map.openCluster')}
+          label={TEAM_WORDS.openCluster}
+          language="en"
           isActive={false}
           testID="map-open-cluster"
           onPress={() => {
@@ -48,7 +42,8 @@ export const MapSpikeControls = ({ map, pin, readout, onNoCluster }: MapSpikeCon
         />
         {pin && (
           <Chip
-            label={t('map.openPin')}
+            label={TEAM_WORDS.openPin}
+            language="en"
             isActive={false}
             testID="map-open-pin"
             onPress={() => {
@@ -59,7 +54,7 @@ export const MapSpikeControls = ({ map, pin, readout, onNoCluster }: MapSpikeCon
       </View>
       {text !== null && (
         <Glass level="pill" radius={radius.chip} hasText style={styles.pill}>
-          <AppText variant="caption" tone="text2" testID="map-cluster-readout">
+          <AppText variant="caption" tone="text2" language="en" testID="map-cluster-readout">
             {text}
           </AppText>
         </Glass>

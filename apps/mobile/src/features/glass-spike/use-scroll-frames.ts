@@ -8,7 +8,7 @@ import {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { runPhase, SCROLL_START, stepScroll } from './auto-scroll';
-import { addFrame, NO_FRAMES, type FrameStats } from './frame-stats';
+import { addFrame, NO_FRAMES, type FrameStats } from '@/lib/frame-stats';
 
 export type ScrollFramesOptions<Item> = {
   readonly list: AnimatedRef<FlatList<Item>>;
