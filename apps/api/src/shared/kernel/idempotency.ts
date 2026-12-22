@@ -1,0 +1,48 @@
+import { DomainError } from './errors.ts';
+
+export type SavedResponse = { readonly status: number; readonly body: unknown };
+
+export type IdempotencyRequest = {
+  readonly scope: string;
+  readonly key: string;
+  readonly requestHash: string;
+};
+
+export type IdempotencyClaim =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'replay'; readonly response: SavedResponse }
+  | { readonly kind: 'in_progress' }
+  | { readonly kind: 'mismatch' };
+
+export type ClaimTimes = {
+  readonly now: Date;
+  /** When the saved answer may be forgotten. */
+  readonly expiresAt: Date;
+  /** An unanswered claim older than this is taken to have crashed and may be claimed again. */
+  readonly staleBefore: Date;
+};
+
+/** Remembers the answer to a request, by scope and key, so a retry is answered the same way. */
+export type IdempotencyStore = {
+  readonly claim: (request: IdempotencyRequest, times: ClaimTimes) => Promise<IdempotencyClaim>;
+  readonly save: (scope: string, key: string, response: SavedResponse) => Promise<void>;
+  readonly release: (scope: string, key: string) => Promise<void>;
+};
+
+export class IdempotencyKeyReusedError extends DomainError {
+  readonly code = 'IDEMPOTENCY_KEY_REUSED';
+  readonly kind = 'invalid';
+
+  constructor() {
+    super('This idempotency key was used for a different request');
+  }
+}
+
+export class IdempotencyInProgressError extends DomainError {
+  readonly code = 'IDEMPOTENCY_IN_PROGRESS';
+  readonly kind = 'conflict';
+
+  constructor() {
+    super('A request with this idempotency key is still running');
+  }
+}
