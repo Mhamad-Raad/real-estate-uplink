@@ -108,6 +108,15 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-22: Hono 5: `c.req.json()` is `unknown`, adapters are separate packages, a thrown non-Error goes
   to `onError`. A middleware that answers must go through `c` (`c.body`, `c.json`), or headers set
   earlier (request id, security headers) are lost.
+- 2026-12-22: Drizzle's migrator runs all pending migrations in one transaction, so
+  `CREATE INDEX CONCURRENTLY` (large tables, Iteration 7) needs its own path outside it. Migrations wait at
+  most 5 s for a table lock (`lock_timeout`), then fail instead of stalling the API.
+- 2026-12-22: Drizzle's `snake_case` setting splits digits (`title_i18n` → `title_i_18n`). Columns with a
+  digit in the name get it written out (`localized('title_i18n')`, `integer('size_m2')`).
+- 2026-12-22: a failed Drizzle query's message and stack contain its parameters. Log errors only through
+  `describeError()` (`apps/api/src/shared/kernel/describe-error.ts`), never `error.message` of a query.
+- 2026-12-22: list use cases take `viewScope(actor)` and pass it to the repository; photographers get only
+  houses with their `photographer_id`.
 - 2026-12-22: the migrate script takes a Postgres session lock, so two containers starting together do
   not both migrate. Drizzle tracks migrations by the time in `meta/_journal.json`: never edit a migration
   that has run anywhere; add a new one.
