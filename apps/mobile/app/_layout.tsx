@@ -46,6 +46,24 @@ const RootLayout = () => {
             >
               <Stack.Protected guard={hasChosenLanguage}>
                 <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="intro" />
+                <Stack.Screen name="city" />
+                <Stack.Screen
+                  name="search"
+                  options={{ ...sheetOptions(theme), sheetAllowedDetents: [0.92] }}
+                />
+                <Stack.Screen name="results" />
+                <Stack.Screen name="house/[code]/index" />
+                <Stack.Screen
+                  name="house/[code]/tour"
+                  options={{ presentation: 'fullScreenModal' }}
+                />
+                <Stack.Screen name="contact" options={sheetOptions(theme)} />
+                <Stack.Screen name="submission/[reference]" />
+                <Stack.Screen name="about" />
+                <Stack.Screen name="privacy" />
+                <Stack.Screen name="terms" />
+                <Stack.Screen name="update-required" />
               </Stack.Protected>
               <Stack.Protected guard={hasChosenLanguage && isKitEnabled}>
                 <Stack.Screen name="kit/index" />

@@ -1,1 +1,1 @@
-export { SavedScreen } from './saved-screen';
+export { SavedScreen } from './screens/saved-screen';

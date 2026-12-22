@@ -87,6 +87,22 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="Screens: intro, update required">
+          <Button
+            variant="secondary"
+            label="Intro"
+            onPress={() => {
+              router.push('/intro');
+            }}
+          />
+          <Button
+            variant="secondary"
+            label="Update required"
+            onPress={() => {
+              router.push('/update-required');
+            }}
+          />
+        </Section>
         <ContentSections />
       </Animated.ScrollView>
       <TopBar
