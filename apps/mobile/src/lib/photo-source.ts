@@ -1,5 +1,5 @@
 import type { Photo } from '@uplink/contracts';
-import { samplePhotoSource } from '@/mocks';
+import { samplePhotoSource } from '@/mocks/sample-photos';
 
 /**
  * What `expo-image` loads for a photo: every size the API offers, so it picks the one that fits
