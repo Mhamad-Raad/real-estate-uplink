@@ -27,3 +27,6 @@ packages/tour-viewer/.test-tour/
 
 # Worktrees made by local tooling
 .claude/worktrees/
+
+# Written by next dev; not part of the repo.
+apps/dashboard/AGENTS.md
