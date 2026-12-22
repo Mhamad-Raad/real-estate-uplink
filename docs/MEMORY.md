@@ -47,10 +47,15 @@ Facts only. No secrets, keys, passwords or personal data.
   RTL, the house app icon, and the component kit in both apps, light and dark
 - Spikes on the simulators: glass (#31), 360° tour in a WebView (#32), free MapLibre map (#33), workspace
   builds (Spike D). Each passed up to three review rounds plus a strict final review
+- Review rounds: one whole-repo review at the end; its fixes landed in `chore/i0-review-fixes` and two
+  helper branches run beside it (docs and dependencies that disagreed, CI and security gaps, kit nits)
 - Left for the end of Iteration 1: real-phone numbers for spikes A–C and the look approval on the phone;
-  Renovate app install; the iOS location wording
+  Renovate app install; the iOS location wording. Full dashboard CSP (#48), LCP and bundle size in CI (#49)
 
 ## Things learned (gotchas)
+
+<!-- Facts that would save the next session time. Each line: date, what, where.
+Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
 - 2026-12-20: typescript-eslint supports TypeScript below 6.1 only, so the repo stays on 6.0 (`catalog:` in
   `pnpm-workspace.yaml`) although 7 is out.
@@ -86,9 +91,6 @@ Facts only. No secrets, keys, passwords or personal data.
   `mobile-dev-inc/maestro` releases. Run flows on a release build, which has no developer menu.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
-
-<!-- Facts that would save the next session time. Each line: date, what, where.
-Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
   choices until a reload (a server function call cannot be cancelled). Accepted for now.
 - 2026-12-21: axe flags `aria-hidden-focus` behind an open Radix menu although focus is trapped in it. Only
@@ -142,6 +144,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   path.
 - 2026-12-21: the spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in
   `packages/contracts`.
+- 2026-12-22: in the dashboard, `notFound()` in a page under `app/(shell)` answers 200, because its
+  `loading.tsx` starts the stream first. For a real 404, stop the request before rendering (the `/kit`
+  rewrite in `next.config.ts`).
 - 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
   team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 
@@ -204,7 +209,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `themes.dark` directly: both modes must work. `e2e/appearance.yaml` checks the switch.
 - In CSS, dark is the default and `data-theme="light"` on `<html>` turns on light.
 - Dashboard: the kit is at `/kit` in development and in builds with `NEXT_PUBLIC_SHOW_KIT=1`. `pnpm e2e` builds
-  it and runs Playwright at 1440 px and 390 px, with an accessibility scan in every language and theme.
+  it and runs Playwright at 1440 px and 390 px, with an accessibility scan in every language and theme, then
+  builds again without the kit (`playwright.store.config.ts`) and checks `/kit` is a 404.
+- PR screenshots live on the remote `screenshots` branch.
+- Each app lists the env variables it reads in its `.env.example` (names only). Add a line when code reads a
+  new one.
 - Dashboard: language and theme live in the `locale` and `theme` cookies; the server functions in
   `src/lib/save-preferences.ts` check every value.
 - Prices come ready from the API (`Price` in `src/ui/price.ts`), savings included. The app never works

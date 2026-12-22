@@ -1,8 +1,10 @@
 import type { NextConfig } from 'next';
+import { isKitEnabled } from './src/lib/kit-enabled';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// A staff tool that will hold personal data: never framed, never indexed. A full CSP with nonces follows.
+// A staff tool that will hold personal data: never framed, never indexed.
+// The full policy with nonces: https://github.com/Mhamad-Raad/real-estate-uplink/issues/48
 const securityHeaders = [
   {
     key: 'Content-Security-Policy',
@@ -24,6 +26,12 @@ const config: NextConfig = {
   transpilePackages: ['@uplink/design-tokens', '@uplink/i18n'],
   poweredByHeader: false,
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
+  // The kit page calls notFound() too, but inside the streamed shell that answers 200. Sending /kit to a
+  // path with no page makes it a real 404 before anything renders.
+  rewrites: () =>
+    Promise.resolve(
+      isKitEnabled ? [] : { beforeFiles: [{ source: '/kit', destination: '/kit-is-off' }] },
+    ),
 };
 
 export default config;

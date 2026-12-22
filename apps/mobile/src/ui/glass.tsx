@@ -3,10 +3,10 @@ import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import type { ComponentRef, ReactNode, RefObject } from 'react';
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useReduceTransparency } from '@/lib/reduce-transparency';
 import { useTheme } from '@/lib/theme';
 import { useGlassMode } from './glass-mode';
 import { chooseGlassSurface } from './glass-surface';
-import { useReduceTransparency } from './use-reduce-transparency';
 
 // Some iOS 26 versions ship without the glass API and crash when it is used.
 const hasLiquidGlass =
