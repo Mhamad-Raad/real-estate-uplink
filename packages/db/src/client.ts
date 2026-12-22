@@ -24,6 +24,10 @@ export const createDatabase = (options: DatabaseOptions): DatabaseHandle => {
     connectionString: options.url,
     max: options.maxConnections,
     application_name: options.applicationName,
+    // Fail fast instead of letting requests pile up behind a database that does not answer.
+    connectionTimeoutMillis: 5_000,
+    statement_timeout: 15_000,
+    idle_in_transaction_session_timeout: 30_000,
   });
   pool.on('error', options.onConnectionError);
   const db = drizzle({ client: pool, schema, casing: 'snake_case' });
