@@ -63,17 +63,20 @@ Estimates are working days for one developer with coding agents.
       language switch, account menu); kit: Table, form fields, Dialog, Sheet, Tabs, Badge, Toast,
       EmptyState, ErrorState, Skeleton.
 - [x] A "kit" screen in each app showing every component in all three languages, light and dark.
-- [ ] **Spike A — glass:** Liquid Glass on an iOS 26 iPhone; fallback on a mid-range Android at 60 fps
+- [x] **Spike A — glass:** Liquid Glass on an iOS 26 iPhone; fallback on a mid-range Android at 60 fps
       while scrolling a photo list. Record results in `DECISIONS.md`.
-- [ ] **Spike B — tour:** `packages/tour-viewer` prototype in a WebView on the mid-range Android:
+- [x] **Spike B — tour:** `packages/tour-viewer` prototype in a WebView on the mid-range Android:
       tiled pano, 10 room changes, memory stable, transition smooth. Record results.
-- [ ] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
+- [x] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
       with 500 pins at 60 fps. Record results.
 - [x] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
   Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
-- **Done when:** both kits run on a real iPhone and Android in ckb/ar/en, and spikes A–D pass (or a
-  plan change is agreed).
-- **Gate 0:** the owner approves the look on his own phone.
+- Spikes A–C passed on the iPhone simulator and the Android emulator (release builds, Maestro flows). The
+  owner decided on 2026-12-22 not to install on phones until there are real screens, so their real-phone
+  measurements and Gate 0 moved to the end of Iteration 1 (see `DECISIONS.md`).
+- **Done when:** both kits run on the iPhone simulator and the Android emulator in ckb/ar/en, and spikes
+  A–D pass there.
+- **Gate 0:** moved to the end of Iteration 1 (owner decision, 2026-12-22).
 
 ## Iteration 1: Every screen with sample data (12–16 days) — UI
 
@@ -105,9 +108,12 @@ Estimates are working days for one developer with coding agents.
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
+- [ ] Real-phone checks moved from Iteration 0: spikes A–C on a real iOS 26 iPhone and a mid-range
+      Android (glass fps, tour memory and room changes, map fps with 500 pins, Sorani labels), numbers in
+      `DECISIONS.md`. If one fails, stop and propose a plan change.
 - **Done when:** every screen is clickable end to end in three languages on both phones and in the
   dashboard, with no layout breaks in RTL.
-- **Gate 1:** the owner approves every screen.
+- **Gate 1:** the owner approves every screen on his own phone (this includes the old Gate 0, the look).
 
 ## Iteration 2: Backend foundation (6–8 days)
 
