@@ -18,7 +18,7 @@ export const Shell = async ({ children }: { readonly children: ReactNode }) => {
       </a>
       <div className="lg:grid lg:min-h-dvh lg:grid-cols-[17rem_1fr]">
         <aside className="hidden border-e border-line bg-bg-raised lg:block">
-          <div className="sticky top-0 flex h-dvh flex-col gap-8 p-5">
+          <div className="sticky top-0 flex h-dvh flex-col gap-8 overflow-y-auto p-5">
             <div className="px-2 pt-2">
               <Brand />
             </div>

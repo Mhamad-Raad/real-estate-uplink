@@ -20,7 +20,10 @@ import { dashboardHouses } from './dashboard-houses.ts';
 import { dashboardTours } from './dashboard-tours.ts';
 import { dashboardSubmissions } from './dashboard-submissions.ts';
 import { dashboardLeads } from './dashboard-leads.ts';
-import { dashboardAdmin } from './dashboard-admin.ts';
+import { dashboardHomeSections } from './dashboard-home-sections.ts';
+import { dashboardAreas } from './dashboard-areas.ts';
+import { dashboardTeam } from './dashboard-team.ts';
+import { dashboardActivity } from './dashboard-activity.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const enParts = {
@@ -43,7 +46,10 @@ export const enParts = {
   dashboardTours,
   dashboardSubmissions,
   dashboardLeads,
-  dashboardAdmin,
+  dashboardHomeSections,
+  dashboardAreas,
+  dashboardTeam,
+  dashboardActivity,
 } as const;
 
 export const en = composeMessages(enParts) satisfies LocaleMessages<typeof ckb, 'en'>;

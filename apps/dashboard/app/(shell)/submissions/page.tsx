@@ -1,8 +1,6 @@
-import { ComingSoon } from '@/features/shell';
+import { SubmissionsPage } from '@/features/submissions';
 import { pageTitle } from '../page-title';
 
 export const generateMetadata = pageTitle('submissions');
 
-const Page = () => <ComingSoon section="submissions" />;
-
-export default Page;
+export default SubmissionsPage;
