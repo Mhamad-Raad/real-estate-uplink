@@ -72,6 +72,18 @@ export const ckb = {
     hasTour: 'گەشتی 360° هەیە',
     tourBadge: '360°',
   },
+  cities: { label: 'شار', slemani: 'سلێمانی', erbil: 'هەولێر' },
+  map: {
+    title: 'نەخشە',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
+    openCluster: 'گەورەترین کۆمەڵە بکەرەوە',
+    openPin: 'خانوویەک بکەرەوە',
+    clusterOpened: '{{houses}} کرایەوە لە زوومی {{zoom}}',
+    noCluster: 'هیچ کۆمەڵەیەک لەسەر شاشە نییە',
+    attributionHint: 'نیشانت دەدات زانیاریی نەخشەکە هی کێیە',
+    frameRate_one: 'JS: {{fps}} فریم لە چرکەیەکدا، {{count}} فریمی خاو',
+    frameRate_other: 'JS: {{fps}} فریم لە چرکەیەکدا، {{count}} فریمی خاو',
+  },
   tour: {
     label: 'گەشتی 360°. ڕایبکێشە بۆ ئەوەی دەوروبەر ببینیت.',
     unsupported: 'ئەم مۆبایلە ناتوانێت گەشتی 360° پیشان بدات.',

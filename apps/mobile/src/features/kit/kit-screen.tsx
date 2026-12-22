@@ -78,6 +78,15 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="Spike C: map">
+          <Button
+            variant="secondary"
+            label="Map spike"
+            onPress={() => {
+              router.push('/kit/map');
+            }}
+          />
+        </Section>
         <ContentSections />
       </Animated.ScrollView>
       <TopBar

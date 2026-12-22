@@ -61,7 +61,7 @@ break native builds, set `node-linker=hoisted` for the repo and record it in `DE
 | Lists | FlashList |
 | Data | `packages/api-client` (TanStack Query) + persisted cache in MMKV; retries with backoff |
 | UI state | Zustand for filters and small UI state only |
-| Maps | `react-native-maps` with a custom dark style, Google provider on both platforms (Spike C confirms street quality in Slemani/Erbil), clustering with `supercluster` |
+| Maps | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
 | 360° tour | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
 | i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `Updates.reloadAsync()` after language change |
 | Fonts | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time) |
@@ -102,7 +102,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Tables | TanStack Table (server-side paging, sorting, filters) |
 | Ordering | dnd-kit (featured order, tour rooms, photo order) |
 | Uploads | Uppy with AWS S3 multipart plugin → signed part URLs from the API → R2; resumable |
-| Maps | Google Maps JS (`@vis.gl/react-google-maps`) for pin placement and area shapes |
+| Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
 | Tour editor | `packages/tour-viewer` in editor mode |
 | Charts | small, for the overview only (follow `dataviz` guidance) |
 | API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
@@ -286,6 +286,11 @@ farms; bedrooms and bathrooms are optional for farms.
   to an active deal; deletion on request.
 - Privacy policy + terms in three languages before beta; store privacy forms filled from what we
   actually collect (install id, events, form data). No cross-app tracking, so no tracking prompt.
+- Map tiles and fonts load from OpenFreeMap (`tiles.openfreemap.org`), which sees the device's IP address
+  and the area viewed. The privacy policy and store privacy forms must list it. The Android app declares
+  approximate location (`ACCESS_COARSE_LOCATION`, from the map library; exact location is removed), and
+  the store form must say so. The dashboard CSP must allow `tiles.openfreemap.org` (`connect-src`) and
+  `worker-src blob:` for MapLibre GL JS.
 
 ## 11. Hosting, environments, delivery
 

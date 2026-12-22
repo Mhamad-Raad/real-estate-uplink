@@ -11,12 +11,14 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's measuring screen and
-  the Spike B tour are built and checked on the simulators (steps below, tour numbers in `DECISIONS.md`); they pass
-  only after the real-phone check. The owner approved a three-screen first-launch intro (built in Iteration 1, see
-  `DESIGN.md` §3) and asked for a free map instead of Google Maps
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's glass screen, the
+  Spike B tour and the Spike C map (MapLibre on free OpenFreeMap tiles) are built and pass their flows on both
+  simulators (steps below, tour numbers in `DECISIONS.md`); they pass only after the real-phone check. The owner
+  approved a three-screen first-launch intro (built in Iteration 1, see `DESIGN.md` §3)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+- **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
+  and en. Needed before the first TestFlight upload, because the map library uses the location API
 
 ## How to run Spike A on a real phone
 
@@ -109,6 +111,26 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
   after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
   Iteration 1.
+- 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
+  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
+- 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
+  `mapLabel()` (`src/features/map/pin-features.ts`).
+- 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
+- 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
+  not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
+- 2026-12-21: Testing Library 14's `render`, `rerender`, `act` and `fireEvent` are async: await them.
+- 2026-12-21: do not use the map library's own user location: exact location is removed on Android. Use
+  approximate location only. Its iOS purpose text is an owner item (see "Where we are").
+- 2026-12-21: the Android app still declares approximate location (`ACCESS_COARSE_LOCATION`), from the map
+  library. The store privacy form must say so.
+- 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
+  viewed. The privacy policy and store privacy forms must list it (PLAN §10).
+- 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
+  path.
+- 2026-12-21: the spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in
+  `packages/contracts`.
+- 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
+  team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 
 ## Conventions agreed during the work
 
@@ -149,6 +171,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
+  bounds live in `src/features/map/cities.ts` until the API sends the city list.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 

@@ -55,6 +55,7 @@ const RootLayout = () => {
                   name="kit/tour"
                   options={Platform.OS === 'ios' ? { statusBarStyle: 'light' } : {}}
                 />
+                <Stack.Screen name="kit/map" />
               </Stack.Protected>
               <Stack.Protected guard={!hasChosenLanguage}>
                 <Stack.Screen name="language" />

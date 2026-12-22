@@ -137,7 +137,7 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    count).
 6. **Results:** list by default; floating glass toggle List | Map. Sort menu. Active filters as
    removable chips.
-7. **Map:** brand style in light and dark; glass price pins ("$120k"); clusters as purple circles with counts;
+7. **Map:** brand style in light and dark; price pins ("$120k") as solid pills in `surface` with accent text (the map draws them, so they cannot blur; the tapped one turns accent); clusters as purple circles with counts;
    tapping a pin raises a compact card; "Search this area" button after panning. Approximate
    locations show a soft circle, no pin.
 8. **House page:** hero gallery (pull to stretch, swipe photos, page dots); floating glass back and

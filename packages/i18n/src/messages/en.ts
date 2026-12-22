@@ -67,6 +67,18 @@ export const en = {
     hasTour: 'Has a 360° tour',
     tourBadge: '360°',
   },
+  cities: { label: 'City', slemani: 'Slemani', erbil: 'Erbil' },
+  map: {
+    title: 'Map',
+    attribution: 'OpenFreeMap © OpenMapTiles © OpenStreetMap contributors',
+    openCluster: 'Open the biggest cluster',
+    openPin: 'Open a house',
+    clusterOpened: 'Opened {{houses}} at zoom {{zoom}}',
+    noCluster: 'No cluster on screen',
+    attributionHint: 'Shows who made the map data',
+    frameRate_one: 'JS thread: {{fps}} fps, {{count}} slow frame',
+    frameRate_other: 'JS thread: {{fps}} fps, {{count}} slow frames',
+  },
   tour: {
     label: '360° tour. Drag to look around.',
     unsupported: 'This phone cannot show the 360° tour.',
