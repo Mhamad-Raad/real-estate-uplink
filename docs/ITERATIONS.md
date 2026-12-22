@@ -104,7 +104,7 @@ Estimates are working days for one developer with coding agents.
   - [ ] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (MSW mocks): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
