@@ -22,6 +22,7 @@
     "@uplink/contracts": "workspace:*",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/map-style": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "i18next": "catalog:",

@@ -248,6 +248,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@uplink/map-style':
+        specifier: workspace:*
+        version: link:../../packages/map-style
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -638,6 +641,34 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@types/node@24.19.5)(jsdom@26.1.0(supports-color@7.2.0))(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  packages/map-style:
+    dependencies:
+      '@maplibre/maplibre-gl-style-spec':
+        specifier: ^27.6.0
+        version: 27.6.0
+      '@uplink/design-tokens':
+        specifier: workspace:*
+        version: link:../design-tokens
+      '@uplink/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@uplink/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@types/node@24.19.5)(jsdom@31.3.0)(vite@8.4.4(@types/node@24.19.5)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/tour-viewer:
     dependencies:
