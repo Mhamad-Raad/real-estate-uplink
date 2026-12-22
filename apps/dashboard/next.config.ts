@@ -21,7 +21,12 @@ const securityHeaders = [
 const config: NextConfig = {
   typedRoutes: true,
   // Shared packages ship TypeScript source.
-  transpilePackages: ['@uplink/contracts', '@uplink/design-tokens', '@uplink/i18n'],
+  transpilePackages: [
+    '@uplink/api-client',
+    '@uplink/contracts',
+    '@uplink/design-tokens',
+    '@uplink/i18n',
+  ],
   poweredByHeader: false,
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
 };

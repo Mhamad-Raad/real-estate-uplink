@@ -13,6 +13,7 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@uplink/api-client": "workspace:*",
     "@uplink/contracts": "workspace:*",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
