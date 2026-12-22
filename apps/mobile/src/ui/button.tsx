@@ -1,4 +1,5 @@
 import { radius, space, type ColorToken } from '@uplink/design-tokens';
+import type { Locale } from '@uplink/i18n';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
@@ -20,6 +21,8 @@ type ButtonProps = {
   readonly icon?: IconName;
   readonly isLoading?: boolean;
   readonly isDisabled?: boolean;
+  /** The language of the label, when it is not the language of the app. */
+  readonly language?: Locale;
 };
 
 export const Button = ({
@@ -29,6 +32,7 @@ export const Button = ({
   icon,
   isLoading = false,
   isDisabled = false,
+  language,
 }: ButtonProps) => {
   const styles = useStyles();
   const tone = TEXT_TONE[variant];
@@ -49,7 +53,12 @@ export const Button = ({
       {/* The words keep their place while loading, so the button does not change size. */}
       <View style={[styles.content, isLoading && styles.hidden]}>
         {icon && <Icon name={icon} tone={tone} />}
-        <AppText variant="bodyStrong" tone={tone} style={styles.label}>
+        <AppText
+          variant="bodyStrong"
+          tone={tone}
+          {...(language !== undefined && { language })}
+          style={styles.label}
+        >
           {label}
         </AppText>
       </View>

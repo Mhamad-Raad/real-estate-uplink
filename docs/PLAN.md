@@ -63,7 +63,7 @@ break native builds, set `node-linker=hoisted` for the repo and record it in `DE
 | UI state | Zustand for filters and small UI state only |
 | Maps | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
 | 360° tour | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
-| i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `Updates.reloadAsync()` after language change |
+| i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `reloadAppAsync()` from `expo` after a language change that flips the direction |
 | Fonts | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time) |
 | Storage | MMKV (cache, saved houses, install id); SecureStore not needed in v1 (no user accounts) |
 | Builds | EAS Build (profiles: development, preview, production); local builds as fallback |
@@ -79,7 +79,8 @@ apps/mobile/
   src/
     features/
       home/  search/  map/  listing/  tour/  contact/  saved/  submit/  settings/  onboarding/
-        components/  hooks/  screens/  view-models/
+        flat files (components, hooks, view models) plus index.ts;
+        screens/ for the route screens once a feature has more than one
     ui/                    the kit (Glass, Button, Chip, Card, PriceTag, Badge360, Sheet, …)
     lib/                   install id, analytics events queue, version check, deep links
     mocks/                 Iteration 1 mock repository (built from packages/contracts factories)

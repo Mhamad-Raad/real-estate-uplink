@@ -1,0 +1,36 @@
+export const dashboardShell = {
+  dashboard: {
+    skipToContent: 'بازدان بۆ ناوەڕۆک',
+    notifications: 'ئاگادارکردنەوەکان',
+    nav: {
+      label: 'بەشەکان',
+      open: 'کردنەوەی بەشەکان',
+      houses: 'خانووەکان',
+      tours: 'گەشتەکانی 360°',
+      submissions: 'خانووە نێردراوەکان',
+      leads: 'داواکارییەکان',
+      settings: 'ڕێکخستن',
+      overview: 'پوختە',
+      homeSections: 'بەشەکانی سەرەکی',
+      areas: 'ناوچەکان',
+      team: 'تیم',
+      activity: 'تۆماری چالاکی',
+    },
+    account: { label: 'هەژمارەکەت', staff: 'کارمەند', signOut: 'چوونەدەرەوە' },
+    soon: { title: 'ئەم بەشە بەم زووانە دێت', body: 'لە هەنگاوی داهاتوودا دروستی دەکەین.' },
+    notFound: {
+      title: 'ئەم پەڕەیە نییە',
+      body: 'بەستەرەکە هەڵەیە یان پەڕەکە لابراوە.',
+      home: 'بڕۆ بۆ خانووەکان',
+    },
+    table: { code: 'کۆد', house: 'خانوو', area: 'ناوچە', status: 'دۆخ', price: 'نرخ' },
+    form: {
+      title: 'ناونیشانی خانوو',
+      titleHint: 'کورت و ڕوون، وەک «خانووی نوێ بە باخچەوە».',
+      notes: 'تێبینی ناوخۆیی',
+      type: 'جۆر',
+      choose: 'هەڵبژێرە',
+      published: 'بڵاوکراوەتەوە',
+    },
+  },
+} as const;

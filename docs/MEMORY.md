@@ -13,7 +13,8 @@ Facts only. No secrets, keys, passwords or personal data.
   checks and the look approval moved to the end of Iteration 1
 - **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
   people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
-- **Next task:** the screens, in parallel, on the hooks from `@uplink/api-client`
+- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
+  from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
@@ -50,10 +51,15 @@ Facts only. No secrets, keys, passwords or personal data.
   RTL, the house app icon, and the component kit in both apps, light and dark
 - Spikes on the simulators: glass (#31), 360° tour in a WebView (#32), free MapLibre map (#33), workspace
   builds (Spike D). Each passed up to three review rounds plus a strict final review
+- Review rounds: one whole-repo review at the end; its fixes landed in `chore/i0-review-fixes` and two
+  helper branches run beside it (docs and dependencies that disagreed, CI and security gaps, kit nits)
 - Left for the end of Iteration 1: real-phone numbers for spikes A–C and the look approval on the phone;
-  Renovate app install; the iOS location wording
+  Renovate app install; the iOS location wording. Full dashboard CSP (#48), LCP and bundle size in CI (#49)
 
 ## Things learned (gotchas)
+
+<!-- Facts that would save the next session time. Each line: date, what, where.
+Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
 - 2026-12-20: typescript-eslint supports TypeScript below 6.1 only, so the repo stays on 6.0 (`catalog:` in
   `pnpm-workspace.yaml`) although 7 is out.
@@ -89,9 +95,6 @@ Facts only. No secrets, keys, passwords or personal data.
   `mobile-dev-inc/maestro` releases. Run flows on a release build, which has no developer menu.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
-
-<!-- Facts that would save the next session time. Each line: date, what, where.
-Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
   choices until a reload (a server function call cannot be cancelled). Accepted for now.
 - 2026-12-21: axe flags `aria-hidden-focus` behind an open Radix menu although focus is trapped in it. Only
@@ -104,6 +107,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: app icons are drawn from `apps/mobile/assets/brand/mark-on-*.svg` and rendered to the PNGs next
   to them. Change the SVG, render again at the same sizes, then run `expo prebuild --clean`. The dashboard
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
+- 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
+  (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
+  an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
+- 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
+  (`src/features/houses/editor-tabs.ts`); a template literal written in `href` itself is checked.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
 - 2026-12-21: tour viewer page (`packages/tour-viewer/dist`) must be built before native builds:
@@ -139,6 +148,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   path.
 - 2026-12-21: the spike's `MapPin` type is hand-made; the map screen replaces it with `MapPin` from
   `packages/contracts` (`mapPinSchema`).
+- 2026-12-22: in the dashboard, `notFound()` in a page under `app/(shell)` answers 200, because its
+  `loading.tsx` starts the stream first. For a real 404, stop the request before rendering (the `/kit`
+  rewrite in `next.config.ts`).
 - 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
   team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 - 2026-12-22: `packages/api-client` keeps React as a dev copy pinned to the mobile app's exact version
@@ -147,6 +159,39 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
+
+## Parallel screen work (Iteration 1)
+
+- **One feature per branch touches only its own feature folder and its own message files** (all three
+  languages). Shared pieces (`src/ui`, `src/lib`, `common.ts`, the root layouts) change in their own small
+  pull request first, so parallel branches do not collide.
+- **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
+  the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
+  six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
+  | File | Namespaces |
+  | --- | --- |
+  | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
+  | `onboarding` | language, intro, cityPicker |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
+  | `map` | map (only words customers see) |
+  | `settings` | appearance, settings |
+  | `update` | updateRequired |
+  | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
+  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  A new feature file is added to all three `index.ts` files in one small pull request before work starts.
+- **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
+  `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
+  `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
+  `submission/[reference]`, `about`, `privacy`, `terms`, `update-required`; kit routes stay behind the kit
+  gate. Placeholders use `BuildingScreen`/`BuildingSheet` from `src/ui`; replace them, do not extend them.
+  Not done yet: showing intro and city once after the language (the onboarding branch adds the stored flag
+  and updates the Maestro flows), and the update check on launch.
+- **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
+  `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
+  `/houses/[code]` plus `/prices|location|photos|tour|translations|history` (tab pages in the editor
+  layout), `/tours`, `/tours/[code]`, `/submissions`, `/leads`, `/home-sections`, `/areas`, `/team`,
+  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` still opens Houses; switch it to
+  the overview when that page is real. `e2e/pages.spec.ts` opens every page: add new pages there.
 
 ## Conventions agreed during the work
 
@@ -174,7 +219,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `themes.dark` directly: both modes must work. `e2e/appearance.yaml` checks the switch.
 - In CSS, dark is the default and `data-theme="light"` on `<html>` turns on light.
 - Dashboard: the kit is at `/kit` in development and in builds with `NEXT_PUBLIC_SHOW_KIT=1`. `pnpm e2e` builds
-  it and runs Playwright at 1440 px and 390 px, with an accessibility scan in every language and theme.
+  it and runs Playwright at 1440 px and 390 px, with an accessibility scan in every language and theme, then
+  builds again without the kit (`playwright.store.config.ts`) and checks `/kit` is a 404.
+- PR screenshots live on the remote `screenshots` branch.
+- Each app lists the env variables it reads in its `.env.example` (names only). Add a line when code reads a
+  new one.
 - Dashboard: language and theme live in the `locale` and `theme` cookies; the server functions in
   `src/lib/save-preferences.ts` check every value.
 - Prices come ready from the API (`Price` in `src/ui/price.ts`), savings included. The app never works
@@ -184,6 +233,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.
 - App features import each other only through the feature's `index.ts`.
+- Spike screens live in `src/features/<name>-spike` (glass, tour, map); product features never import them.
+- Words only the team sees (kit, spikes) are English constants next to their screen, shown with
+  `language="en"`, never in `packages/i18n`. Everything a customer or staff member sees is translated.
+- One frame meter: `src/lib/frame-stats.ts` (slow = over 16.7 ms plus 1 ms wobble). The spikes' hooks only
+  collect the frame times of their own thread.
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
