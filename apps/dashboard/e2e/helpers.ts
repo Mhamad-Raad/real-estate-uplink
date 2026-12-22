@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 
-export const LOCALES = ['ckb', 'ar', 'en'] as const;
+export { LOCALES } from '@uplink/i18n';
 export const THEMES = ['dark', 'light'] as const;
 
 export const setPreferenceCookies = async (

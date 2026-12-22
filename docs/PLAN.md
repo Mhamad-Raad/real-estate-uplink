@@ -108,7 +108,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Charts | small, for the overview only (follow `dataviz` guidance) |
 | API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
 | Tests | Vitest + Testing Library; Playwright for flows |
-| Mocks (Iteration 1) | MSW handlers built from `contracts` factories |
+| Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
 
 Screens: Login (+ TOTP), Overview, Houses (table + editor: Details, Prices, Location, Photos,
 360° tour, Translations, History), Tour editor, Submissions, Leads, Home sections, Areas, Team, Settings,
@@ -249,7 +249,7 @@ signed GET URLs.
 (map), price_min/max (USD), down_payment_max, monthly_max, rent_period, bedrooms_min, bathrooms_min,
 size_min/max, furnished, features[], has_tour, q (text), sort (`newest`, `price_asc`, `price_desc`,
 `hot`). Text search uses the normalized `search_text` (title, area names, aliases, code) with trigram
-similarity. Map uses bbox + `ST_Intersects`, returns compact pins `{id, lat, lng, price, currency}`;
+similarity. Map uses bbox + `ST_Intersects` on the public point (snapped when the location is hidden, so a shrinking box cannot find the exact place), returns compact pins `{id, lat, lng, price, currency}`;
 clustering on device. Exact location is never returned when `location_precision = approximate`
 (the API returns a point snapped to a ~300 m grid and `precision: "approximate"`).
 

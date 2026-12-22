@@ -1,4 +1,5 @@
-import type { Locale, Money } from '@uplink/i18n';
+import type { Money } from '@uplink/contracts';
+import type { Locale } from '@uplink/i18n';
 import type { ListingCardData } from '@/ui';
 import houseAtDusk from '../../../assets/samples/house-1.jpg';
 import whiteHouse from '../../../assets/samples/house-2.jpg';
@@ -30,11 +31,11 @@ export const sampleListings = (locale: Locale): ListingCardData[] => {
       title: titles[0],
       area,
       photo: houseAtDusk,
-      facts: { bedrooms: 4, bathrooms: 3, squareMeters: 300 },
+      facts: { bedrooms: 4, bathrooms: 3, sizeM2: 300 },
       price: {
         ours: usd(228_000),
         discount: { official: usd(240_000), savings: usd(12_000) },
-        terms: { kind: 'sale' },
+        terms: { kind: 'cash' },
       },
       hasTour: true,
     },
@@ -42,7 +43,7 @@ export const sampleListings = (locale: Locale): ListingCardData[] => {
       title: titles[1],
       area,
       photo: whiteHouse,
-      facts: { bedrooms: 5, bathrooms: 4, squareMeters: 420 },
+      facts: { bedrooms: 5, bathrooms: 4, sizeM2: 420 },
       price: {
         ours: usd(78_000),
         terms: { kind: 'installments', down: usd(30_000), monthly: usd(800), months: 60 },
@@ -53,8 +54,8 @@ export const sampleListings = (locale: Locale): ListingCardData[] => {
       title: titles[2],
       area,
       photo: poolHouse,
-      facts: { bedrooms: 2, bathrooms: 1, squareMeters: 150 },
-      price: { ours: iqd(850_000), terms: { kind: 'rent', period: 'month' } },
+      facts: { bedrooms: 2, bathrooms: 1, sizeM2: 150 },
+      price: { ours: iqd(850_000), terms: { kind: 'rent', period: 'monthly' } },
       hasTour: false,
     },
   ];

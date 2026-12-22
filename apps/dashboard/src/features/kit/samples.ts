@@ -1,4 +1,5 @@
-import type { Locale, Money } from '@uplink/i18n';
+import type { Money } from '@uplink/contracts';
+import type { Locale } from '@uplink/i18n';
 
 export type SampleHouse = {
   readonly code: string;

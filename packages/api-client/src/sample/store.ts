@@ -1,0 +1,202 @@
+import {
+  type ActivityEntry,
+  type ApiErrorCode,
+  type City,
+  type CreateLeadResponse,
+  type CreateSubmissionResponse,
+  type Page,
+  type PageRequest,
+  type PresentContext,
+  type StaffArea,
+  type StaffHomeSection,
+  type StaffLead,
+  type StaffListing,
+  type StaffMember,
+  type StaffSettings,
+  type StaffSubmission,
+  type StaffTour,
+  cityIdOf,
+  pageRequestSchema,
+} from '@uplink/contracts';
+import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/samples';
+import type { z } from 'zod';
+import { UplinkApiError } from '../errors.ts';
+import type { CallOptions } from '../port.ts';
+
+/** Everything the sample API holds. Records are replaced on write, never changed in place. */
+export type SampleState = {
+  readonly cities: City[];
+  areas: StaffArea[];
+  listings: StaffListing[];
+  tours: StaffTour[];
+  hotScores: ReadonlyMap<string, number>;
+  homeSections: StaffHomeSection[];
+  team: StaffMember[];
+  leads: StaffLead[];
+  submissions: StaffSubmission[];
+  activity: ActivityEntry[];
+  settings: StaffSettings;
+  readonly leadKeys: Map<string, CreateLeadResponse>;
+  readonly submissionKeys: Map<string, CreateSubmissionResponse>;
+};
+
+export type SampleRuntime = { latencyMs: number; failure: ApiErrorCode | null };
+
+export type SampleStore = {
+  readonly state: SampleState;
+  readonly runtime: SampleRuntime;
+  readonly now: () => Date;
+  /** The staff member the dashboard acts as. */
+  readonly actor: StaffMember;
+  /** A fresh id for a new record. */
+  readonly newId: (kind: string) => string;
+  readonly settingsId: string;
+};
+
+export const createStore = (
+  samples: Samples,
+  runtime: SampleRuntime,
+  now: () => Date,
+): SampleStore => {
+  const [actor] = samples.team;
+  if (!actor) throw new Error('The samples have a team.');
+  let created = 0;
+  return {
+    state: {
+      ...samples,
+      cities: samples.appConfig.cities,
+      leadKeys: new Map(),
+      submissionKeys: new Map(),
+    },
+    runtime,
+    now,
+    actor,
+    settingsId: SAMPLE_SETTINGS_ID,
+    newId: (kind) => {
+      created += 1;
+      return sampleId(`${kind}:new:${String(created)}`);
+    },
+  };
+};
+
+export const sampleError = (
+  code: ApiErrorCode,
+  message: string,
+  details?: Record<string, string | string[]>,
+) => new UplinkApiError(code, message, { requestId: 'sample', ...(details && { details }) });
+
+export const notFound = (what: string) => sampleError('NOT_FOUND', `${what} was not found.`);
+
+/** Checks a request at the edge, as the API will. Price rule failures get their own code. */
+export const parseInput = <Schema extends z.ZodType>(
+  schema: Schema,
+  value: unknown,
+): z.output<Schema> => {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  const { issues } = result.error;
+  const isPrice = issues.some(({ path }) => path[0] === 'price' || path[1] === 'price');
+  throw sampleError(
+    isPrice ? 'LISTING_PRICE_INVALID' : 'VALIDATION_FAILED',
+    'The request is not valid.',
+    {
+      issues: issues.map(({ path, message }) => `${path.map(String).join('.')}: ${message}`),
+    },
+  );
+};
+
+/** Houses and submissions sit in a city or one of its neighbourhoods, never a governorate. */
+export const checkPlace = (store: SampleStore, areaId: string) => {
+  const areas = new Map(store.state.areas.map((area) => [area.id, area]));
+  const area = areas.get(areaId);
+  if (!area) throw notFound('The area');
+  if (area.kind === 'governorate' || cityIdOf(areaId, areas) === undefined) {
+    throw sampleError('VALIDATION_FAILED', 'Pick a city or a neighbourhood.');
+  }
+};
+
+/** Work goes only to people on the team who can still sign in. */
+export const checkAssignee = (store: SampleStore, staffId: string | null) => {
+  if (staffId === null) return;
+  if (!store.state.team.some(({ id, isActive }) => id === staffId && isActive)) {
+    throw sampleError('VALIDATION_FAILED', 'Assign it to an active team member.');
+  }
+};
+
+export const checkVersion = (current: { readonly version: number }, sent: number) => {
+  if (current.version !== sent) {
+    throw sampleError('VERSION_CONFLICT', 'Someone else saved this first.');
+  }
+};
+
+const CURSOR = /^p(\d{1,6})$/;
+
+/** Pages through a list with a cursor that only this adapter reads. */
+export const paginate = <Item>(items: readonly Item[], request: PageRequest): Page<Item> => {
+  const { cursor, limit } = parseInput(pageRequestSchema, request);
+  const offset = cursor === undefined ? 0 : Number(CURSOR.exec(cursor)?.[1] ?? Number.NaN);
+  if (!Number.isInteger(offset)) throw sampleError('VALIDATION_FAILED', 'The cursor is not valid.');
+  const end = offset + limit;
+  return {
+    items: items.slice(offset, end),
+    nextCursor: end < items.length ? `p${String(end)}` : null,
+  };
+};
+
+const wait = (ms: number, signal: AbortSignal | undefined) =>
+  new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new Error('The call was cancelled.'));
+      return;
+    }
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(new Error('The call was cancelled.'));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', cancel);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', cancel, { once: true });
+  });
+
+/** Answers after the set latency, or fails with the set error, like a slow or broken server. */
+export const answer = async <Result>(
+  store: SampleStore,
+  options: CallOptions | undefined,
+  work: () => Result,
+): Promise<Result> => {
+  await wait(store.runtime.latencyMs, options?.signal);
+  const { failure } = store.runtime;
+  if (failure !== null) throw sampleError(failure, 'The sample API was set to fail.');
+  return work();
+};
+
+/** The context the public presenters need: areas, the time, and the published tours. */
+export const presentContext = (store: SampleStore): PresentContext => ({
+  areas: new Map(store.state.areas.map((area) => [area.id, area])),
+  now: store.now(),
+  tourSceneCounts: new Map(
+    store.state.tours
+      .filter(({ status }) => status === 'published')
+      .map((tour) => [tour.id, tour.scenes.length]),
+  ),
+});
+
+/** Every staff write is recorded in the activity log. */
+export const record = (
+  store: SampleStore,
+  entry: Pick<ActivityEntry, 'action' | 'entity' | 'entityId' | 'entityLabel' | 'changes'>,
+) => {
+  const { actor, state } = store;
+  state.activity = [
+    {
+      ...entry,
+      id: store.newId('activity'),
+      actor: { id: actor.id, name: actor.name },
+      at: store.now().toISOString(),
+      isSample: true,
+    },
+    ...state.activity,
+  ];
+};
