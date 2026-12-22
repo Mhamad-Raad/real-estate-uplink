@@ -92,9 +92,22 @@ describe('database package in the API', () => {
     'src/modules/listings/application/value.ts',
     'src/modules/listings/interface/value.ts',
     'src/shared/http/value.ts',
+    'src/shared/kernel/value.ts',
     'src/config/value.ts',
   ])('is refused in %s', async (file) => {
     expect(await lint(file, code)).toContain(PACKAGE);
+  });
+
+  it('keeps its test helpers out of adapters', async () => {
+    const helpers = "import { value } from '@uplink/db/testing';\nexport const copy = value;\n";
+    expect(await lint('src/shared/infrastructure/value.ts', helpers)).toContain(PACKAGE);
+  });
+
+  it('lets the kernel import zod and nothing else', async () => {
+    const file = 'src/shared/kernel/value.ts';
+    expect(await lint(file, using('zod'))).not.toContain(PACKAGE);
+    expect(await lint(file, using('hono'))).toContain(PACKAGE);
+    expect(await lint(file, using('node:crypto'))).toContain(PACKAGE);
   });
 });
 

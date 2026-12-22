@@ -59,15 +59,36 @@ const banPackages = (layer, banned, message) => ({
 
 /** API layers: domain <- application <- infrastructure and interface. */
 export const apiBoundaries = defineConfig(
-  // Only adapters, the composition roots and tests talk to the database package.
+  // Only adapters and the composition roots talk to the database package, and never to its
+  // test helpers; tests may use both.
   {
     files: [
       '**/src/modules/*/infrastructure/**/*.ts',
       '**/src/shared/infrastructure/**/*.ts',
       '**/src/{main,worker}.ts',
-      ...TESTS,
     ],
-    rules: { 'no-restricted-imports': 'off' },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^@uplink/db/testing$', message: 'Test helpers stay in tests.' }] },
+      ],
+    },
+  },
+  { files: TESTS, rules: { 'no-restricted-imports': 'off' } },
+  // The kernel is shared by every domain, so it takes no library but Zod.
+  {
+    files: ['**/src/shared/kernel/**/*.ts'],
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            { regex: '^(?!\\.|zod$)', message: 'The kernel imports only itself and zod.' },
+          ],
+        },
+      ],
+    },
   },
   layers(
     [
