@@ -6,6 +6,16 @@ export const dashboardHouses = {
     edit: 'تعديل {{code}}',
     editorTitle: 'العقار {{code}}',
     sections: 'أقسام العقار',
+    status: {
+      draft: 'مسودة',
+      in_review: 'قيد المراجعة',
+      rejected: 'مرفوض',
+      published: 'منشور',
+      reserved: 'محجوز',
+      sold: 'مباع',
+      rented: 'مؤجّر',
+      archived: 'مؤرشف',
+    },
     tabs: {
       details: 'التفاصيل',
       prices: 'الأسعار',

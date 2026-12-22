@@ -6,6 +6,16 @@ export const dashboardHouses = {
     edit: 'Edit {{code}}',
     editorTitle: 'House {{code}}',
     sections: 'House sections',
+    status: {
+      draft: 'Draft',
+      in_review: 'In review',
+      rejected: 'Rejected',
+      published: 'Published',
+      reserved: 'Reserved',
+      sold: 'Sold',
+      rented: 'Rented',
+      archived: 'Archived',
+    },
     tabs: {
       details: 'Details',
       prices: 'Prices',
