@@ -17,6 +17,8 @@ Facts only. No secrets, keys, passwords or personal data.
   phones. The owner approved a three-screen first-launch intro (built in Iteration 1, see `DESIGN.md` §3)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+- **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
+  and en. Needed before the first TestFlight upload, because the map library uses the location API
 
 ## How to run Spike A on a real phone
 
@@ -86,9 +88,10 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
   not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
   Testing Library 14's `act` and `fireEvent` are async: await them.
-- 2026-12-21: the map library calls the iOS location API, so App Store uploads need
-  `NSLocationWhenInUseUsageDescription` (wording is the owner's) before the first TestFlight build. Do not use
-  the library's own user location: exact location is removed on Android; use approximate location only.
+- 2026-12-21: do not use the map library's own user location: exact location is removed on Android. Use
+  approximate location only. Its iOS purpose text is an owner item (see "Where we are").
+- 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
+  team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 - 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
   viewed. The privacy policy and store privacy forms must list it.
 - 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
