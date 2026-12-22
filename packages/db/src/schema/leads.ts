@@ -1,0 +1,26 @@
+import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { id, timestamps, version } from './columns.ts';
+import { leadChannel, leadStatus, locale } from './enums.ts';
+import { listings } from './listings.ts';
+import { staff } from './staff.ts';
+
+/** Customers who called, wrote or asked for a call back. Name and phone are private. */
+export const leads = pgTable(
+  'leads',
+  {
+    id: id(),
+    listingId: uuid().references(() => listings.id, { onDelete: 'set null' }),
+    channel: leadChannel().notNull(),
+    name: text(),
+    phone: text(),
+    preferredTime: text(),
+    installId: text(),
+    locale: locale(),
+    status: leadStatus().notNull().default('new'),
+    assignedTo: uuid().references(() => staff.id, { onDelete: 'set null' }),
+    notes: text(),
+    version: version(),
+    ...timestamps(),
+  },
+  (t) => [index().on(t.status, t.createdAt), index().on(t.listingId), index().on(t.assignedTo)],
+);

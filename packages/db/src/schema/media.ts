@@ -1,0 +1,46 @@
+import { sql } from 'drizzle-orm';
+import {
+  type AnyPgColumn,
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { timestamps, id } from './columns.ts';
+import { mediaKind, mediaStatus } from './enums.ts';
+import { listings } from './listings.ts';
+import { submissions } from './submissions.ts';
+
+/** Sizes and keys written by the media worker; the shape is checked in contracts. */
+export type MediaVariants = Record<string, unknown>;
+
+export const media = pgTable(
+  'media',
+  {
+    id: id(),
+    listingId: uuid().references((): AnyPgColumn => listings.id, { onDelete: 'cascade' }),
+    submissionId: uuid().references((): AnyPgColumn => submissions.id, { onDelete: 'cascade' }),
+    kind: mediaKind().notNull(),
+    storageKey: text().notNull().unique(),
+    status: mediaStatus().notNull().default('uploading'),
+    width: integer(),
+    height: integer(),
+    bytes: bigint({ mode: 'number' }),
+    variants: jsonb().$type<MediaVariants>(),
+    placeholder: text(),
+    sortOrder: integer().notNull().default(0),
+    isPrivate: boolean().notNull().default(false),
+    checksum: text(),
+    ...timestamps(),
+  },
+  (t) => [
+    check('media_belongs_to_one', sql`num_nonnulls(${t.listingId}, ${t.submissionId}) <= 1`),
+    index().on(t.listingId, t.sortOrder),
+    index().on(t.submissionId),
+  ],
+);
