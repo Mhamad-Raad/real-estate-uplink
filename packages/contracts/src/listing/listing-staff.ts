@@ -59,14 +59,21 @@ type ListingWriteShape = {
 };
 
 const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
-  for (const { path, message } of factProblems(listing.propertyType, listing.facts)) {
-    context.addIssue({ code: 'custom', path: ['facts', ...path], message, input: listing });
+  for (const { code, path, message } of factProblems(listing.propertyType, listing.facts)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['facts', ...path],
+      message,
+      params: { problem: code },
+      input: listing,
+    });
   }
   if (new Set(listing.features).size !== listing.features.length) {
     context.addIssue({
       code: 'custom',
       path: ['features'],
       message: 'A feature is listed twice.',
+      params: { problem: 'feature_twice' },
       input: listing,
     });
   }

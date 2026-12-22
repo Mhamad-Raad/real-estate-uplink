@@ -12,6 +12,7 @@ import {
   canChangeListingStatus,
   changeListingStatusRequestSchema,
   cityIdOf,
+  dealOf,
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
@@ -48,18 +49,33 @@ const replaceListing = (store: SampleStore, listing: StaffListing) => {
   return listing;
 };
 
+const SORTERS = {
+  updated: (a: StaffListing, b: StaffListing) => a.updatedAt.localeCompare(b.updatedAt),
+  price: (a: StaffListing, b: StaffListing) => a.priceUsdCents - b.priceUsdCents,
+  code: (a: StaffListing, b: StaffListing) => a.code.localeCompare(b.code),
+} as const;
+
 const listListings = (store: SampleStore, query: StaffListingQuery) => {
-  const { status, cityId, q } = parseInput(staffListingQuerySchema, query);
+  const { status, deal, propertyType, cityId, areaId, code, q, sort } = parseInput(
+    staffListingQuerySchema,
+    query,
+  );
   const areas = new Map(store.state.areas.map((area) => [area.id, area]));
   const words = q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
+  const { by, order } = sort ?? { by: 'updated', order: 'desc' };
+  const direction = order === 'asc' ? 1 : -1;
   return store.state.listings
     .filter((listing) => status === undefined || listing.status === status)
+    .filter((listing) => deal === undefined || dealOf(listing.price.terms) === deal)
+    .filter((listing) => propertyType === undefined || listing.propertyType === propertyType)
     .filter((listing) => cityId === undefined || cityIdOf(listing.areaId, areas) === cityId)
+    .filter((listing) => areaId === undefined || listing.areaId === areaId)
+    .filter((listing) => code === undefined || listing.code === code)
     .filter((listing) => {
       const text = normalizeSearchText(listingSearchWords(listing, areas));
       return words.every((word) => text.includes(word));
     })
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => direction * SORTERS[by](a, b) || a.id.localeCompare(b.id));
 };
 
 /** Fields every write sets: who, when, the next version and the price in US cents. */
