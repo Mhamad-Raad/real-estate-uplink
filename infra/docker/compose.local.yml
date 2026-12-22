@@ -1,0 +1,58 @@
+# Local services for development: PostgreSQL with PostGIS, S3-compatible storage and a mail catcher.
+# Start with `pnpm db:up`, stop with `pnpm db:down`. Ports listen on this computer only.
+# The passwords below are for this throwaway local setup; real ones live only in server env files.
+name: uplink-local
+
+services:
+  postgres:
+    # Official PostGIS image (amd64 only; Apple silicon runs it emulated). Keep the same image in
+    # packages/db/src/testing.ts.
+    image: postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: uplink
+      POSTGRES_PASSWORD: uplink
+      POSTGRES_DB: uplink
+    ports:
+      - '127.0.0.1:${UPLINK_DB_PORT:-55432}:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U uplink -d uplink']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  minio:
+    # MinIO no longer publishes images on Docker Hub; Chainguard builds it from source.
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: uplink
+      MINIO_ROOT_PASSWORD: uplink-local
+    ports:
+      - '127.0.0.1:${UPLINK_S3_PORT:-59000}:9000'
+      - '127.0.0.1:${UPLINK_S3_CONSOLE_PORT:-59001}:9001'
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - '127.0.0.1:${UPLINK_SMTP_PORT:-51025}:1025'
+      - '127.0.0.1:${UPLINK_MAIL_UI_PORT:-58025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:
+  minio:
