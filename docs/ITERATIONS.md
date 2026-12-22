@@ -91,7 +91,7 @@ Estimates are working days for one developer with coding agents.
   - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
   - [ ] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
         type (house, apartment, farm), rooms, baths, size, furnished, features, has tour, sort)
-  - [ ] Results list ↔ map toggle; map with dark style, glass price pins, clusters, bottom sheet
+  - [ ] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
   - [ ] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
   - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle

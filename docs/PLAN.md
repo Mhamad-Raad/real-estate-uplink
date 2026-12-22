@@ -286,6 +286,11 @@ farms; bedrooms and bathrooms are optional for farms.
   to an active deal; deletion on request.
 - Privacy policy + terms in three languages before beta; store privacy forms filled from what we
   actually collect (install id, events, form data). No cross-app tracking, so no tracking prompt.
+- Map tiles and fonts load from OpenFreeMap (`tiles.openfreemap.org`), which sees the device's IP address
+  and the area viewed. The privacy policy and store privacy forms must list it. The Android app declares
+  approximate location (`ACCESS_COARSE_LOCATION`, from the map library; exact location is removed), and
+  the store form must say so. The dashboard CSP must allow `tiles.openfreemap.org` (`connect-src`) and
+  `worker-src blob:` for MapLibre GL JS.
 
 ## 11. Hosting, environments, delivery
 

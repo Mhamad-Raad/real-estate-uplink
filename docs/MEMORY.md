@@ -80,22 +80,6 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
 
-- 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
-  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
-- 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
-  `mapLabel()` (`src/features/map/pin-features.ts`).
-- 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
-- 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
-  not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
-  Testing Library 14's `act` and `fireEvent` are async: await them.
-- 2026-12-21: do not use the map library's own user location: exact location is removed on Android. Use
-  approximate location only. Its iOS purpose text is an owner item (see "Where we are").
-- 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
-  team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
-- 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
-  viewed. The privacy policy and store privacy forms must list it.
-- 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
-  path. The spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in `packages/contracts`.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
@@ -127,6 +111,26 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
   after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
   Iteration 1.
+- 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
+  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
+- 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
+  `mapLabel()` (`src/features/map/pin-features.ts`).
+- 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
+- 2026-12-21: a Jest test that imports `@/ui` loads the gesture library, which then fails ("getUIRuntimeHolder is
+  not supported"). Mock `react-native-gesture-handler` in that test (`src/features/map/city-map.test.tsx`).
+- 2026-12-21: Testing Library 14's `render`, `rerender`, `act` and `fireEvent` are async: await them.
+- 2026-12-21: do not use the map library's own user location: exact location is removed on Android. Use
+  approximate location only. Its iOS purpose text is an owner item (see "Where we are").
+- 2026-12-21: the Android app still declares approximate location (`ACCESS_COARSE_LOCATION`), from the map
+  library. The store privacy form must say so.
+- 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
+  viewed. The privacy policy and store privacy forms must list it (PLAN §10).
+- 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
+  path.
+- 2026-12-21: the spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in
+  `packages/contracts`.
+- 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
+  team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 
 ## Conventions agreed during the work
 
