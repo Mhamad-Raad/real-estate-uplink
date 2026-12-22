@@ -3,7 +3,6 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -11,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { useTheme } from '@/lib/theme';
+import { useReduceMotion } from '@/lib/reduce-motion';
 
 /** Row by row, as in the logo. The squares never mirror. */
 const SQUARES: readonly ColorToken[] = [
@@ -25,7 +25,7 @@ type SquareProps = { readonly index: number; readonly tone: ColorToken; readonly
 
 const BlinkingSquare = ({ index, tone, size }: SquareProps) => {
   const { color } = useTheme();
-  const isStill = useReducedMotion();
+  const isStill = useReduceMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
     if (isStill) return;

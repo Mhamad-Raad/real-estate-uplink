@@ -3,12 +3,12 @@ import { useEffect } from 'react';
 import { View, type DimensionValue } from 'react-native';
 import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { createStyles } from '@/lib/theme';
+import { useReduceMotion } from '@/lib/reduce-motion';
 
 type SkeletonProps = {
   readonly width?: DimensionValue;
@@ -19,7 +19,7 @@ type SkeletonProps = {
 /** Stands in for content while it loads. */
 export const Skeleton = ({ width = '100%', height, corner = radius.chip }: SkeletonProps) => {
   const styles = useStyles();
-  const isStill = useReducedMotion();
+  const isStill = useReduceMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
     if (!isStill) opacity.set(withRepeat(withTiming(0.5, { duration: duration.hero }), -1, true));

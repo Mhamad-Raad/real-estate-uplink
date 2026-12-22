@@ -11,9 +11,10 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's measuring screen is
-  built (steps below); it is not ticked until the phones are measured. The owner approved a three-screen
-  first-launch intro (built in Iteration 1, see `DESIGN.md` §3) and asked for a free map instead of Google Maps
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's measuring screen and
+  the Spike B tour are built and checked on the simulators (steps below, tour numbers in `DECISIONS.md`); they pass
+  only after the real-phone check. The owner approved a three-screen first-launch intro (built in Iteration 1, see
+  `DESIGN.md` §3) and asked for a free map instead of Google Maps
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 
@@ -93,6 +94,21 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
+- 2026-12-21: tour viewer page (`packages/tour-viewer/dist`) must be built before native builds:
+  `pnpm viewer:team` in `apps/mobile` for debug and team builds (the `dev`, `ios`, `android` scripts do it),
+  `pnpm viewer` (follows `EXPO_PUBLIC_SHOW_KIT`, store page without it) for EAS/CI/release. The EAS
+  pre-install step must build the store page. Page modes, CSP and cleartext: see DECISIONS.
+- 2026-12-21: tour gotchas, details in DECISIONS: write `WebView<object>` (strict types); the page needs
+  the media host as `baseUrl` (no origin, no storage, no WebGL); `originWhitelist={['*']}` plus
+  `isViewerPage`; viewer container stays `dir="ltr"`; PSV needs WebGL 2; use `useReduceMotion` from
+  `src/lib`, not Reanimated's.
+- 2026-12-21: tour spike test panoramas: `pnpm --filter @uplink/tour-viewer test-tour`, then `serve-test-tour`
+  (port 8790 or `TEST_TOUR_PORT`; app reads `EXPO_PUBLIC_TOUR_SPIKE_URL`); on Android also
+  `adb reverse tcp:8790 tcp:8790`. A real iPhone needs them on https first. Recovery test on Android:
+  `adb shell su 0 kill` the app's `sandboxed_process` (record ends `u0a<id>i<n>`).
+- 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
+  after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
+  Iteration 1.
 
 ## Conventions agreed during the work
 

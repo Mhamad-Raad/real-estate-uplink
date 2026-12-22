@@ -1,0 +1,156 @@
+import type { Tour, TourCommand, TourErrorCode, ViewerLocale } from '@uplink/contracts';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { AppState } from 'react-native';
+import { commandScript } from './command-script';
+import {
+  afterRestart,
+  isSameLoad,
+  loadCommand,
+  NEW_SESSION,
+  reactionTo,
+  type LoadInput,
+  type RestartReason,
+  type TourSession,
+  type ViewerReaction,
+} from './tour-session';
+
+/**
+ * A page error; `stopped`: the page died again and again and the tour gave up; `unsafePage`: a
+ * team page in a build without the kit, which is refused.
+ */
+export type TourProblem = TourErrorCode | 'stopped' | 'unsafePage';
+
+export type ViewerBridgeInput = {
+  readonly tour: Tour;
+  readonly locale: ViewerLocale;
+  readonly reduceMotion: boolean;
+  readonly onSceneChanged: (sceneId: string) => void;
+  readonly onHotspotTapped?: ((hotspotId: string) => void) | undefined;
+  readonly onError: (problem: TourProblem, detail: string) => void;
+  readonly onRestarted?: ((reason: RestartReason) => void) | undefined;
+};
+
+/** iOS only: React Native has no memory warning on Android, where a restart does the same. */
+const useMemoryWarning = (onWarning: () => void) => {
+  // The newest callback, so the listener is added once and never reads an old render.
+  const latest = useRef(onWarning);
+  useEffect(() => {
+    latest.current = onWarning;
+  });
+  useEffect(() => {
+    const subscription = AppState.addEventListener('memoryWarning', () => {
+      latest.current();
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, []);
+};
+
+/** What the bridge needs of the WebView: a way to run the command script in the page. */
+export type PageHandle = { readonly injectJavaScript: (script: string) => void };
+
+/** The page's message, as the WebView hands it over. */
+export type PageMessage = { readonly nativeEvent: { readonly data: string } };
+
+/** The page in the WebView: sends commands, and loads the tour when it is ready or changes. */
+const usePage = (
+  load: LoadInput,
+  session: RefObject<TourSession>,
+  webView: RefObject<PageHandle | null>,
+) => {
+  // What the page has now, or null before it is ready.
+  const loaded = useRef<LoadInput | null>(null);
+  const send = (command: TourCommand) => {
+    webView.current?.injectJavaScript(commandScript(command));
+  };
+  const sendLoad = () => {
+    loaded.current = load;
+    send(loadCommand(load.tour, load.locale, load, session.current));
+  };
+  useEffect(() => {
+    // The page asks for the first load itself; after that, a change is loaded into it.
+    if (loaded.current && !isSameLoad(loaded.current, load)) sendLoad();
+  });
+  const forget = () => {
+    loaded.current = null;
+  };
+  return { send, sendLoad, forget };
+};
+
+/** A WebView whose page process died cannot be used again, so a restart mounts a new one. */
+const useRestarts = (
+  onRestarted: ViewerBridgeInput['onRestarted'],
+  onError: ViewerBridgeInput['onError'],
+) => {
+  const [generation, setGeneration] = useState(0);
+  const [hasStopped, setHasStopped] = useState(false);
+  /** Starts a new page, or gives up, and returns the session to carry on with. */
+  const restart = (reason: RestartReason, session: TourSession) => {
+    const next = afterRestart(session, Date.now());
+    if (next.hasStopped) {
+      setHasStopped(true);
+      onError('stopped', `The viewer page stopped (${reason}).`);
+    } else {
+      onRestarted?.(reason);
+      setGeneration((count) => count + 1);
+    }
+    return next.session;
+  };
+  return { generation, hasStopped, restart };
+};
+
+/**
+ * The app's side of the bridge: loads the tour when the page is ready and again when it changes,
+ * and starts a new page, with small tiles, when the old one died.
+ */
+export const useViewerBridge = (
+  { tour, locale, reduceMotion, ...on }: ViewerBridgeInput,
+  webView: RefObject<PageHandle | null>,
+) => {
+  const session = useRef<TourSession>(NEW_SESSION);
+  const page = usePage({ tour, locale, reduceMotion }, session, webView);
+  const restarts = useRestarts(on.onRestarted, on.onError);
+  const restart = (reason: RestartReason) => {
+    page.forget();
+    session.current = restarts.restart(reason, session.current);
+  };
+  useMemoryWarning(() => {
+    session.current = { ...session.current, isLowMemory: true };
+    page.send({ type: 'memoryWarning' });
+  });
+  const react = (reaction: ViewerReaction) => {
+    switch (reaction.kind) {
+      case 'load':
+        page.sendLoad();
+        break;
+      case 'sceneChanged':
+        session.current = { ...session.current, sceneId: reaction.sceneId };
+        on.onSceneChanged(reaction.sceneId);
+        break;
+      case 'hotspotTapped':
+        on.onHotspotTapped?.(reaction.hotspotId);
+        break;
+      case 'restart':
+        restart(reaction.reason);
+        break;
+      case 'error':
+        on.onError(reaction.code, reaction.detail);
+        break;
+    }
+  };
+
+  return {
+    generation: restarts.generation,
+    hasStopped: restarts.hasStopped,
+    onMessage: ({ nativeEvent }: PageMessage) => {
+      react(reactionTo(nativeEvent.data));
+    },
+    onProcessGone: () => {
+      restart('processGone');
+    },
+    goToScene: (sceneId: string) => {
+      page.send({ type: 'goToScene', sceneId });
+    },
+  };
+};

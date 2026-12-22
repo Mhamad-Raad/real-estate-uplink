@@ -12,6 +12,7 @@ catalog:
   # typescript-eslint supports TypeScript below 6.1; move to 7 when it does.
   typescript: ~6.0.3
   vitest: ^5.1.2
+  zod: ^4.6.7
 
 # Install scripts run only for packages listed as true.
 allowBuilds:
@@ -19,3 +20,8 @@ allowBuilds:
   '@parcel/watcher': false
   # The prepare script already installs the hooks.
   lefthook: false
+
+# Patched versions of packages that only tools pull in (see DECISIONS.md).
+overrides:
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
+  'plist@<5.0.1': ^5.0.1
