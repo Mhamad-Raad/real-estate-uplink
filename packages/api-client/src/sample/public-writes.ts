@@ -12,7 +12,7 @@ import {
   submissionDetailsSchema,
 } from '@uplink/contracts';
 import type { PublicApi } from '../port.ts';
-import { type SampleStore, answer, notFound, parseInput } from './store.ts';
+import { type SampleStore, answer, checkPlace, notFound, parseInput } from './store.ts';
 
 const createLead = (
   store: SampleStore,
@@ -64,10 +64,12 @@ const createSubmission = (
   const idempotencyKey = parseInput(idempotencyKeySchema, key);
   const earlier = state.submissionKeys.get(idempotencyKey);
   if (earlier) return earlier;
-  const submission = submissionDetailsSchema.parse(
+  // The second parse only drops the consent tick; the stored record keeps its time instead.
+  const submission = parseInput(
+    submissionDetailsSchema,
     parseInput(createSubmissionRequestSchema, request),
   );
-  if (!state.areas.some(({ id }) => id === submission.areaId)) throw notFound('The area');
+  checkPlace(store, submission.areaId);
   const at = store.now().toISOString();
   const reference = nextReference(state.submissions);
   state.submissions = [

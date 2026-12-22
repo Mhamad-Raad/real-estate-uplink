@@ -81,6 +81,17 @@ const reorderSections = (store: SampleStore, request: ReorderHomeSectionsRequest
     version: section.version + 1,
     updatedAt,
   }));
+  for (const section of sections) {
+    const after = ids.indexOf(section.id);
+    if (after === section.sortOrder) continue;
+    record(store, {
+      action: 'update',
+      entity: 'home_section',
+      entityId: section.id,
+      entityLabel: section.title.ckb,
+      changes: [{ field: 'sortOrder', before: section.sortOrder, after }],
+    });
+  }
   return [...store.state.homeSections].sort((a, b) => a.sortOrder - b.sortOrder);
 };
 
@@ -94,8 +105,13 @@ const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
 const saveArea = (store: SampleStore, id: string | null, request: SaveAreaRequest): StaffArea => {
   const { version, area } = parseInput(saveAreaRequestSchema, request);
   const parent = store.state.areas.find(({ id: parentId }) => parentId === area.parentId);
-  if ((parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
+  if (area.parentId === id || (parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
     throw sampleError('VALIDATION_FAILED', `A ${area.kind} cannot sit there.`);
+  }
+  const current = store.state.areas.find((item) => item.id === id);
+  const hasChildren = store.state.areas.some(({ parentId }) => parentId === id);
+  if (current && current.kind !== area.kind && hasChildren) {
+    throw sampleError('VALIDATION_FAILED', 'An area with areas inside keeps its kind.');
   }
   const { items, saved } = upsert(store.state.areas, id, version, (current) => ({
     ...area,
@@ -143,6 +159,7 @@ const inviteStaff = (store: SampleStore, request: InviteStaffRequest): StaffMemb
 
 const updateStaff = (store: SampleStore, id: string, request: UpdateStaffRequest): StaffMember => {
   const { version, role, isActive } = parseInput(updateStaffRequestSchema, request);
+  const before = store.state.team.find((member) => member.id === id);
   const { items, saved } = upsert(store.state.team, id, version, (current) => {
     if (!current) throw notFound('The team member');
     return { ...current, role, isActive, version: current.version + 1 };
@@ -156,7 +173,10 @@ const updateStaff = (store: SampleStore, id: string, request: UpdateStaffRequest
     entity: 'staff',
     entityId: id,
     entityLabel: saved.name,
-    changes: [{ field: 'role', before: null, after: role }],
+    changes: [
+      { field: 'role', before: before?.role ?? null, after: role },
+      { field: 'isActive', before: before?.isActive ?? null, after: isActive },
+    ].filter((change) => change.before !== change.after),
   });
   return saved;
 };

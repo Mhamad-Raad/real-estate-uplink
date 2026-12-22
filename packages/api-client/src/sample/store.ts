@@ -15,6 +15,7 @@ import {
   type StaffSettings,
   type StaffSubmission,
   type StaffTour,
+  cityIdOf,
   pageRequestSchema,
 } from '@uplink/contracts';
 import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/samples';
@@ -102,6 +103,24 @@ export const parseInput = <Schema extends z.ZodType>(
       issues: issues.map(({ path, message }) => `${path.map(String).join('.')}: ${message}`),
     },
   );
+};
+
+/** Houses and submissions sit in a city or one of its neighbourhoods, never a governorate. */
+export const checkPlace = (store: SampleStore, areaId: string) => {
+  const areas = new Map(store.state.areas.map((area) => [area.id, area]));
+  const area = areas.get(areaId);
+  if (!area) throw notFound('The area');
+  if (area.kind === 'governorate' || cityIdOf(areaId, areas) === undefined) {
+    throw sampleError('VALIDATION_FAILED', 'Pick a city or a neighbourhood.');
+  }
+};
+
+/** Work goes only to people on the team who can still sign in. */
+export const checkAssignee = (store: SampleStore, staffId: string | null) => {
+  if (staffId === null) return;
+  if (!store.state.team.some(({ id, isActive }) => id === staffId && isActive)) {
+    throw sampleError('VALIDATION_FAILED', 'Assign it to an active team member.');
+  }
 };
 
 export const checkVersion = (current: { readonly version: number }, sent: number) => {

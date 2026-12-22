@@ -19,7 +19,8 @@ export const queryKeys = {
     all: () => [ROOT, 'public'] as const,
     appConfig: () => [ROOT, 'public', 'app-config'] as const,
     home: (cityId: string) => [ROOT, 'public', 'home', cityId] as const,
-    search: (filters: ListingFiltersInput) => [ROOT, 'public', 'search', filters] as const,
+    search: (filters: ListingFiltersInput, limit: number) =>
+      [ROOT, 'public', 'search', filters, limit] as const,
     mapPins: (filters: ListingFiltersInput) => [ROOT, 'public', 'map-pins', filters] as const,
     listing: (code: string) => [ROOT, 'public', 'listing', code] as const,
     tour: (code: string, locale: Locale) => [ROOT, 'public', 'tour', code, locale] as const,

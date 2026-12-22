@@ -122,6 +122,28 @@ describe('sample staff listings', () => {
     const next = await api.staff.saveTour(listingId, { version: 1, tour });
     expect(next.version).toBe(2);
     expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('NOT_FOUND');
+    const published = await api.staff.changeTourStatus(listingId, {
+      version: 2,
+      status: 'published',
+    });
+    expect(published.publishedAt).toBe(SAMPLE_EPOCH.toISOString());
+    expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('resolved');
+    const [entry] = (await api.staff.listActivity({ entity: 'tour' }, {})).items;
+    expect(entry?.action).toBe('publish');
+  });
+
+  it('logs every price field that changed, with its currency', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const price = { ...listing.price, official: listing.price.official + 100 };
+    await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: { ...writeOf(listing), price },
+    });
+    const [entry] = (await api.staff.listActivity({ entityId: listing.id }, {})).items;
+    expect(entry?.action).toBe('change_price');
+    expect(entry?.changes.map(({ field }) => field)).toEqual(['official']);
+    expect(String(entry?.changes[0]?.after)).toContain(listing.price.currency);
   });
 });
 
@@ -130,7 +152,7 @@ describe('sample staff records', () => {
     const api = fresh();
     const [submission] = (await api.staff.listSubmissions({ status: 'new' }, {})).items;
     if (!submission) throw new Error('The samples have new submissions.');
-    const update = { version: 1, status: 'rejected', assignedTo: null } as const;
+    const update = { version: 1, status: 'rejected', assignedTo: null, listingId: null } as const;
     expect(await codeOf(api.staff.updateSubmission(submission.id, update))).toBe(
       'VALIDATION_FAILED',
     );
@@ -143,8 +165,52 @@ describe('sample staff records', () => {
       version: 2,
       status: 'contacted',
       assignedTo: null,
+      listingId: null,
     });
     expect(reopened.rejectReason).toBeUndefined();
+  });
+
+  it('converts a submission into the draft house made from it', async () => {
+    const api = fresh();
+    const [submission] = (await api.staff.listSubmissions({ status: 'contacted' }, {})).items;
+    if (!submission) throw new Error('The samples have contacted submissions.');
+    const convert = { version: 1, status: 'converted', assignedTo: null } as const;
+    const missing = api.staff.updateSubmission(submission.id, { ...convert, listingId: null });
+    expect(await codeOf(missing)).toBe('VALIDATION_FAILED');
+    const unknown = api.staff.updateSubmission(submission.id, {
+      ...convert,
+      listingId: sampleListingId(999),
+    });
+    expect(await codeOf(unknown)).toBe('NOT_FOUND');
+    const listingId = sampleListingId(10);
+    const saved = await api.staff.updateSubmission(submission.id, { ...convert, listingId });
+    expect(saved).toMatchObject({ status: 'converted', listingId });
+  });
+
+  it('assigns work only to active team members', async () => {
+    const api = fresh();
+    const [lead] = (await api.staff.listLeads({ status: 'new' }, {})).items;
+    const inactive = (await api.staff.listTeam()).find(({ isActive }) => !isActive);
+    if (!lead || !inactive) throw new Error('The samples have new leads and an inactive member.');
+    const update = { version: 1, status: 'contacted', notes: null } as const;
+    const toInactive = api.staff.updateLead(lead.id, { ...update, assignedTo: inactive.id });
+    expect(await codeOf(toInactive)).toBe('VALIDATION_FAILED');
+  });
+
+  it('keeps lead notes unless they are cleared', async () => {
+    const api = fresh();
+    const lead = (await api.staff.listLeads({}, { limit: 50 })).items.find(({ notes }) => notes);
+    if (!lead?.notes) throw new Error('The samples have a lead with notes.');
+    const { version, status, assignedTo, notes } = lead;
+    const kept = await api.staff.updateLead(lead.id, { version, status, assignedTo, notes });
+    expect(kept.notes).toBe(notes);
+    const cleared = await api.staff.updateLead(lead.id, {
+      version: kept.version,
+      status,
+      assignedTo,
+      notes: null,
+    });
+    expect(cleared.notes).toBeUndefined();
   });
 
   it('assigns a lead and records it', async () => {
@@ -156,6 +222,7 @@ describe('sample staff records', () => {
       version: 1,
       status: 'contacted',
       assignedTo: agent.id,
+      notes: null,
     });
     expect(saved.assignedTo).toBe(agent.id);
     const [entry] = (await api.staff.listActivity({ entity: 'lead' }, {})).items;
@@ -171,6 +238,8 @@ describe('sample staff records', () => {
     expect(await codeOf(api.staff.reorderHomeSections({ ids: ids.slice(1) }))).toBe(
       'VALIDATION_FAILED',
     );
+    const log = await api.staff.listActivity({ entity: 'home_section' }, {});
+    expect(log.items.length).toBeGreaterThan(0);
   });
 
   it('keeps areas in their place', async () => {
@@ -187,6 +256,23 @@ describe('sample staff records', () => {
     expect((await api.staff.saveArea(null, { area })).version).toBe(1);
     const wrong: AreaWrite = { ...area, kind: 'city' };
     expect(await codeOf(api.staff.saveArea(null, { area: wrong }))).toBe('VALIDATION_FAILED');
+    const own = api.staff.saveArea(city.id, {
+      version: city.version,
+      area: { ...area, parentId: city.id },
+    });
+    expect(await codeOf(own)).toBe('VALIDATION_FAILED');
+  });
+
+  it('puts houses in a city, never straight in a governorate', async () => {
+    const api = fresh();
+    const governorate = (await api.staff.listAreas()).find(({ kind }) => kind === 'governorate');
+    const listing = await api.staff.getListing(sampleListingId(1));
+    if (!governorate) throw new Error('The samples have governorates.');
+    const request = {
+      version: listing.version,
+      listing: { ...writeOf(listing), areaId: governorate.id },
+    };
+    expect(await codeOf(api.staff.saveListing(listing.id, request))).toBe('VALIDATION_FAILED');
   });
 
   it('keeps an active owner on the team', async () => {
@@ -195,6 +281,11 @@ describe('sample staff records', () => {
     if (!owner) throw new Error('The samples have an owner.');
     const demote = api.staff.updateStaff(owner.id, { version: 1, role: 'admin', isActive: true });
     expect(await codeOf(demote)).toBe('VALIDATION_FAILED');
+    const [agent] = (await api.staff.listTeam()).filter(({ role }) => role === 'agent');
+    if (!agent) throw new Error('The samples have agents.');
+    await api.staff.updateStaff(agent.id, { version: 1, role: 'agent', isActive: false });
+    const [entry] = (await api.staff.listActivity({ entity: 'staff' }, {})).items;
+    expect(entry?.changes).toEqual([{ field: 'isActive', before: true, after: false }]);
     const invite = { name: 'New Sample', email: 'Aram.Sample@example.com', role: 'agent' } as const;
     expect(await codeOf(api.staff.inviteStaff(invite))).toBe('VALIDATION_FAILED');
   });

@@ -18,6 +18,7 @@ import type { StaffApi } from '../port.ts';
 import {
   type SampleStore,
   answer,
+  checkAssignee,
   checkVersion,
   notFound,
   paginate,
@@ -46,17 +47,22 @@ const listSubmissions = (store: SampleStore, query: StaffSubmissionQuery) => {
 };
 
 const updateSubmission = (store: SampleStore, id: string, request: UpdateSubmissionRequest) => {
-  const { version, status, rejectReason, assignedTo } = parseInput(
+  const { version, status, rejectReason, assignedTo, listingId } = parseInput(
     updateSubmissionRequestSchema,
     request,
   );
   const current = findSubmission(store, id);
   checkVersion(current, version);
+  checkAssignee(store, assignedTo);
+  if (listingId !== null && !store.state.listings.some((listing) => listing.id === listingId)) {
+    throw notFound('The house');
+  }
   // Parsing again checks the result: a reason only for a rejection, a house for a conversion.
   const saved: StaffSubmission = parseInput(staffSubmissionSchema, {
     ...current,
     status,
     rejectReason,
+    listingId,
     assignedTo,
     version: version + 1,
     updatedAt: store.now().toISOString(),
@@ -67,7 +73,11 @@ const updateSubmission = (store: SampleStore, id: string, request: UpdateSubmiss
     entity: 'submission',
     entityId: id,
     entityLabel: saved.reference,
-    changes: [{ field: 'status', before: current.status, after: status }],
+    changes: [
+      { field: 'status', before: current.status, after: status },
+      { field: 'assignedTo', before: current.assignedTo, after: assignedTo },
+      { field: 'listingId', before: current.listingId, after: listingId },
+    ].filter((change) => change.before !== change.after),
   });
   return saved;
 };
@@ -95,11 +105,12 @@ const updateLead = (store: SampleStore, id: string, request: UpdateLeadRequest) 
   const { version, status, assignedTo, notes } = parseInput(updateLeadRequestSchema, request);
   const current = findLead(store, id);
   checkVersion(current, version);
+  checkAssignee(store, assignedTo);
   const saved: StaffLead = parseInput(staffLeadSchema, {
     ...current,
     status,
     assignedTo,
-    notes,
+    notes: notes ?? undefined,
     version: version + 1,
     updatedAt: store.now().toISOString(),
   });
@@ -112,7 +123,8 @@ const updateLead = (store: SampleStore, id: string, request: UpdateLeadRequest) 
     changes: [
       { field: 'status', before: current.status, after: status },
       { field: 'assignedTo', before: current.assignedTo, after: assignedTo },
-    ],
+      { field: 'notes', before: current.notes ?? null, after: notes },
+    ].filter((change) => change.before !== change.after),
   });
   return saved;
 };

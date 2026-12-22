@@ -150,9 +150,12 @@ export const samplePublicApi = (store: SampleStore): PublicApi => ({
       paginate(cards(store, search(store, parseFilters(filters))), page),
     ),
   listMapPins: (filters, options) =>
-    answer(store, options, () =>
-      search(store, parseFilters(filters)).slice(0, MAX_PINS).map(toMapPin),
-    ),
+    answer(store, options, () => {
+      const context = presentContext(store);
+      return search(store, parseFilters(filters))
+        .slice(0, MAX_PINS)
+        .flatMap((listing) => toMapPin(listing, context) ?? []);
+    }),
   getListing: (code, options) => answer(store, options, () => findPublic(store, code).detail),
   getTour: (code, locale, options) =>
     answer(store, options, () => {

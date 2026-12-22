@@ -24,6 +24,7 @@ import type {
   SaveHomeSectionRequest,
   SaveListingRequest,
   SaveTourRequest,
+  ChangeTourStatusRequest,
   StaffArea,
   StaffHomeSection,
   StaffLead,
@@ -92,6 +93,12 @@ export type StaffApi = {
   /** Null when the house has no tour yet. */
   getTour(listingId: string, options?: CallOptions): Promise<StaffTour | null>;
   saveTour(listingId: string, request: SaveTourRequest, options?: CallOptions): Promise<StaffTour>;
+  /** Customers see a tour only once it is published. */
+  changeTourStatus(
+    listingId: string,
+    request: ChangeTourStatusRequest,
+    options?: CallOptions,
+  ): Promise<StaffTour>;
   listSubmissions(
     query: StaffSubmissionQuery,
     page: PageRequest,

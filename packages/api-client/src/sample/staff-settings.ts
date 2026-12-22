@@ -35,7 +35,8 @@ const updateSettings = (store: SampleStore, request: UpdateSettingsRequest): Sta
     action: 'update',
     entity: 'settings',
     entityId: store.settingsId,
-    entityLabel: 'Settings',
+    // Not a word for people: the Activity screen names settings entries by their entity.
+    entityLabel: 'settings',
     changes: rateChanged
       ? [{ field: 'usdToIqd', before: current.usdToIqd, after: fields.usdToIqd }]
       : [],

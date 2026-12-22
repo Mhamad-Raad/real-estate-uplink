@@ -7,6 +7,8 @@ import {
   type Page,
   type SaveListingRequest,
   type SaveTourRequest,
+  type ChangeTourStatusRequest,
+  type StaffTour,
   type StaffLeadQuery,
   type StaffListing,
   type StaffListingQuery,
@@ -112,15 +114,38 @@ export const useStaffTour = (listingId: string) => {
   });
 };
 
+/** After a tour changes: it is cached, and its house, the history and public pages are refreshed. */
+const useTourSaved = (listingId: string) => {
+  const client = useQueryClient();
+  return async (tour: StaffTour) => {
+    client.setQueryData(queryKeys.staff.tour(listingId), tour);
+    await Promise.all(
+      [
+        queryKeys.staff.listing(listingId),
+        queryKeys.staff.listings(),
+        queryKeys.staff.activity(),
+        queryKeys.public.all(),
+      ].map((queryKey) => client.invalidateQueries({ queryKey })),
+    );
+  };
+};
+
 export const useSaveTour = (listingId: string) => {
   const api = useUplinkApi();
-  const client = useQueryClient();
+  const onSuccess = useTourSaved(listingId);
   return useMutation({
     mutationFn: (request: SaveTourRequest) => api.staff.saveTour(listingId, request),
-    onSuccess: async (tour) => {
-      client.setQueryData(queryKeys.staff.tour(listingId), tour);
-      await client.invalidateQueries({ queryKey: queryKeys.public.all() });
-    },
+    onSuccess,
+  });
+};
+
+export const useChangeTourStatus = (listingId: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useTourSaved(listingId);
+  return useMutation({
+    mutationFn: (request: ChangeTourStatusRequest) =>
+      api.staff.changeTourStatus(listingId, request),
+    onSuccess,
   });
 };
 

@@ -128,6 +128,7 @@ export const useUpdateSettings = () => {
   const api = useUplinkApi();
   return useStaffWrite(
     (request: UpdateSettingsRequest) => api.staff.updateSettings(request),
-    [queryKeys.staff.settings(), queryKeys.public.all()],
+    // A new exchange rate changes every US price, so all staff and public data is refreshed.
+    [queryKeys.staff.all(), queryKeys.public.all()],
   );
 };

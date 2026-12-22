@@ -5,6 +5,9 @@ import {
   type SaveTourRequest,
   type StaffListing,
   type StaffListingQuery,
+  type StaffPrice,
+  type ChangeTourStatusRequest,
+  changeTourStatusRequestSchema,
   type StaffTour,
   canChangeListingStatus,
   changeListingStatusRequestSchema,
@@ -23,6 +26,7 @@ import { overview } from './overview.ts';
 import {
   type SampleStore,
   answer,
+  checkPlace,
   checkVersion,
   notFound,
   paginate,
@@ -74,13 +78,9 @@ const nextCode = (listings: readonly StaffListing[]) => {
   return `UPL-${String(highest + 1).padStart(4, '0')}`;
 };
 
-const checkArea = (store: SampleStore, areaId: string) => {
-  if (!store.state.areas.some(({ id }) => id === areaId)) throw notFound('The area');
-};
-
 const createListing = (store: SampleStore, write: ListingWrite): StaffListing => {
   const fields = parseInput(listingWriteSchema, write);
-  checkArea(store, fields.areaId);
+  checkPlace(store, fields.areaId);
   const at = store.now().toISOString();
   const listing = stamped(store, {
     ...fields,
@@ -130,21 +130,33 @@ const systemFields = (listing: StaffListing) => ({
   isSample: listing.isSample,
 });
 
+/** Every price field that changed; amounts carry their currency so units never mix. */
+const priceChanges = (before: StaffPrice, after: StaffPrice) => {
+  const money = (price: StaffPrice, amount: number) => `${String(amount)} ${price.currency}`;
+  return [
+    {
+      field: 'official',
+      before: money(before, before.official),
+      after: money(after, after.official),
+    },
+    { field: 'ours', before: money(before, before.ours), after: money(after, after.ours) },
+    { field: 'terms', before: JSON.stringify(before.terms), after: JSON.stringify(after.terms) },
+  ].filter((change) => change.before !== change.after);
+};
+
 const saveListing = (store: SampleStore, id: string, request: SaveListingRequest) => {
   const { version, listing: fields } = parseInput(saveListingRequestSchema, request);
   const current = findListing(store, id);
   checkVersion(current, version);
-  checkArea(store, fields.areaId);
+  checkPlace(store, fields.areaId);
   const saved = stamped(store, { ...fields, ...systemFields(current), version: version + 1 });
-  const ours = { before: current.price.ours, after: saved.price.ours };
-  const isPriceChange =
-    ours.before !== ours.after || current.price.currency !== saved.price.currency;
+  const changes = priceChanges(current.price, saved.price);
   record(store, {
-    action: isPriceChange ? 'change_price' : 'update',
+    action: changes.length > 0 ? 'change_price' : 'update',
     entity: 'listing',
     entityId: id,
     entityLabel: saved.code,
-    changes: isPriceChange ? [{ field: 'ours', ...ours }] : [],
+    changes,
   });
   return replaceListing(store, saved);
 };
@@ -211,6 +223,40 @@ const saveTour = (store: SampleStore, listingId: string, request: SaveTourReques
   return saved;
 };
 
+const findTour = (store: SampleStore, listingId: string) => {
+  const tour = store.state.tours.find((item) => item.listingId === listingId);
+  if (!tour) throw notFound('The tour');
+  return tour;
+};
+
+const changeTourStatus = (
+  store: SampleStore,
+  listingId: string,
+  request: ChangeTourStatusRequest,
+): StaffTour => {
+  const { version, status } = parseInput(changeTourStatusRequestSchema, request);
+  const listing = findListing(store, listingId);
+  const current = findTour(store, listingId);
+  checkVersion(current, version);
+  const at = store.now().toISOString();
+  const saved: StaffTour = {
+    ...current,
+    status,
+    version: version + 1,
+    publishedAt: status === 'published' ? at : current.publishedAt,
+    updatedAt: at,
+  };
+  store.state.tours = store.state.tours.map((item) => (item.id === saved.id ? saved : item));
+  record(store, {
+    action: status === 'published' ? 'publish' : 'change_status',
+    entity: 'tour',
+    entityId: saved.id,
+    entityLabel: listing.code,
+    changes: [{ field: 'status', before: current.status, after: status }],
+  });
+  return saved;
+};
+
 export const sampleListingsApi = (
   store: SampleStore,
 ): Pick<
@@ -223,6 +269,7 @@ export const sampleListingsApi = (
   | 'changeListingStatus'
   | 'getTour'
   | 'saveTour'
+  | 'changeTourStatus'
 > => ({
   getOverview: (options) => answer(store, options, () => overview(store)),
   listListings: (query, page, options) =>
@@ -240,4 +287,6 @@ export const sampleListingsApi = (
     }),
   saveTour: (listingId, request, options) =>
     answer(store, options, () => saveTour(store, listingId, request)),
+  changeTourStatus: (listingId, request, options) =>
+    answer(store, options, () => changeTourStatus(store, listingId, request)),
 });

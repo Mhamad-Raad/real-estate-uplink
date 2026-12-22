@@ -38,7 +38,7 @@ export const useSearchListings = (
 ) => {
   const api = useUplinkApi();
   return useInfiniteQuery({
-    queryKey: queryKeys.public.search(filters),
+    queryKey: queryKeys.public.search(filters, limit),
     queryFn: ({ pageParam, signal }) =>
       api.public.searchListings(
         filters,
