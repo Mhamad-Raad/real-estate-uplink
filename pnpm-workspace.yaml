@@ -20,3 +20,8 @@ allowBuilds:
   '@parcel/watcher': false
   # The prepare script already installs the hooks.
   lefthook: false
+
+# Patched versions of packages that only tools pull in (see DECISIONS.md).
+overrides:
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
+  'plist@<5.0.1': ^5.0.1
