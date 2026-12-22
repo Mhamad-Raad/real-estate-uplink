@@ -79,6 +79,10 @@ export const en = {
     frameRate_one: 'JS thread: {{fps}} fps, {{count}} slow frame',
     frameRate_other: 'JS thread: {{fps}} fps, {{count}} slow frames',
   },
+  tour: {
+    label: '360° tour. Drag to look around.',
+    unsupported: 'This phone cannot show the 360° tour.',
+  },
   range: { from: 'From', to: 'To' },
   phone: { label: 'Mobile number', invalid: 'This number is not complete or not correct.' },
   units: {

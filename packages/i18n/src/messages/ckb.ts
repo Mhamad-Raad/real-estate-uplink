@@ -84,6 +84,10 @@ export const ckb = {
     frameRate_one: 'JS: {{fps}} فریم لە چرکەیەکدا، {{count}} فریمی خاو',
     frameRate_other: 'JS: {{fps}} فریم لە چرکەیەکدا، {{count}} فریمی خاو',
   },
+  tour: {
+    label: 'گەشتی 360°. ڕایبکێشە بۆ ئەوەی دەوروبەر ببینیت.',
+    unsupported: 'ئەم مۆبایلە ناتوانێت گەشتی 360° پیشان بدات.',
+  },
   range: { from: 'لە', to: 'تا' },
   phone: { label: 'ژمارەی مۆبایل', invalid: 'ژمارەکە تەواو نییە یان هەڵەیە.' },
   units: {

@@ -1,0 +1,40 @@
+{
+  "name": "@uplink/tour-viewer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./webview-html": {
+      "types": "./webview-html.d.ts",
+      "default": "./dist/webview-html.js"
+    }
+  },
+  "scripts": {
+    "build": "vite build",
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run",
+    "test-tour": "node scripts/make-test-tour.ts",
+    "serve-test-tour": "node scripts/serve-test-tour.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@photo-sphere-viewer/core": "5.15.1",
+    "@photo-sphere-viewer/equirectangular-tiles-adapter": "5.15.1",
+    "@photo-sphere-viewer/markers-plugin": "5.15.1",
+    "@photo-sphere-viewer/virtual-tour-plugin": "5.15.1",
+    "@uplink/contracts": "workspace:*",
+    "@uplink/design-tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@uplink/config": "workspace:*",
+    "eslint": "catalog:",
+    "jsdom": "^31.3.0",
+    "sharp": "^0.35.6",
+    "typescript": "catalog:",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "catalog:"
+  }
+}

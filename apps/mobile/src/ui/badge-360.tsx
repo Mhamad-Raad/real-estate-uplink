@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
-  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -15,6 +14,7 @@ import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Glass } from './glass';
 import { LogoGrid } from './logo-grid';
+import { useReduceMotion } from '@/lib/reduce-motion';
 
 const PULSE_EVERY = 4000;
 
@@ -26,7 +26,7 @@ type Badge360Props = {
 export const Badge360 = ({ isGlowing = false }: Badge360Props) => {
   const styles = useStyles();
   const { t } = useTranslation();
-  const isStill = useReducedMotion();
+  const isStill = useReduceMotion();
   const glow = useSharedValue(0);
   useEffect(() => {
     if (!isGlowing || isStill) {

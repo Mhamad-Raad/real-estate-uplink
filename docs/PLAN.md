@@ -62,7 +62,7 @@ break native builds, set `node-linker=hoisted` for the repo and record it in `DE
 | Data | `packages/api-client` (TanStack Query) + persisted cache in MMKV; retries with backoff |
 | UI state | Zustand for filters and small UI state only |
 | Maps | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
-| 360° tour | `react-native-webview` loading the bundled `tour-viewer` HTML from app assets; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
+| 360° tour | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
 | i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `Updates.reloadAsync()` after language change |
 | Fonts | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time) |
 | Storage | MMKV (cache, saved houses, install id); SecureStore not needed in v1 (no user accounts) |

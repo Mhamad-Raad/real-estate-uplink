@@ -69,6 +69,15 @@ export const KitScreen = () => {
             }}
           />
         </Section>
+        <Section name="Spike B: tour">
+          <Button
+            variant="secondary"
+            label="Tour"
+            onPress={() => {
+              router.push('/kit/tour');
+            }}
+          />
+        </Section>
         <Section name="Spike C: map">
           <Button
             variant="secondary"

@@ -83,6 +83,10 @@ export const ar = {
     frameRate_many: 'JS: {{fps}} إطار في الثانية، {{count}} إطاراً بطيئاً',
     frameRate_other: 'JS: {{fps}} إطار في الثانية، {{count}} إطار بطيء',
   },
+  tour: {
+    label: 'جولة 360°. اسحب لترى المكان من حولك.',
+    unsupported: 'هذا الهاتف لا يستطيع عرض جولة 360°.',
+  },
   range: { from: 'من', to: 'إلى' },
   phone: { label: 'رقم الموبايل', invalid: 'الرقم ناقص أو غير صحيح.' },
   units: {

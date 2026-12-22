@@ -8,7 +8,8 @@ import { LogoGrid } from './logo-grid';
 
 type MessageStateProps = {
   readonly title: string;
-  readonly body: string;
+  /** `null` for a message that needs no second line. */
+  readonly body: string | null;
   readonly action?: { readonly label: string; readonly onPress: () => void } | undefined;
 };
 
@@ -24,9 +25,11 @@ const MessageState = ({
       <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
         {title}
       </AppText>
-      <AppText tone="text3" style={styles.centered}>
-        {body}
-      </AppText>
+      {body !== null && (
+        <AppText tone="text3" style={styles.centered}>
+          {body}
+        </AppText>
+      )}
     </View>
     {action && <Button variant="secondary" label={action.label} onPress={action.onPress} />}
   </View>

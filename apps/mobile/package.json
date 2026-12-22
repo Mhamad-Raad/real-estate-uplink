@@ -4,20 +4,24 @@
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
-    "android": "expo run:android",
-    "dev": "expo start --dev-client",
-    "ios": "expo run:ios",
+    "android": "pnpm viewer:team && expo run:android",
+    "dev": "pnpm viewer:team && expo start --dev-client",
+    "ios": "pnpm viewer:team && expo run:ios",
     "lint": "eslint --max-warnings 0 .",
     "test": "jest",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "viewer": "pnpm --filter @uplink/tour-viewer build",
+    "viewer:team": "pnpm --filter @uplink/tour-viewer build --mode team"
   },
   "dependencies": {
     "@expo-google-fonts/jetbrains-mono": "^0.4.1",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@expo-google-fonts/vazirmatn": "^0.4.1",
     "@maplibre/maplibre-react-native": "^11.5.2",
+    "@uplink/contracts": "workspace:*",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/tour-viewer": "workspace:*",
     "expo": "~58.1.4",
     "expo-blur": "~58.0.7",
     "expo-constants": "~58.0.16",
@@ -44,6 +48,7 @@
     "react-native-reanimated": "4.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
+    "react-native-webview": "14.0.1",
     "react-native-worklets": "0.13.3"
   },
   "devDependencies": {

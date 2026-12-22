@@ -51,6 +51,10 @@ const RootLayout = () => {
                 <Stack.Screen name="kit/index" />
                 <Stack.Screen name="kit/glass" />
                 <Stack.Screen name="kit/sheet" options={sheetOptions(theme)} />
+                <Stack.Screen
+                  name="kit/tour"
+                  options={Platform.OS === 'ios' ? { statusBarStyle: 'light' } : {}}
+                />
                 <Stack.Screen name="kit/map" />
               </Stack.Protected>
               <Stack.Protected guard={!hasChosenLanguage}>

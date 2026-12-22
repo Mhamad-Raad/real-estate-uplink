@@ -1,0 +1,5 @@
+{
+  "extends": "@uplink/config/tsconfig/node.json",
+  "compilerOptions": { "lib": ["ES2024", "DOM", "DOM.Iterable"] },
+  "include": ["src", "tests", "scripts", "webview", "*.ts", "*.d.ts"]
+}
