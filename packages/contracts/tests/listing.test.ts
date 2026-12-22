@@ -121,8 +121,8 @@ describe('status machine', () => {
   it('needs five photos and the owner agreement to publish', () => {
     const ready = house();
     expect(publishProblems(ready)).toEqual([]);
-    expect(publishProblems({ ...ready, photos: ready.photos.slice(0, 4) })).toHaveLength(1);
-    expect(publishProblems({ ...ready, ownerAgreementMediaId: null })).toHaveLength(1);
+    expect(publishProblems({ ...ready, photos: ready.photos.slice(0, 4) })).toEqual(['photos']);
+    expect(publishProblems({ ...ready, ownerAgreementMediaId: null })).toEqual(['owner_agreement']);
   });
 
   it('shows customers only listed, held, sold and rented houses', () => {
@@ -151,7 +151,12 @@ describe('public presenters', () => {
       radiusM: APPROXIMATE_RADIUS_M,
     });
     expect(detail?.location.point).not.toEqual(hidden.location);
-    expect(toMapPin(hidden).point).toEqual(detail?.location.point);
+    expect(toMapPin(hidden, context)?.point).toEqual(detail?.location.point);
+  });
+
+  it('gives no pin for a house customers may not see', () => {
+    expect(toMapPin(house({ status: 'draft' }), context)).toBeUndefined();
+    expect(toMapPin(house({ photos: [] }), context)).toBeUndefined();
   });
 
   it('keeps the exact place and the address when it is shown', () => {

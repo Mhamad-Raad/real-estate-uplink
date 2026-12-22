@@ -65,7 +65,7 @@ describe('submissions', () => {
   });
 
   it('gives a rejection, and only a rejection, a reason', () => {
-    const update = { version: 1, status: 'rejected', assignedTo: null };
+    const update = { version: 1, status: 'rejected', assignedTo: null, listingId: null };
     expect(updateSubmissionRequestSchema.safeParse(update).success).toBe(false);
     expect(
       updateSubmissionRequestSchema.safeParse({ ...update, rejectReason: 'Too far.' }).success,
@@ -77,6 +77,10 @@ describe('submissions', () => {
   it('points a converted submission at its house', () => {
     const converted = samples.submissions.find(({ status }) => status === 'converted');
     expect(staffSubmissionSchema.safeParse({ ...converted, listingId: null }).success).toBe(false);
+    const update = { version: 1, status: 'converted', assignedTo: null, listingId: null };
+    expect(updateSubmissionRequestSchema.safeParse(update).success).toBe(false);
+    const listingId = samples.listings[0]?.id;
+    expect(updateSubmissionRequestSchema.safeParse({ ...update, listingId }).success).toBe(true);
   });
 });
 

@@ -5,9 +5,13 @@ import {
   approximatePoint,
   cityIdOf,
   isBelowVersion,
+  MAX_AMOUNT,
+  moneySchema,
   isExchangeRateStale,
+  lineSchema,
   pageRequestSchema,
   pageSchema,
+  paragraphSchema,
   phoneSchema,
   pickText,
   toUsdCents,
@@ -18,6 +22,14 @@ describe('money', () => {
     expect(toUsdCents({ amount: 150_000_000, currency: 'IQD' }, 1_500)).toBe(10_000_000);
     expect(toUsdCents({ amount: 1_000, currency: 'IQD' }, 1_310)).toBe(76);
     expect(toUsdCents({ amount: 12_345, currency: 'USD' }, 1_500)).toBe(12_345);
+  });
+
+  it('caps amounts so price maths stays exact', () => {
+    expect(moneySchema.safeParse({ amount: MAX_AMOUNT, currency: 'IQD' }).success).toBe(true);
+    expect(moneySchema.safeParse({ amount: MAX_AMOUNT + 1, currency: 'IQD' }).success).toBe(false);
+    expect(Number.isSafeInteger(MAX_AMOUNT * 360) && Number.isSafeInteger(MAX_AMOUNT * 100)).toBe(
+      true,
+    );
   });
 });
 
@@ -38,6 +50,20 @@ describe('text', () => {
   it('falls back to Kurdish', () => {
     expect(pickText({ ckb: 'سڵاو', en: 'Hello' }, 'en')).toBe('Hello');
     expect(pickText({ ckb: 'سڵاو' }, 'ar')).toBe('سڵاو');
+  });
+
+  it('keeps one line to one line', () => {
+    const line = lineSchema(40);
+    expect(line.parse('  خانووی باخچەدار  ')).toBe('خانووی باخچەدار');
+    expect(line.safeParse('one\ntwo').success).toBe(false);
+    expect(line.safeParse('one\u2028two').success).toBe(false);
+    expect(line.safeParse('price \u202e001').success).toBe(false);
+  });
+
+  it('lets a paragraph hold pasted breaks and tabs, not other control characters', () => {
+    const paragraph = paragraphSchema(200);
+    expect(paragraph.safeParse('Rooms:\n\t3 bedrooms').success).toBe(true);
+    expect(paragraph.safeParse('bell \u0007').success).toBe(false);
   });
 });
 

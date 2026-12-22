@@ -25,21 +25,25 @@ type StatusSubject = Pick<StaffListing, 'status' | 'price'>;
 
 /** The statuses a listing can move to next. Sales end sold, rentals end rented. */
 export const nextListingStatuses = ({ status, price }: StatusSubject): ListingStatus[] => {
-  const closed = dealOf(price.terms) === 'rent' ? 'sold' : 'rented';
-  return NEXT[status].filter((next) => next !== closed);
+  const otherDealsEnd = dealOf(price.terms) === 'rent' ? 'sold' : 'rented';
+  return NEXT[status].filter((next) => next !== otherDealsEnd);
 };
 
 export const canChangeListingStatus = (listing: StatusSubject, to: ListingStatus) =>
   nextListingStatuses(listing).includes(to);
 
 /** What is still missing before a listing may be published. Empty when it is ready. */
+export type PublishProblem = 'photos' | 'owner_agreement';
+
+/**
+ * What is still missing before a listing may be published, as codes the screens put in words.
+ * Empty when it is ready.
+ */
 export const publishProblems = (
   listing: Pick<StaffListing, 'photos' | 'ownerAgreementMediaId'>,
-): string[] => [
-  ...(listing.photos.length < MIN_PHOTOS_TO_PUBLISH
-    ? [`At least ${MIN_PHOTOS_TO_PUBLISH} photos are needed.`]
-    : []),
-  ...(listing.ownerAgreementMediaId === null ? ['The owner agreement is missing.'] : []),
+): PublishProblem[] => [
+  ...(listing.photos.length < MIN_PHOTOS_TO_PUBLISH ? (['photos'] as const) : []),
+  ...(listing.ownerAgreementMediaId === null ? (['owner_agreement'] as const) : []),
 ];
 
 /** Customers see a listing only while it is on the market, held, or just sold or rented. */

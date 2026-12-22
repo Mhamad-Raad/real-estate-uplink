@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   filterListings,
   filterProblems,
+  isInBbox,
   listingFiltersSchema,
   type ListingFiltersInput,
+  publicLocation,
   type StaffListing,
 } from '../src/index.ts';
 import { createSamples, sampleAreaId, SAMPLE_EPOCH } from '../src/samples/index.ts';
@@ -125,6 +127,29 @@ describe('filterListings', () => {
   it('keeps to the map box', () => {
     const box = { west: 45.32, south: 35.52, east: 45.35, north: 35.55 };
     expect(search({ cityId: slemani, bbox: box })).toEqual(['UPL-0005']);
+  });
+
+  it('never finds a hidden house by its exact place', () => {
+    const hidden = samples.listings.find(({ code }) => code === 'UPL-0005');
+    if (hidden?.locationPrecision !== 'approximate') throw new Error('UPL-0005 hides its place.');
+    const { lat, lng } = hidden.location;
+    const shown = publicLocation(hidden).point;
+    const tiny = 0.000_01;
+    const aroundExact = {
+      west: lng - tiny,
+      south: lat - tiny,
+      east: lng + tiny,
+      north: lat + tiny,
+    };
+    expect(isInBbox(shown, aroundExact)).toBe(false);
+    expect(search({ cityId: slemani, bbox: aroundExact })).toEqual([]);
+    const aroundShown = {
+      west: shown.lng - tiny,
+      south: shown.lat - tiny,
+      east: shown.lng + tiny,
+      north: shown.lat + tiny,
+    };
+    expect(search({ cityId: slemani, bbox: aroundShown })).toEqual(['UPL-0005']);
   });
 
   it('counts dates from the samples epoch', () => {

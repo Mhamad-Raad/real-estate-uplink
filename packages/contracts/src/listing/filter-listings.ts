@@ -4,6 +4,7 @@ import { toUsdCents } from '../shared/money.ts';
 import type { I18nText } from '../shared/text.ts';
 import type { ListingFilters, ListingSort, SavedFilter } from './filters.ts';
 import type { StaffListing } from './listing-staff.ts';
+import { publicLocation } from './present.ts';
 import { dealOf, paymentOf } from './price.ts';
 import { isPublicStatus } from './status.ts';
 
@@ -81,7 +82,10 @@ const matchesText = (listing: StaffListing, q: string | undefined, context: Filt
   return words.every((word) => text.includes(word));
 };
 
-/** Whether a listing customers may see matches the filters. The map box uses the exact place. */
+/**
+ * Whether a listing customers may see matches the filters. The map box uses the public point, never
+ * the exact one: boxes that shrink step by step would otherwise find a hidden house.
+ */
 export const matchesFilters = (
   listing: StaffListing,
   filters: ListingFilters,
@@ -90,7 +94,7 @@ export const matchesFilters = (
   isPublicStatus(listing.status) &&
   cityIdOf(listing.areaId, context.areas) === filters.cityId &&
   (filters.areaIds?.includes(listing.areaId) ?? true) &&
-  (filters.bbox === undefined || isInBbox(listing.location, filters.bbox)) &&
+  (filters.bbox === undefined || isInBbox(publicLocation(listing).point, filters.bbox)) &&
   inRange(listing.priceUsdCents, filters.priceUsdCents) &&
   (filters.hasTour === undefined || context.hasTour(listing)) &&
   matchesTerms(listing, filters, context.usdToIqd) &&

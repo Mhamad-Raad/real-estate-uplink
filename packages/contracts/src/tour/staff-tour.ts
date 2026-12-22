@@ -70,7 +70,13 @@ export const saveTourRequestSchema = z.strictObject({
   tour: tourWriteSchema,
 });
 
+export const changeTourStatusRequestSchema = z.strictObject({
+  version: versionSchema,
+  status: tourStatusSchema,
+});
+
 export type TourStatus = z.infer<typeof tourStatusSchema>;
+export type ChangeTourStatusRequest = z.infer<typeof changeTourStatusRequestSchema>;
 export type StaffTourScene = z.infer<typeof staffTourSceneSchema>;
 export type TourWrite = z.infer<typeof tourWriteSchema>;
 export type StaffTour = z.infer<typeof staffTourSchema>;

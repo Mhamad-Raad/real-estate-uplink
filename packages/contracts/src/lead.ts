@@ -60,7 +60,8 @@ export const updateLeadRequestSchema = z.strictObject({
   version: versionSchema,
   status: leadStatusSchema,
   assignedTo: idSchema.nullable(),
-  notes: paragraphSchema(LEAD_LIMITS.notes).optional(),
+  /** The whole note, or null to clear it; required so a status change never drops it by accident. */
+  notes: paragraphSchema(LEAD_LIMITS.notes).nullable(),
 });
 
 export type CreateLeadRequest = z.infer<typeof createLeadRequestSchema>;

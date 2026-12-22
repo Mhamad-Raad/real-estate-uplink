@@ -85,6 +85,8 @@ export const updateSubmissionRequestSchema = z
     version: versionSchema,
     status: submissionStatusSchema,
     rejectReason: lineSchema(SUBMISSION_LIMITS.rejectReason).optional(),
+    /** The draft house made from it, set when it is converted. */
+    listingId: idSchema.nullable(),
     assignedTo: idSchema.nullable(),
   })
   .superRefine(submissionRules);

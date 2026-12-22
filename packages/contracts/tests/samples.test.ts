@@ -128,7 +128,7 @@ describe('public samples', () => {
     (_, listing) => {
       const card = listingCardSchema.parse(toListingCard(listing, context));
       const detail = listingDetailSchema.parse(toListingDetail(listing, context));
-      const pin = mapPinSchema.parse(toMapPin(listing));
+      const pin = mapPinSchema.parse(toMapPin(listing, context));
       for (const view of [card, detail, pin]) {
         expect(keysOf(view).filter((key) => PRIVATE_KEYS.includes(key))).toEqual([]);
         const text = JSON.stringify(view);

@@ -98,7 +98,9 @@ export const toListingDetail = (
   };
 };
 
-export const toMapPin = (listing: StaffListing): MapPin => {
+/** The pin, or undefined when customers may not see the listing (the same rules as the card). */
+export const toMapPin = (listing: StaffListing, context: PresentContext): MapPin | undefined => {
+  if (!toListingCard(listing, context)) return undefined;
   const { point, precision } = publicLocation(listing);
   return {
     id: listing.id,

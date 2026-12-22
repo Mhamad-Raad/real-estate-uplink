@@ -5,12 +5,12 @@ export const localeSchema = z.enum(['ckb', 'ar', 'en']);
 export type Locale = z.infer<typeof localeSchema>;
 
 /*
- * Text is shown to people, so control characters (other than line breaks in paragraphs), broken
- * surrogate pairs and direction overrides, which can make text read differently from what it is,
- * are refused.
+ * Text is shown to people, so control characters (other than line breaks and tabs in paragraphs,
+ * which pasted text has), line and paragraph separators in one line, broken surrogate pairs and
+ * direction overrides, which can make text read differently from what it is, are refused.
  */
-const UNSAFE_IN_LINE = /\p{Cc}|\p{Cs}|[\u202a-\u202e\u2066-\u2069]/u;
-const UNSAFE_IN_PARAGRAPH = /[^\P{Cc}\n]|\p{Cs}|[\u202a-\u202e\u2066-\u2069]/u;
+const UNSAFE_IN_LINE = /\p{Cc}|\p{Cs}|[\u2028\u2029\u202a-\u202e\u2066-\u2069]/u;
+const UNSAFE_IN_PARAGRAPH = /[^\P{Cc}\n\t]|\p{Cs}|[\u202a-\u202e\u2066-\u2069]/u;
 
 /** One line of text people typed: trimmed, printable, with a length limit. */
 export const lineSchema = (max: number) =>
