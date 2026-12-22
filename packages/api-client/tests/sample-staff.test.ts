@@ -63,6 +63,25 @@ describe('sample staff listings', () => {
     expect((await api.staff.listListings({ code: 'UPL-9999' }, {})).items).toEqual([]);
   });
 
+  it('puts photos in a new order and refuses a missing or stale one', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const ids = listing.photos.map(({ id }) => id).reverse();
+    const saved = await api.staff.reorderListingPhotos(listing.id, {
+      version: listing.version,
+      photoIds: ids,
+    });
+    expect(saved.photos.map(({ id }) => id)).toEqual(ids);
+    expect(saved.version).toBe(listing.version + 1);
+    const missing = api.staff.reorderListingPhotos(listing.id, {
+      version: saved.version,
+      photoIds: ids.slice(1),
+    });
+    expect(await codeOf(missing)).toBe('VALIDATION_FAILED');
+    const stale = api.staff.reorderListingPhotos(listing.id, { version: 1, photoIds: ids });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+  });
+
   it('sorts houses by price and code both ways', async () => {
     const api = fresh();
     const list = async (by: 'price' | 'code', order: 'asc' | 'desc') =>

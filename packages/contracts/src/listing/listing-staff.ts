@@ -120,5 +120,15 @@ export const changeListingStatusRequestSchema = z.strictObject({
   status: listingStatusSchema,
 });
 
+/** Staff put the photos in a new order: every photo of the house, each once. */
+export const reorderListingPhotosRequestSchema = z.strictObject({
+  version: versionSchema,
+  photoIds: z
+    .array(idSchema)
+    .max(PHOTO_LIMITS.perListing)
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'A photo is listed twice.' }),
+});
+
 export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
+export type ReorderListingPhotosRequest = z.infer<typeof reorderListingPhotosRequestSchema>;
 export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;
