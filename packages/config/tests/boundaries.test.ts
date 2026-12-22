@@ -93,4 +93,13 @@ describe('app layers', () => {
   ])('stops %s from importing %s', async (file, path) => {
     expect(await lint(file, using(path))).toEqual([LAYER]);
   });
+
+  it.each(['@uplink/api-client/sample', '@uplink/contracts/samples'])(
+    'keeps %s inside the mocks',
+    async (path) => {
+      expect(await lint('src/mocks/value.ts', using(path))).toEqual([]);
+      expect(await lint('src/features/home/value.ts', using(path))).toEqual([PACKAGE]);
+      expect(await lint('app/value.ts', using(path))).toEqual([PACKAGE]);
+    },
+  );
 });
