@@ -60,6 +60,8 @@ describe('API layers', () => {
     const path = './modules/listings/infrastructure/value';
     expect(await lint('src/main.ts', using(path))).toEqual([]);
     expect(await lint('src/worker.ts', using(path))).toEqual([]);
+    expect(await lint('src/app.ts', using(path))).toEqual([]);
+    expect(await lint('src/main.ts', using('./app'))).toEqual([]);
   });
 
   it('keeps the kernel independent', async () => {

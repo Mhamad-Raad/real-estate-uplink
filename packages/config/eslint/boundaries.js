@@ -32,7 +32,7 @@ const layers = (elements, policies) => ({
   languageOptions: { parser: tseslint.parser },
   settings: {
     'boundaries/elements': elements,
-    'boundaries/files': [{ pattern: '**/src/{main,worker}.ts', category: 'composition' }],
+    'boundaries/files': [{ pattern: '**/src/{main,worker,app}.ts', category: 'composition' }],
     'boundaries/dependency-nodes': ['import', 'export', 'dynamic-import', 'require'],
     'import/resolver': { typescript: { alwaysTryTypes: true } },
   },
@@ -82,7 +82,10 @@ export const apiBoundaries = defineConfig(
       })),
     ],
     [
-      { from: { file: { categories: 'composition' } }, allow: { to: any('*') } },
+      {
+        from: { file: { categories: 'composition' } },
+        allow: { to: [...any('*'), { file: { categories: 'composition' } }] },
+      },
       allow('config', any('config', 'kernel')),
       allow('kernel', any('kernel')),
       allow('shared-http', any('shared-http', 'kernel')),
