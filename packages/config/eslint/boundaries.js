@@ -59,6 +59,16 @@ const banPackages = (layer, banned, message) => ({
 
 /** API layers: domain <- application <- infrastructure and interface. */
 export const apiBoundaries = defineConfig(
+  // Only adapters, the composition roots and tests talk to the database package.
+  {
+    files: [
+      '**/src/modules/*/infrastructure/**/*.ts',
+      '**/src/shared/infrastructure/**/*.ts',
+      '**/src/{main,worker}.ts',
+      ...TESTS,
+    ],
+    rules: { 'no-restricted-imports': 'off' },
+  },
   layers(
     [
       { type: 'config', pattern: 'src/config' },

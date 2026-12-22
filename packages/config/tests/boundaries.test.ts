@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { apiBoundaries, appBoundaries } from '../eslint/index.js';
+import { apiBoundaries, appBoundaries, base } from '../eslint/index.js';
 import { createLinter } from './lint.ts';
 
 const LAYER = 'boundaries/dependencies';
@@ -70,6 +70,29 @@ describe('API layers', () => {
   it('rejects files outside the known layers', async () => {
     const code = 'export const value = 1;\n';
     expect(await lint('src/helpers/value.ts', code)).toEqual(['boundaries/no-unknown-files']);
+  });
+});
+
+describe('database package in the API', () => {
+  const lint = createLinter('api', [...base, ...apiBoundaries]);
+  const code = "import { value } from '@uplink/db';\nexport const copy = value;\n";
+
+  it.each([
+    'src/modules/listings/infrastructure/value.ts',
+    'src/shared/infrastructure/value.ts',
+    'src/main.ts',
+  ])('is allowed in %s', async (file) => {
+    expect(await lint(file, code)).not.toContain(PACKAGE);
+  });
+
+  it.each([
+    'src/modules/listings/domain/value.ts',
+    'src/modules/listings/application/value.ts',
+    'src/modules/listings/interface/value.ts',
+    'src/shared/http/value.ts',
+    'src/config/value.ts',
+  ])('is refused in %s', async (file) => {
+    expect(await lint(file, code)).toContain(PACKAGE);
   });
 });
 
