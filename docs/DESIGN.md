@@ -99,7 +99,8 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
   one price. Installments add a line: "$30,000 down · $800 / month · 60 months". Rent: "$600 / month".
 - **Badge360:** 3×3 mini grid icon + "360°", glass pill.
 - **Chip:** 44 pt tall, `surface-2`, active = `accent` fill with `on-accent` text.
-- **SegmentedControl:** Buy · Installments · Rent; native on iOS via `@expo/ui` where suitable.
+- **SegmentedControl:** Buy · Installments · Rent; our own control on both platforms, so it uses our fonts
+  and accent (`DECISIONS.md`, 2026-12-20).
 - **Sheet:** glass sheet with grabber; snap points 50% / 92%.
 - **TopBar:** transparent over hero photos, turns into `glass.bar` after 120 px scroll, title fades in.
 - **LogoGridLoader:** 9 squares blinking in sequence (website `ulBlink`), used for loading > 400 ms.
