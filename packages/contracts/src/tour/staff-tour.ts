@@ -1,0 +1,95 @@
+import { z } from 'zod';
+import { idSchema, instantSchema, versionSchema } from '../shared/ids.ts';
+import { type Locale, i18nLineSchema, i18nParagraphSchema, pickText } from '../shared/text.ts';
+import { tourGraphProblems } from './tour-graph.ts';
+import {
+  TOUR_LIMITS,
+  type Tour,
+  sceneIdSchema,
+  sceneTilesSchema,
+  tourItemIdSchema,
+  viewDirectionSchema,
+} from './tour.ts';
+
+export const tourStatusSchema = z.enum(['draft', 'published']);
+
+const nameSchema = i18nLineSchema(TOUR_LIMITS.nameLength);
+
+/** A tour as staff build it: names in every language, floors, and info point text. */
+export const staffTourSceneSchema = z.strictObject({
+  id: sceneIdSchema,
+  name: nameSchema,
+  floor: z.int().min(-3).max(100),
+  initialView: viewDirectionSchema,
+  tiles: sceneTilesSchema,
+  links: z
+    .array(viewDirectionSchema.extend({ to: sceneIdSchema }).strict())
+    .max(TOUR_LIMITS.linksPerScene),
+  hotspots: z
+    .array(
+      viewDirectionSchema
+        .extend({
+          id: tourItemIdSchema,
+          title: nameSchema,
+          body: i18nParagraphSchema(500).optional(),
+        })
+        .strict(),
+    )
+    .max(TOUR_LIMITS.hotspotsPerScene),
+});
+
+const tourWriteShape = {
+  startSceneId: sceneIdSchema,
+  scenes: z.array(staffTourSceneSchema).min(1).max(TOUR_LIMITS.scenes),
+};
+
+type TourGraphInput = Parameters<typeof tourGraphProblems>[0];
+
+const addGraphProblems = (tour: TourGraphInput, context: z.RefinementCtx) => {
+  for (const message of tourGraphProblems(tour)) {
+    context.addIssue({ code: 'custom', message, input: tour });
+  }
+};
+
+export const tourWriteSchema = z.strictObject(tourWriteShape).superRefine(addGraphProblems);
+
+export const staffTourSchema = z
+  .strictObject({
+    ...tourWriteShape,
+    id: idSchema,
+    listingId: idSchema,
+    status: tourStatusSchema,
+    version: versionSchema,
+    publishedAt: instantSchema.nullable(),
+    updatedAt: instantSchema,
+  })
+  .superRefine(addGraphProblems);
+
+export const saveTourRequestSchema = z.strictObject({
+  version: versionSchema,
+  tour: tourWriteSchema,
+});
+
+export type TourStatus = z.infer<typeof tourStatusSchema>;
+export type StaffTourScene = z.infer<typeof staffTourSceneSchema>;
+export type TourWrite = z.infer<typeof tourWriteSchema>;
+export type StaffTour = z.infer<typeof staffTourSchema>;
+export type SaveTourRequest = z.infer<typeof saveTourRequestSchema>;
+
+/** The tour the viewer gets, with every name in the customer's language. */
+export const localizeTour = ({ startSceneId, scenes }: TourWrite, locale: Locale): Tour => ({
+  startSceneId,
+  scenes: scenes.map((scene) => ({
+    id: scene.id,
+    name: pickText(scene.name, locale),
+    initialView: scene.initialView,
+    tiles: scene.tiles,
+    links: scene.links,
+    hotspots: scene.hotspots.map(({ id, yaw, pitch, title }) => ({
+      id,
+      yaw,
+      pitch,
+      title: pickText(title, locale),
+    })),
+  })),
+});

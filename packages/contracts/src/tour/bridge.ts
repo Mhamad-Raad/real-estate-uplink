@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { localeSchema } from '../shared/text.ts';
 import { sceneIdSchema, TOUR_LIMITS, tourItemIdSchema, tourSchema } from './tour.ts';
 
 // Room for a key with its quotes, colon and comma, or for the brackets around an object.
@@ -23,8 +24,8 @@ const SCENE =
 /** The longest `load` a valid tour can make, so anything longer is rejected before parsing. */
 export const MAX_BRIDGE_MESSAGE_LENGTH = TOUR_LIMITS.scenes * SCENE + 16 * KEY;
 
-/** The languages the viewer page is told about. They match `LOCALES` in `@uplink/i18n`. */
-export const viewerLocaleSchema = z.enum(['ckb', 'ar', 'en']);
+/** The languages the viewer page is told about: the app languages. */
+export const viewerLocaleSchema = localeSchema;
 
 export const viewerOptionsSchema = z.object({
   /** Starts with the smaller tiles, as after a memory warning. */

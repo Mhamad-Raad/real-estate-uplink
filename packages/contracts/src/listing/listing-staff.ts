@@ -1,0 +1,117 @@
+import { z } from 'zod';
+import {
+  deedTypeSchema,
+  featureCodeSchema,
+  listingStatusSchema,
+  locationPrecisionSchema,
+  propertyTypeSchema,
+} from '../shared/enums.ts';
+import { pointSchema } from '../shared/geo.ts';
+import { idSchema, instantSchema, listingCodeSchema, versionSchema } from '../shared/ids.ts';
+import { amountSchema } from '../shared/money.ts';
+import { phoneSchema } from '../shared/phone.ts';
+import {
+  i18nLineSchema,
+  i18nParagraphSchema,
+  lineSchema,
+  paragraphSchema,
+} from '../shared/text.ts';
+import { factProblems, factsSchema } from './facts.ts';
+import { PHOTO_LIMITS, photoSchema } from './photo.ts';
+import { staffPriceSchema } from './price.ts';
+
+export const LISTING_TEXT_LIMITS = {
+  title: 120,
+  description: 4000,
+  address: 200,
+  notes: 4000,
+} as const;
+export const MAX_FEATURED_RANK = 100;
+
+/** Who owns the house. Staff only: customers contact Uplink, never the owner. */
+export const listingOwnerSchema = z.strictObject({ name: lineSchema(100), phone: phoneSchema });
+
+/** What staff write when they create or edit a house. */
+const listingWriteShape = {
+  propertyType: propertyTypeSchema,
+  price: staffPriceSchema,
+  facts: factsSchema,
+  features: z.array(featureCodeSchema).max(featureCodeSchema.options.length),
+  deedType: deedTypeSchema.optional(),
+  areaId: idSchema,
+  location: pointSchema,
+  locationPrecision: locationPrecisionSchema,
+  address: i18nLineSchema(LISTING_TEXT_LIMITS.address).optional(),
+  title: i18nLineSchema(LISTING_TEXT_LIMITS.title),
+  description: i18nParagraphSchema(LISTING_TEXT_LIMITS.description),
+  owner: listingOwnerSchema,
+  internalNotes: paragraphSchema(LISTING_TEXT_LIMITS.notes).optional(),
+  /** Featured until this moment, at this place in the Featured row (1 comes first). */
+  featured: z
+    .strictObject({ until: instantSchema, rank: z.int().min(1).max(MAX_FEATURED_RANK) })
+    .nullable(),
+};
+
+type ListingWriteShape = {
+  readonly propertyType: z.infer<typeof propertyTypeSchema>;
+  readonly facts: z.infer<typeof factsSchema>;
+  readonly features: readonly string[];
+};
+
+const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
+  for (const { path, message } of factProblems(listing.propertyType, listing.facts)) {
+    context.addIssue({ code: 'custom', path: ['facts', ...path], message, input: listing });
+  }
+  if (new Set(listing.features).size !== listing.features.length) {
+    context.addIssue({
+      code: 'custom',
+      path: ['features'],
+      message: 'A feature is listed twice.',
+      input: listing,
+    });
+  }
+};
+
+export const listingWriteSchema = z.strictObject(listingWriteShape).superRefine(listingWriteRules);
+
+/** A listing with everything staff may see, private fields included. Never sent to the public. */
+export const staffListingSchema = z
+  .strictObject({
+    ...listingWriteShape,
+    id: idSchema,
+    code: listingCodeSchema,
+    status: listingStatusSchema,
+    /** Our price in US cents at the current exchange rate, for filters across currencies. */
+    priceUsdCents: amountSchema,
+    photos: z.array(photoSchema).max(PHOTO_LIMITS.perListing),
+    tourId: idSchema.nullable(),
+    ownerAgreementMediaId: idSchema.nullable(),
+    publishedAt: instantSchema.nullable(),
+    /** When it was sold or rented. */
+    closedAt: instantSchema.nullable(),
+    createdBy: idSchema,
+    updatedBy: idSchema,
+    version: versionSchema,
+    createdAt: instantSchema,
+    updatedAt: instantSchema,
+    /** Sample content from Iteration 1, shown with a "Sample" badge until it is removed. */
+    isSample: z.boolean(),
+  })
+  .superRefine(listingWriteRules);
+
+export type ListingWrite = z.infer<typeof listingWriteSchema>;
+export type StaffListing = z.infer<typeof staffListingSchema>;
+export type ListingOwner = z.infer<typeof listingOwnerSchema>;
+
+/** Staff edit a whole listing at once, with the version they read. */
+export const saveListingRequestSchema = z.strictObject({
+  version: versionSchema,
+  listing: listingWriteSchema,
+});
+export const changeListingStatusRequestSchema = z.strictObject({
+  version: versionSchema,
+  status: listingStatusSchema,
+});
+
+export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
+export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;
