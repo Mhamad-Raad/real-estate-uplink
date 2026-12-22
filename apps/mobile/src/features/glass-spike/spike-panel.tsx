@@ -57,7 +57,7 @@ export const SpikePanel = ({
           ))}
         </View>
         <Readout surface={surface} result={result} isRunning={isRunning} />
-        <Button label="Run" isDisabled={isRunning} onPress={onRun} />
+        <Button label="Run" language="en" isDisabled={isRunning} onPress={onRun} />
       </Glass>
     </View>
   );

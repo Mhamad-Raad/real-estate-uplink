@@ -34,6 +34,17 @@ export const SettingsScreen = () => {
         </AppText>
         <AppearancePicker />
       </View>
+      {/* Above the pages, so the test flows find it without scrolling. */}
+      {isKitEnabled && (
+        <Button
+          variant="secondary"
+          label="Kit"
+          language="en"
+          onPress={() => {
+            router.push('/kit');
+          }}
+        />
+      )}
       <View style={styles.section}>
         {PAGES.map(({ key, href }) => (
           <Button
@@ -46,15 +57,6 @@ export const SettingsScreen = () => {
           />
         ))}
       </View>
-      {isKitEnabled && (
-        <Button
-          variant="secondary"
-          label="Kit"
-          onPress={() => {
-            router.push('/kit');
-          }}
-        />
-      )}
     </Screen>
   );
 };
