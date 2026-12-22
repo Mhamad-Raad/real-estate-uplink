@@ -4,9 +4,7 @@ appId: com.uplinkstudio.realestate
 - launchApp:
     clearState: true
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 # The tab bar must be mirrored: Home on the right, Settings on the left.
 - assertVisible:
     text: 'ڕێکخستن'
@@ -33,3 +31,5 @@ appId: com.uplinkstudio.realestate
 - launchApp
 - assertVisible: 'List your house'
 - assertNotVisible: 'Choose your language'
+- assertNotVisible: 'Skip'
+- assertNotVisible: 'Choose your city'

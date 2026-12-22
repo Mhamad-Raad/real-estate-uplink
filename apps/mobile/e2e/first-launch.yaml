@@ -1,0 +1,72 @@
+# The first launch in Kurdish, then in English: language, the three intro pages, the city, then Home.
+# Each step shows once. Location is refused, so the city is picked by hand.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+    permissions: { location: deny }
+- extendedWaitUntil:
+    visible: { id: 'language-ckb' }
+    timeout: 20000
+- takeScreenshot: 'first-launch-language'
+- tapOn: 'کوردی'
+# Kurdish restarts the app into right-to-left.
+- extendedWaitUntil:
+    visible: 'بەناو هەموو خانووێکدا بڕۆ'
+    timeout: 20000
+- assertVisible: { id: 'intro-door' }
+- takeScreenshot: 'ckb-intro-1'
+- tapOn: 'دواتر'
+- extendedWaitUntil:
+    visible: 'نرخی باشتر لە ڕێگەی ئێمەوە'
+    timeout: 5000
+- takeScreenshot: 'ckb-intro-2'
+- tapOn: 'دواتر'
+- extendedWaitUntil:
+    visible: 'تەنها پەیوەندی بە ئێمەوە بکە'
+    timeout: 5000
+- takeScreenshot: 'ckb-intro-3'
+- tapOn: 'دەست پێبکە'
+- extendedWaitUntil:
+    visible: 'شوێنەکەم بەکاربهێنە'
+    timeout: 10000
+- takeScreenshot: 'ckb-city'
+- tapOn: 'شوێنەکەم بەکاربهێنە'
+- extendedWaitUntil:
+    visible: { id: 'city-locate-problem' }
+    timeout: 10000
+- takeScreenshot: 'ckb-city-refused'
+- tapOn: 'هەولێر'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+# Every step is done: a restart opens Home straight away.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- assertNotVisible: 'تێپەڕاندن'
+- assertNotVisible: 'شوێنەکەم بەکاربهێنە'
+
+# English, from a fresh install. On a left-to-right phone this needs no restart.
+- launchApp:
+    clearState: true
+    permissions: { location: deny }
+- extendedWaitUntil:
+    visible: 'English'
+    timeout: 20000
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'Walk through every house'
+    timeout: 20000
+- takeScreenshot: 'en-intro-1'
+- tapOn: 'Skip'
+- extendedWaitUntil:
+    visible: 'Use my location'
+    timeout: 10000
+- takeScreenshot: 'en-city'
+- tapOn: 'Slemani'
+- extendedWaitUntil:
+    visible: 'Home'
+    timeout: 20000
