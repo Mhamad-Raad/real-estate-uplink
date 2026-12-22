@@ -5,10 +5,18 @@ import { changeLocale } from '@/lib/locale';
 import { AppText } from '@/ui';
 import { createStyles } from '@/lib/theme';
 
-type LanguageListProps = { readonly selected: Locale | null };
+type LanguageListProps = {
+  readonly selected: Locale | null;
+  /** Settings asks first when the switch would lose a form; by default the language changes. */
+  readonly onSelect?: (locale: Locale) => void;
+};
+
+const switchTo = (locale: Locale) => {
+  void changeLocale(locale);
+};
 
 /** One large button per language, each written in its own language. */
-export const LanguageList = ({ selected }: LanguageListProps) => {
+export const LanguageList = ({ selected, onSelect = switchTo }: LanguageListProps) => {
   const styles = useStyles();
   return (
     <View style={styles.list} accessibilityRole="radiogroup">
@@ -20,7 +28,9 @@ export const LanguageList = ({ selected }: LanguageListProps) => {
             accessibilityRole="radio"
             accessibilityState={{ checked: isSelected }}
             accessibilityLanguage={locale}
-            onPress={() => void changeLocale(locale)}
+            onPress={() => {
+              onSelect(locale);
+            }}
             style={({ pressed }) => [
               styles.option,
               isSelected && styles.selected,
