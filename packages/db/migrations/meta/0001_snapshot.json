@@ -1,5 +1,5 @@
 {
-  "id": "94da6698-7492-4cc1-9374-5e02a516efa4",
+  "id": "032cf887-ccca-4405-9bf8-544db01fd8d0",
   "prevId": "5d818b71-886d-4a6e-b957-5fc35ed6c6bf",
   "version": "7",
   "dialect": "postgresql",
@@ -1276,6 +1276,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "photographer_id": {
+          "name": "photographer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_by": {
           "name": "created_by",
           "type": "uuid",
@@ -1465,6 +1471,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "listings_photographer_id_index": {
+          "name": "listings_photographer_id_index",
+          "columns": [
+            {
+              "expression": "photographer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1487,6 +1508,19 @@
           "tableTo": "media",
           "columnsFrom": [
             "owner_agreement_media_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "listings_photographer_id_staff_id_fk": {
+          "name": "listings_photographer_id_staff_id_fk",
+          "tableFrom": "listings",
+          "tableTo": "staff",
+          "columnsFrom": [
+            "photographer_id"
           ],
           "columnsTo": [
             "id"

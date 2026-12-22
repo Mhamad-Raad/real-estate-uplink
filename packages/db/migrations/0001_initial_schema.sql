@@ -163,6 +163,7 @@ CREATE TABLE "listings" (
 	"featured_rank" integer,
 	"published_at" timestamp with time zone,
 	"sold_at" timestamp with time zone,
+	"photographer_id" uuid,
 	"created_by" uuid NOT NULL,
 	"updated_by" uuid,
 	"version" integer DEFAULT 1 NOT NULL,
@@ -348,6 +349,7 @@ ALTER TABLE "listing_prices" ADD CONSTRAINT "listing_prices_changed_by_staff_id_
 ALTER TABLE "listing_scores" ADD CONSTRAINT "listing_scores_listing_id_listings_id_fk" FOREIGN KEY ("listing_id") REFERENCES "public"."listings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_area_id_areas_id_fk" FOREIGN KEY ("area_id") REFERENCES "public"."areas"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_owner_agreement_media_id_media_id_fk" FOREIGN KEY ("owner_agreement_media_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "listings" ADD CONSTRAINT "listings_photographer_id_staff_id_fk" FOREIGN KEY ("photographer_id") REFERENCES "public"."staff"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_created_by_staff_id_fk" FOREIGN KEY ("created_by") REFERENCES "public"."staff"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_updated_by_staff_id_fk" FOREIGN KEY ("updated_by") REFERENCES "public"."staff"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "media" ADD CONSTRAINT "media_listing_id_listings_id_fk" FOREIGN KEY ("listing_id") REFERENCES "public"."listings"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -389,6 +391,7 @@ CREATE INDEX "listings_published_price_idx" ON "listings" USING btree ("price_us
 CREATE INDEX "listings_featured_idx" ON "listings" USING btree ("featured_rank") WHERE featured_until is not null;--> statement-breakpoint
 CREATE INDEX "listings_area_id_index" ON "listings" USING btree ("area_id");--> statement-breakpoint
 CREATE INDEX "listings_status_index" ON "listings" USING btree ("status");--> statement-breakpoint
+CREATE INDEX "listings_photographer_id_index" ON "listings" USING btree ("photographer_id");--> statement-breakpoint
 CREATE INDEX "media_listing_id_sort_order_index" ON "media" USING btree ("listing_id","sort_order");--> statement-breakpoint
 CREATE INDEX "media_submission_id_index" ON "media" USING btree ("submission_id");--> statement-breakpoint
 CREATE INDEX "staff_accounts_staff_id_index" ON "staff_accounts" USING btree ("staff_id");--> statement-breakpoint

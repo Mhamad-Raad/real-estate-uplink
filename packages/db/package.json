@@ -8,7 +8,7 @@
     "./testing": "./src/testing.ts"
   },
   "scripts": {
-    "generate": "drizzle-kit generate",
+    "generate": "drizzle-kit generate && node src/unquote-types-cli.ts",
     "lint": "eslint --max-warnings 0 .",
     "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts",
     "seed": "node --env-file-if-exists=../../.env src/seed-cli.ts",

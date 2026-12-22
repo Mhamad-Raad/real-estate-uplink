@@ -84,6 +84,8 @@ export const listings = pgTable(
     featuredRank: integer(),
     publishedAt: at(),
     soldAt: at(),
+    // The photographer this house is assigned to; photographers see and work on these only.
+    photographerId: uuid().references(() => staff.id, { onDelete: 'set null' }),
     createdBy: uuid()
       .notNull()
       .references(() => staff.id, { onDelete: 'restrict' }),
@@ -108,6 +110,7 @@ export const listings = pgTable(
       .where(sql`featured_until is not null`),
     index().on(t.areaId),
     index().on(t.status),
+    index().on(t.photographerId),
   ],
 );
 
