@@ -13,7 +13,7 @@ const start = (env: Env) => {
   const logger = createLogger({ level: env.LOG_LEVEL, service: 'worker' });
   const database = connectDatabase(env, 'worker', logger);
   const { db } = database;
-  // Feature jobs (media, scores) arrive with the pg-boss queue in a later step.
+  // Feature jobs (media from Iteration 3, then scores) come with the job queue (PLAN §5).
   const jobs: Job[] = [
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
     { id: 'idempotencyKeys.prune', run: () => pruneIdempotencyKeys(db, systemClock.now()) },
