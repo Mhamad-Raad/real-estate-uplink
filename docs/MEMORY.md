@@ -17,11 +17,10 @@ Facts only. No secrets, keys, passwords or personal data.
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
-- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has the API skeleton,
-  `packages/db` (every table, migrations), local Docker, `can()`, audit trail, rate limits and idempotency
-  keys. It does not touch the apps, i18n or contracts. Next there: Better Auth (staff login, TOTP); then
-  switch `apps/api/src/shared/kernel/api-error.ts` to the error schema in contracts, make the db enums use
-  the contract value lists, and fill `pnpm db:seed` from the Iteration 1 factories
+- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` (not pushed yet) has
+  the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
+  `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
+  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -116,6 +115,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-22: Hono 5: `c.req.json()` is `unknown`, adapters are separate packages, a thrown non-Error goes
   to `onError`. A middleware that answers must go through `c` (`c.body`, `c.json`), or headers set
   earlier (request id, security headers) are lost.
+- 2026-12-23: a contracts enum change needs a database migration: run `pnpm --filter @uplink/db generate`.
+  CI (`check:schema`) fails until the migration is committed. `pnpm db:seed` needs `DATABASE_URL` and
+  refuses NODE_ENV=production.
+- 2026-12-23: adapters take `executor` from `createDrizzleTransactions(db)`, never the database itself, so
+  they write on the open transaction. A new adapter that takes `db` directly would commit outside it.
+- 2026-12-23: sample media keys start with `samples/`; the media URL presenter must serve them from
+  `SAMPLE_MEDIA_ORIGIN` (contracts samples), never from R2.
 - 2026-12-22: Drizzle's migrator runs all pending migrations in one transaction, so
   `CREATE INDEX CONCURRENTLY` (large tables, Iteration 7) needs its own path outside it. Migrations wait at
   most 5 s for a table lock (`lock_timeout`), then fail instead of stalling the API.
