@@ -80,7 +80,7 @@ Estimates are working days for one developer with coding agents.
 
 ## Iteration 1: Every screen with sample data (12–16 days) — UI
 
-- [ ] `packages/contracts`: schemas for listing (public + staff), filters, home sections, tour
+- [x] `packages/contracts`: schemas for listing (public + staff), filters, home sections, tour
       (scenes, links, hotspots), submission, lead, area, settings/app-config, errors, pagination.
       Factories for sample data built from these schemas.
 - [ ] Sample content: 20 sample listings (owner provides 2–3 real houses with 360° photos; the rest

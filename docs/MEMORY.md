@@ -11,8 +11,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
-- **Next task:** Iteration 1 milestone and issues, then `packages/contracts` schemas and sample data first
-  (every screen depends on them), then screens in parallel
+- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
+  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
+- **Next task:** the screens, in parallel, on the hooks from `@uplink/api-client`
+- **Owner to review:** the Kurdish and Arabic wording of the sample houses
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -134,10 +137,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   viewed. The privacy policy and store privacy forms must list it (PLAN §10).
 - 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
   path.
-- 2026-12-21: the spike's `MapPin` type is hand-made; Iteration 1 replaces it with the contract in
-  `packages/contracts`.
+- 2026-12-21: the spike's `MapPin` type is hand-made; the map screen replaces it with `MapPin` from
+  `packages/contracts` (`mapPinSchema`).
 - 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
   team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
+- 2026-12-22: `packages/api-client` keeps React as a dev copy pinned to the mobile app's exact version
+  (`tests/react-version.test.ts`). Upgrade both together, or Metro loads two Reacts and every hook breaks.
+- 2026-12-22: zod 4 refuses `.extend()` on a refined schema. Contracts keep the plain shape
+  (`filterShape`, `submissionShape`) next to the refined schema for reuse.
+- 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
+  waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 
 ## Conventions agreed during the work
 
@@ -180,6 +189,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
   bounds live in `src/features/map/cities.ts` until the API sends the city list.
+- Screens get data only from the hooks in `@uplink/api-client` (`useHome`, `useSearchListings`,
+  `useListing`, `useStaffListings`, …), never from samples or `fetch`. Each app passes its API once at the
+  root (`src/mocks` in Iteration 1). Only `src/mocks` may import `@uplink/api-client/sample` or
+  `@uplink/contracts/samples`; a lint rule checks it.
+- Use `createSampleApi({ latencyMs, failure })` (or `api.controls`) to see loading and error states. Its writes
+  live in memory and are lost on reload.
+- Errors reach screens as `UplinkApiError` with a `code` from `apiErrorCodeSchema`; screens choose words by code.
+  Public writes pass an idempotency key from `createIdempotencyKey()`, made once per form send.
+- Words in contracts follow PLAN: deal `sale`/`rent`, payment `cash`/`installments`, rent period
+  `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
+- Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
+  (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
