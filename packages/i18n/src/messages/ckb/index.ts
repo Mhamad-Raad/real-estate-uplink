@@ -22,6 +22,7 @@ import { dashboardHomeSections } from './dashboard-home-sections.ts';
 import { dashboardAreas } from './dashboard-areas.ts';
 import { dashboardTeam } from './dashboard-team.ts';
 import { dashboardActivity } from './dashboard-activity.ts';
+import { dashboardSettings } from './dashboard-settings.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const ckbParts = {
@@ -48,6 +49,7 @@ export const ckbParts = {
   dashboardAreas,
   dashboardTeam,
   dashboardActivity,
+  dashboardSettings,
 } as const;
 
 export const ckb = composeMessages(ckbParts);

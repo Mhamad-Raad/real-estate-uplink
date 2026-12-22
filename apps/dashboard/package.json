@@ -13,10 +13,14 @@
     "e2e": "playwright test && playwright test --config playwright.store.config.ts"
   },
   "dependencies": {
+    "@dnd-kit/dom": "^0.5.4",
+    "@dnd-kit/helpers": "^0.5.4",
+    "@dnd-kit/react": "^0.5.4",
     "@uplink/api-client": "workspace:*",
     "@uplink/contracts": "workspace:*",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/tour-viewer": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "i18next": "catalog:",
