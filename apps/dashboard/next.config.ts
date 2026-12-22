@@ -2,7 +2,8 @@ import type { NextConfig } from 'next';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// A staff tool that will hold personal data: never framed, never indexed. A full CSP with nonces follows.
+// A staff tool that will hold personal data: never framed, never indexed.
+// The full policy with nonces: https://github.com/Mhamad-Raad/real-estate-uplink/issues/48
 const securityHeaders = [
   {
     key: 'Content-Security-Policy',
