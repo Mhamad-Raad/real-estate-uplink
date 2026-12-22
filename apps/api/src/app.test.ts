@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { memoryLogger } from '../tests/support/logger.ts';
+import { createApp, type AppDependencies } from './app.ts';
+import type { Readiness } from './modules/health/application/check-readiness.ts';
+import { apiErrorSchema } from './shared/kernel/api-error.ts';
+
+const READY: Readiness = { ready: true, components: [{ component: 'database', ok: true }] };
+
+const build = (overrides: Partial<AppDependencies> = {}) => {
+  const log = memoryLogger();
+  const app = createApp({
+    env: { NODE_ENV: 'test', CORS_ORIGINS: ['https://admin.example.com'], TRUST_PROXY: false },
+    logger: log.logger,
+    socketAddress: () => '203.0.113.7',
+    checkReadiness: () => Promise.resolve(READY),
+    ...overrides,
+  });
+  return { app, lines: log.lines };
+};
+
+describe('health routes', () => {
+  it('says the process is alive', async () => {
+    const res = await build().app.request('/health');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: 'ok' });
+  });
+
+  it('answers 503 without the reason when a component is down', async () => {
+    const { app, lines } = build({
+      checkReadiness: () =>
+        Promise.resolve({
+          ready: false,
+          components: [{ component: 'database', ok: false, reason: 'password authentication' }],
+        }),
+    });
+    const res = await app.request('/ready');
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({
+      status: 'not_ready',
+      components: [{ component: 'database', ok: false }],
+    });
+    expect(text).not.toContain('password');
+    expect(lines).toContainEqual(expect.objectContaining({ level: 'error', message: 'not ready' }));
+  });
+});
+
+describe('request context', () => {
+  it('keeps a valid incoming request id and returns it', async () => {
+    const res = await build().app.request('/health', { headers: { 'X-Request-Id': 'abc-123' } });
+    expect(res.headers.get('X-Request-Id')).toBe('abc-123');
+  });
+
+  it('replaces a request id that is too long or has odd characters', async () => {
+    const { app } = build();
+    for (const bad of ['a'.repeat(65), 'bad id', '<script>']) {
+      const res = await app.request('/health', { headers: { 'X-Request-Id': bad } });
+      expect(res.headers.get('X-Request-Id')).toMatch(/^[0-9a-f-]{36}$/);
+    }
+  });
+
+  it('logs one line per request with the route pattern and no address', async () => {
+    const { app, lines } = build();
+    await app.request('/health?phone=07501234567');
+    const done = lines.filter((line) => line.message === 'request done');
+    expect(done).toHaveLength(1);
+    expect(done[0]?.fields).toMatchObject({ method: 'GET', route: '/health', status: 200 });
+    expect(JSON.stringify(lines)).not.toContain('0750');
+    expect(JSON.stringify(lines)).not.toContain('203.0.113.7');
+  });
+
+  it('sets the security headers', async () => {
+    const res = await build().app.request('/health');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('Strict-Transport-Security')).toContain('max-age=');
+  });
+});
+
+describe('errors', () => {
+  it('answers an unknown route in the one error format', async () => {
+    const res = await build().app.request('/v1/nothing', { headers: { 'X-Request-Id': 'r-1' } });
+    expect(res.status).toBe(404);
+    const body = apiErrorSchema.parse(await res.json());
+    expect(body.error).toEqual({ code: 'NOT_FOUND', message: 'No such route', requestId: 'r-1' });
+  });
+
+  it('refuses a body over the limit', async () => {
+    const res = await build().app.request('/v1/nothing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: 'x'.repeat(70 * 1024) }),
+    });
+    expect(res.status).toBe(413);
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('PAYLOAD_TOO_LARGE');
+  });
+});
+
+describe('CORS', () => {
+  it('allows our web origins only', async () => {
+    const { app } = build();
+    const ours = await app.request('/v1/docs', {
+      headers: { Origin: 'https://admin.example.com' },
+    });
+    expect(ours.headers.get('Access-Control-Allow-Origin')).toBe('https://admin.example.com');
+    const other = await app.request('/v1/docs', { headers: { Origin: 'https://evil.example' } });
+    expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+});
+
+describe('API docs', () => {
+  it('serves the OpenAPI 3.1 document outside production', async () => {
+    const res = await build().app.request('/v1/docs');
+    expect(res.status).toBe(200);
+    const doc = (await res.json()) as { openapi: string; paths: Record<string, unknown> };
+    expect(doc.openapi).toBe('3.1.0');
+    expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/ready']));
+  });
+
+  it('is hidden in production until staff sign-in exists', async () => {
+    const { app } = build({
+      env: { NODE_ENV: 'production', CORS_ORIGINS: [], TRUST_PROXY: true },
+    });
+    const res = await app.request('/v1/docs');
+    expect(res.status).toBe(404);
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('NOT_FOUND');
+  });
+});

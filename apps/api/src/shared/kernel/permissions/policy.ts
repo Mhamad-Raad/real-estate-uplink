@@ -1,0 +1,41 @@
+import { ForbiddenError } from '../errors.ts';
+import type { Actor, Resource, StaffAction, StaffRole } from './roles.ts';
+
+const MANAGERS: readonly StaffRole[] = ['owner', 'admin'];
+const EDITORS: readonly StaffRole[] = [...MANAGERS, 'agent'];
+
+const ALLOWED: Readonly<Record<StaffAction, readonly StaffRole[]>> = {
+  'dashboard.view': [...EDITORS, 'photographer', 'viewer'],
+  'listing.create': EDITORS,
+  'listing.edit': EDITORS,
+  'listing.setPrices': EDITORS,
+  'listing.publish': MANAGERS,
+  'listing.archive': MANAGERS,
+  'media.upload': [...EDITORS, 'photographer'],
+  'tour.build': [...EDITORS, 'photographer'],
+  'submission.manage': EDITORS,
+  'lead.manage': EDITORS,
+  'homeSection.manage': MANAGERS,
+  'listing.feature': MANAGERS,
+  'area.manage': MANAGERS,
+  'setting.manage': MANAGERS,
+  'staff.manage': ['owner'],
+};
+
+const isOwnTask = (actor: Actor, resource: Resource | undefined) =>
+  resource?.assigneeId === actor.id;
+
+/**
+ * Whether `actor` may do `action`. Photographers only see and work on houses assigned to them, so
+ * for them the resource is required; a list use case passes `{ assigneeId: actor.id }` when it
+ * shows only their tasks.
+ */
+export const can = (actor: Actor, action: StaffAction, resource?: Resource): boolean => {
+  if (!ALLOWED[action].includes(actor.role)) return false;
+  return actor.role === 'photographer' ? isOwnTask(actor, resource) : true;
+};
+
+/** Throws `ForbiddenError` when `can` says no. Use cases call it before doing anything. */
+export const ensureCan = (actor: Actor, action: StaffAction, resource?: Resource): void => {
+  if (!can(actor, action, resource)) throw new ForbiddenError(action);
+};
