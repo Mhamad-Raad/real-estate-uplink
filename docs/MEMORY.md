@@ -8,19 +8,17 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Where we are
 
-- **Current iteration:** 0 — Foundations, design system and spikes
-- **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
-  (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's glass screen, the
-  Spike B tour and the Spike C map (MapLibre on free OpenFreeMap tiles) are built and pass their flows on both
-  simulators (steps below, tour numbers in `DECISIONS.md`); they pass only after the real-phone check. The owner
-  approved a three-screen first-launch intro (built in Iteration 1, see `DESIGN.md` §3)
+- **Current iteration:** 1 — Every screen with sample data
+- **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
+  checks and the look approval moved to the end of Iteration 1
+- **Next task:** Iteration 1 milestone and issues, then `packages/contracts` schemas and sample data first
+  (every screen depends on them), then screens in parallel
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
   and en. Needed before the first TestFlight upload, because the map library uses the location API
 
-## How to run Spike A on a real phone
+## How to run Spike A on a real phone (end of Iteration 1)
 
 1. Build a release app with the kit, in `apps/mobile`: `EXPO_PUBLIC_SHOW_KIT=1 pnpm exec expo run:ios
    --configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
@@ -42,6 +40,15 @@ Facts only. No secrets, keys, passwords or personal data.
 - Review rounds at the end and what they fixed
 - Anything left for later (with issue links)
 -->
+
+### Iteration 0 (v0.0.0, 2026-12-22)
+
+- Monorepo, CI (lint, types, tests, e2e, secrets, audit, messages), design tokens, i18n with ckb/ar/en and
+  RTL, the house app icon, and the component kit in both apps, light and dark
+- Spikes on the simulators: glass (#31), 360° tour in a WebView (#32), free MapLibre map (#33), workspace
+  builds (Spike D). Each passed up to three review rounds plus a strict final review
+- Left for the end of Iteration 1: real-phone numbers for spikes A–C and the look approval on the phone;
+  Renovate app install; the iOS location wording
 
 ## Things learned (gotchas)
 
