@@ -23,7 +23,9 @@ export type IdempotencyOptions = {
 
 const KEY = /^[A-Za-z0-9_-]{8,128}$/;
 const DAY_SECONDS = 24 * 60 * 60;
-const STALE_SECONDS = 60;
+// Far longer than any request may take (statements stop after 15 s), so only a crashed request
+// is taken over.
+const STALE_SECONDS = 5 * 60;
 // A retry must be able to try again after these, so they are not saved.
 const NOT_SAVED = new Set([408, 409, 425, 429]);
 
@@ -77,8 +79,10 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
         staleBefore: new Date(now.getTime() - stale),
       },
     );
+    let claimId: string;
     switch (claim.kind) {
       case 'new':
+        claimId = claim.claimId;
         break;
       case 'replay':
         return replay(c, claim.response);
@@ -91,9 +95,9 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
     }
     await next();
     if (shouldSave(c.res)) {
-      await options.store.save(scope, key, { status: c.res.status, body: await readBody(c.res) });
+      await options.store.save(claimId, { status: c.res.status, body: await readBody(c.res) });
     } else {
-      await options.store.release(scope, key);
+      await options.store.release(claimId);
     }
     return undefined;
   };

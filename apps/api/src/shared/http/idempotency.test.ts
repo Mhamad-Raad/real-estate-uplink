@@ -101,7 +101,7 @@ describe('idempotent', () => {
     for (const row of store.rows.values()) row.response = null;
     const busy = await send(KEY);
     expect([busy.status, await codeOf(busy)]).toEqual([409, 'IDEMPOTENCY_IN_PROGRESS']);
-    later(61_000);
+    later(5 * 60 * 1000);
     expect((await send(KEY)).status).toBe(201);
     expect(runs()).toBe(2);
   });

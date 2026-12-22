@@ -9,7 +9,8 @@ export type IdempotencyRequest = {
 };
 
 export type IdempotencyClaim =
-  | { readonly kind: 'new' }
+  /** The request may run; `claimId` proves it holds the key when it saves or releases it. */
+  | { readonly kind: 'new'; readonly claimId: string }
   | { readonly kind: 'replay'; readonly response: SavedResponse }
   | { readonly kind: 'in_progress' }
   | { readonly kind: 'mismatch' };
@@ -25,8 +26,10 @@ export type ClaimTimes = {
 /** Remembers the answer to a request, by scope and key, so a retry is answered the same way. */
 export type IdempotencyStore = {
   readonly claim: (request: IdempotencyRequest, times: ClaimTimes) => Promise<IdempotencyClaim>;
-  readonly save: (scope: string, key: string, response: SavedResponse) => Promise<void>;
-  readonly release: (scope: string, key: string) => Promise<void>;
+  /** Saves the answer, unless another claim took the key over in the meantime. */
+  readonly save: (claimId: string, response: SavedResponse) => Promise<void>;
+  /** Frees the key for a retry, unless another claim took it over in the meantime. */
+  readonly release: (claimId: string) => Promise<void>;
 };
 
 export class IdempotencyKeyReusedError extends DomainError {

@@ -5,6 +5,7 @@ import {
   createPostgresIdempotencyStore,
   pruneIdempotencyKeys,
 } from '../../src/shared/infrastructure/postgres-idempotency-store.ts';
+import type { IdempotencyClaim } from '../../src/shared/kernel/idempotency.ts';
 import { memoryLogger } from '../support/logger.ts';
 
 const { db, close } = connectDatabase(
@@ -15,17 +16,21 @@ const { db, close } = connectDatabase(
 afterAll(close);
 
 const store = createPostgresIdempotencyStore(db);
-const now = new Date('2026-12-22T10:00:00Z');
 const times = {
-  now,
+  now: new Date('2026-12-22T10:00:00Z'),
   expiresAt: new Date('2026-12-23T10:00:00Z'),
-  staleBefore: new Date('2026-12-22T09:59:00Z'),
+  staleBefore: new Date('2026-12-22T09:55:00Z'),
 };
 const request = (key: string, requestHash = 'hash-a') => ({
-  scope: 'callbacks:i-1',
+  scope: 'callbacks:install-1',
   key,
   requestHash,
 });
+
+const claimIdOf = (claim: IdempotencyClaim) => {
+  if (claim.kind !== 'new') throw new Error(`expected a new claim, got ${claim.kind}`);
+  return claim.claimId;
+};
 
 describe('Postgres idempotency store', () => {
   it('lets exactly one of many parallel claims win', async () => {
@@ -37,8 +42,8 @@ describe('Postgres idempotency store', () => {
   });
 
   it('replays a saved answer and refuses a different request', async () => {
-    await store.claim(request('saved-key'), times);
-    await store.save('callbacks:i-1', 'saved-key', { status: 201, body: { reference: 'CB-1' } });
+    const claimId = claimIdOf(await store.claim(request('saved-key'), times));
+    await store.save(claimId, { status: 201, body: { reference: 'CB-1' } });
     expect(await store.claim(request('saved-key'), times)).toEqual({
       kind: 'replay',
       response: { status: 201, body: { reference: 'CB-1' } },
@@ -46,28 +51,35 @@ describe('Postgres idempotency store', () => {
     expect(await store.claim(request('saved-key', 'hash-b'), times)).toEqual({ kind: 'mismatch' });
   });
 
-  it('frees a key on release, on expiry and when its request crashed', async () => {
-    await store.claim(request('released-key'), times);
-    await store.release('callbacks:i-1', 'released-key');
-    expect((await store.claim(request('released-key'), times)).kind).toBe('new');
-
-    const later = new Date('2026-12-22T10:02:00Z');
-    const crashed = {
-      now: later,
-      expiresAt: times.expiresAt,
-      staleBefore: new Date('2026-12-22T10:01:00Z'),
-    };
-    expect((await store.claim(request('released-key'), crashed)).kind).toBe('new');
-
-    await store.save('callbacks:i-1', 'released-key', { status: 201, body: null });
+  it('frees a key on release and on expiry', async () => {
+    await store.release(claimIdOf(await store.claim(request('released-key'), times)));
+    const claimId = claimIdOf(await store.claim(request('released-key'), times));
+    await store.save(claimId, { status: 201, body: null });
     const expired = { ...times, now: new Date('2026-12-23T10:00:00Z') };
     expect((await store.claim(request('released-key', 'hash-c'), expired)).kind).toBe('new');
   });
 
-  it('keeps scopes apart', async () => {
+  it('takes over a crashed claim, and the old request can no longer touch it', async () => {
+    const crashed = claimIdOf(await store.claim(request('crash-key'), times));
+    const later = { ...times, staleBefore: new Date('2026-12-22T10:00:00Z') };
+    const takeover = claimIdOf(await store.claim(request('crash-key'), later));
+    expect(takeover).not.toBe(crashed);
+    await store.release(crashed);
+    await store.save(crashed, { status: 500, body: null });
+    expect(await store.claim(request('crash-key'), times)).toEqual({ kind: 'in_progress' });
+    await store.save(takeover, { status: 201, body: { reference: 'CB-2' } });
+    expect((await store.claim(request('crash-key'), times)).kind).toBe('replay');
+  });
+
+  it('keeps scopes apart and stores only a hash of the scope', async () => {
     await store.claim(request('scoped-key'), times);
-    const other = await store.claim({ ...request('scoped-key'), scope: 'callbacks:i-2' }, times);
+    const other = await store.claim(
+      { ...request('scoped-key'), scope: 'callbacks:install-2' },
+      times,
+    );
     expect(other.kind).toBe('new');
+    const scopes = await db.select({ scope: idempotencyKeys.scope }).from(idempotencyKeys);
+    expect(scopes.map((row) => row.scope).join()).not.toContain('install');
   });
 
   it('prunes expired answers', async () => {
