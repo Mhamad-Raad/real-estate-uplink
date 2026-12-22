@@ -1,29 +1,5 @@
-import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { isPhone, setPreferenceCookies, THEMES } from './helpers';
-
-const expectAccessible = async (page: Page, { isMenuOpen = false } = {}) => {
-  // Contrast is only fair once fade-ins and slides have finished (loaders loop forever, so skip those).
-  await page.waitForFunction(() =>
-    document
-      .getAnimations()
-      .every(
-        (animation) =>
-          animation.playState !== 'running' ||
-          animation.effect?.getTiming().iterations === Number.POSITIVE_INFINITY,
-      ),
-  );
-  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']);
-  // An open menu hides the page behind it from screen readers and keeps focus inside itself, so the
-  // hidden links there cannot take focus; axe cannot see the trap and flags them anyway. Dialogs and
-  // sheets keep the rule, so a lost focus trap there still fails.
-  const scan = await (isMenuOpen ? builder.disableRules(['aria-hidden-focus']) : builder).analyze();
-  expect(
-    scan.violations.map(
-      ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
-    ),
-  ).toEqual([]);
-};
+import { expect, test } from '@playwright/test';
+import { expectAccessible, isPhone, setPreferenceCookies, THEMES } from './helpers';
 
 for (const theme of THEMES) {
   test(`settings and not-found in ckb, ${theme}: accessible`, async ({ page, context }) => {

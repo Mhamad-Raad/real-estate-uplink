@@ -1,0 +1,56 @@
+import type { LocaleMessages } from '../locale-messages.ts';
+import type { common as source } from '../ckb/common.ts';
+
+export const common = {
+  app: { name: 'Uplink Real Estate' },
+  tabs: { home: 'Home', saved: 'Saved', submit: 'List your house', settings: 'Settings' },
+  actions: {
+    back: 'Back',
+    cancel: 'Cancel',
+    clear: 'Clear',
+    close: 'Close',
+    retry: 'Try again',
+    save: 'Save',
+  },
+  states: {
+    loading: 'Loading',
+    emptyTitle: 'No houses found',
+    emptyBody: 'Try a different search.',
+    errorTitle: 'That did not work',
+    errorBody: 'Please try again.',
+    sentTitle: 'Sent',
+    sentBody: 'We will contact you soon.',
+    offline: 'You are offline. This is the last information we have.',
+  },
+  building: { title: 'We are building this screen', body: 'It will be ready soon.' },
+  types: { house: 'House', apartment: 'Apartment', farm: 'Farm' },
+  deal: { buy: 'Buy', installments: 'Installments', rent: 'Rent' },
+  status: { new: 'New', reserved: 'Reserved', sold: 'Sold', rented: 'Rented' },
+  price: {
+    official: 'Official price',
+    throughUs: 'Price through us',
+    savings: 'You save {{amount}}',
+    installments: '{{down}} down · {{monthly}} / month · {{duration}}',
+    perMonth: '{{amount}} / month',
+    perYear: '{{amount}} / year',
+  },
+  card: {
+    save: 'Save this house',
+    unsave: 'Remove from saved',
+    hasTour: 'Has a 360° tour',
+    tourBadge: '360°',
+  },
+  cities: { label: 'City', slemani: 'Slemani', erbil: 'Erbil' },
+  range: { from: 'From', to: 'To' },
+  phone: { label: 'Mobile number', invalid: 'This number is not complete or not correct.' },
+  units: {
+    houses_one: '{{count}} house',
+    houses_other: '{{count}} houses',
+    months_one: '{{count}} month',
+    months_other: '{{count}} months',
+    bedrooms_one: '{{count}} bedroom',
+    bedrooms_other: '{{count}} bedrooms',
+    bathrooms_one: '{{count}} bathroom',
+    bathrooms_other: '{{count}} bathrooms',
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

@@ -1,1 +1,1 @@
-export { GlassSpikeScreen as default } from '@/features/kit';
+export { GlassSpikeScreen as default } from '@/features/glass-spike';

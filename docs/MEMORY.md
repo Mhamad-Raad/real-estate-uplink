@@ -11,8 +11,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
-- **Next task:** Iteration 1 milestone and issues, then `packages/contracts` schemas and sample data first
-  (every screen depends on them), then screens in parallel
+- **Next task:** `packages/contracts` schemas and sample data (#36, other branch), then the screens in
+  parallel, one feature per branch, on the skeleton from #37 (see "Parallel screen work" below)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -103,6 +103,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-21: app icons are drawn from `apps/mobile/assets/brand/mark-on-*.svg` and rendered to the PNGs next
   to them. Change the SVG, render again at the same sizes, then run `expo prebuild --clean`. The dashboard
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
+- 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
+  (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
+  an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
+- 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
+  (`src/features/houses/editor-tabs.ts`); a template literal written in `href` itself is checked.
 - 2026-12-21: with `CI` set, the dashboard's Playwright only starts the existing `.next` build (CI builds in
   its own step). Locally, run `pnpm e2e` without `CI`, or the tests check a stale build.
 - 2026-12-21: tour viewer page (`packages/tour-viewer/dist`) must be built before native builds:
@@ -144,6 +150,39 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-22: test flows cannot find map-drawn pins, and a screen point can land on a label. The map spike's
   team controls (`map-open-cluster`, `map-open-pin`) open them through the same code as a tap.
 
+## Parallel screen work (Iteration 1)
+
+- **One feature per branch touches only its own feature folder and its own message files** (all three
+  languages). Shared pieces (`src/ui`, `src/lib`, `common.ts`, the root layouts) change in their own small
+  pull request first, so parallel branches do not collide.
+- **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
+  the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
+  six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
+  | File | Namespaces |
+  | --- | --- |
+  | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
+  | `onboarding` | language, intro, cityPicker |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
+  | `map` | map (only words customers see) |
+  | `settings` | appearance, settings |
+  | `update` | updateRequired |
+  | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
+  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  A new feature file is added to all three `index.ts` files in one small pull request before work starts.
+- **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
+  `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
+  `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
+  `submission/[reference]`, `about`, `privacy`, `terms`, `update-required`; kit routes stay behind the kit
+  gate. Placeholders use `BuildingScreen`/`BuildingSheet` from `src/ui`; replace them, do not extend them.
+  Not done yet: showing intro and city once after the language (the onboarding branch adds the stored flag
+  and updates the Maestro flows), and the update check on launch.
+- **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
+  `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
+  `/houses/[code]` plus `/prices|location|photos|tour|translations|history` (tab pages in the editor
+  layout), `/tours`, `/tours/[code]`, `/submissions`, `/leads`, `/home-sections`, `/areas`, `/team`,
+  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` still opens Houses; switch it to
+  the overview when that page is real. `e2e/pages.spec.ts` opens every page: add new pages there.
+
 ## Conventions agreed during the work
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
@@ -184,6 +223,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Shared tool versions live in the pnpm catalog. Each package has its own `eslint.config.mjs` that
   picks rule sets from `@uplink/config/eslint`.
 - App features import each other only through the feature's `index.ts`.
+- Spike screens live in `src/features/<name>-spike` (glass, tour, map); product features never import them.
+- Words only the team sees (kit, spikes) are English constants next to their screen, shown with
+  `language="en"`, never in `packages/i18n`. Everything a customer or staff member sees is translated.
+- One frame meter: `src/lib/frame-stats.ts` (slow = over 16.7 ms plus 1 ms wobble). The spikes' hooks only
+  collect the frame times of their own thread.
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.

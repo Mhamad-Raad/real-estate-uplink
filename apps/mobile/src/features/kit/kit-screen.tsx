@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { changeLocale, useLocale } from '@/lib/locale';
-import { AppText, Button, Chip, TopBar } from '@/ui';
+import { AppText, Chip, TopBar } from '@/ui';
 import { createStyles } from '@/lib/theme';
 import { AppearancePicker } from '../settings';
 import { ContentSections } from './content-sections';
 import { ControlSections } from './control-sections';
-import { Section } from './section';
+import { KitLinks } from './kit-links';
 
 const TITLE = 'Kit';
 
@@ -51,42 +51,7 @@ export const KitScreen = () => {
         </View>
         <AppearancePicker />
         <ControlSections />
-        <Section name="Sheet, TopBar">
-          <Button
-            variant="secondary"
-            label="Sheet"
-            onPress={() => {
-              router.push('/kit/sheet');
-            }}
-          />
-        </Section>
-        <Section name="Spike A: glass">
-          <Button
-            variant="secondary"
-            label="Glass spike"
-            onPress={() => {
-              router.push('/kit/glass');
-            }}
-          />
-        </Section>
-        <Section name="Spike B: tour">
-          <Button
-            variant="secondary"
-            label="Tour"
-            onPress={() => {
-              router.push('/kit/tour');
-            }}
-          />
-        </Section>
-        <Section name="Spike C: map">
-          <Button
-            variant="secondary"
-            label="Map spike"
-            onPress={() => {
-              router.push('/kit/map');
-            }}
-          />
-        </Section>
+        <KitLinks />
         <ContentSections />
       </Animated.ScrollView>
       <TopBar
