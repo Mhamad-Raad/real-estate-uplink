@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { ForbiddenError } from '../errors.ts';
 import { can, ensureCan } from './policy.ts';
-import { STAFF_ACTIONS, type Actor, type StaffAction, type StaffRole } from './roles.ts';
+import {
+  STAFF_ACTIONS,
+  STAFF_ROLES,
+  type Actor,
+  type StaffAction,
+  type StaffRole,
+} from './roles.ts';
 
-// PLAN §7, row by row: owner, admin, agent, photographer (own tasks), viewer.
+// PLAN §7, row by row, in the order of STAFF_ROLES: owner, admin, agent, photographer, viewer.
 const MATRIX: Readonly<
   Record<StaffAction, readonly [boolean, boolean, boolean, boolean, boolean]>
 > = {
@@ -24,12 +30,11 @@ const MATRIX: Readonly<
   'staff.manage': [true, false, false, false, false],
 };
 
-const ROLES: readonly StaffRole[] = ['owner', 'admin', 'agent', 'photographer', 'viewer'];
 const actor = (role: StaffRole): Actor => ({ id: `${role}-1`, role });
 const ownTask = (who: Actor) => ({ assigneeId: who.id });
 
 const cases = STAFF_ACTIONS.flatMap((action) =>
-  ROLES.map((role, column) => [role, action, MATRIX[action][column]] as const),
+  STAFF_ROLES.map((role, column) => [role, action, MATRIX[action][column]] as const),
 );
 
 describe('can', () => {
