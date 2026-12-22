@@ -1,11 +1,11 @@
 'use client';
 
 import type { Scheme } from '@uplink/design-tokens';
-import { LOCALE_NAMES, LOCALES, type Locale } from '@uplink/i18n';
+import type { Locale } from '@uplink/i18n';
 import { CircleUserRound, Languages, LogOut, Menu as MenuIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { THEMES } from '@/lib/preferences';
+import { LANGUAGE_OPTIONS, useThemeOptions } from '@/lib/preference-options';
 import { usePreferences } from '@/lib/use-preferences';
 import {
   Button,
@@ -22,15 +22,11 @@ import { NavList } from './nav-list';
 
 type TopBarProps = { readonly locale: Locale; readonly theme: Scheme };
 
-const languageOptions = LOCALES.map((value) => ({
-  value,
-  label: <span lang={value}>{LOCALE_NAMES[value]}</span>,
-}));
-
 export const TopBar = ({ locale, theme }: TopBarProps) => {
   const { t } = useTranslation();
   const [isNavOpen, setIsNavOpen] = useState(false);
   const { changeLocale, changeTheme, saving, isSlow } = usePreferences();
+  const themeOptions = useThemeOptions();
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-3 border-b border-(--glass-bar-border) bg-(--glass-bar-tint) px-4 backdrop-blur-(--glass-bar-blur) lg:px-8">
       <Sheet
@@ -79,7 +75,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
           <MenuChoice
             label={t('language.label')}
             value={locale}
-            options={languageOptions}
+            options={LANGUAGE_OPTIONS}
             onChange={changeLocale}
             disabled={saving !== undefined}
           />
@@ -101,7 +97,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
           <MenuChoice
             label={t('appearance.label')}
             value={theme}
-            options={THEMES.map((value) => ({ value, label: t(`appearance.${value}`) }))}
+            options={themeOptions}
             onChange={changeTheme}
             disabled={saving !== undefined}
           />
