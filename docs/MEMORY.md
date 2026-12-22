@@ -11,11 +11,26 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 0 — Foundations, design system and spikes
 - **Last finished task:** Spike D (#14): dev and preview builds work from the workspace on both platforms
   (locally; cloud builds need an Expo account). The dashboard shell and kit (#9) merged before it
-- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike B is built and
-  measured on the emulator and simulator (branch `feat/i0-spike-b-tour`, numbers in `DECISIONS.md`); it passes
-  only after the real-phone check. Also open: a first-launch intro (proposed, waiting on the owner's OK)
+- **Next task:** spikes A–C (#11–#13) need a real iPhone and a mid-range Android. Spike A's measuring screen and
+  the Spike B tour are built and checked on the simulators (steps below, tour numbers in `DECISIONS.md`); they pass
+  only after the real-phone check. The owner approved a three-screen first-launch intro (built in Iteration 1, see
+  `DESIGN.md` §3) and asked for a free map instead of Google Maps
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+
+## How to run Spike A on a real phone
+
+1. Build a release app with the kit, in `apps/mobile`: `EXPO_PUBLIC_SHOW_KIT=1 pnpm exec expo run:ios
+   --configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
+   (mid-range Android). Debug builds measure the debugger, not the app.
+2. Settings → Kit → "Glass spike". 200 large cards under the glass top bar and a floating glass panel.
+3. Pick a mode, tap Run, do not touch the screen for 20 s, screenshot the panel. Do it for Auto, Blur, Tint and
+   Solid. `e2e/glass-spike.yaml` does one Auto run.
+4. Write down per mode: the `panel:` line (what was drawn: liquid, blur, tint or solid), and for UI and JS:
+   fps, % slow (frames over 16.7 ms plus 1 ms wobble), worst frame. A 120 Hz iPhone shows about 120 fps.
+5. Pass: UI about 60 fps or more with few slow frames on the Android. On Android, Auto blurs the floating panel
+   live; if it drops frames and Tint does not, such surfaces use the tint (DESIGN glass rules). Record the
+   numbers in `DECISIONS.md`.
 
 ## Iteration summaries
 
@@ -115,6 +130,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Fonts are built into the app (`apps/mobile/fonts.config.ts`). Changing them needs a new native build.
 - Mobile kit screen: Settings → Kit, in dev builds and builds made with `EXPO_PUBLIC_SHOW_KIT=1`. Store
   builds must not set it. `e2e/kit.yaml` walks through it in all three languages.
+- `GlassModeProvider` (`src/ui/glass-mode.tsx`) forces one glass path for the screens under it. Only the
+  glass spike screen uses it; the app runs on the default, `auto`.
 - Mobile colors come from `useTheme()` or `createStyles(({ color }) => …)` in `src/lib/theme`, never from
   `themes.dark` directly: both modes must work. `e2e/appearance.yaml` checks the switch.
 - In CSS, dark is the default and `data-theme="light"` on `<html>` turns on light.

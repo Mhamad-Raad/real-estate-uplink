@@ -85,6 +85,8 @@ Estimates are working days for one developer with coding agents.
 - [ ] Mobile screens, in light and dark (all states: loading with skeletons, empty, error with retry,
       success, offline, update-required):
   - [ ] Splash animation (logo grid) and language picker
+  - [ ] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
+        next, shown once
   - [ ] City: location question with the reason, picking by hand, switching city on Home
   - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
   - [ ] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,

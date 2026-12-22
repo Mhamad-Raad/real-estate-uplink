@@ -1,0 +1,25 @@
+# Spike A: opens the glass spike screen and runs one auto-scroll. Needs a release build with
+# EXPO_PUBLIC_SHOW_KIT=1; a debug build measures the debugger, not the app.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+# Kurdish first, so the run also covers right-to-left.
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- tapOn: 'ڕێکخستن'
+- tapOn: 'Kit'
+- scrollUntilVisible:
+    element: 'Glass spike'
+    timeout: 120000
+- tapOn: 'Glass spike'
+- extendedWaitUntil:
+    visible: 'Run'
+    timeout: 10000
+- tapOn: 'Run'
+- extendedWaitUntil:
+    visible: { id: spike-result }
+    timeout: 40000
+- takeScreenshot: glass-spike-auto
