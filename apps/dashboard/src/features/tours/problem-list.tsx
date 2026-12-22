@@ -1,0 +1,38 @@
+'use client';
+
+import { useTranslation } from 'react-i18next';
+import type { DraftProblem } from './tour-draft';
+
+/** What stops a save, named by room, read out as soon as it appears. */
+export const ProblemList = ({
+  problems,
+  roomName,
+}: {
+  readonly problems: readonly DraftProblem[];
+  readonly roomName: (sceneId: string) => string;
+}) => {
+  const { t } = useTranslation();
+  if (problems.length === 0) return null;
+  const text = (problem: DraftProblem) => {
+    switch (problem.kind) {
+      case 'invalid':
+        return t('dashboardTours.problems.invalid');
+      case 'missingName':
+      case 'missingInfoTitle':
+      case 'unreachable':
+        return t(`dashboardTours.problems.${problem.kind}`, { room: roomName(problem.sceneId) });
+    }
+  };
+  return (
+    <section role="alert" className="flex flex-col gap-2 rounded-input bg-danger/12 p-4">
+      <h2 className="text-body-strong text-danger">{t('dashboardTours.problems.title')}</h2>
+      <ul className="list-disc ps-5 text-body text-text">
+        {problems.map((problem) => (
+          <li key={`${problem.kind}-${problem.kind === 'invalid' ? '' : problem.sceneId}`}>
+            {text(problem)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+};

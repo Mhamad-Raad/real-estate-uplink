@@ -28,6 +28,7 @@ const config: NextConfig = {
     '@uplink/contracts',
     '@uplink/design-tokens',
     '@uplink/i18n',
+    '@uplink/tour-viewer',
   ],
   poweredByHeader: false,
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),

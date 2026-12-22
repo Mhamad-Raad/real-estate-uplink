@@ -1,0 +1,72 @@
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { createQueryClient, UplinkApiProvider, useStaffTour } from '@uplink/api-client';
+import { createSampleApi } from '@uplink/api-client/sample';
+import { createTranslator } from '@uplink/i18n/messages';
+import type { StaffTour } from '@uplink/contracts';
+import type { ReactNode } from 'react';
+import { I18nextProvider } from 'react-i18next';
+import { describe, expect, it } from 'vitest';
+import { useTourEditor } from './use-tour-editor';
+
+const setUp = async () => {
+  const api = createSampleApi();
+  const page = await api.staff.listListings({ q: 'UPL-0001' }, { limit: 10 });
+  const listing = page.items.find(({ code }) => code === 'UPL-0001');
+  if (!listing) throw new Error('The samples have UPL-0001.');
+  const first = await api.staff.getTour(listing.id);
+  if (!first) throw new Error('UPL-0001 has a tour.');
+  const client = createQueryClient();
+  const wrapper = ({ children }: { readonly children: ReactNode }) => (
+    <I18nextProvider i18n={createTranslator('en')}>
+      <UplinkApiProvider api={api} queryClient={client}>
+        {children}
+      </UplinkApiProvider>
+    </I18nextProvider>
+  );
+  return { api, listingId: listing.id, first, wrapper };
+};
+
+/** The editor over the tour as the page reads it, so saves flow back through the cache. */
+const useLoadedEditor = (listingId: string, first: StaffTour) => {
+  const tour = useStaffTour(listingId);
+  return useTourEditor(listingId, tour.data ?? first, async () => (await tour.refetch()).data);
+};
+
+describe('useTourEditor', () => {
+  it('is clean again after a save, with the text as the server stored it', async () => {
+    const { listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby ' });
+    });
+    expect(result.current.isDirty).toBe(true);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isDirty).toBe(false);
+    });
+    expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby');
+  });
+
+  it('reports a version conflict and takes the newer tour on reload', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    // Someone else changes the tour after this page read it.
+    await api.staff.changeTourStatus(listingId, { version: first.version, status: 'draft' });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.hasConflict).toBe(true);
+    });
+    await act(async () => {
+      await result.current.onReload();
+    });
+    expect(result.current.hasConflict).toBe(false);
+    expect(result.current.isDirty).toBe(false);
+  });
+});
