@@ -23,7 +23,7 @@ CREATE TABLE "areas" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"parent_id" uuid,
 	"kind" "area_kind" NOT NULL,
-	"name_i_18n" jsonb NOT NULL,
+	"name_i18n" jsonb NOT NULL,
 	"aliases" text[] DEFAULT '{}'::text[] NOT NULL,
 	"search_text" text DEFAULT '' NOT NULL,
 	"boundary" geography(Polygon, 4326),
@@ -59,6 +59,7 @@ CREATE TABLE "idempotency_keys" (
 	"scope" text NOT NULL,
 	"key" text NOT NULL,
 	"request_hash" text NOT NULL,
+	"claim_id" uuid NOT NULL,
 	"response_status" smallint,
 	"response_body" jsonb,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -77,7 +78,7 @@ CREATE TABLE "rate_limits" (
 CREATE TABLE "home_sections" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"type" "home_section_type" NOT NULL,
-	"title_i_18n" jsonb NOT NULL,
+	"title_i18n" jsonb NOT NULL,
 	"filter" jsonb,
 	"item_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
@@ -102,7 +103,8 @@ CREATE TABLE "leads" (
 	"notes" text,
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "leads_phone_e164" CHECK ("leads"."phone" ~ '^\+[1-9][0-9]{7,14}$')
 );
 --> statement-breakpoint
 CREATE TABLE "listing_prices" (
@@ -140,8 +142,8 @@ CREATE TABLE "listings" (
 	"deposit" bigint,
 	"bedrooms" smallint,
 	"bathrooms" smallint,
-	"size_m_2" integer,
-	"land_m_2" integer,
+	"size_m2" integer,
+	"land_m2" integer,
 	"floors" smallint,
 	"floor_number" smallint,
 	"year_built" smallint,
@@ -151,9 +153,9 @@ CREATE TABLE "listings" (
 	"area_id" uuid,
 	"location" geography(Point, 4326),
 	"location_precision" "location_precision" DEFAULT 'exact' NOT NULL,
-	"address_i_18n" jsonb,
-	"title_i_18n" jsonb NOT NULL,
-	"description_i_18n" jsonb,
+	"address_i18n" jsonb,
+	"title_i18n" jsonb NOT NULL,
+	"description_i18n" jsonb,
 	"search_text" text DEFAULT '' NOT NULL,
 	"owner_name" text,
 	"owner_phone" text,
@@ -173,7 +175,9 @@ CREATE TABLE "listings" (
 	CONSTRAINT "listings_code_unique" UNIQUE("code"),
 	CONSTRAINT "listings_prices_positive" CHECK ("listings"."official_price" > 0 and "listings"."our_price" > 0),
 	CONSTRAINT "listings_our_price_not_above_official" CHECK ("listings"."our_price" <= "listings"."official_price"),
-	CONSTRAINT "listings_installment_months_positive" CHECK ("listings"."installment_months" > 0)
+	CONSTRAINT "listings_installment_months_positive" CHECK ("listings"."installment_months" > 0),
+	CONSTRAINT "listings_amounts_not_negative" CHECK ("listings"."down_payment" >= 0 and "listings"."monthly_payment" >= 0 and "listings"."deposit" >= 0),
+	CONSTRAINT "listings_owner_phone_e164" CHECK ("listings"."owner_phone" ~ '^\+[1-9][0-9]{7,14}$')
 );
 --> statement-breakpoint
 CREATE TABLE "media" (
@@ -193,7 +197,7 @@ CREATE TABLE "media" (
 	"checksum" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "media_storageKey_unique" UNIQUE("storage_key"),
+	CONSTRAINT "media_storage_key_unique" UNIQUE("storage_key"),
 	CONSTRAINT "media_belongs_to_one" CHECK (num_nonnulls("media"."listing_id", "media"."submission_id") <= 1)
 );
 --> statement-breakpoint
@@ -254,7 +258,7 @@ CREATE TABLE "staff_two_factors" (
 	"staff_id" uuid NOT NULL,
 	"secret" text NOT NULL,
 	"backup_codes" text NOT NULL,
-	"verified" boolean DEFAULT true NOT NULL,
+	"verified" boolean DEFAULT false NOT NULL,
 	"failed_verification_count" integer DEFAULT 0 NOT NULL,
 	"locked_until" timestamp with time zone
 );
@@ -279,7 +283,7 @@ CREATE TABLE "submissions" (
 	"asking_price" bigint,
 	"currency" "currency",
 	"bedrooms" smallint,
-	"size_m_2" integer,
+	"size_m2" integer,
 	"notes" text,
 	"consent_at" timestamp with time zone NOT NULL,
 	"install_id" text NOT NULL,
@@ -290,7 +294,9 @@ CREATE TABLE "submissions" (
 	"version" integer DEFAULT 1 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "submissions_reference_unique" UNIQUE("reference")
+	CONSTRAINT "submissions_reference_unique" UNIQUE("reference"),
+	CONSTRAINT "submissions_owner_phone_e164" CHECK ("submissions"."owner_phone" ~ '^\+[1-9][0-9]{7,14}$'),
+	CONSTRAINT "submissions_asking_price_positive" CHECK ("submissions"."asking_price" > 0)
 );
 --> statement-breakpoint
 CREATE TABLE "tour_hotspots" (
@@ -298,8 +304,8 @@ CREATE TABLE "tour_hotspots" (
 	"scene_id" uuid NOT NULL,
 	"yaw" double precision NOT NULL,
 	"pitch" double precision NOT NULL,
-	"title_i_18n" jsonb NOT NULL,
-	"body_i_18n" jsonb,
+	"title_i18n" jsonb NOT NULL,
+	"body_i18n" jsonb,
 	"icon" text
 );
 --> statement-breakpoint
@@ -309,7 +315,7 @@ CREATE TABLE "tour_links" (
 	"to_scene_id" uuid NOT NULL,
 	"yaw" double precision NOT NULL,
 	"pitch" double precision NOT NULL,
-	"label_i_18n" jsonb,
+	"label_i18n" jsonb,
 	"target_yaw" double precision,
 	CONSTRAINT "tour_links_not_to_itself" CHECK ("tour_links"."from_scene_id" <> "tour_links"."to_scene_id")
 );
@@ -318,7 +324,7 @@ CREATE TABLE "tour_scenes" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
 	"tour_id" uuid NOT NULL,
 	"media_id" uuid NOT NULL,
-	"name_i_18n" jsonb NOT NULL,
+	"name_i18n" jsonb NOT NULL,
 	"floor" smallint,
 	"sort_order" integer DEFAULT 0 NOT NULL,
 	"initial_yaw" double precision DEFAULT 0 NOT NULL,
@@ -383,6 +389,7 @@ CREATE INDEX "leads_status_created_at_index" ON "leads" USING btree ("status","c
 CREATE INDEX "leads_listing_id_index" ON "leads" USING btree ("listing_id");--> statement-breakpoint
 CREATE INDEX "leads_assigned_to_index" ON "leads" USING btree ("assigned_to");--> statement-breakpoint
 CREATE INDEX "listing_prices_listing_id_changed_at_index" ON "listing_prices" USING btree ("listing_id","changed_at");--> statement-breakpoint
+CREATE INDEX "listing_prices_changed_by_index" ON "listing_prices" USING btree ("changed_by");--> statement-breakpoint
 CREATE INDEX "listings_location_gist_idx" ON "listings" USING gist ("location");--> statement-breakpoint
 CREATE INDEX "listings_search_text_trgm_idx" ON "listings" USING gin ("search_text" gin_trgm_ops);--> statement-breakpoint
 CREATE INDEX "listings_published_filters_idx" ON "listings" USING btree ("deal","payment","property_type","area_id","price_usd_cents") WHERE status = 'published' and deleted_at is null;--> statement-breakpoint
@@ -392,17 +399,25 @@ CREATE INDEX "listings_featured_idx" ON "listings" USING btree ("featured_rank")
 CREATE INDEX "listings_area_id_index" ON "listings" USING btree ("area_id");--> statement-breakpoint
 CREATE INDEX "listings_status_index" ON "listings" USING btree ("status");--> statement-breakpoint
 CREATE INDEX "listings_photographer_id_index" ON "listings" USING btree ("photographer_id");--> statement-breakpoint
+CREATE INDEX "listings_created_by_index" ON "listings" USING btree ("created_by");--> statement-breakpoint
+CREATE INDEX "listings_updated_by_index" ON "listings" USING btree ("updated_by");--> statement-breakpoint
+CREATE INDEX "listings_owner_agreement_media_id_index" ON "listings" USING btree ("owner_agreement_media_id");--> statement-breakpoint
 CREATE INDEX "media_listing_id_sort_order_index" ON "media" USING btree ("listing_id","sort_order");--> statement-breakpoint
 CREATE INDEX "media_submission_id_index" ON "media" USING btree ("submission_id");--> statement-breakpoint
 CREATE INDEX "staff_accounts_staff_id_index" ON "staff_accounts" USING btree ("staff_id");--> statement-breakpoint
 CREATE INDEX "staff_sessions_staff_id_index" ON "staff_sessions" USING btree ("staff_id");--> statement-breakpoint
+CREATE INDEX "staff_sessions_impersonated_by_index" ON "staff_sessions" USING btree ("impersonated_by");--> statement-breakpoint
 CREATE INDEX "staff_two_factors_staff_id_index" ON "staff_two_factors" USING btree ("staff_id");--> statement-breakpoint
 CREATE INDEX "staff_verifications_identifier_index" ON "staff_verifications" USING btree ("identifier");--> statement-breakpoint
 CREATE INDEX "submissions_status_created_at_index" ON "submissions" USING btree ("status","created_at");--> statement-breakpoint
 CREATE INDEX "submissions_assigned_to_index" ON "submissions" USING btree ("assigned_to");--> statement-breakpoint
 CREATE INDEX "submissions_install_id_index" ON "submissions" USING btree ("install_id");--> statement-breakpoint
+CREATE INDEX "submissions_listing_id_index" ON "submissions" USING btree ("listing_id");--> statement-breakpoint
+CREATE INDEX "submissions_area_id_index" ON "submissions" USING btree ("area_id");--> statement-breakpoint
 CREATE INDEX "tour_hotspots_scene_id_index" ON "tour_hotspots" USING btree ("scene_id");--> statement-breakpoint
 CREATE INDEX "tour_links_from_scene_id_index" ON "tour_links" USING btree ("from_scene_id");--> statement-breakpoint
 CREATE INDEX "tour_links_to_scene_id_index" ON "tour_links" USING btree ("to_scene_id");--> statement-breakpoint
 CREATE INDEX "tour_scenes_tour_id_sort_order_index" ON "tour_scenes" USING btree ("tour_id","sort_order");--> statement-breakpoint
-CREATE UNIQUE INDEX "tours_listing_id_index" ON "tours" USING btree ("listing_id");
+CREATE INDEX "tour_scenes_media_id_index" ON "tour_scenes" USING btree ("media_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "tours_listing_id_index" ON "tours" USING btree ("listing_id");--> statement-breakpoint
+CREATE INDEX "tours_start_scene_id_index" ON "tours" USING btree ("start_scene_id");

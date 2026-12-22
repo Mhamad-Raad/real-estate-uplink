@@ -9,7 +9,7 @@ export const areas = pgTable(
     id: id(),
     parentId: uuid().references((): AnyPgColumn => areas.id, { onDelete: 'restrict' }),
     kind: areaKind().notNull(),
-    nameI18n: localized().notNull(),
+    nameI18n: localized('name_i18n').notNull(),
     aliases: text()
       .array()
       .notNull()

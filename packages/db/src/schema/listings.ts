@@ -14,7 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { areas } from './areas.ts';
-import { at, geographyPoint, id, localized, timestamps, version } from './columns.ts';
+import { at, E164, geographyPoint, id, localized, timestamps, version } from './columns.ts';
 import {
   currency,
   dealType,
@@ -55,8 +55,8 @@ export const listings = pgTable(
     deposit: money(),
     bedrooms: smallint(),
     bathrooms: smallint(),
-    sizeM2: integer(),
-    landM2: integer(),
+    sizeM2: integer('size_m2'),
+    landM2: integer('land_m2'),
     floors: smallint(),
     floorNumber: smallint(),
     yearBuilt: smallint(),
@@ -69,9 +69,9 @@ export const listings = pgTable(
     areaId: uuid().references(() => areas.id, { onDelete: 'restrict' }),
     location: geographyPoint(),
     locationPrecision: locationPrecision().notNull().default('exact'),
-    addressI18n: localized(),
-    titleI18n: localized().notNull(),
-    descriptionI18n: localized(),
+    addressI18n: localized('address_i18n'),
+    titleI18n: localized('title_i18n').notNull(),
+    descriptionI18n: localized('description_i18n'),
     searchText: text().notNull().default(''),
     // Private: shown to staff only, never in public responses.
     ownerName: text(),
@@ -98,6 +98,11 @@ export const listings = pgTable(
     check('listings_prices_positive', sql`${t.officialPrice} > 0 and ${t.ourPrice} > 0`),
     check('listings_our_price_not_above_official', sql`${t.ourPrice} <= ${t.officialPrice}`),
     check('listings_installment_months_positive', sql`${t.installmentMonths} > 0`),
+    check(
+      'listings_amounts_not_negative',
+      sql`${t.downPayment} >= 0 and ${t.monthlyPayment} >= 0 and ${t.deposit} >= 0`,
+    ),
+    check('listings_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
     index('listings_location_gist_idx').using('gist', t.location),
     index('listings_search_text_trgm_idx').using('gin', t.searchText.op('gin_trgm_ops')),
     index('listings_published_filters_idx')
@@ -111,6 +116,9 @@ export const listings = pgTable(
     index().on(t.areaId),
     index().on(t.status),
     index().on(t.photographerId),
+    index().on(t.createdBy),
+    index().on(t.updatedBy),
+    index().on(t.ownerAgreementMediaId),
   ],
 );
 
@@ -130,7 +138,7 @@ export const listingPrices = pgTable(
       .references(() => staff.id, { onDelete: 'restrict' }),
     changedAt: at().notNull().defaultNow(),
   },
-  (t) => [index().on(t.listingId, t.changedAt)],
+  (t) => [index().on(t.listingId, t.changedAt), index().on(t.changedBy)],
 );
 
 export const listingScores = pgTable('listing_scores', {

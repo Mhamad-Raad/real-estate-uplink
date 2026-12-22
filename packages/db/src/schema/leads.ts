@@ -1,5 +1,6 @@
-import { index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { id, timestamps, version } from './columns.ts';
+import { sql } from 'drizzle-orm';
+import { check, index, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { E164, id, timestamps, version } from './columns.ts';
 import { leadChannel, leadStatus, locale } from './enums.ts';
 import { listings } from './listings.ts';
 import { staff } from './staff.ts';
@@ -22,5 +23,10 @@ export const leads = pgTable(
     version: version(),
     ...timestamps(),
   },
-  (t) => [index().on(t.status, t.createdAt), index().on(t.listingId), index().on(t.assignedTo)],
+  (t) => [
+    check('leads_phone_e164', sql`${t.phone} ~ ${sql.raw(`'${E164}'`)}`),
+    index().on(t.status, t.createdAt),
+    index().on(t.listingId),
+    index().on(t.assignedTo),
+  ],
 );

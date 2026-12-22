@@ -24,7 +24,14 @@ export const timestamps = () => ({
 /** Optimistic concurrency: staff writes send the version they read. */
 export const version = () => integer().notNull().default(1);
 
-export const localized = () => jsonb().$type<LocalizedText>();
+/**
+ * Column names are written out: the snake_case setting would split the digits (`title_i_18n`).
+ * Name them `<field>_i18n`.
+ */
+/** E.164, for example `+9647501234567`; phones are normalised before they are saved. */
+export const E164 = '^\\+[1-9][0-9]{7,14}$';
+
+export const localized = (name: `${string}_i18n`) => jsonb(name).$type<LocalizedText>();
 
 /** A WGS 84 point stored as `geography(Point, 4326)`. */
 export const geographyPoint = customType<{ data: GeoPoint; driverData: string }>({

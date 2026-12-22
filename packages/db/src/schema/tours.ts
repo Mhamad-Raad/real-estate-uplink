@@ -33,7 +33,7 @@ export const tours = pgTable(
     publishedAt: at(),
     ...timestamps(),
   },
-  (t) => [uniqueIndex().on(t.listingId)],
+  (t) => [uniqueIndex().on(t.listingId), index().on(t.startSceneId)],
 );
 
 export const tourScenes = pgTable(
@@ -46,7 +46,7 @@ export const tourScenes = pgTable(
     mediaId: uuid()
       .notNull()
       .references(() => media.id, { onDelete: 'restrict' }),
-    nameI18n: localized().notNull(),
+    nameI18n: localized('name_i18n').notNull(),
     floor: smallint(),
     sortOrder: integer().notNull().default(0),
     initialYaw: doublePrecision().notNull().default(0),
@@ -54,7 +54,7 @@ export const tourScenes = pgTable(
     tiles: jsonb().$type<SceneTiles>(),
     ...timestamps(),
   },
-  (t) => [index().on(t.tourId, t.sortOrder)],
+  (t) => [index().on(t.tourId, t.sortOrder), index().on(t.mediaId)],
 );
 
 export const tourLinks = pgTable(
@@ -69,7 +69,7 @@ export const tourLinks = pgTable(
       .references(() => tourScenes.id, { onDelete: 'cascade' }),
     yaw: doublePrecision().notNull(),
     pitch: doublePrecision().notNull(),
-    labelI18n: localized(),
+    labelI18n: localized('label_i18n'),
     targetYaw: doublePrecision(),
   },
   (t) => [
@@ -88,8 +88,8 @@ export const tourHotspots = pgTable(
       .references(() => tourScenes.id, { onDelete: 'cascade' }),
     yaw: doublePrecision().notNull(),
     pitch: doublePrecision().notNull(),
-    titleI18n: localized().notNull(),
-    bodyI18n: localized(),
+    titleI18n: localized('title_i18n').notNull(),
+    bodyI18n: localized('body_i18n'),
     icon: text(),
   },
   (t) => [index().on(t.sceneId)],

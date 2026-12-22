@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
 import {
   bigint,
+  check,
   index,
   integer,
   pgSequence,
@@ -9,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { areas } from './areas.ts';
-import { at, id, timestamps, version } from './columns.ts';
+import { at, E164, id, timestamps, version } from './columns.ts';
 import { currency, dealType, propertyType, submissionStatus } from './enums.ts';
 import { listings } from './listings.ts';
 import { staff } from './staff.ts';
@@ -33,7 +35,7 @@ export const submissions = pgTable(
     askingPrice: bigint({ mode: 'number' }),
     currency: currency(),
     bedrooms: smallint(),
-    sizeM2: integer(),
+    sizeM2: integer('size_m2'),
     notes: text(),
     consentAt: at().notNull(),
     installId: text().notNull(),
@@ -44,5 +46,13 @@ export const submissions = pgTable(
     version: version(),
     ...timestamps(),
   },
-  (t) => [index().on(t.status, t.createdAt), index().on(t.assignedTo), index().on(t.installId)],
+  (t) => [
+    check('submissions_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
+    check('submissions_asking_price_positive', sql`${t.askingPrice} > 0`),
+    index().on(t.status, t.createdAt),
+    index().on(t.assignedTo),
+    index().on(t.installId),
+    index().on(t.listingId),
+    index().on(t.areaId),
+  ],
 );

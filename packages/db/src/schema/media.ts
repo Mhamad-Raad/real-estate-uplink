@@ -26,7 +26,7 @@ export const media = pgTable(
     listingId: uuid().references((): AnyPgColumn => listings.id, { onDelete: 'cascade' }),
     submissionId: uuid().references((): AnyPgColumn => submissions.id, { onDelete: 'cascade' }),
     kind: mediaKind().notNull(),
-    storageKey: text().notNull().unique(),
+    storageKey: text().notNull().unique('media_storage_key_unique'),
     status: mediaStatus().notNull().default('uploading'),
     width: integer(),
     height: integer(),

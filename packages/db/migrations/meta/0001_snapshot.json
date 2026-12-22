@@ -1,5 +1,5 @@
 {
-  "id": "032cf887-ccca-4405-9bf8-544db01fd8d0",
+  "id": "3bf6dab5-795a-4096-9fff-e9796c16bb00",
   "prevId": "5d818b71-886d-4a6e-b957-5fc35ed6c6bf",
   "version": "7",
   "dialect": "postgresql",
@@ -28,8 +28,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_i_18n": {
-          "name": "name_i_18n",
+        "name_i18n": {
+          "name": "name_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
@@ -467,6 +467,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "claim_id": {
+          "name": "claim_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "response_status": {
           "name": "response_status",
           "type": "smallint",
@@ -605,8 +611,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title_i_18n": {
-          "name": "title_i_18n",
+        "title_i18n": {
+          "name": "title_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
@@ -856,7 +862,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "leads_phone_e164": {
+          "name": "leads_phone_e164",
+          "value": "\"leads\".\"phone\" ~ '^\\+[1-9][0-9]{7,14}$'"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.listing_prices": {
@@ -928,6 +939,21 @@
             },
             {
               "expression": "changed_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listing_prices_changed_by_index": {
+          "name": "listing_prices_changed_by_index",
+          "columns": [
+            {
+              "expression": "changed_by",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1134,14 +1160,14 @@
           "primaryKey": false,
           "notNull": false
         },
-        "size_m_2": {
-          "name": "size_m_2",
+        "size_m2": {
+          "name": "size_m2",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "land_m_2": {
-          "name": "land_m_2",
+        "land_m2": {
+          "name": "land_m2",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -1203,20 +1229,20 @@
           "notNull": true,
           "default": "'exact'"
         },
-        "address_i_18n": {
-          "name": "address_i_18n",
+        "address_i18n": {
+          "name": "address_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
-        "title_i_18n": {
-          "name": "title_i_18n",
+        "title_i18n": {
+          "name": "title_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "description_i_18n": {
-          "name": "description_i_18n",
+        "description_i18n": {
+          "name": "description_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -1486,6 +1512,51 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "listings_created_by_index": {
+          "name": "listings_created_by_index",
+          "columns": [
+            {
+              "expression": "created_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listings_updated_by_index": {
+          "name": "listings_updated_by_index",
+          "columns": [
+            {
+              "expression": "updated_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listings_owner_agreement_media_id_index": {
+          "name": "listings_owner_agreement_media_id_index",
+          "columns": [
+            {
+              "expression": "owner_agreement_media_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1578,6 +1649,14 @@
         "listings_installment_months_positive": {
           "name": "listings_installment_months_positive",
           "value": "\"listings\".\"installment_months\" > 0"
+        },
+        "listings_amounts_not_negative": {
+          "name": "listings_amounts_not_negative",
+          "value": "\"listings\".\"down_payment\" >= 0 and \"listings\".\"monthly_payment\" >= 0 and \"listings\".\"deposit\" >= 0"
+        },
+        "listings_owner_phone_e164": {
+          "name": "listings_owner_phone_e164",
+          "value": "\"listings\".\"owner_phone\" ~ '^\\+[1-9][0-9]{7,14}$'"
         }
       },
       "isRLSEnabled": false
@@ -1759,8 +1838,8 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "media_storageKey_unique": {
-          "name": "media_storageKey_unique",
+        "media_storage_key_unique": {
+          "name": "media_storage_key_unique",
           "nullsNotDistinct": false,
           "columns": [
             "storage_key"
@@ -2130,6 +2209,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "staff_sessions_impersonated_by_index": {
+          "name": "staff_sessions_impersonated_by_index",
+          "columns": [
+            {
+              "expression": "impersonated_by",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2208,7 +2302,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": true
+          "default": false
         },
         "failed_verification_count": {
           "name": "failed_verification_count",
@@ -2398,8 +2492,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "size_m_2": {
-          "name": "size_m_2",
+        "size_m2": {
+          "name": "size_m2",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
@@ -2521,6 +2615,36 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "submissions_listing_id_index": {
+          "name": "submissions_listing_id_index",
+          "columns": [
+            {
+              "expression": "listing_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "submissions_area_id_index": {
+          "name": "submissions_area_id_index",
+          "columns": [
+            {
+              "expression": "area_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -2575,7 +2699,16 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "submissions_owner_phone_e164": {
+          "name": "submissions_owner_phone_e164",
+          "value": "\"submissions\".\"owner_phone\" ~ '^\\+[1-9][0-9]{7,14}$'"
+        },
+        "submissions_asking_price_positive": {
+          "name": "submissions_asking_price_positive",
+          "value": "\"submissions\".\"asking_price\" > 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.tour_hotspots": {
@@ -2607,14 +2740,14 @@
           "primaryKey": false,
           "notNull": true
         },
-        "title_i_18n": {
-          "name": "title_i_18n",
+        "title_i18n": {
+          "name": "title_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
         },
-        "body_i_18n": {
-          "name": "body_i_18n",
+        "body_i18n": {
+          "name": "body_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -2699,8 +2832,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "label_i_18n": {
-          "name": "label_i_18n",
+        "label_i18n": {
+          "name": "label_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
@@ -2806,8 +2939,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "name_i_18n": {
-          "name": "name_i_18n",
+        "name_i18n": {
+          "name": "name_i18n",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
@@ -2872,6 +3005,21 @@
             },
             {
               "expression": "sort_order",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tour_scenes_media_id_index": {
+          "name": "tour_scenes_media_id_index",
+          "columns": [
+            {
+              "expression": "media_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2988,6 +3136,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "tours_start_scene_id_index": {
+          "name": "tours_start_scene_id_index",
+          "columns": [
+            {
+              "expression": "start_scene_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

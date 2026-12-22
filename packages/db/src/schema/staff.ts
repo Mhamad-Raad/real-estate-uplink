@@ -36,7 +36,7 @@ export const staffSessions = pgTable(
     impersonatedBy: uuid().references(() => staff.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
-  (t) => [index().on(t.staffId)],
+  (t) => [index().on(t.staffId), index().on(t.impersonatedBy)],
 );
 
 export const staffAccounts = pgTable(
@@ -77,7 +77,8 @@ export const staffTwoFactors = pgTable(
     staffId: staffId(),
     secret: text().notNull(),
     backupCodes: text().notNull(),
-    verified: boolean().notNull().default(true),
+    // Fails closed: a two-factor setup counts only once its first code was checked.
+    verified: boolean().notNull().default(false),
     failedVerificationCount: integer().notNull().default(0),
     lockedUntil: at(),
   },

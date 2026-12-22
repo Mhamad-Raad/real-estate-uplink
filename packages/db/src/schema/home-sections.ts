@@ -9,7 +9,7 @@ export type SectionFilter = Record<string, unknown>;
 export const homeSections = pgTable('home_sections', {
   id: id(),
   type: homeSectionType().notNull(),
-  titleI18n: localized().notNull(),
+  titleI18n: localized('title_i18n').notNull(),
   filter: jsonb().$type<SectionFilter>(),
   itemIds: uuid()
     .array()

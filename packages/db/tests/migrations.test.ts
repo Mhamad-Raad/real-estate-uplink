@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
 import { migrateDatabase } from '../src/migrate.ts';
-import { areas, listings, staff } from '../src/schema/index.ts';
+import { areas, auditLog, listings, staff } from '../src/schema/index.ts';
 
 const url = inject('databaseUrl');
 const { db, close } = createDatabase({
@@ -72,8 +72,29 @@ describe('migrations', () => {
     expect(byName.get('events_once_per_hour_idx')).toContain('UNIQUE');
   });
 
-  it('does nothing when run again', async () => {
-    await expect(migrateDatabase(url)).resolves.toBeUndefined();
+  it('names columns as the plan does', async () => {
+    const columns = await names(
+      "select table_name || '.' || column_name as name from information_schema.columns where table_schema = 'public'",
+    );
+    expect(columns).toEqual(
+      expect.arrayContaining([
+        'listings.title_i18n',
+        'listings.size_m2',
+        'listings.land_m2',
+        'listings.price_usd_cents',
+        'areas.name_i18n',
+        'tour_links.label_i18n',
+        'submissions.size_m2',
+      ]),
+    );
+    expect(columns.filter((name) => /_i_18n|_m_2|[A-Z]/.test(name))).toEqual([]);
+  });
+
+  it('does nothing when run again, also from two processes at once', async () => {
+    await expect(Promise.all([migrateDatabase(url), migrateDatabase(url)])).resolves.toEqual([
+      undefined,
+      undefined,
+    ]);
   });
 });
 
@@ -88,32 +109,65 @@ describe('schema', () => {
       })
       .returning();
     expect(area?.centroid).toEqual({ lng: 45.4329, lat: 35.5613 });
-    const [type] = await names(
-      `select GeometryType(centroid::geometry) as name from areas where id = '${String(area?.id)}'`,
+    const type = await db.execute<{ name: string }>(
+      sql`select GeometryType(${areas.centroid}::geometry) as name from ${areas} where ${areas.id} = ${area?.id ?? ''}`,
     );
-    expect(type).toBe('POINT');
+    expect(type.rows[0]?.name).toBe('POINT');
   });
 
-  it('refuses a price through us above the official price', async () => {
+  const newListing = async (code: string) => {
     const [author] = await db
       .insert(staff)
-      .values({ name: 'Test', email: 'prices@example.com', role: 'agent' })
+      .values({ name: 'Test', email: `${code}@example.com`, role: 'agent' })
       .returning({ id: staff.id });
-    const listing = {
-      code: 'UPL-9001',
+    return {
+      code,
       propertyType: 'house',
       deal: 'sale',
       currency: 'USD',
       titleI18n: { ckb: 'خانوو' },
       createdBy: author?.id ?? '',
     } as const;
-    await expect(
-      db.insert(listings).values({ ...listing, officialPrice: 100_000_00, ourPrice: 120_000_00 }),
-    ).rejects.toThrow();
+  };
+
+  it('backs up the price rules', async () => {
+    const listing = await newListing('UPL-9001');
+    for (const bad of [
+      { officialPrice: 100_000_00, ourPrice: 120_000_00 },
+      { officialPrice: 100_000_00, ourPrice: 0 },
+      { officialPrice: -5, ourPrice: -10 },
+      { installmentMonths: 0 },
+      { downPayment: -1 },
+      { deposit: -1 },
+    ]) {
+      await expect(db.insert(listings).values({ ...listing, ...bad })).rejects.toThrow();
+    }
     await db
       .insert(listings)
       .values({ ...listing, officialPrice: 100_000_00, ourPrice: 95_000_00 });
     const saved = await db.select().from(listings).where(eq(listings.code, 'UPL-9001'));
     expect(saved[0]?.ourPrice).toBe(95_000_00);
+  });
+
+  it('keeps phones in E.164', async () => {
+    const listing = await newListing('UPL-9002');
+    await expect(
+      db.insert(listings).values({ ...listing, ownerPhone: '0750 123 4567' }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(listings).values({ ...listing, ownerPhone: '+9647501234567' }),
+    ).resolves.toBeDefined();
+  });
+
+  it('never changes or removes audit rows', async () => {
+    await db.insert(auditLog).values({
+      action: 'setting.update',
+      entity: 'setting',
+      entityId: 'usdToIqd',
+      after: { value: 1320 },
+    });
+    await expect(db.update(auditLog).set({ action: 'setting.hide' })).rejects.toThrow();
+    await expect(db.delete(auditLog)).rejects.toThrow();
+    await expect(db.execute(sql`truncate ${auditLog}`)).rejects.toThrow();
   });
 });

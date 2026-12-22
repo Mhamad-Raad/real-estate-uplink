@@ -1,4 +1,13 @@
-import { index, integer, jsonb, pgTable, primaryKey, smallint, text } from 'drizzle-orm/pg-core';
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  uuid,
+} from 'drizzle-orm/pg-core';
 import { at } from './columns.ts';
 
 /** Fixed-window counters for rate limits. Old windows are removed by the worker. */
@@ -20,6 +29,8 @@ export const idempotencyKeys = pgTable(
     scope: text().notNull(),
     key: text().notNull(),
     requestHash: text().notNull(),
+    // Which claim holds the key; only that request may save or release it.
+    claimId: uuid().notNull(),
     responseStatus: smallint(),
     responseBody: jsonb(),
     createdAt: at().notNull().defaultNow(),
