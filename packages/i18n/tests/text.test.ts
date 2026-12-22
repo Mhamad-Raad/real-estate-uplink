@@ -1,3 +1,4 @@
+import { phoneSchema } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   directionOf,
@@ -64,6 +65,13 @@ describe('phone numbers', () => {
     'rejects "%s"',
     (input) => {
       expect(normalizePhone(input)).toBeNull();
+    },
+  );
+
+  it.each(['0750 123 4567', '+44 7911 123456', '0046 70 123 45 67'])(
+    'writes %s the way the contracts accept',
+    (input) => {
+      expect(phoneSchema.safeParse(normalizePhone(input)).success).toBe(true);
     },
   );
 

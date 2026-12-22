@@ -1,5 +1,6 @@
 import { radius, space } from '@uplink/design-tokens';
-import { formatMoney, type Money } from '@uplink/i18n';
+import type { Money } from '@uplink/contracts';
+import { formatMoney } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useLocale } from '@/lib/locale';

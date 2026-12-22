@@ -1,3 +1,4 @@
+import type { ListingCard as ListingCardContract } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
 import { formatArea } from '@uplink/i18n';
 import { Image, type ImageProps } from 'expo-image';
@@ -8,19 +9,17 @@ import { useLocale } from '@/lib/locale';
 import { createStyles } from '@/lib/theme';
 import { AppText } from './app-text';
 import { Badge360 } from './badge-360';
-import { FactsRow, type Facts } from './facts-row';
+import { FactsRow } from './facts-row';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
-import { describePrice, type Price } from './price';
+import { describePrice } from './price';
 import { PriceTag } from './price-tag';
 
-export type ListingCardData = {
+/** A card from the API, with its title and area already in the app's language. */
+export type ListingCardData = Pick<ListingCardContract, 'facts' | 'price' | 'hasTour'> & {
   readonly title: string;
   readonly area: string;
   readonly photo: NonNullable<ImageProps['source']>;
-  readonly facts: Facts;
-  readonly price: Price;
-  readonly hasTour: boolean;
 };
 
 type ListingCardProps = {
@@ -42,9 +41,9 @@ const useCardLabel = ({ title, area, facts, price, hasTour }: ListingCardData) =
     area,
     ours,
     installments,
-    t('units.bedrooms', { count: facts.bedrooms }),
-    t('units.bathrooms', { count: facts.bathrooms }),
-    formatArea(facts.squareMeters, locale),
+    facts.bedrooms !== undefined && t('units.bedrooms', { count: facts.bedrooms }),
+    facts.bathrooms !== undefined && t('units.bathrooms', { count: facts.bathrooms }),
+    formatArea(facts.sizeM2, locale),
     hasTour && t('card.hasTour'),
   ];
   return parts.filter(Boolean).join(', ');

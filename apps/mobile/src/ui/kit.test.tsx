@@ -18,8 +18,8 @@ const listing: ListingCardData = {
   title: 'White villa',
   area: 'Sarchnar',
   photo: 1,
-  facts: { bedrooms: 4, bathrooms: 1, squareMeters: 300 },
-  price: { ours: usd(228_000), terms: { kind: 'sale' } },
+  facts: { bedrooms: 4, bathrooms: 1, sizeM2: 300 },
+  price: { ours: usd(228_000), terms: { kind: 'cash' } },
   hasTour: true,
 };
 
@@ -50,7 +50,7 @@ describe('PriceTag', () => {
       '$30,000 down · $800 / month · 60\u00a0months',
     );
     await unmount();
-    await show(<PriceTag price={{ ours: usd(600), terms: { kind: 'rent', period: 'month' } }} />);
+    await show(<PriceTag price={{ ours: usd(600), terms: { kind: 'rent', period: 'monthly' } }} />);
     expect(plain(screen.getByLabelText(/month/).props.accessibilityLabel)).toContain(
       '$600 / month',
     );

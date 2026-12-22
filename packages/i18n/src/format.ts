@@ -1,5 +1,6 @@
+import type { Currency, Locale, Money } from '@uplink/contracts';
+import { UNITS_PER_WHOLE } from '@uplink/contracts';
 import { isolate, isolateLtr } from './bidi.ts';
-import type { Locale } from './locale.ts';
 
 /*
  * Phones differ in what they know about Kurdish, so words and order come from here. Intl only
@@ -8,12 +9,6 @@ import type { Locale } from './locale.ts';
 const NUMBER_LOCALE = 'en-u-nu-latn';
 const TIME_ZONE = 'Asia/Baghdad';
 
-export type Currency = 'USD' | 'IQD';
-
-/** `amount` is an integer in the smallest unit in use: cents for USD, whole dinars for IQD. */
-export type Money = { readonly amount: number; readonly currency: Currency };
-
-const UNITS_PER_WHOLE: Record<Currency, number> = { USD: 100, IQD: 1 };
 const DINAR: Record<Locale, string> = { ckb: 'دینار', ar: 'دينار', en: 'IQD' };
 const SQUARE_METERS: Record<Locale, string> = { ckb: 'م²', ar: 'م²', en: 'm²' };
 

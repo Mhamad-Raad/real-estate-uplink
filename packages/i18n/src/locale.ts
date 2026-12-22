@@ -1,5 +1,7 @@
-export const LOCALES = ['ckb', 'ar', 'en'] as const;
-export type Locale = (typeof LOCALES)[number];
+import { type Locale, localeSchema } from '@uplink/contracts';
+
+export type { Locale } from '@uplink/contracts';
+export const LOCALES = localeSchema.options;
 export const DEFAULT_LOCALE: Locale = 'ckb';
 
 /** Each language in its own words, for the language picker. */
