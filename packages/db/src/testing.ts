@@ -1,4 +1,5 @@
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { execFileSync } from 'node:child_process';
 import { migrateDatabase } from './migrate.ts';
 
 /** Same image as `infra/docker/compose.local.yml`; a test keeps the two in step. */
@@ -7,8 +8,26 @@ export const POSTGIS_IMAGE =
 
 export type TestDatabase = { readonly url: string; readonly stop: () => Promise<void> };
 
+/**
+ * Testcontainers looks for Docker at the default socket only. When `DOCKER_HOST` is not set, use
+ * the Docker CLI's current context, so Colima and similar setups work without extra setup.
+ */
+const useCurrentDockerContext = () => {
+  if (process.env.DOCKER_HOST !== undefined) return;
+  const host = execFileSync(
+    'docker',
+    ['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'],
+    { encoding: 'utf8' },
+  ).trim();
+  if (host === '' || host === 'unix:///var/run/docker.sock') return;
+  process.env.DOCKER_HOST = host;
+  // Inside the Docker VM the socket is at the usual place; the cleanup container mounts it.
+  process.env.TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE ??= '/var/run/docker.sock';
+};
+
 /** Starts a throwaway PostGIS server in Docker and applies every migration to it. */
 export const startTestDatabase = async (): Promise<TestDatabase> => {
+  useCurrentDockerContext();
   const container = await new PostgreSqlContainer(POSTGIS_IMAGE)
     // The official PostGIS images are built for amd64 only; arm64 machines run them emulated.
     .withPlatform('linux/amd64')
