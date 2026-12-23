@@ -17,6 +17,7 @@ import { dashboardShell } from './dashboard-shell.ts';
 import { dashboardAuth } from './dashboard-auth.ts';
 import { dashboardOverview } from './dashboard-overview.ts';
 import { dashboardHouses } from './dashboard-houses.ts';
+import { dashboardHousesTable } from './dashboard-houses-table.ts';
 import { dashboardTours } from './dashboard-tours.ts';
 import { dashboardSubmissions } from './dashboard-submissions.ts';
 import { dashboardLeads } from './dashboard-leads.ts';
@@ -43,6 +44,7 @@ export const enParts = {
   dashboardAuth,
   dashboardOverview,
   dashboardHouses,
+  dashboardHousesTable,
   dashboardTours,
   dashboardSubmissions,
   dashboardLeads,
