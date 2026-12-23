@@ -21,10 +21,24 @@ export type SaveAreaDependencies = {
   readonly transactions: Transactions;
 };
 
-/** The parent, locked so it cannot be archived while an area is put inside it. */
-const parentOf = async (areas: AreaRepository, fields: AreaFields): Promise<ParentLookup> => {
+const parentOf = async (
+  areas: AreaRepository,
+  fields: AreaFields,
+  lock: boolean,
+): Promise<ParentLookup> => {
   if (fields.parentId === null) return null;
-  return (await areas.findById(fields.parentId, { lock: true })) ?? undefined;
+  return (await areas.findById(fields.parentId, { lock })) ?? undefined;
+};
+
+/**
+ * Checks the parent first without a lock, so a parent of the wrong kind (such as the area's own
+ * child) is refused before any lock: locks then always go from an area up to its parent, and
+ * two saves cannot deadlock. The parent is then locked, so it cannot be archived while an area is
+ * put inside it, and checked again as locked.
+ */
+const ensureParent = async (areas: AreaRepository, fields: AreaFields, isArchived = false) => {
+  ensurePlacement(fields, await parentOf(areas, fields, false), isArchived);
+  ensurePlacement(fields, await parentOf(areas, fields, true), isArchived);
 };
 
 export const createCreateArea =
@@ -32,7 +46,7 @@ export const createCreateArea =
   async (context: StaffContext, fields: AreaFields): Promise<Area> => {
     ensureCan(context.actor, 'area.manage');
     return transactions.run(async () => {
-      ensurePlacement(fields, await parentOf(areas, fields));
+      await ensureParent(areas, fields);
       const created = await areas.insert(withSearchText(fields));
       await audit.recordStaffWrite(context, {
         action: 'area.create',
@@ -63,7 +77,7 @@ export const createUpdateArea =
       const current = await areas.findById(id, { lock: true });
       if (current === null) throw new NotFoundError('area');
       ensureVersion(current, version);
-      ensurePlacement(fields, await parentOf(areas, fields), current.archivedAt !== null);
+      await ensureParent(areas, fields, current.archivedAt !== null);
       ensureUpdateAllowed({
         current,
         next: fields,

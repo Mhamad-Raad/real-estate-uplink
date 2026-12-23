@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   CITY_ID,
+  governorate,
   GOVERNORATE_ID,
   NEIGHBOURHOOD_ID,
   newNeighbourhood,
@@ -132,6 +133,22 @@ describe('changing an area', () => {
     inUse.clear();
     const saved = await useCases.areas.updateArea(owner, { id: created.id, version: 1, fields });
     expect(saved.kind).toBe('neighborhood');
+  });
+
+  it('refuses a parent of the wrong kind before locking it, then locks a right one', async () => {
+    const { useCases, areas } = inMemoryUseCases();
+    const reads = vi.spyOn(areas, 'findById');
+    const intoOwnChild = { ...governorate(), parentId: CITY_ID };
+    await expect(
+      useCases.areas.updateArea(owner, { id: GOVERNORATE_ID, version: 1, fields: intoOwnChild }),
+    ).rejects.toThrow(new AreaRuleError('parent_kind'));
+    expect(reads.mock.calls).not.toContainEqual([CITY_ID, { lock: true }]);
+    reads.mockClear();
+    await useCases.areas.createArea(owner, newNeighbourhood());
+    expect(reads.mock.calls).toEqual([
+      [CITY_ID, { lock: false }],
+      [CITY_ID, { lock: true }],
+    ]);
   });
 
   it('keeps a used neighbourhood in its city, but moves an unused one', async () => {
