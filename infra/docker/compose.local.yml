@@ -20,7 +20,8 @@ services:
       # Creates the API's own login, which owns nothing (see the file).
       - ./postgres/roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U uplink -d uplink']
+      # Over TCP: on first start the init server listens on the socket only, then restarts.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U uplink -d uplink']
       interval: 2s
       timeout: 5s
       retries: 30
