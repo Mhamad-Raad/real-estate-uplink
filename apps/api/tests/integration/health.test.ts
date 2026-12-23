@@ -3,9 +3,15 @@ import { createApp } from '../../src/app.ts';
 import { createCheckReadiness } from '../../src/modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from '../../src/modules/health/infrastructure/database-probe.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
+import { inMemoryAuth } from '../support/in-memory-auth.ts';
 import { memoryLogger } from '../support/logger.ts';
 
-const env = { NODE_ENV: 'test' as const, CORS_ORIGINS: [], TRUST_PROXY: false };
+const env = {
+  NODE_ENV: 'test' as const,
+  CORS_ORIGINS: [],
+  TRUST_PROXY: false,
+  DASHBOARD_ORIGIN: 'http://localhost:3000',
+};
 
 const appWith = (url: string) => {
   const { logger } = memoryLogger();
@@ -15,6 +21,8 @@ const appWith = (url: string) => {
     logger,
     socketAddress: () => undefined,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], 2000),
+    auth: inMemoryAuth().useCases,
+    limiter: inMemoryAuth().limiter,
   });
   return { app, database };
 };

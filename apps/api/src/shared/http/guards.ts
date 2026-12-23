@@ -42,6 +42,29 @@ export const requireJson = (): MiddlewareHandler<AppEnv> => async (c, next) => {
   return undefined;
 };
 
-/** Answers 404 as if the route did not exist. Used where a feature is off. */
-export const hidden: MiddlewareHandler<AppEnv> = (c) =>
-  Promise.resolve(c.json(errorBody('NOT_FOUND', 'No such route', c.var.requestId), 404));
+const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Cookie sign-in needs a CSRF check: a write must come from one of our dashboard pages. Browsers
+ * send `Origin` on every write, so a missing one is refused when the browser says it came from
+ * another site (`Sec-Fetch-Site`); tools that send neither have no browser cookies to abuse.
+ * SameSite=Lax cookies are the second line.
+ */
+export const requireOrigin =
+  (origins: readonly string[]): MiddlewareHandler<AppEnv> =>
+  async (c, next) => {
+    if (!SAFE.has(c.req.method)) {
+      const origin = c.req.header('Origin');
+      const site = c.req.header('Sec-Fetch-Site');
+      const allowed =
+        origin === undefined
+          ? site === undefined || site === 'same-origin' || site === 'none'
+          : origins.includes(origin);
+      if (!allowed) {
+        const message = 'Writes must come from the dashboard';
+        return c.json(errorBody('ORIGIN_NOT_ALLOWED', message, c.var.requestId), 403);
+      }
+    }
+    await next();
+    return undefined;
+  };

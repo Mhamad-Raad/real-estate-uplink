@@ -19,13 +19,17 @@
     "@hono/zod-openapi": "^1.6.5",
     "@uplink/contracts": "workspace:*",
     "@uplink/db": "workspace:*",
+    "@uplink/i18n": "workspace:*",
+    "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.4",
+    "nodemailer": "^11.1.0",
     "pino": "^10.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "@types/nodemailer": "^8.0.2",
     "@uplink/config": "workspace:*",
     "eslint": "catalog:",
     "pino-pretty": "^13.2.0",

@@ -5,6 +5,15 @@ import { ENV_NAMES, EnvError, loadEnv } from './env.ts';
 const valid = {
   NODE_ENV: 'development',
   DATABASE_URL: 'postgres://user:secret-password@127.0.0.1:55432/uplink',
+  AUTH_SECRET: 'a-local-secret-of-at-least-32-characters',
+};
+
+// Everything production needs besides the setting a test is about.
+const PRODUCTION_BASE = {
+  API_ORIGIN: 'https://api.example.com',
+  DASHBOARD_ORIGIN: 'https://admin.example.com',
+  SMTP_URL: 'smtps://user:key@smtp.example.com:465',
+  MAIL_FROM: 'Uplink <team@example.com>',
 };
 
 const problemsOf = (source: Record<string, string | undefined>) => {
@@ -27,7 +36,28 @@ describe('loadEnv', () => {
       DATABASE_POOL_MAX: 10,
       CORS_ORIGINS: [],
       TRUST_PROXY: false,
+      API_ORIGIN: 'http://127.0.0.1:4000',
+      DASHBOARD_ORIGIN: 'http://localhost:3000',
+      SMTP_URL: 'smtp://127.0.0.1:51025',
+      MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
     });
+  });
+
+  it('needs the auth secret, mail and the dashboard address in production', () => {
+    const problems = problemsOf({
+      NODE_ENV: 'production',
+      DATABASE_URL: valid.DATABASE_URL,
+      AUTH_SECRET: 'too-short',
+      TRUST_PROXY: 'true',
+      DASHBOARD_ORIGIN: 'http://admin.example.com',
+    });
+    expect(problems.map((problem) => problem.split(':')[0])).toEqual([
+      'AUTH_SECRET',
+      'API_ORIGIN',
+      'SMTP_URL',
+      'MAIL_FROM',
+      'DASHBOARD_ORIGIN',
+    ]);
   });
 
   it('reads numbers, flags and origin lists', () => {
@@ -63,6 +93,7 @@ describe('loadEnv', () => {
       'DATABASE_URL',
       'CORS_ORIGINS.0',
       'TRUST_PROXY',
+      'AUTH_SECRET',
     ]);
   });
 
@@ -79,7 +110,12 @@ describe('loadEnv', () => {
   });
 
   it('wants https origins in production', () => {
-    const production = { ...valid, NODE_ENV: 'production', TRUST_PROXY: 'true' };
+    const production = {
+      ...valid,
+      ...PRODUCTION_BASE,
+      NODE_ENV: 'production',
+      TRUST_PROXY: 'true',
+    };
     expect(problemsOf({ ...production, CORS_ORIGINS: 'http://admin.example.com' })).toEqual([
       'CORS_ORIGINS: must use https in production',
     ]);
@@ -87,7 +123,7 @@ describe('loadEnv', () => {
   });
 
   it('wants the proxy setting spelled out in production', () => {
-    const production = { ...valid, NODE_ENV: 'production' };
+    const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production' };
     expect(problemsOf(production)).toEqual([
       'TRUST_PROXY: must be set in production (true behind Caddy)',
     ]);

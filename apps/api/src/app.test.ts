@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inMemoryAuth } from '../tests/support/in-memory-auth.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
@@ -8,11 +9,19 @@ const READY: Readiness = { ready: true, components: [{ component: 'database', ok
 
 const build = (overrides: Partial<AppDependencies> = {}) => {
   const log = memoryLogger();
+  const auth = inMemoryAuth();
   const app = createApp({
-    env: { NODE_ENV: 'test', CORS_ORIGINS: ['https://admin.example.com'], TRUST_PROXY: false },
+    env: {
+      NODE_ENV: 'test',
+      CORS_ORIGINS: ['https://admin.example.com'],
+      TRUST_PROXY: false,
+      DASHBOARD_ORIGIN: 'https://admin.example.com',
+    },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve(READY),
+    auth: auth.useCases,
+    limiter: auth.limiter,
     ...overrides,
   });
   return { app, lines: log.lines };
@@ -127,13 +136,27 @@ describe('API docs', () => {
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/ready']));
   });
 
-  it('is hidden in production until staff sign-in exists', async () => {
+  it('needs a staff session in production', async () => {
     const { app } = build({
-      env: { NODE_ENV: 'production', CORS_ORIGINS: [], TRUST_PROXY: true },
+      env: {
+        NODE_ENV: 'production',
+        CORS_ORIGINS: [],
+        TRUST_PROXY: true,
+        DASHBOARD_ORIGIN: 'https://admin.example.com',
+      },
     });
     const res = await app.request('/v1/docs');
-    expect(res.status).toBe(404);
-    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('NOT_FOUND');
+    expect(res.status).toBe(401);
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('lists the staff sign-in routes', async () => {
+    const doc = (await (await build().app.request('/v1/docs')).json()) as {
+      paths: Record<string, unknown>;
+    };
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining(['/v1/staff/auth/sign-in', '/v1/staff/team/{id}']),
+    );
   });
 });
 

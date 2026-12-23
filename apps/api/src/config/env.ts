@@ -23,7 +23,25 @@ const envShape = z.object({
   // which it is: guessing wrong either puts every client in one rate limit bucket or lets
   // clients fake their address.
   TRUST_PROXY: flag.optional(),
+  // Signs session cookies and encrypts two-factor secrets. Changing it signs everyone out.
+  AUTH_SECRET: z.string().min(32),
+  // Where the API itself is reached; the auth library needs to know its own address.
+  API_ORIGIN: origin.optional(),
+  // The staff dashboard: the only page allowed to make cookie-based staff writes, and where the
+  // links in password emails point.
+  DASHBOARD_ORIGIN: origin.optional(),
+  // smtp://127.0.0.1:51025 locally (Mailpit); the provider's smtps:// address on servers.
+  SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
+  MAIL_FROM: z.string().min(3).max(200).optional(),
 });
+
+const LOCAL_DEFAULTS = {
+  DASHBOARD_ORIGIN: 'http://localhost:3000',
+  SMTP_URL: 'smtp://127.0.0.1:51025',
+  MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
+} as const;
+
+const REQUIRED_IN_PRODUCTION = ['API_ORIGIN', 'DASHBOARD_ORIGIN', 'SMTP_URL', 'MAIL_FROM'] as const;
 
 /** Every setting the API reads; `.env.example` lists them all (a test checks it). */
 export const ENV_NAMES = Object.keys(envShape.shape);
@@ -38,6 +56,18 @@ export const envSchema = envShape
         message: 'must use https in production',
       });
     }
+    for (const name of REQUIRED_IN_PRODUCTION) {
+      if (env.NODE_ENV === 'production' && env[name] === undefined) {
+        context.addIssue({ code: 'custom', path: [name], message: 'must be set in production' });
+      }
+    }
+    if (env.NODE_ENV === 'production' && env.DASHBOARD_ORIGIN?.startsWith('https://') === false) {
+      context.addIssue({
+        code: 'custom',
+        path: ['DASHBOARD_ORIGIN'],
+        message: 'must use https in production',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.TRUST_PROXY === undefined) {
       context.addIssue({
         code: 'custom',
@@ -46,7 +76,14 @@ export const envSchema = envShape
       });
     }
   })
-  .transform((env) => ({ ...env, TRUST_PROXY: env.TRUST_PROXY ?? false }));
+  .transform((env) => ({
+    ...env,
+    TRUST_PROXY: env.TRUST_PROXY ?? false,
+    API_ORIGIN: env.API_ORIGIN ?? `http://${env.HOST}:${String(env.PORT)}`,
+    DASHBOARD_ORIGIN: env.DASHBOARD_ORIGIN ?? LOCAL_DEFAULTS.DASHBOARD_ORIGIN,
+    SMTP_URL: env.SMTP_URL ?? LOCAL_DEFAULTS.SMTP_URL,
+    MAIL_FROM: env.MAIL_FROM ?? LOCAL_DEFAULTS.MAIL_FROM,
+  }));
 
 export type Env = z.infer<typeof envSchema>;
 

@@ -1,0 +1,109 @@
+import { randomBytes } from 'node:crypto';
+import type { AuthGateway } from '../application/ports.ts';
+import {
+  codeOf,
+  headersOf,
+  withPassword,
+  WRONG_CODE,
+  WRONG_PASSWORD,
+  writesOf,
+} from './better-auth-calls.ts';
+import type { StaffAuth } from './better-auth.ts';
+
+const RESET_PREFIX = 'reset-password:';
+const TOKEN_BYTES = 32;
+
+type AccountCalls = Pick<
+  AuthGateway,
+  'startTwoFactor' | 'confirmTwoFactor' | 'disableTwoFactor' | 'changePassword'
+>;
+type TokenCalls = Pick<AuthGateway, 'issuePasswordToken' | 'resetPassword'>;
+
+const startTwoFactorWith =
+  ({ auth }: StaffAuth): AuthGateway['startTwoFactor'] =>
+  async (cookies, password) => {
+    try {
+      const result = await auth.api.enableTwoFactor({
+        body: { password },
+        headers: headersOf(cookies),
+      });
+      if (result.method !== 'totp') throw new Error('Two-factor started without an app code');
+      return { kind: 'started', totpUri: result.totpURI, backupCodes: result.backupCodes };
+    } catch (error) {
+      const code = codeOf(error);
+      if (WRONG_PASSWORD.has(code)) return { kind: 'wrongPassword' };
+      if (code === 'TOTP_ALREADY_ENABLED') return { kind: 'alreadyEnabled' };
+      throw error;
+    }
+  };
+
+const confirmTwoFactorWith =
+  ({ auth }: StaffAuth): AuthGateway['confirmTwoFactor'] =>
+  async (cookies, code) => {
+    try {
+      const { headers } = await auth.api.verifyTOTP({
+        body: { code },
+        headers: headersOf(cookies),
+        returnHeaders: true,
+      });
+      return { kind: 'ok', cookies: writesOf(headers) };
+    } catch (error) {
+      const errorCode = codeOf(error);
+      if (WRONG_CODE.has(errorCode) || errorCode === 'TOTP_NOT_ENABLED') return { kind: 'invalid' };
+      throw error;
+    }
+  };
+
+const accountCalls = (staffAuth: StaffAuth): AccountCalls => ({
+  startTwoFactor: startTwoFactorWith(staffAuth),
+  confirmTwoFactor: confirmTwoFactorWith(staffAuth),
+  disableTwoFactor: async (cookies, password) =>
+    withPassword(async () => {
+      const { headers } = await staffAuth.auth.api.disableTwoFactor({
+        body: { password },
+        headers: headersOf(cookies),
+        returnHeaders: true,
+      });
+      return { cookies: writesOf(headers) };
+    }),
+  changePassword: async (cookies, input) =>
+    withPassword(async () => {
+      const { headers } = await staffAuth.auth.api.changePassword({
+        body: { ...input, revokeOtherSessions: true },
+        headers: headersOf(cookies),
+        returnHeaders: true,
+      });
+      return { cookies: writesOf(headers) };
+    }),
+});
+
+/** Set-password tokens go through the library's own store, which keeps only their hash. */
+const tokenCalls = ({ auth }: StaffAuth): TokenCalls => ({
+  issuePasswordToken: async (staffId, ttlSeconds) => {
+    const context = await auth.$context;
+    const token = randomBytes(TOKEN_BYTES).toString('base64url');
+    await context.internalAdapter.createVerificationValue({
+      identifier: `${RESET_PREFIX}${token}`,
+      value: staffId,
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+    });
+    return token;
+  },
+  resetPassword: async ({ token, newPassword }) => {
+    const context = await auth.$context;
+    const found = await context.internalAdapter.findVerificationValue(`${RESET_PREFIX}${token}`);
+    if (found === null || found.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
+    try {
+      await auth.api.resetPassword({ body: { token, newPassword } });
+      return { kind: 'ok', staffId: found.value };
+    } catch (error) {
+      if (codeOf(error) === 'INVALID_TOKEN') return { kind: 'invalid' };
+      throw error;
+    }
+  },
+});
+
+export const createAccountCalls = (staffAuth: StaffAuth): AccountCalls & TokenCalls => ({
+  ...accountCalls(staffAuth),
+  ...tokenCalls(staffAuth),
+});
