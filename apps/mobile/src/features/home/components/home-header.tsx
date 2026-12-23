@@ -55,7 +55,7 @@ export const HomeHeader = ({ cityId, onSearchPress, onQuickFilter }: HomeHeaderP
   const { t } = useTranslation();
   return (
     <View style={styles.header}>
-      <CitySwitcher />
+      <CitySwitcher size="large" />
       <Pressable
         accessibilityRole="search"
         accessibilityLabel={t('home.search')}
