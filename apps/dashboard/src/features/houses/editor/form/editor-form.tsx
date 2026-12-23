@@ -60,7 +60,7 @@ export const EditorForm = ({
   );
 };
 
-/** A save that did not go through: someone saved first, or the save failed. */
+/** A save that did not go through: someone saved first, the house was refused, or it failed. */
 export const SaveTroubleNote = ({
   trouble,
   onReload,
@@ -73,13 +73,14 @@ export const SaveTroubleNote = ({
     case null:
       return null;
     case 'conflict':
+    case 'refused':
       return (
         <div
           role="alert"
           className="flex flex-col gap-3 rounded-card border border-warning/50 bg-warning/12 p-4"
         >
-          <p className="text-body-strong text-text">{t('dashboardHouses.save.conflictTitle')}</p>
-          <p className="text-body text-text-2">{t('dashboardHouses.save.conflictBody')}</p>
+          <p className="text-body-strong text-text">{t(`dashboardHouses.save.${trouble}Title`)}</p>
+          <p className="text-body text-text-2">{t(`dashboardHouses.save.${trouble}Body`)}</p>
           <div>
             <Button variant="secondary" onClick={onReload}>
               {t('dashboardHouses.save.reload')}

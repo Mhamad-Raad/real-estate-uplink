@@ -3,30 +3,28 @@
 import {
   closestCenter,
   DndContext,
-  type DragEndEvent,
   KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
 import {
-  arrayMove,
   rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { isUplinkApiError, useReorderListingPhotos } from '@uplink/api-client';
 import type { Photo, StaffListing } from '@uplink/contracts';
 import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { GripVertical } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Badge, Button, buttonStyles, cn, EmptyState, HousePhoto, toast } from '@/ui';
+import { Badge, Button, buttonStyles, cn, EmptyState, HousePhoto } from '@/ui';
 import { SaveTroubleNote } from '../form/editor-form';
 import type { Reload, SaveTrouble } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
+import { usePhotoOrder } from './use-photo-order';
 import { useReduceMotion } from '../use-reduce-motion';
 
 /** About one row on a wide screen is in view when the tab opens. */
@@ -107,9 +105,6 @@ const useAnnouncements = (order: readonly Photo[]) => {
   } satisfies Parameters<typeof DndContext>[0]['accessibility'];
 };
 
-const sameOrder = (a: readonly Photo[], b: readonly Photo[]) =>
-  a.length === b.length && a.every((photo, index) => photo.id === b[index]?.id);
-
 export const PhotosTab = ({
   listing,
   onReload,
@@ -119,43 +114,13 @@ export const PhotosTab = ({
 }) => {
   const { t } = useTranslation();
   const dndId = useId();
-  const [order, setOrder] = useState(listing.photos);
-  const [trouble, setTrouble] = useState<SaveTrouble>(null);
-  const reorder = useReorderListingPhotos(listing.id);
+  const photos = usePhotoOrder(listing, onReload);
+  const { order } = photos;
   const accessibility = useAnnouncements(order);
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
-  const isChanged = !sameOrder(order, listing.photos);
-
-  const move = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    setOrder((photos) =>
-      arrayMove(
-        photos,
-        photos.findIndex(({ id }) => id === active.id),
-        photos.findIndex(({ id }) => id === over.id),
-      ),
-    );
-  };
-
-  const save = () => {
-    setTrouble(null);
-    reorder.mutate(
-      { version: listing.version, photoIds: order.map(({ id }) => id) },
-      {
-        onSuccess: () => {
-          toast.success(t('dashboardHouses.photos.saved'));
-        },
-        onError: (error) => {
-          setTrouble(
-            isUplinkApiError(error) && error.code === 'VERSION_CONFLICT' ? 'conflict' : 'failed',
-          );
-        },
-      },
-    );
-  };
 
   if (listing.photos.length === 0) {
     return (
@@ -177,7 +142,7 @@ export const PhotosTab = ({
           id={dndId}
           sensors={sensors}
           collisionDetection={closestCenter}
-          onDragEnd={move}
+          onDragEnd={photos.move}
           accessibility={accessibility}
         >
           <SortableContext items={order.map(({ id }) => id)} strategy={rectSortingStrategy}>
@@ -190,20 +155,12 @@ export const PhotosTab = ({
         </DndContext>
       </FormSection>
       <PhotoSaveBar
-        trouble={trouble}
-        isChanged={isChanged}
-        isSaving={reorder.isPending}
-        onSave={save}
-        onReset={() => {
-          setOrder(listing.photos);
-        }}
-        onReload={() => {
-          void onReload().then((fresh) => {
-            if (fresh === undefined) return;
-            setTrouble(null);
-            setOrder(fresh.photos);
-          });
-        }}
+        trouble={photos.trouble}
+        isChanged={photos.isChanged}
+        isSaving={photos.isSaving}
+        onSave={photos.save}
+        onReset={photos.undo}
+        onReload={photos.reload}
       />
     </div>
   );

@@ -40,6 +40,9 @@ export const dashboardHouses = {
       conflictBody: 'Reload to see their changes, then make yours again.',
       reload: 'Reload',
       failed: 'Saving did not work. Please try again.',
+      otherTab: 'A field on the {{tab}} tab needs a fix before any save.',
+      refusedTitle: 'The house was not accepted',
+      refusedBody: 'It may no longer fit the rules. Reload it, check your changes and save again.',
     },
     errors: {
       required: 'This field is needed.',
@@ -74,6 +77,8 @@ export const dashboardHouses = {
       changed: 'Status changed to {{status}}',
       notReady: 'Not ready to publish yet:',
       invalid: 'This change is not possible from the current status.',
+      conflict:
+        'Someone else changed this house first. Their changes are loaded now, so check and try again.',
     },
     publishProblems: {
       photos: 'Add at least {{photos}} photos',

@@ -33,7 +33,8 @@ const ProblemList = ({ problems }: { readonly problems: readonly PublishProblem[
   );
 };
 
-const useStatusChange = (listing: StaffListing) => {
+/** Opens the confirm step, sends the change, and reads the house again when someone changed it first. */
+const useStatusChange = (listing: StaffListing, onConflict: () => void) => {
   const { t } = useTranslation();
   const change = useChangeListingStatus(listing.id);
   const [target, setTarget] = useState<ListingStatus | null>(null);
@@ -49,6 +50,9 @@ const useStatusChange = (listing: StaffListing) => {
             }),
           );
           setTarget(null);
+        },
+        onError: (error) => {
+          if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') onConflict();
         },
       },
     );
@@ -67,7 +71,7 @@ const ChangeError = ({ error }: { readonly error: unknown }) => {
   const code = isUplinkApiError(error) ? error.code : undefined;
   const words =
     code === 'VERSION_CONFLICT'
-      ? t('dashboardHouses.save.conflictTitle')
+      ? t('dashboardHouses.statusBar.conflict')
       : code === 'LISTING_STATUS_INVALID'
         ? t(
             missing.length > 0
@@ -86,15 +90,28 @@ const ChangeError = ({ error }: { readonly error: unknown }) => {
 const LoadedStatus = ({ id }: { readonly id: string }) => {
   const house = useStaffListing(id);
   if (!house.data) return <Skeleton className="h-11 w-48" />;
-  return <StatusControls listing={house.data} key={house.data.version} />;
+  return (
+    <StatusControls
+      listing={house.data}
+      onConflict={() => {
+        void house.refetch();
+      }}
+    />
+  );
 };
 
-const StatusControls = ({ listing }: { readonly listing: StaffListing }) => {
+const StatusControls = ({
+  listing,
+  onConflict,
+}: {
+  readonly listing: StaffListing;
+  readonly onConflict: () => void;
+}) => {
   const { t } = useTranslation();
   const next = nextListingStatuses(listing);
   const problems = publishProblems(listing);
   const blocked = (status: ListingStatus) => status === 'published' && problems.length > 0;
-  const { target, open, confirm, isPending, error } = useStatusChange(listing);
+  const { target, open, confirm, isPending, error } = useStatusChange(listing, onConflict);
   const statusWord = (status: ListingStatus) => t(`dashboardHouses.status.${status}`);
   return (
     <div className="flex flex-col items-end gap-2">
