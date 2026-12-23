@@ -102,7 +102,7 @@ describe('HouseScreen', () => {
   });
 
   it('copies the code and opens the tour, the sheet and the dialer', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await show(createSampleApi());
     await screen.findByTestId('house-page');
     await fireEvent.press(screen.getByTestId('listing-code'));

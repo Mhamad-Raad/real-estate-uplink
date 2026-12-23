@@ -16,7 +16,7 @@ const houseCode = (value: string | undefined) => {
 
 const DirectButtons = ({ code }: { readonly code: string | undefined }) => {
   const { t } = useTranslation();
-  const actions = useContactActions(code);
+  const actions = useContactActions(code, 'inline');
   if (actions.isFailed) {
     return (
       <View style={styles.group}>
@@ -42,6 +42,11 @@ const DirectButtons = ({ code }: { readonly code: string | undefined }) => {
         onPress={actions.whatsapp}
         isLoading={actions.isLoading}
       />
+      {actions.problem !== null && (
+        <AppText tone="danger" accessibilityRole="alert" testID="contact-problem">
+          {actions.problem}
+        </AppText>
+      )}
     </View>
   );
 };

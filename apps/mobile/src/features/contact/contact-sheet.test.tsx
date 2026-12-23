@@ -67,7 +67,7 @@ beforeEach(() => {
 
 describe('ContactSheet', () => {
   it('dials our number and opens WhatsApp with the code in the app language', async () => {
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await show(createSampleApi(), 'ckb');
     await fireEvent.press(await ready('تەلەفۆنمان بۆ بکە'));
     expect(openURL).toHaveBeenCalledWith('tel:+9647500000100');

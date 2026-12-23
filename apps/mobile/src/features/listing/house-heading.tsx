@@ -23,7 +23,7 @@ export const HouseHeading = ({ title, area, code, status }: HouseHeadingProps) =
       </AppText>
       <ListingCode code={code} />
       {status !== 'published' && (
-        <AppText tone="warning" accessibilityRole="alert" testID="status-note">
+        <AppText tone="warning" testID="status-note">
           {t(`listing.statusNote.${status}`)}
         </AppText>
       )}

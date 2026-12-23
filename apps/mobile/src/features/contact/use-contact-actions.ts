@@ -1,5 +1,6 @@
 import { createIdempotencyKey, useAppConfig, useCreateLead } from '@uplink/api-client';
 import { formatPhone, isolateLtr } from '@uplink/i18n';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking } from 'react-native';
 import { useLocale } from '@/lib/locale';
@@ -9,47 +10,65 @@ import { dialUrl, whatsappUrl } from './contact-links';
 type Channel = 'call' | 'whatsapp';
 
 /**
+ * Where a problem is told: a toast on a screen, or a line kept on screen in a sheet, which iOS
+ * draws above the app's toasts.
+ */
+type Report = 'toast' | 'inline';
+
+/**
+ * Only counts the tap. Whether it is stored must never stand between the customer and us, so a
+ * failure stays in the mutation state and the call or chat opens anyway.
+ */
+const useRecordTap = (code: string | undefined) => {
+  const locale = useLocale();
+  const lead = useCreateLead();
+  return (channel: Channel) => {
+    if (code === undefined) return;
+    const request = { channel, listingCode: code, locale };
+    lead.mutate({ request, idempotencyKey: createIdempotencyKey() });
+  };
+};
+
+/**
  * Call and WhatsApp to our own numbers from the app config. Owners' numbers never reach the app.
  * With a house code, each tap is recorded as a lead without contact details (PLAN §6).
  */
-export const useContactActions = (code: string | undefined) => {
+export const useContactActions = (code: string | undefined, report: Report = 'toast') => {
   const { t } = useTranslation();
-  const locale = useLocale();
   const toast = useToast();
   const config = useAppConfig();
-  const lead = useCreateLead();
+  const record = useRecordTap(code);
+  const [problem, setProblem] = useState<string | null>(null);
   const contact = config.data?.contact;
-
-  const record = (channel: Channel) => {
-    if (code === undefined) return;
-    // Only counts the tap. Whether it is stored must never stand between the customer and us,
-    // so a failure stays in the mutation state and the call or chat opens anyway.
-    lead.mutate({
-      request: { channel, listingCode: code, locale },
-      idempotencyKey: createIdempotencyKey(),
-    });
+  const tell = (text: string) => {
+    if (report === 'toast') toast({ text, tone: 'error' });
+    else setProblem(text);
   };
 
+  const chatText = () =>
+    code === undefined
+      ? t('contact.whatsappGeneral')
+      : t('contact.whatsappHouse', { code: isolateLtr(code) });
+
   const open = (channel: Channel) => {
+    setProblem(null);
     if (!contact) {
-      toast({ text: t('contact.notReady'), tone: 'error' });
+      tell(t('contact.notReady'));
       void config.refetch();
       return;
     }
     const number = channel === 'call' ? contact.phone : contact.whatsapp;
-    const message =
-      code === undefined
-        ? t('contact.whatsappGeneral')
-        : t('contact.whatsappHouse', { code: isolateLtr(code) });
-    const url = channel === 'call' ? dialUrl(number) : whatsappUrl(number, message);
+    const url = channel === 'call' ? dialUrl(number) : whatsappUrl(number, chatText());
     record(channel);
     Linking.openURL(url).catch(() => {
       const failed = channel === 'call' ? 'contact.callFailed' : 'contact.whatsappFailed';
-      toast({ text: t(failed, { phone: formatPhone(number) }), tone: 'error' });
+      tell(t(failed, { phone: formatPhone(number) }));
     });
   };
 
   return {
+    /** The last problem, when problems are told inline. */
+    problem,
     /** Our numbers are still loading; the buttons still answer, with a message. */
     isLoading: config.isPending,
     /** Our numbers did not load. */

@@ -8,7 +8,12 @@ import { Keyboard, StyleSheet, View } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { useLocale } from '@/lib/locale';
 import { AppText, Button, Chip, PhoneField, SuccessState, TextField } from '@/ui';
-import { type CallbackValues, checkCallback, sendErrorKey } from './callback-request';
+import {
+  type CallbackProblems,
+  type CallbackValues,
+  checkCallback,
+  sendErrorKey,
+} from './callback-request';
 import { useSendKey } from './use-send-key';
 
 const TIMES = preferredTimeSchema.options;
@@ -43,6 +48,52 @@ const TimeChips = ({
   );
 };
 
+type FieldsProps = {
+  readonly values: CallbackValues;
+  readonly problems: CallbackProblems | null;
+  readonly isLocked: boolean;
+  readonly onChange: (next: Partial<CallbackValues>) => void;
+};
+
+/** Name and number. The number field itself says when it is not a number we can call. */
+const ContactFields = ({ values, problems, isLocked, onChange }: FieldsProps) => {
+  const { t } = useTranslation();
+  const nameError = {
+    missing: t('contact.callBack.nameMissing'),
+    invalid: t('contact.errors.invalid'),
+  };
+  return (
+    <>
+      <TextField
+        label={t('contact.callBack.name')}
+        value={values.name}
+        onChangeText={(name) => {
+          onChange({ name });
+        }}
+        error={problems?.name && nameError[problems.name]}
+        maxLength={LEAD_LIMITS.name}
+        autoComplete="name"
+        textContentType="name"
+        editable={!isLocked}
+        testID="callback-name"
+      />
+      <View style={styles.field}>
+        <PhoneField
+          value={values.phone}
+          onChangeText={(phone) => {
+            if (!isLocked) onChange({ phone });
+          }}
+        />
+        {problems?.phone === 'missing' && (
+          <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
+            {t('contact.callBack.phoneMissing')}
+          </AppText>
+        )}
+      </View>
+    </>
+  );
+};
+
 type CallbackFormProps = { readonly code: string; readonly onDone: () => void };
 
 /** Name, number and a good time; we call back. Sent once per answers, however often it is tapped. */
@@ -54,16 +105,13 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
   const lead = useCreateLead();
   const key = useSendKey(JSON.stringify(values));
   const { request, problems } = checkCallback(values, code, locale);
-  const change = (next: Partial<CallbackValues>) => {
-    setValues({ ...values, ...next });
-    if (lead.isError) lead.reset();
-  };
 
-  if (lead.isSuccess && request) {
+  if (lead.isSuccess && lead.variables.request.channel === 'callback') {
+    const { phone } = lead.variables.request;
     return (
       <SuccessState
         title={t('contact.callBack.sentTitle')}
-        body={t('contact.callBack.sentBody', { phone: formatPhone(request.phone) })}
+        body={t('contact.callBack.sentBody', { phone: formatPhone(phone) })}
         action={{ label: t('contact.callBack.done'), onPress: onDone }}
       />
     );
@@ -75,7 +123,10 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
     if (!request) return;
     lead.mutate({ request, idempotencyKey: key }, { onSuccess: haptics.success });
   };
-  const shown = isChecked ? problems : null;
+  const change = (next: Partial<CallbackValues>) => {
+    setValues({ ...values, ...next });
+    if (lead.isError) lead.reset();
+  };
   return (
     <View style={styles.form} testID="callback-form">
       <View style={styles.field}>
@@ -84,36 +135,16 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
         </AppText>
         <AppText tone="text3">{t('contact.callBack.body')}</AppText>
       </View>
-      <TextField
-        label={t('contact.callBack.name')}
-        value={values.name}
-        onChangeText={(name) => {
-          change({ name });
-        }}
-        error={shown?.name ? t('contact.callBack.nameMissing') : undefined}
-        maxLength={LEAD_LIMITS.name}
-        autoComplete="name"
-        textContentType="name"
-        editable={!lead.isPending}
-        testID="callback-name"
+      <ContactFields
+        values={values}
+        problems={isChecked ? problems : null}
+        isLocked={lead.isPending}
+        onChange={change}
       />
-      <View style={styles.field}>
-        <PhoneField
-          value={values.phone}
-          onChangeText={(phone) => {
-            change({ phone });
-          }}
-        />
-        {shown?.phone === 'missing' && (
-          <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
-            {t('contact.callBack.phoneMissing')}
-          </AppText>
-        )}
-      </View>
       <TimeChips
         value={values.time}
         onChange={(time) => {
-          change({ time });
+          if (!lead.isPending) change({ time });
         }}
       />
       {lead.isError && (
