@@ -5,11 +5,6 @@ import type { FailureCounter } from './ports.ts';
 
 export type FailureLimit = { readonly rule: RateLimitRule; readonly subject: string };
 
-/**
- * Stops an attempt once any of its subjects has had too many failures in the current window.
- * It runs before the password is checked, so a locked account gets the same answer whether the
- * password is right or not.
- */
 /** Refuses for as long as the longest of the limits that are reached. */
 const refuseWhenReached = (clock: Clock, limits: readonly FailureLimit[], counts: number[]) => {
   const now = clock.now();
@@ -21,6 +16,11 @@ const refuseWhenReached = (clock: Clock, limits: readonly FailureLimit[], counts
   }
 };
 
+/**
+ * Stops an attempt once any of its subjects has had too many failures in the current window.
+ * It runs before the password is checked, so a locked account gets the same answer whether the
+ * password is right or not.
+ */
 export const ensureBelowFailureLimits = async (
   failures: FailureCounter,
   clock: Clock,

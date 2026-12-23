@@ -127,11 +127,16 @@ export const createVerifyTwoFactor =
       { rule: WRONG_CODE_PER_CHALLENGE, subject: challenge },
       { rule: WRONG_SECRET_PER_IP, subject: ipSubject(meta) },
     ];
-    await ensureBelowFailureLimits(deps.failures, deps.clock, limits.slice(1));
+    const [perChallenge, perIp] = limits;
+    // The library ends a sign-in after its own count of wrong codes; this one does not rely on it.
+    const wrongCodes = await deps.failures.count(perChallenge.rule, perChallenge.subject);
+    if (wrongCodes >= perChallenge.rule.limit) {
+      throw new TwoFactorChallengeExpiredError('tooManyTries');
+    }
+    await ensureBelowFailureLimits(deps.failures, deps.clock, [perIp]);
     const result = await deps.gateway.verifyTwoFactor({ cookies, ...input });
     switch (result.kind) {
       case 'invalid': {
-        const [perChallenge, perIp] = limits;
         await recordFailures(deps.failures, deps.clock, [perIp]);
         const triesLeft = await recordChallengeFailure(deps, perChallenge);
         if (triesLeft <= 0) throw new TwoFactorChallengeExpiredError('tooManyTries');
