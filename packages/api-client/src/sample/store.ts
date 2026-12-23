@@ -197,3 +197,20 @@ export const record = (
     ...state.activity,
   ];
 };
+
+/** Saves a new record (no id) or a newer version of one, and returns what was stored. */
+export const upsert = <Item extends { readonly id: string; readonly version: number }>(
+  items: readonly Item[],
+  id: string | null,
+  version: number | undefined,
+  build: (current: Item | undefined) => Item,
+): { items: Item[]; saved: Item } => {
+  const current = id === null ? undefined : items.find((item) => item.id === id);
+  if (id !== null && !current) throw notFound('The record');
+  if (current) checkVersion(current, version ?? 0);
+  const saved = build(current);
+  return {
+    items: current ? items.map((item) => (item.id === id ? saved : item)) : [...items, saved],
+    saved,
+  };
+};

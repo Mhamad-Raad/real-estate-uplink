@@ -1,52 +1,27 @@
 import {
-  type ArchiveAreaRequest,
-  type AreaKind,
   type InviteStaffRequest,
   type ReorderHomeSectionsRequest,
-  type SaveAreaRequest,
   type SaveHomeSectionRequest,
-  type StaffArea,
-  type StaffAreaQuery,
   type StaffHomeSection,
   type StaffMember,
   type UpdateStaffRequest,
-  archiveAreaRequestSchema,
-  cityIdOf,
   inviteStaffRequestSchema,
   reorderHomeSectionsRequestSchema,
-  saveAreaRequestSchema,
   saveHomeSectionRequestSchema,
-  staffAreaQuerySchema,
   updateStaffRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
+import { sampleAreasApi } from './staff-areas.ts';
 import { sampleSettingsApi } from './staff-settings.ts';
 import {
   type SampleStore,
   answer,
-  checkVersion,
   notFound,
   parseInput,
   record,
   sampleError,
+  upsert,
 } from './store.ts';
-
-/** Saves a new record (no id) or a newer version of one, and returns what was stored. */
-const upsert = <Item extends { readonly id: string; readonly version: number }>(
-  items: readonly Item[],
-  id: string | null,
-  version: number | undefined,
-  build: (current: Item | undefined) => Item,
-): { items: Item[]; saved: Item } => {
-  const current = id === null ? undefined : items.find((item) => item.id === id);
-  if (id !== null && !current) throw notFound('The record');
-  if (current) checkVersion(current, version ?? 0);
-  const saved = build(current);
-  return {
-    items: current ? items.map((item) => (item.id === id ? saved : item)) : [...items, saved],
-    saved,
-  };
-};
 
 const saveSection = (store: SampleStore, id: string | null, request: SaveHomeSectionRequest) => {
   const { version, section } = parseInput(saveHomeSectionRequestSchema, request);
@@ -98,93 +73,6 @@ const reorderSections = (store: SampleStore, request: ReorderHomeSectionsRequest
     });
   }
   return [...store.state.homeSections].sort((a, b) => a.sortOrder - b.sortOrder);
-};
-
-/** Cities sit in governorates, neighbourhoods in cities. */
-const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
-  governorate: null,
-  city: 'governorate',
-  neighborhood: 'city',
-};
-
-const saveArea = (store: SampleStore, id: string | null, request: SaveAreaRequest): StaffArea => {
-  const { version, area } = parseInput(saveAreaRequestSchema, request);
-  const parent = store.state.areas.find(({ id: parentId }) => parentId === area.parentId);
-  if (area.parentId === id || (parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
-    throw sampleError('VALIDATION_FAILED', `A ${area.kind} cannot sit there.`);
-  }
-  const current = store.state.areas.find((item) => item.id === id);
-  const hasChildren = store.state.areas.some(({ parentId }) => parentId === id);
-  if (current && current.kind !== area.kind && hasChildren) {
-    throw sampleError('VALIDATION_FAILED', 'An area with areas inside keeps its kind.');
-  }
-  if (area.mapView !== null && area.kind !== 'city') {
-    throw sampleError('VALIDATION_FAILED', 'Only a city has a map view.');
-  }
-  if (parent && parent.archivedAt !== null) {
-    throw sampleError('VALIDATION_FAILED', 'An archived area takes no new areas.');
-  }
-  const { items, saved } = upsert(store.state.areas, id, version, (current) => ({
-    ...area,
-    id: current?.id ?? store.newId('area'),
-    archivedAt: current?.archivedAt ?? null,
-    version: current ? current.version + 1 : 1,
-    updatedAt: store.now().toISOString(),
-  }));
-  store.state.areas = items;
-  record(store, {
-    action: id === null ? 'create' : 'update',
-    entity: 'area',
-    entityId: saved.id,
-    entityLabel: saved.name.ckb,
-    changes: [],
-  });
-  return saved;
-};
-
-/** Archives an area once nothing active sits inside it, or brings it back under an active parent. */
-const archiveArea = (store: SampleStore, id: string, request: ArchiveAreaRequest): StaffArea => {
-  const { version, archived } = parseInput(archiveAreaRequestSchema, request);
-  const { areas, settings } = store.state;
-  const current = areas.find((item) => item.id === id);
-  const parent = areas.find((item) => item.id === current?.parentId);
-  if (archived && areas.some((item) => item.parentId === id && item.archivedAt === null)) {
-    throw sampleError('VALIDATION_FAILED', 'Archive the areas inside it first.');
-  }
-  if (archived && settings.cityIds.includes(id)) {
-    throw sampleError('VALIDATION_FAILED', 'Take the city off the cities on offer first.');
-  }
-  if (!archived && parent && parent.archivedAt !== null) {
-    throw sampleError('VALIDATION_FAILED', 'Bring back the area around it first.');
-  }
-  const { items, saved } = upsert(areas, id, version, (found) => {
-    if (!found) throw notFound('The area');
-    const archivedAt = archived ? (found.archivedAt ?? store.now().toISOString()) : null;
-    return {
-      ...found,
-      archivedAt,
-      version: found.version + 1,
-      updatedAt: store.now().toISOString(),
-    };
-  });
-  store.state.areas = items;
-  record(store, {
-    action: 'update',
-    entity: 'area',
-    entityId: id,
-    entityLabel: saved.name.ckb,
-    changes: [{ field: 'archived', before: current?.archivedAt !== null, after: archived }],
-  });
-  return saved;
-};
-
-const listAreas = (store: SampleStore, query: StaffAreaQuery): StaffArea[] => {
-  const { cityId } = parseInput(staffAreaQuerySchema, query);
-  const { areas } = store.state;
-  if (cityId === undefined) return areas;
-  const byId = new Map(areas.map((area) => [area.id, area]));
-  if (byId.get(cityId)?.kind !== 'city') throw notFound('The city');
-  return areas.filter(({ id }) => cityIdOf(id, byId) === cityId);
 };
 
 const inviteStaff = (store: SampleStore, request: InviteStaffRequest): StaffMember => {
@@ -260,10 +148,7 @@ export const sampleAdminApi = (store: SampleStore): Pick<StaffApi, AdminMethods>
     answer(store, options, () => saveSection(store, id, request)),
   reorderHomeSections: (request, options) =>
     answer(store, options, () => reorderSections(store, request)),
-  listAreas: (query, options) => answer(store, options, () => listAreas(store, query)),
-  saveArea: (id, request, options) => answer(store, options, () => saveArea(store, id, request)),
-  setAreaArchived: (id, request, options) =>
-    answer(store, options, () => archiveArea(store, id, request)),
+  ...sampleAreasApi(store),
   listTeam: (options) => answer(store, options, () => store.state.team),
   inviteStaff: (request, options) => answer(store, options, () => inviteStaff(store, request)),
   updateStaff: (id, request, options) =>
