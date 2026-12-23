@@ -24,7 +24,14 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
-  and en. Needed before the first TestFlight upload, because the map library uses the location API
+  and en. Needed before the first TestFlight upload. A draft English line sits in the `expo-location` plugin
+  in `app.config.ts`; the city step's "Use my location" shows it. The ckb and ar versions need Expo
+  `locales` (InfoPlist strings), added with the final words
+- **Owner to check:** the Kurdish and Arabic words of the intro, city step and update screen
+  (`messages/<locale>/onboarding.ts`, `update.ts`), drafted for a native speaker's review. The intro uses
+  two sample photos (`assets/samples`); swap in the owner's real houses before launch
+- **Before the first iOS release:** add `ios.appStoreUrl` to `app.config.ts` once the app exists in App
+  Store Connect. Until then the update screen's button on iOS says to look for the app in the store
 
 ## How to run Spike A on a real phone (end of Iteration 1)
 
@@ -219,6 +226,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
+- 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
+  (skips the intro, picks Slemani, waits for Home). New flows do the same.
+- 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
+  the cache's timers keep Jest open (`src/features/onboarding/tests/render.tsx`).
+- 2026-12-23: router tests (`expo-router/testing-library`) work once Jest transforms `standard-navigation`
+  (`package.json`). Example with the real root layout: `src/features/onboarding/tests/first-launch-order.test.tsx`.
+- 2026-12-23: Maestro on iOS refuses `location: deny`; use `never` there and `deny` on Android
+  (`e2e/parts/fresh-launch-no-location.yaml`). Android still shows its prompt on use: tap
+  `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
+- 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
+- 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
 
 ## Parallel screen work (Iteration 1)
 
@@ -244,8 +262,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
   `submission/[reference]`, `about`, `privacy`, `terms`, `update-required`; kit routes stay behind the kit
   gate. Placeholders use `BuildingScreen`/`BuildingSheet` from `src/ui`; replace them, do not extend them.
-  Not done yet: showing intro and city once after the language (the onboarding branch adds the stored flag
-  and updates the Maestro flows), and the update check on launch.
+  First launch (`app/_layout.tsx`): language → intro once → city once → app, from `useFirstLaunchStep()`
+  (MMKV keys `locale`, `introSeen`, `cityId`). A build below `minSupportedVersion` sees only
+  `update-required`. Home reads the city with `useCityId()` and drops `CitySwitcher` next to its title (it
+  opens the `city-sheet` route); Settings changes the city through `/city`. All from `@/features/onboarding`.
 - **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
   `/houses/[code]` plus `/prices|location|photos|tour|translations|history` (tab pages in the editor
