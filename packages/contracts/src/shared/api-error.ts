@@ -26,6 +26,8 @@ export const apiErrorCodeSchema = z.enum([
   'ORIGIN_NOT_ALLOWED',
   // Sign-in paused too often in a day for this account: only a password reset opens it.
   'SIGN_IN_LOCKED',
+  // A sign-in write whose client address the API cannot tell (a proxy set up wrong).
+  'CLIENT_ADDRESS_UNKNOWN',
   // Refusals of the request itself, before any rule runs.
   'BAD_REQUEST',
   'METHOD_NOT_ALLOWED',

@@ -25,5 +25,41 @@ export const staffEmail = {
       subject: 'Sign-in paused for a team member',
       body: 'Sign-in for {{name}} was paused after too many wrong passwords or codes. If they did not do this, someone may be trying to get into their account.',
     },
+    changed: {
+      password: {
+        subject: 'Your Uplink password was changed',
+        body: "Hi {{name}},\n\nThe password of your account was just changed. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
+      },
+      twoFactorOff: {
+        subject: 'Two-factor sign-in was turned off',
+        body: "Hi {{name}},\n\nTwo-factor sign-in was just turned off for your account. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
+      },
+      twoFactorMoved: {
+        subject: 'Your sign-in codes moved to a new phone',
+        body: "Hi {{name}},\n\nThe codes for signing in to your account now come from a new authenticator app; the old one stopped working. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
+      },
+      backupCodes: {
+        subject: 'New backup codes for Uplink',
+        body: "Hi {{name}},\n\nNew backup codes were made for your account; the old ones stopped working. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
+      },
+    },
+    changedOwner: {
+      password: {
+        subject: 'A team member changed their password',
+        body: '{{name}} changed their password. If they did not do this, someone may be in their account.',
+      },
+      twoFactorOff: {
+        subject: 'A team member turned off two-factor sign-in',
+        body: '{{name}} turned off two-factor sign-in. If they did not do this, someone may be in their account.',
+      },
+      twoFactorMoved: {
+        subject: 'A team member moved two-factor to a new phone',
+        body: '{{name}} moved their sign-in codes to a new authenticator app. If they did not do this, someone may be in their account.',
+      },
+      backupCodes: {
+        subject: 'A team member made new backup codes',
+        body: '{{name}} made new backup codes. If they did not do this, someone may be in their account.',
+      },
+    },
   },
 } as const satisfies LocaleMessages<typeof source, 'en'>;
