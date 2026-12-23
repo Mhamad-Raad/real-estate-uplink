@@ -8,6 +8,7 @@ import {
   type PropertyType,
   type RentPeriod,
 } from '@uplink/contracts';
+import { priceScale } from './scales';
 
 /** Everything the customer picks. The city comes from Home and the map box from the map. */
 export type SearchFilters = Omit<ListingFilters, 'cityId' | 'bbox'>;
@@ -63,13 +64,15 @@ export const setFilter = <Key extends FilterKey>(
 ): SearchFilters => withoutConflicts({ ...filters, [key]: value });
 
 /**
- * A sale price and a rent are on very different scales, so a price range does not survive a
- * change of deal or rent period.
+ * A sale price and a rent are on very different scales, so a price range survives a change of
+ * deal or rent period only when it stays on the same track.
  */
-const withPriceFor = (before: SearchFilters, after: SearchFilters) =>
-  before.deal === after.deal && before.rentPeriod === after.rentPeriod
+const withPriceFor = (before: SearchFilters, after: SearchFilters) => {
+  const scale = priceScale(after);
+  return scale !== undefined && scale === priceScale(before)
     ? after
     : without(after, 'priceUsdCents');
+};
 
 export const setDeal = (filters: SearchFilters, deal: Deal | undefined) =>
   withPriceFor(filters, setFilter(filters, 'deal', deal));
@@ -199,12 +202,22 @@ const SPACES = /\s+/g;
 /** Control and direction characters the API refuses in a line of text (contracts `lineSchema`). */
 const UNSAFE = /[\p{Cc}\p{Cs}\u2028\u2029\u202a-\u202e\u2066-\u2069]/gu;
 
+/** Search text as it is kept and sent: one space between words, nothing the API refuses. */
+export const tidySearchText = (text: string | undefined): string | undefined => {
+  const tidy = text?.replace(UNSAFE, ' ').replace(SPACES, ' ').trim();
+  return tidy === '' ? undefined : tidy;
+};
+
+/** The sheet keeps the text as typed; this is what it commits. */
+export const committed = (filters: SearchFilters): SearchFilters =>
+  setFilter(filters, 'q', tidySearchText(filters.q));
+
 /**
- * What the API is asked for. The text is only tidied here; the API normalizes Kurdish and Arabic
- * letter variants with the one function in `@uplink/i18n`.
+ * What the API is asked for. The API normalizes Kurdish and Arabic letter variants with the one
+ * function in `@uplink/i18n`.
  */
 export const toQuery = (cityId: string, filters: SearchFilters): ListingFiltersInput => {
-  const text = filters.q?.replace(UNSAFE, ' ').replace(SPACES, ' ').trim();
+  const text = tidySearchText(filters.q);
   const rest = without(filters, 'q');
-  return text ? { ...rest, cityId, q: text } : { ...rest, cityId };
+  return text === undefined ? { ...rest, cityId } : { ...rest, cityId, q: text };
 };

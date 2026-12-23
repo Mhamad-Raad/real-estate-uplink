@@ -1,6 +1,8 @@
 import { useAppConfig } from '@uplink/api-client';
 import type { City } from '@uplink/contracts';
 import { create } from 'zustand';
+import { useFilterStore } from './filter-store';
+import { setFilter } from './filters';
 
 type CityChoice = {
   readonly cityId: string | undefined;
@@ -9,11 +11,15 @@ type CityChoice = {
 
 /**
  * The city picked on this phone. The first-launch city screen and Home's city switch call
- * `chooseCity`; until one has, the first city the API lists is shown.
+ * `chooseCity`; until one has, the first city the API lists is shown. Areas belong to one city,
+ * so a new city drops the picked ones.
  */
-export const useCityChoice = create<CityChoice>()((set) => ({
+export const useCityChoice = create<CityChoice>()((set, get) => ({
   cityId: undefined,
   chooseCity: (cityId) => {
+    if (get().cityId === cityId) return;
+    const { filters, setFilters } = useFilterStore.getState();
+    setFilters(setFilter(filters, 'areaIds', undefined));
     set({ cityId });
   },
 }));

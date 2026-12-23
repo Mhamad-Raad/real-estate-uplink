@@ -2,12 +2,14 @@ import { EMPTY_FILTERS } from './filters';
 import { priceScale, SIZE_SCALE, toBounds, toRange } from './scales';
 
 describe('scales', () => {
-  it('uses a rent track for rent and a sale track otherwise', () => {
-    const sale = priceScale(EMPTY_FILTERS);
-    const rent = priceScale({ ...EMPTY_FILTERS, deal: 'rent' });
+  it('has a track per deal and rent period, and none while they would mix', () => {
+    const sale = priceScale({ ...EMPTY_FILTERS, deal: 'sale' });
+    const monthly = priceScale({ ...EMPTY_FILTERS, deal: 'rent', rentPeriod: 'monthly' });
     const yearly = priceScale({ ...EMPTY_FILTERS, deal: 'rent', rentPeriod: 'yearly' });
-    expect(rent.max).toBeLessThan(yearly.max);
-    expect(yearly.max).toBeLessThan(sale.max);
+    expect(monthly?.max).toBeLessThan(yearly?.max ?? 0);
+    expect(yearly?.max).toBeLessThan(sale?.max ?? 0);
+    expect(priceScale(EMPTY_FILTERS)).toBeUndefined();
+    expect(priceScale({ ...EMPTY_FILTERS, deal: 'rent' })).toBeUndefined();
   });
 
   it('reads the ends of the track as no limit', () => {

@@ -16,9 +16,20 @@ export const DOWN_PAYMENT_STEPS = [10_000, 25_000, 50_000, 100_000].map((usd) =>
 export const MONTHLY_STEPS = [300, 500, 1_000, 2_000].map((usd) => usd * USD);
 export const ROOM_STEPS = [1, 2, 3, 4, 5] as const;
 
-export const priceScale = ({ deal, rentPeriod }: SearchFilters): Scale => {
-  if (deal !== 'rent') return SALE;
-  return rentPeriod === 'yearly' ? RENT_YEARLY : RENT_MONTHLY;
+/**
+ * The price track, or undefined while it would mix scales: the API compares the raw amount, so a
+ * price only makes sense once buying is picked, or renting with its period.
+ */
+export const priceScale = ({ deal, rentPeriod }: SearchFilters): Scale | undefined => {
+  switch (deal) {
+    case undefined:
+      return undefined;
+    case 'sale':
+      return SALE;
+    case 'rent':
+      if (rentPeriod === undefined) return undefined;
+      return rentPeriod === 'yearly' ? RENT_YEARLY : RENT_MONTHLY;
+  }
 };
 
 /** The ends of the track mean "no limit", so a full track is no filter at all. */

@@ -3,6 +3,7 @@ import { sampleAreaId } from '@uplink/contracts/samples';
 import {
   activeFilters,
   clearFilters,
+  committed,
   EMPTY_FILTERS,
   removeActive,
   setDeal,
@@ -46,12 +47,22 @@ describe('filter rules', () => {
     expect(cleaned).toMatchObject({ deal: 'rent', rentPeriod: 'monthly' });
   });
 
-  it('forgets the price when the deal or the rent period changes, since the scale changes', () => {
+  it('keeps the price while its track stays, and forgets it when the track changes', () => {
     const sale = setFilter(setDeal(EMPTY_FILTERS, 'sale'), 'priceUsdCents', price);
     expect(setDeal(sale, 'sale').priceUsdCents).toEqual(price);
+    expect(setPayment(sale, 'cash').priceUsdCents).toEqual(price);
+    expect(setPayment(sale, 'installments').priceUsdCents).toEqual(price);
     expect(setDeal(sale, 'rent').priceUsdCents).toBeUndefined();
-    const rent = setFilter(setDeal(EMPTY_FILTERS, 'rent'), 'priceUsdCents', price);
-    expect(setRentPeriod(rent, 'yearly').priceUsdCents).toBeUndefined();
+    expect(setDeal(sale, undefined).priceUsdCents).toBeUndefined();
+    const monthly = setFilter(
+      setRentPeriod(setDeal(EMPTY_FILTERS, 'rent'), 'monthly'),
+      'priceUsdCents',
+      price,
+    );
+    expect(monthly.priceUsdCents).toEqual(price);
+    expect(setRentPeriod(monthly, 'yearly').priceUsdCents).toBeUndefined();
+    // Rent of any period would compare monthly and yearly amounts on one track.
+    expect(setRentPeriod(monthly, undefined).priceUsdCents).toBeUndefined();
   });
 
   it('treats an emptied list as no filter', () => {
@@ -88,6 +99,13 @@ describe('filter rules', () => {
   it('removes one of several types and keeps the rest', () => {
     const filters: SearchFilters = { sort: 'newest', propertyTypes: ['house', 'farm'] };
     expect(removeActive(filters, { kind: 'type', type: 'house' }).propertyTypes).toEqual(['farm']);
+  });
+
+  it('commits tidy text, and none when only spaces or refused characters were typed', () => {
+    expect(committed({ sort: 'newest', q: '  white   villa ' }).q).toBe('white villa');
+    const blank = committed({ sort: 'newest', q: ' \u202e  ' });
+    expect(blank.q).toBeUndefined();
+    expect(activeFilters(blank)).toEqual([]);
   });
 
   it('clears everything but the sort', () => {
