@@ -15,24 +15,23 @@ export type TestDatabase = {
   readonly stop: () => Promise<void>;
 };
 
-const APP_LOGIN = { user: 'uplink_api_test', password: 'uplink-api-test' } as const;
-
 const TEST_DATABASE = 'uplink_test';
 
 /** Adds the API's kind of login: a member of the database's app role, which owns nothing. */
-const createAppLogin = async (ownerUrl: string) => {
+const createAppLogin = async (ownerUrl: string, database: string) => {
+  const login = { user: `${database}_api`, password: `${database}-api-password` };
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
   try {
     await client.query(
-      `create role ${APP_LOGIN.user} login password '${APP_LOGIN.password}' in role ${TEST_DATABASE}_app`,
+      `create role ${login.user} login password '${login.password}' in role ${database}_app`,
     );
   } finally {
     await client.end();
   }
   const url = new URL(ownerUrl);
-  url.username = APP_LOGIN.user;
-  url.password = APP_LOGIN.password;
+  url.username = login.user;
+  url.password = login.password;
   return url.toString();
 };
 
@@ -65,9 +64,32 @@ export const startTestDatabase = async (): Promise<TestDatabase> => {
   await migrateDatabase(ownerUrl);
   return {
     ownerUrl,
-    appUrl: await createAppLogin(ownerUrl),
+    appUrl: await createAppLogin(ownerUrl, TEST_DATABASE),
     stop: async () => {
       await container.stop();
     },
   };
 };
+
+const DATABASE_NAME = /^[a-z][a-z0-9_]{0,40}$/;
+
+/**
+ * Another empty, migrated database on the same test server, with its own app login, for a test
+ * file that needs data no other file may touch (settings are one set per database).
+ */
+export const createScratchDatabase = async (ownerUrl: string, name: string) => {
+  if (!DATABASE_NAME.test(name)) throw new Error(`Not a database name: ${name}`);
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    await client.query(`create database ${name}`);
+  } finally {
+    await client.end();
+  }
+  const url = new URL(ownerUrl);
+  url.pathname = `/${name}`;
+  await migrateDatabase(url.toString());
+  return { ownerUrl: url.toString(), appUrl: await createAppLogin(url.toString(), name) };
+};
+
+export { seedSamples } from './seed/seed.ts';

@@ -70,8 +70,11 @@ export const staffAreaQuerySchema = z.strictObject({
   cityId: idSchema.optional(),
 });
 
-/** `GET /v1/public/areas`: the active neighbourhoods of one city, and the city itself. */
-export const publicAreaQuerySchema = z.strictObject({ cityId: idSchema });
+/**
+ * `GET /v1/public/areas`: the active neighbourhoods of a city on offer, and the city itself.
+ * Not strict: an older or newer app may send other parameters, which are ignored.
+ */
+export const publicAreaQuerySchema = z.object({ cityId: idSchema });
 
 /** A city as the app gets it, to centre the map and keep it in reach. */
 export const citySchema = z.strictObject({

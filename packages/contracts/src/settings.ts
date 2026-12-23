@@ -26,17 +26,17 @@ export const featureFlagsSchema = z.record(
   z.boolean(),
 );
 
+export const MAX_OFFERED_CITIES = 20;
+
 /** `GET /v1/public/app-config`: what the app needs before its first screen. */
 export const appConfigSchema = z.strictObject({
   contact: contactSchema,
   /** Builds below this show the "please update" screen. */
   minSupportedVersion: z.record(platformSchema, appVersionSchema),
   exchangeRate: exchangeRateSchema,
-  cities: z.array(citySchema).min(1).max(20),
+  cities: z.array(citySchema).min(1).max(MAX_OFFERED_CITIES),
   featureFlags: featureFlagsSchema,
 });
-
-export const MAX_OFFERED_CITIES = 20;
 
 const settingsWriteShape = {
   contact: contactSchema,
