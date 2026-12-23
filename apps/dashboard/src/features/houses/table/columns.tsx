@@ -59,7 +59,7 @@ export const houseColumns = (context: ColumnContext) => {
       cell: ({ row }) => (
         <Link
           href={houseHref(row.original.code)}
-          className={`inline-flex min-h-11 items-center font-mono text-accent underline-offset-4 hover:underline ${focusRing}`}
+          className={`inline-flex min-h-11 items-center font-mono whitespace-nowrap text-accent underline-offset-4 hover:underline ${focusRing}`}
         >
           {isolateLtr(row.original.code)}
         </Link>
