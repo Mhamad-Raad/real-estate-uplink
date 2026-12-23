@@ -1,4 +1,5 @@
 import {
+  type GyroscopeState,
   parseTourEvent,
   type Tour,
   type TourCommand,
@@ -39,6 +40,7 @@ export type ViewerReaction =
   | { readonly kind: 'load' }
   | { readonly kind: 'sceneChanged'; readonly sceneId: string }
   | { readonly kind: 'hotspotTapped'; readonly hotspotId: string }
+  | { readonly kind: 'gyroscope'; readonly state: GyroscopeState }
   | { readonly kind: 'restart'; readonly reason: RestartReason }
   | { readonly kind: 'error'; readonly code: TourErrorCode; readonly detail: string };
 
@@ -54,6 +56,8 @@ export const reactionTo = (raw: string): ViewerReaction => {
       return { kind: 'sceneChanged', sceneId: event.sceneId };
     case 'hotspotTapped':
       return { kind: 'hotspotTapped', hotspotId: event.hotspotId };
+    case 'gyroscope':
+      return { kind: 'gyroscope', state: event.state };
     case 'error':
       return event.code === 'contextLost'
         ? { kind: 'restart', reason: 'contextLost' }

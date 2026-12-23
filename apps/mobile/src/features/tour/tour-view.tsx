@@ -1,4 +1,4 @@
-import type { Tour, ViewerOptions } from '@uplink/contracts';
+import type { GyroscopeState, Tour, ViewerOptions } from '@uplink/contracts';
 import { themes } from '@uplink/design-tokens';
 import viewerPage, { allowsLocalMedia } from '@uplink/tour-viewer/webview-html';
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
@@ -7,6 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { useLocale } from '@/lib/locale';
+import { localTourFiles } from '@/lib/tour-files';
 import { isViewerPage, viewerPageUrl } from './command-script';
 import { isPageAllowed, type RestartReason } from './tour-session';
 import { useViewerBridge, type TourProblem } from './use-viewer-bridge';
@@ -19,7 +20,11 @@ const isAllowed = isPageAllowed({
 /** Behind the panorama while it loads: the dark background in both modes. */
 export const PANORAMA_BACKGROUND = themes.dark.color.bg;
 
-export type TourViewHandle = { readonly goToScene: (sceneId: string) => void };
+export type TourViewHandle = {
+  readonly goToScene: (sceneId: string) => void;
+  /** The page answers through `onGyroscope`. */
+  readonly setGyroscope: (isOn: boolean) => void;
+};
 
 type TourViewProps = {
   /** Keep it the same object between renders; a new one is loaded into the page. */
@@ -27,9 +32,12 @@ type TourViewProps = {
   readonly options: Pick<ViewerOptions, 'reduceMotion'>;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped?: (hotspotId: string) => void;
+  readonly onGyroscope?: (state: GyroscopeState) => void;
   readonly onError: (problem: TourProblem, detail: string) => void;
   /** The page was started again with small tiles, where the visitor was. */
   readonly onRestarted?: (reason: RestartReason) => void;
+  /** iOS is short of memory; the page switched to small tiles in place. */
+  readonly onMemoryWarning?: () => void;
   readonly ref?: Ref<TourViewHandle>;
 };
 
@@ -43,12 +51,15 @@ export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const locale = useLocale();
   // The library's default extra props are `undefined`, which strict types turn into no props.
   const webView = useRef<WebView<object>>(null);
-  const { generation, hasStopped, onMessage, onProcessGone, goToScene } = useViewerBridge(
-    { tour, locale, reduceMotion: options.reduceMotion, ...events },
-    webView,
-  );
+  // Bundled sample rooms travel to the page as data, so no server and no plain http is needed.
+  const localFiles = useMemo(() => localTourFiles(tour), [tour]);
+  const { generation, hasStopped, onMessage, onProcessGone, goToScene, setGyroscope } =
+    useViewerBridge(
+      { tour, locale, reduceMotion: options.reduceMotion, localFiles, ...events },
+      webView,
+    );
   const source = useMemo(() => ({ html: viewerPage, baseUrl: viewerPageUrl(tour) }), [tour]);
-  useImperativeHandle(ref, () => ({ goToScene }));
+  useImperativeHandle(ref, () => ({ goToScene, setGyroscope }));
   // Reported once: callers often pass a new onError on every render.
   const hasReported = useRef(false);
   useEffect(() => {

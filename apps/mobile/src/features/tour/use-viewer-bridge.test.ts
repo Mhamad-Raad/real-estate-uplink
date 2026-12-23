@@ -6,6 +6,7 @@ import {
   type TourEvent,
 } from '@uplink/contracts';
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 import { useViewerBridge, type PageHandle, type ViewerBridgeInput } from './use-viewer-bridge';
 
 const room = (id: string, to: string) => ({
@@ -39,7 +40,7 @@ const sentTo = (scripts: readonly string[]): TourCommand[] =>
 
 const message = (event: TourEvent) => ({ nativeEvent: { data: encodeTourMessage(event) } });
 
-const setUp = async () => {
+const setUp = async (extra: Partial<ViewerBridgeInput> = {}) => {
   const inject: string[] = [];
   const page: { current: PageHandle | null } = {
     current: {
@@ -48,7 +49,13 @@ const setUp = async () => {
       },
     },
   };
-  const heard = { scenes: [] as string[], errors: [] as string[][], restarts: [] as string[] };
+  const heard = {
+    scenes: [] as string[],
+    errors: [] as string[][],
+    restarts: [] as string[],
+    gyroscope: [] as string[],
+    memoryWarnings: 0,
+  };
   const events = {
     onSceneChanged: (sceneId: string) => {
       heard.scenes.push(sceneId);
@@ -59,12 +66,19 @@ const setUp = async () => {
     onRestarted: (reason: string) => {
       heard.restarts.push(reason);
     },
+    onGyroscope: (state: string) => {
+      heard.gyroscope.push(state);
+    },
+    onMemoryWarning: () => {
+      heard.memoryWarnings += 1;
+    },
   };
   const initialProps: ViewerBridgeInput = {
     tour: makeTour(),
     locale: 'ckb',
     reduceMotion: false,
     ...events,
+    ...extra,
   };
   const hook = await renderHook((props: ViewerBridgeInput) => useViewerBridge(props, page), {
     initialProps,
@@ -112,6 +126,60 @@ describe('useViewerBridge', () => {
     await rerender({ ...initialProps, ...change });
     expect(sentTo(inject)).toHaveLength(2);
     expect(sentTo(inject)[1]).toMatchObject({ type: 'load', ...sent });
+  });
+});
+
+describe('useViewerBridge extras', () => {
+  const file = {
+    url: 'https://media.example.com/hall/base.jpg',
+    data: 'data:image/jpeg;base64,/9j/',
+  };
+
+  it('hands the page its local files before every load', async () => {
+    const { result, inject } = await setUp({ localFiles: [file] });
+    await act(() => {
+      result.current.onMessage(message({ type: 'ready' }));
+      result.current.onProcessGone();
+    });
+    await act(() => {
+      result.current.onMessage(message({ type: 'ready' }));
+    });
+    expect(sentTo(inject).map(({ type }) => type)).toEqual([
+      'localFile',
+      'load',
+      'localFile',
+      'load',
+    ]);
+    expect(sentTo(inject)[0]).toEqual({ type: 'localFile', ...file });
+  });
+
+  it('turns the gyroscope on and passes the answer on', async () => {
+    const { result, inject, heard } = await setUp();
+    await act(() => {
+      result.current.setGyroscope(true);
+      result.current.onMessage(message({ type: 'gyroscope', state: 'denied' }));
+    });
+    expect(sentTo(inject)).toEqual([{ type: 'gyroscope', isOn: true }]);
+    expect(heard.gyroscope).toEqual(['denied']);
+  });
+});
+
+describe('useViewerBridge on a memory warning', () => {
+  it('switches the page to small tiles and tells the screen', async () => {
+    let warn = () => undefined;
+    // Only the next listener: the bridge adds one, and other tests keep the usual one.
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, listener) => {
+      warn = () => {
+        listener('active');
+      };
+      return { remove: () => undefined };
+    });
+    const { inject, heard } = await setUp();
+    await act(() => {
+      warn();
+    });
+    expect(sentTo(inject)).toEqual([{ type: 'memoryWarning' }]);
+    expect(heard.memoryWarnings).toBe(1);
   });
 });
 

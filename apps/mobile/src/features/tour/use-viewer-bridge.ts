@@ -1,4 +1,10 @@
-import type { Tour, TourCommand, TourErrorCode, ViewerLocale } from '@uplink/contracts';
+import type {
+  GyroscopeState,
+  Tour,
+  TourCommand,
+  TourErrorCode,
+  ViewerLocale,
+} from '@uplink/contracts';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AppState } from 'react-native';
 import { commandScript } from './command-script';
@@ -26,20 +32,31 @@ export type ViewerBridgeInput = {
   readonly reduceMotion: boolean;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped?: ((hotspotId: string) => void) | undefined;
+  readonly onGyroscope?: ((state: GyroscopeState) => void) | undefined;
   readonly onError: (problem: TourProblem, detail: string) => void;
   readonly onRestarted?: ((reason: RestartReason) => void) | undefined;
+  /** iOS warned that memory is short; the page switched to small tiles in place. */
+  readonly onMemoryWarning?: (() => void) | undefined;
+  /** Pictures already on the phone, handed to the page before each load. */
+  readonly localFiles?: readonly LocalFile[] | undefined;
 };
 
+/** A picture for one media URL of the tour, as a base64 JPEG data URL. */
+export type LocalFile = { readonly url: string; readonly data: string };
+
+const NO_FILES: readonly LocalFile[] = [];
+
 /** iOS only: React Native has no memory warning on Android, where a restart does the same. */
-const useMemoryWarning = (onWarning: () => void) => {
-  // The newest callback, so the listener is added once and never reads an old render.
-  const latest = useRef(onWarning);
+const useMemoryWarning = (onWarning: () => void, tellScreen: (() => void) | undefined) => {
+  // The newest callbacks, so the listener is added once and never reads an old render.
+  const latest = useRef({ onWarning, tellScreen });
   useEffect(() => {
-    latest.current = onWarning;
+    latest.current = { onWarning, tellScreen };
   });
   useEffect(() => {
     const subscription = AppState.addEventListener('memoryWarning', () => {
-      latest.current();
+      latest.current.onWarning();
+      latest.current.tellScreen?.();
     });
     return () => {
       subscription.remove();
@@ -56,6 +73,7 @@ export type PageMessage = { readonly nativeEvent: { readonly data: string } };
 /** The page in the WebView: sends commands, and loads the tour when it is ready or changes. */
 const usePage = (
   load: LoadInput,
+  localFiles: readonly LocalFile[],
   session: RefObject<TourSession>,
   webView: RefObject<PageHandle | null>,
 ) => {
@@ -66,6 +84,7 @@ const usePage = (
   };
   const sendLoad = () => {
     loaded.current = load;
+    for (const { url, data } of localFiles) send({ type: 'localFile', url, data });
     send(loadCommand(load.tour, load.locale, load, session.current));
   };
   useEffect(() => {
@@ -100,16 +119,61 @@ const useRestarts = (
   return { generation, hasStopped, restart };
 };
 
+type ScreenReaction = Extract<ViewerReaction, { kind: 'hotspotTapped' | 'gyroscope' | 'error' }>;
+
+/** What the page reports that only the screen acts on. */
+const tellScreen = (reaction: ScreenReaction, on: Omit<ViewerBridgeInput, keyof LoadInput>) => {
+  switch (reaction.kind) {
+    case 'hotspotTapped':
+      on.onHotspotTapped?.(reaction.hotspotId);
+      break;
+    case 'gyroscope':
+      on.onGyroscope?.(reaction.state);
+      break;
+    case 'error':
+      on.onError(reaction.code, reaction.detail);
+      break;
+  }
+};
+
+type Reactor = {
+  readonly page: Pick<ReturnType<typeof usePage>, 'sendLoad'>;
+  readonly session: RefObject<TourSession>;
+  readonly restart: (reason: RestartReason) => void;
+  readonly on: Omit<ViewerBridgeInput, keyof LoadInput>;
+};
+
+/** What the app does about each message from the page. */
+const react = (reaction: ViewerReaction, { page, session, restart, on }: Reactor) => {
+  switch (reaction.kind) {
+    case 'load':
+      page.sendLoad();
+      break;
+    case 'sceneChanged':
+      session.current = { ...session.current, sceneId: reaction.sceneId };
+      on.onSceneChanged(reaction.sceneId);
+      break;
+    case 'restart':
+      restart(reaction.reason);
+      break;
+    case 'hotspotTapped':
+    case 'gyroscope':
+    case 'error':
+      tellScreen(reaction, on);
+      break;
+  }
+};
+
 /**
  * The app's side of the bridge: loads the tour when the page is ready and again when it changes,
  * and starts a new page, with small tiles, when the old one died.
  */
 export const useViewerBridge = (
-  { tour, locale, reduceMotion, ...on }: ViewerBridgeInput,
+  { tour, locale, reduceMotion, localFiles = NO_FILES, ...on }: ViewerBridgeInput,
   webView: RefObject<PageHandle | null>,
 ) => {
   const session = useRef<TourSession>(NEW_SESSION);
-  const page = usePage({ tour, locale, reduceMotion }, session, webView);
+  const page = usePage({ tour, locale, reduceMotion }, localFiles, session, webView);
   const restarts = useRestarts(on.onRestarted, on.onError);
   const restart = (reason: RestartReason) => {
     page.forget();
@@ -118,39 +182,21 @@ export const useViewerBridge = (
   useMemoryWarning(() => {
     session.current = { ...session.current, isLowMemory: true };
     page.send({ type: 'memoryWarning' });
-  });
-  const react = (reaction: ViewerReaction) => {
-    switch (reaction.kind) {
-      case 'load':
-        page.sendLoad();
-        break;
-      case 'sceneChanged':
-        session.current = { ...session.current, sceneId: reaction.sceneId };
-        on.onSceneChanged(reaction.sceneId);
-        break;
-      case 'hotspotTapped':
-        on.onHotspotTapped?.(reaction.hotspotId);
-        break;
-      case 'restart':
-        restart(reaction.reason);
-        break;
-      case 'error':
-        on.onError(reaction.code, reaction.detail);
-        break;
-    }
-  };
-
+  }, on.onMemoryWarning);
   return {
     generation: restarts.generation,
     hasStopped: restarts.hasStopped,
     onMessage: ({ nativeEvent }: PageMessage) => {
-      react(reactionTo(nativeEvent.data));
+      react(reactionTo(nativeEvent.data), { page, session, restart, on });
     },
     onProcessGone: () => {
       restart('processGone');
     },
     goToScene: (sceneId: string) => {
       page.send({ type: 'goToScene', sceneId });
+    },
+    setGyroscope: (isOn: boolean) => {
+      page.send({ type: 'gyroscope', isOn });
     },
   };
 };
