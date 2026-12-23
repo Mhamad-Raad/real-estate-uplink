@@ -17,5 +17,13 @@ export const staffEmail = {
       body_other:
         'Hi {{name}},\n\nWe made you an account on the Uplink dashboard. To choose your password, open this link:\n{{link}}\n\nThe link works once and ends in {{count}} hours.',
     },
+    paused: {
+      subject: 'Sign-in to Uplink was paused',
+      body: "Hi {{name}},\n\nSomeone typed a wrong password or code for your account too many times, so sign-in is paused for a while. If this wasn't you, set a new password from the sign-in page: that also opens sign-in again.",
+    },
+    pausedOwner: {
+      subject: 'Sign-in paused for a team member',
+      body: 'Sign-in for {{name}} was paused after too many wrong passwords or codes. If they did not do this, someone may be trying to get into their account.',
+    },
   },
 } as const satisfies LocaleMessages<typeof source, 'en'>;

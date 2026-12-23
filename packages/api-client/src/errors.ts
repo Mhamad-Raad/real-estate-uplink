@@ -45,6 +45,7 @@ const FINAL: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   'STAFF_EMAIL_TAKEN',
   'STAFF_CHANGE_NOT_ALLOWED',
   'ORIGIN_NOT_ALLOWED',
+  'SIGN_IN_LOCKED',
   'BAD_REQUEST',
   'METHOD_NOT_ALLOWED',
   'PAYLOAD_TOO_LARGE',

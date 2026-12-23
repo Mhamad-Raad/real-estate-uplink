@@ -74,6 +74,26 @@ export const twoFactorSetupResponseSchema = z.strictObject({
 
 export const twoFactorConfirmRequestSchema = z.strictObject({ code: totpCodeSchema });
 
+/** New backup codes need both the password and a code from the app. */
+export const backupCodesRequestSchema = z.strictObject({
+  password: passwordSchema,
+  code: totpCodeSchema,
+});
+
+/** Shown once; the old codes stop working. */
+export const backupCodesResponseSchema = z.strictObject({
+  backupCodes: z.array(backupCodeSchema).min(1).max(20),
+});
+
+/**
+ * A new app secret for a member whose two-factor is on (a new phone). The old one keeps working
+ * until a code from the new one is confirmed.
+ */
+export const twoFactorReplaceResponseSchema = z.strictObject({
+  totpUri: z.string().max(500),
+  manualKey: z.string().max(128),
+});
+
 export const changePasswordRequestSchema = z.strictObject({
   currentPassword: passwordSchema,
   newPassword: newPasswordSchema,
@@ -101,6 +121,9 @@ export type SignedInResponse = z.infer<typeof signedInResponseSchema>;
 export type PasswordConfirmation = z.infer<typeof passwordConfirmationSchema>;
 export type TwoFactorSetupResponse = z.infer<typeof twoFactorSetupResponseSchema>;
 export type TwoFactorConfirmRequest = z.infer<typeof twoFactorConfirmRequestSchema>;
+export type BackupCodesRequest = z.infer<typeof backupCodesRequestSchema>;
+export type BackupCodesResponse = z.infer<typeof backupCodesResponseSchema>;
+export type TwoFactorReplaceResponse = z.infer<typeof twoFactorReplaceResponseSchema>;
 export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
 export type PasswordResetConfirm = z.infer<typeof passwordResetConfirmSchema>;
