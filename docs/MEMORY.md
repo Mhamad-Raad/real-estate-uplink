@@ -268,7 +268,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard roles: `useCan(action)` (`src/lib/staff-role.tsx`) hides what a role may not do; the account
   menu has "Act as (sample)" to switch roles until real sign-in. The API use cases still decide.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
-  explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`).
+  explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
+  read again and the editor closes. The activity log stores money as `"<smallest unit> <currency>"`.
+- The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
+  out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
