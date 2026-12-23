@@ -202,12 +202,7 @@ export const seedSamples = async (db: Database, samples: Samples) =>
   db.transaction(async (tx) => {
     const tourSets = samples.tours.map(tourRows);
     await insertNew(tx, staff, samples.team.map(staffRow));
-    const { cities } = samples.appConfig;
-    await insertNew(
-      tx,
-      areas,
-      samples.areas.map((area) => areaRow(area, cities)),
-    );
+    await insertNew(tx, areas, samples.areas.map(areaRow));
     await insertNew(tx, settings, settingsRows(samples.settings));
     await seedListings(tx, samples, tourSets);
     await seedTours(tx, tourSets);

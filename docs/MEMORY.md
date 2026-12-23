@@ -24,8 +24,12 @@ Facts only. No secrets, keys, passwords or personal data.
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
-  `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. In progress: staff sign-in
-  (#56, then the `/v1/docs` staff gate), areas, settings and the app config (#59, #60)
+  `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
+  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
+  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
+  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
+  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
+  areas, mark archived ones, or show rule errors in words (#77)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -147,6 +151,23 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
   applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
   so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.
+- 2026-12-23: staff routes get the signed-in member from `resolveActor` in `createApp`
+  (`src/shared/http/staff-auth.ts`). `main.ts` passes `noStaffSignIn` until staff sign-in lands, so every
+  `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
+- 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
+  city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
+  seed; production needs them written once (#76). The 503 is logged once per process, as a warning: the
+  "logged once" mark lasts for the life of the process, so each restart logs it again.
+- 2026-12-23: the API has separate create and update routes for areas; the api-client port still has one
+  `saveArea(id | null, …)` and `saveAreaRequestSchema`. The real HTTP adapter task should split the port
+  into create and update and drop `saveAreaRequestSchema`.
+- 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
+  `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
+- 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
+  database) make their own database with `createScratchDatabase` (`@uplink/db/testing`, through
+  `tests/support/route-database.ts`). Each costs one migration run, slow on Apple silicon (emulated).
+- 2026-12-23: the error format's `details` (`z.json()`) loops forever in the OpenAPI generator. Route error
+  answers use `errorContent()` (description only), never `apiErrorSchema`, or `/v1/docs` answers 500.
 - 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
   request's transaction on purpose, so a request that is undone still counts.
 - 2026-12-23: inside `idempotent()` the route runs in a transaction. To catch an expected error such as a

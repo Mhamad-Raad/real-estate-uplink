@@ -252,6 +252,9 @@ importers:
       '@uplink/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@uplink/i18n':
+        specifier: workspace:*
+        version: link:../../packages/i18n
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)

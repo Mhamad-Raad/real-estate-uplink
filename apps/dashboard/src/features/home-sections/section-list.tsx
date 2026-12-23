@@ -6,7 +6,7 @@ import { pickText, type StaffHomeSection } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCities } from '@/lib/use-cities';
+import { ALL_CITIES, useCities } from '@/lib/use-cities';
 import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { useLocale } from '@/lib/use-locale';
 import { SectionRow } from './section-row';
@@ -46,7 +46,7 @@ type SectionListProps = {
 export const SectionList = ({ sections, canEdit, onEdit }: SectionListProps) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const cities = useCities();
+  const cities = useCities(ALL_CITIES);
   const headingId = useId();
   const { shown, move, toggle, isBusy } = useSectionWrites(sections);
   const titleOf = (id: unknown) => {

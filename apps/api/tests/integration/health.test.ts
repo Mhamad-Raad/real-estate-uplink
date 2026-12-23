@@ -1,11 +1,17 @@
 import { afterAll, describe, expect, inject, it } from 'vitest';
-import { createApp } from '../../src/app.ts';
+import { createApp, createUseCases } from '../../src/app.ts';
 import { createCheckReadiness } from '../../src/modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from '../../src/modules/health/infrastructure/database-probe.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { memoryLogger } from '../support/logger.ts';
 
-const env = { NODE_ENV: 'test' as const, CORS_ORIGINS: [], TRUST_PROXY: false };
+const env = {
+  NODE_ENV: 'test' as const,
+  RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+  RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+  CORS_ORIGINS: [],
+  TRUST_PROXY: false,
+};
 
 const appWith = (url: string) => {
   const { logger } = memoryLogger();
@@ -15,6 +21,9 @@ const appWith = (url: string) => {
     logger,
     socketAddress: () => undefined,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], 2000),
+    useCases: createUseCases(database.db, { now: () => new Date() }),
+    rateLimiter: () => Promise.resolve(),
+    resolveActor: () => Promise.resolve(null),
   });
   return { app, database };
 };

@@ -11,6 +11,8 @@ const origins = z
   .transform((value) => value.split(',').map((item) => item.trim()))
   .pipe(z.array(origin));
 
+const perMinute = z.coerce.number().int().min(1).max(1_000_000);
+
 const envShape = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
@@ -23,6 +25,10 @@ const envShape = z.object({
   // which it is: guessing wrong either puts every client in one rate limit bucket or lets
   // clients fake their address.
   TRUST_PROXY: flag.optional(),
+  // Public reads per client address and minute. Many phones share one address on mobile
+  // networks, so the limits are high; they stop a single client flooding the API.
+  RATE_LIMIT_APP_CONFIG_PER_MINUTE: perMinute.default(1200),
+  RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: perMinute.default(600),
 });
 
 /** Every setting the API reads; `.env.example` lists them all (a test checks it). */

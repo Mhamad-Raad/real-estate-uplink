@@ -1,47 +1,27 @@
 import {
-  type AreaKind,
   type InviteStaffRequest,
   type ReorderHomeSectionsRequest,
-  type SaveAreaRequest,
   type SaveHomeSectionRequest,
-  type StaffArea,
   type StaffHomeSection,
   type StaffMember,
   type UpdateStaffRequest,
   inviteStaffRequestSchema,
   reorderHomeSectionsRequestSchema,
-  saveAreaRequestSchema,
   saveHomeSectionRequestSchema,
   updateStaffRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
+import { sampleAreasApi } from './staff-areas.ts';
 import { sampleSettingsApi } from './staff-settings.ts';
 import {
   type SampleStore,
   answer,
-  checkVersion,
   notFound,
   parseInput,
   record,
   sampleError,
+  upsert,
 } from './store.ts';
-
-/** Saves a new record (no id) or a newer version of one, and returns what was stored. */
-const upsert = <Item extends { readonly id: string; readonly version: number }>(
-  items: readonly Item[],
-  id: string | null,
-  version: number | undefined,
-  build: (current: Item | undefined) => Item,
-): { items: Item[]; saved: Item } => {
-  const current = id === null ? undefined : items.find((item) => item.id === id);
-  if (id !== null && !current) throw notFound('The record');
-  if (current) checkVersion(current, version ?? 0);
-  const saved = build(current);
-  return {
-    items: current ? items.map((item) => (item.id === id ? saved : item)) : [...items, saved],
-    saved,
-  };
-};
 
 const saveSection = (store: SampleStore, id: string | null, request: SaveHomeSectionRequest) => {
   const { version, section } = parseInput(saveHomeSectionRequestSchema, request);
@@ -93,41 +73,6 @@ const reorderSections = (store: SampleStore, request: ReorderHomeSectionsRequest
     });
   }
   return [...store.state.homeSections].sort((a, b) => a.sortOrder - b.sortOrder);
-};
-
-/** Cities sit in governorates, neighbourhoods in cities. */
-const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
-  governorate: null,
-  city: 'governorate',
-  neighborhood: 'city',
-};
-
-const saveArea = (store: SampleStore, id: string | null, request: SaveAreaRequest): StaffArea => {
-  const { version, area } = parseInput(saveAreaRequestSchema, request);
-  const parent = store.state.areas.find(({ id: parentId }) => parentId === area.parentId);
-  if (area.parentId === id || (parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
-    throw sampleError('VALIDATION_FAILED', `A ${area.kind} cannot sit there.`);
-  }
-  const current = store.state.areas.find((item) => item.id === id);
-  const hasChildren = store.state.areas.some(({ parentId }) => parentId === id);
-  if (current && current.kind !== area.kind && hasChildren) {
-    throw sampleError('VALIDATION_FAILED', 'An area with areas inside keeps its kind.');
-  }
-  const { items, saved } = upsert(store.state.areas, id, version, (current) => ({
-    ...area,
-    id: current?.id ?? store.newId('area'),
-    version: current ? current.version + 1 : 1,
-    updatedAt: store.now().toISOString(),
-  }));
-  store.state.areas = items;
-  record(store, {
-    action: id === null ? 'create' : 'update',
-    entity: 'area',
-    entityId: saved.id,
-    entityLabel: saved.name.ckb,
-    changes: [],
-  });
-  return saved;
 };
 
 const inviteStaff = (store: SampleStore, request: InviteStaffRequest): StaffMember => {
@@ -187,6 +132,7 @@ type AdminMethods =
   | 'reorderHomeSections'
   | 'listAreas'
   | 'saveArea'
+  | 'setAreaArchived'
   | 'listTeam'
   | 'inviteStaff'
   | 'updateStaff'
@@ -202,8 +148,7 @@ export const sampleAdminApi = (store: SampleStore): Pick<StaffApi, AdminMethods>
     answer(store, options, () => saveSection(store, id, request)),
   reorderHomeSections: (request, options) =>
     answer(store, options, () => reorderSections(store, request)),
-  listAreas: (options) => answer(store, options, () => store.state.areas),
-  saveArea: (id, request, options) => answer(store, options, () => saveArea(store, id, request)),
+  ...sampleAreasApi(store),
   listTeam: (options) => answer(store, options, () => store.state.team),
   inviteStaff: (request, options) => answer(store, options, () => inviteStaff(store, request)),
   updateStaff: (id, request, options) =>

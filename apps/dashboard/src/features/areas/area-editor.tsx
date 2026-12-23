@@ -30,15 +30,18 @@ const LIMIT = { limit: formatNumber(MAX_AREA_ALIASES) };
 const ParentField = ({
   draft,
   areas,
+  keepId,
   onChange,
 }: {
   readonly draft: AreaWrite;
   readonly areas: readonly StaffArea[];
+  /** The parent the saved area has now, offered even when archived. */
+  readonly keepId: string | null;
   readonly onChange: (parentId: string) => void;
 }) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const choices = parentChoices(areas, draft.kind);
+  const choices = parentChoices(areas, draft.kind, keepId);
   if (choices.length === 0) return null;
   return (
     <Field label={t('dashboardAreas.parent')}>
@@ -132,6 +135,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
       <ParentField
         draft={draft}
         areas={areas.filter(({ id }) => id !== area?.id)}
+        keepId={area?.parentId ?? null}
         onChange={(parentId) => {
           setDraft({ ...draft, parentId });
         }}

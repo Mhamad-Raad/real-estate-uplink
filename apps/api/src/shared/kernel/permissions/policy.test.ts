@@ -14,6 +14,7 @@ const MATRIX: Readonly<
   Record<StaffAction, readonly [boolean, boolean, boolean, boolean, boolean]>
 > = {
   'dashboard.view': [true, true, true, true, true],
+  'referenceData.view': [true, true, true, true, true],
   'listing.create': [true, true, true, false, false],
   'listing.edit': [true, true, true, false, false],
   'listing.setPrices': [true, true, true, false, false],
@@ -47,7 +48,14 @@ describe('can', () => {
     expect(can(who, action, ownTask(who))).toBe(allowed);
   });
 
-  it.each(STAFF_ACTIONS)('keeps a photographer to their own tasks for %s', (action) => {
+  it('lets a photographer read reference data outside their tasks', () => {
+    const photographer = actor('photographer');
+    expect(can(photographer, 'referenceData.view')).toBe(true);
+    expect(can(photographer, 'referenceData.view', { assigneeId: 'someone-else' })).toBe(true);
+  });
+
+  const SCOPED = STAFF_ACTIONS.filter((action) => action !== 'referenceData.view');
+  it.each(SCOPED)('keeps a photographer to their own tasks for %s', (action) => {
     const photographer = actor('photographer');
     expect(can(photographer, action)).toBe(false);
     expect(can(photographer, action, { assigneeId: null })).toBe(false);
