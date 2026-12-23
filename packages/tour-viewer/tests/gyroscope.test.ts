@@ -2,10 +2,12 @@ import type { GyroscopeState } from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { followGyroscope } from '../src/gyroscope.ts';
 
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 type Listener = (event: { readonly gyroscopeEnabled: boolean }) => void;
 
 /** A stand-in for the viewer's gyroscope plugin. */
-const fakePlugin = ({ isSupported = true, isAllowed = true } = {}) => {
+const fakePlugin = ({ isSupported = true, isAllowed = true, isAsking = false } = {}) => {
   let isEnabled = false;
   let listener: Listener = () => undefined;
   const set = (value: boolean) => {
@@ -18,6 +20,11 @@ const fakePlugin = ({ isSupported = true, isAllowed = true } = {}) => {
     isEnabled: () => isEnabled,
     start: vi.fn(() => {
       if (!isAllowed) return Promise.reject(new Error('refused'));
+      // iOS asks the visitor first; the answer comes a moment later.
+      if (isAsking)
+        return settle().then(() => {
+          set(true);
+        });
       set(true);
       return Promise.resolve();
     }),
@@ -48,8 +55,6 @@ const setUp = (options?: Parameters<typeof fakePlugin>[0]) => {
     },
   };
 };
-
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('followGyroscope', () => {
   it('turns on and off when the app asks', async () => {
@@ -107,6 +112,18 @@ describe('followGyroscope', () => {
     gyroscope.set(true);
     expect(states).toEqual(['off', 'on', 'on']);
     expect(plugin.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops again when switched off while the phone was asking', async () => {
+    const { gyroscope, states, plugin } = setUp({ isAsking: true });
+    gyroscope.set(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    gyroscope.set(false);
+    await settle();
+    await settle();
+    expect(plugin.isEnabled()).toBe(false);
+    expect(states.at(-1)).toBe('off');
   });
 
   it('does not start when the visitor changed their mind before the check ended', async () => {

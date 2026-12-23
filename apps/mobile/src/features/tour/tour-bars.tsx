@@ -1,6 +1,7 @@
 import { minTouchTarget, radius, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/lib/theme';
@@ -21,6 +22,12 @@ export const TourTopBar = ({ roomName, sceneId, onClose, onInfo }: TopBarProps) 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const fade = useFade();
+  useEffect(() => {
+    // Android reads the live region below; iOS needs the room said out loud.
+    if (Platform.OS === 'ios' && roomName !== null) {
+      AccessibilityInfo.announceForAccessibility(roomName);
+    }
+  }, [roomName]);
   return (
     <Glass level="clear" hasText style={[styles.top, { paddingTop: insets.top }]}>
       <View style={styles.row}>
@@ -93,14 +100,15 @@ export const TourBottomBar = ({ isReady, gyroscope, onRooms, onGyroscope }: Bott
       </Pressable>
       {/* On, the switch is a solid accent circle: accent on clear glass is not readable. */}
       <Glass level="clear" hasText radius={radius.pill}>
-        <View style={[styles.round, gyroscope !== 'off' && { backgroundColor: color.accent }]}>
+        <View style={[styles.round, gyroscope === 'on' && { backgroundColor: color.accent }]}>
           <IconButton
             icon="gyroscope"
             label={t('tour.gyroscope')}
             onPress={onGyroscope}
             surface="none"
-            tone={gyroscope === 'off' ? 'text' : 'onAccent'}
+            tone={gyroscope === 'on' ? 'onAccent' : 'text'}
             isSelected={gyroscope !== 'off'}
+            isDisabled={!isReady}
             testID="tour-gyroscope"
           />
         </View>

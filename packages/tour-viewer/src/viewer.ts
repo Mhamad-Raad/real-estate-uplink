@@ -88,7 +88,7 @@ const createViewer = (
     plugins: [
       MarkersPlugin,
       // Roll tilts the room with the phone, which is hard to read and can make people dizzy.
-      GyroscopePlugin.withConfig({ roll: false, touchmove: true }),
+      GyroscopePlugin.withConfig({ roll: false }),
       VirtualTourPlugin.withConfig({
         dataMode: 'client',
         positionMode: 'manual',

@@ -13,6 +13,7 @@ type IconButtonProps = {
   /** Glass is for buttons over photos. */
   readonly surface?: 'glass' | 'solid' | 'none';
   readonly isSelected?: boolean;
+  readonly isDisabled?: boolean;
   readonly testID?: string;
 };
 
@@ -23,6 +24,7 @@ export const IconButton = ({
   tone = 'text',
   surface = 'solid',
   isSelected,
+  isDisabled = false,
   testID,
 }: IconButtonProps) => {
   const styles = useStyles();
@@ -36,7 +38,11 @@ export const IconButton = ({
       accessibilityRole="button"
       accessibilityLabel={label}
       {...(testID !== undefined && { testID })}
-      {...(isSelected !== undefined && { accessibilityState: { selected: isSelected } })}
+      accessibilityState={{
+        disabled: isDisabled,
+        ...(isSelected !== undefined && { selected: isSelected }),
+      }}
+      disabled={isDisabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,

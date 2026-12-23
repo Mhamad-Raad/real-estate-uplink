@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { doorElement, hotspotElement } from '../src/elements.ts';
-import { createLocalFiles } from '../src/local-files.ts';
+import { createLocalFiles, MAX_LOCAL_CHARACTERS } from '../src/local-files.ts';
 import { panoramaFor, toNodes } from '../src/nodes.ts';
 import { sampleTour } from './sample-tour.ts';
 
@@ -66,6 +66,15 @@ describe('local files', () => {
     );
     expect(added.filter(Boolean)).toHaveLength(256);
     expect(files.add('https://media.example.com/0.jpg', JPEG)).toBe(true);
+  });
+
+  it('holds a bounded amount of data, counting a replaced file once', () => {
+    const files = createLocalFiles();
+    const big = `${JPEG}${'A'.repeat(MAX_LOCAL_CHARACTERS / 2)}`;
+    expect(files.add('https://media.example.com/a.jpg', big)).toBe(true);
+    expect(files.add('https://media.example.com/a.jpg', big)).toBe(true);
+    expect(files.add('https://media.example.com/b.jpg', big)).toBe(false);
+    expect(files.add('https://media.example.com/b.jpg', JPEG)).toBe(true);
   });
 });
 

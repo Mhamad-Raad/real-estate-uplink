@@ -79,12 +79,17 @@ const usePage = (
 ) => {
   // What the page has now, or null before it is ready.
   const loaded = useRef<LoadInput | null>(null);
+  // The files this page holds already: sent once per page, again only for a new tour.
+  const sentFiles = useRef<readonly LocalFile[] | null>(null);
   const send = (command: TourCommand) => {
     webView.current?.injectJavaScript(commandScript(command));
   };
   const sendLoad = () => {
     loaded.current = load;
-    for (const { url, data } of localFiles) send({ type: 'localFile', url, data });
+    if (sentFiles.current !== localFiles) {
+      for (const { url, data } of localFiles) send({ type: 'localFile', url, data });
+      sentFiles.current = localFiles;
+    }
     send(loadCommand(load.tour, load.locale, load, session.current));
   };
   useEffect(() => {
@@ -93,6 +98,7 @@ const usePage = (
   });
   const forget = () => {
     loaded.current = null;
+    sentFiles.current = null;
   };
   return { send, sendLoad, forget };
 };

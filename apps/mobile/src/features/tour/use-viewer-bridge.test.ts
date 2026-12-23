@@ -153,6 +153,16 @@ describe('useViewerBridge extras', () => {
     expect(sentTo(inject)[0]).toEqual({ type: 'localFile', ...file });
   });
 
+  it('sends the files once per page, not again for a new language', async () => {
+    // TourView keeps the same list for the same tour.
+    const { result, rerender, inject, initialProps } = await setUp({ localFiles: [file] });
+    await act(() => {
+      result.current.onMessage(message({ type: 'ready' }));
+    });
+    await rerender({ ...initialProps, locale: 'en' });
+    expect(sentTo(inject).map(({ type }) => type)).toEqual(['localFile', 'load', 'load']);
+  });
+
   it('turns the gyroscope on and passes the answer on', async () => {
     const { result, inject, heard } = await setUp();
     await act(() => {
