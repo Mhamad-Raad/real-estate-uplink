@@ -8,7 +8,6 @@ export const saved = {
     emptyBody: 'اضغط على القلب في أي بيت ليبقى هنا.',
     goneTitle: 'هذا البيت لم يعد معروضاً',
     remove: 'إزالة',
-    removeCode: 'إزالة {{code}} من المحفوظات',
     loadFailed: 'لم يُحمَّل هذا البيت.',
   },
 } as const satisfies LocaleMessages<typeof source, 'ar'>;

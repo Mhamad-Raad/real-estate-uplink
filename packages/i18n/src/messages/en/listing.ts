@@ -15,7 +15,6 @@ export const listing = {
     copyCodeHint: 'Copies the code',
     codeCopied: 'Code copied',
     copyFailed: 'Could not copy the code',
-    priceTitle: 'Price',
     plan: {
       title: 'Installment plan',
       down: 'Down payment',

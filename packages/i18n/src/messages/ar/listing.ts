@@ -15,7 +15,6 @@ export const listing = {
     copyCodeHint: 'ينسخ الرمز',
     codeCopied: 'تم نسخ الرمز',
     copyFailed: 'تعذّر نسخ الرمز',
-    priceTitle: 'السعر',
     plan: { title: 'خطة التقسيط', down: 'الدفعة الأولى', monthly: 'كل شهر', months: 'المدة' },
     rent: { deposit: 'التأمين' },
     factsTitle: 'عن البيت',

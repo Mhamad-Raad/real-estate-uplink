@@ -25,7 +25,7 @@ export const contact = {
       phoneMissing: 'من فضلك اكتب رقمك.',
       time: 'أفضل وقت للاتصال',
       times: { morning: 'الصباح', afternoon: 'الظهر', evening: 'المساء', any: 'أي وقت' },
-      send: 'اتصلوا بي',
+      send: 'إرسال',
       sentTitle: 'سنتصل بك',
       sentBody: 'وصلنا رقمك: {{phone}}. سيتصل بك أحد من فريقنا قريباً.',
       done: 'تم',

@@ -12,7 +12,6 @@ export const listing = {
     copyCodeHint: 'کۆدەکە کۆپی دەکات',
     codeCopied: 'کۆدەکە کۆپی کرا',
     copyFailed: 'کۆدەکە کۆپی نەکرا',
-    priceTitle: 'نرخ',
     plan: { title: 'پلانی قیست', down: 'پێشەکی', monthly: 'مانگانە', months: 'ماوە' },
     rent: { deposit: 'بارمتە' },
     factsTitle: 'دەربارەی خانووەکە',

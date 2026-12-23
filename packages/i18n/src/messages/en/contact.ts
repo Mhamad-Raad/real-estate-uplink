@@ -25,7 +25,7 @@ export const contact = {
       phoneMissing: 'Please write your number.',
       time: 'Best time to call',
       times: { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening', any: 'Any time' },
-      send: 'Call me back',
+      send: 'Send',
       sentTitle: 'We will call you',
       sentBody: 'We got your number: {{phone}}. Someone from our team will call you soon.',
       done: 'Done',

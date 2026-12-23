@@ -5,7 +5,6 @@ export const saved = {
     emptyBody: 'دڵی سەر خانوویەک دابگرە تا لێرە بمێنێتەوە.',
     goneTitle: 'ئەم خانووە ئیتر لە لیستدا نییە',
     remove: 'لابردن',
-    removeCode: 'لابردنی {{code}} لە هەڵگیراوەکان',
     loadFailed: 'ئەم خانووە نەهات.',
   },
 } as const;

@@ -8,7 +8,6 @@ export const saved = {
     emptyBody: 'Tap the heart on a house to keep it here.',
     goneTitle: 'This house is no longer listed',
     remove: 'Remove',
-    removeCode: 'Remove {{code}} from saved',
     loadFailed: 'This house did not load.',
   },
 } as const satisfies LocaleMessages<typeof source, 'en'>;
