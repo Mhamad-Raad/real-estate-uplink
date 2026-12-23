@@ -1,12 +1,38 @@
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { execFileSync } from 'node:child_process';
+import pg from 'pg';
 import { migrateDatabase } from './migrate.ts';
 
 /** Same image as `infra/docker/compose.local.yml`; a test keeps the two in step. */
 export const POSTGIS_IMAGE =
   'postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a';
 
-export type TestDatabase = { readonly url: string; readonly stop: () => Promise<void> };
+export type TestDatabase = {
+  /** The owner, who migrates: for tests of the schema itself. */
+  readonly ownerUrl: string;
+  /** A member of `uplink_app`, as the API logs in. API tests use this one. */
+  readonly appUrl: string;
+  readonly stop: () => Promise<void>;
+};
+
+const APP_LOGIN = { user: 'uplink_api_test', password: 'uplink-api-test' } as const;
+
+/** Adds the API's kind of login: a member of `uplink_app` that owns nothing. */
+const createAppLogin = async (ownerUrl: string) => {
+  const client = new pg.Client({ connectionString: ownerUrl });
+  await client.connect();
+  try {
+    await client.query(
+      `create role ${APP_LOGIN.user} login password '${APP_LOGIN.password}' in role uplink_app`,
+    );
+  } finally {
+    await client.end();
+  }
+  const url = new URL(ownerUrl);
+  url.username = APP_LOGIN.user;
+  url.password = APP_LOGIN.password;
+  return url.toString();
+};
 
 /**
  * Testcontainers looks for Docker at the default socket only. When `DOCKER_HOST` is not set, use
@@ -33,10 +59,11 @@ export const startTestDatabase = async (): Promise<TestDatabase> => {
     .withPlatform('linux/amd64')
     .withDatabase('uplink_test')
     .start();
-  const url = container.getConnectionUri();
-  await migrateDatabase(url);
+  const ownerUrl = container.getConnectionUri();
+  await migrateDatabase(ownerUrl);
   return {
-    url,
+    ownerUrl,
+    appUrl: await createAppLogin(ownerUrl),
     stop: async () => {
       await container.stop();
     },
