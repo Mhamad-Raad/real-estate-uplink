@@ -55,7 +55,7 @@ export const dashboardHomeSections = {
     bedroomsMin: 'لانیکەم ئەم ژمارەیە ژووری نوستن',
     priceMin: 'کەمترین نرخ، دۆلار',
     priceMax: 'زۆرترین نرخ، دۆلار',
-    hasTour: 'تەنها ئەو خانووانەی گەشتی ٣٦٠°یان هەیە',
+    hasTour: 'تەنها ئەو خانووانەی گەشتی 360°یان هەیە',
     sort: 'ڕیزبەندی',
     sorts: {
       newest: 'نوێترین سەرەتا',
