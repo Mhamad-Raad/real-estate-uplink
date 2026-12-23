@@ -21,7 +21,7 @@ export const allowOrigins = (origins: readonly string[]): MiddlewareHandler<AppE
     origin: (origin) => (origins.includes(origin) ? origin : null),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
-    exposeHeaders: ['X-Request-Id', 'Retry-After'],
+    exposeHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replayed'],
     credentials: true,
     maxAge: 600,
   });

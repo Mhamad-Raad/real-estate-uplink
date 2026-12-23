@@ -32,12 +32,14 @@ describe('createLogger', () => {
         phone: '+9647501234567',
         lead: { name: 'Customer', ownerPhone: '+9647700000000' },
         request: { headers: { authorization: 'Bearer abc' } },
+        submission: { installId: 'install-secret-1' },
       },
       'careless call',
     );
     const text = JSON.stringify(lines[0]);
     expect(text).not.toContain('+964');
     expect(text).not.toContain('Customer');
+    expect(text).not.toContain('install-secret-1');
     expect(text).not.toContain('Bearer');
   });
 

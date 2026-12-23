@@ -20,6 +20,10 @@ import type {
 
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
 
+const assertNever = (value: never): never => {
+  throw new Error(`Unexpected value: ${JSON.stringify(value)}`);
+};
+
 const geo = ({ lat, lng }: Point): GeoPoint => ({ lng, lat });
 const date = (instant: string | null) => (instant === null ? null : new Date(instant));
 
@@ -44,6 +48,8 @@ const termsColumns = ({ terms }: StaffListing['price']) => {
       };
     case 'rent':
       return { rentPeriod: terms.period, deposit: terms.deposit ?? null };
+    default:
+      return assertNever(terms);
   }
 };
 

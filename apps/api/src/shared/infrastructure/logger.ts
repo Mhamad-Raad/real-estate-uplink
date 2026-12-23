@@ -15,6 +15,7 @@ const PRIVATE_FIELDS = [
   'email',
   'name',
   'ip',
+  'installId',
 ];
 
 const redactPaths = PRIVATE_FIELDS.flatMap((field) => [field, `*.${field}`, `*.*.${field}`]);

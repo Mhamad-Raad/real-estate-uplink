@@ -110,6 +110,9 @@ describe('CORS', () => {
       headers: { Origin: 'https://admin.example.com' },
     });
     expect(ours.headers.get('Access-Control-Allow-Origin')).toBe('https://admin.example.com');
+    expect(ours.headers.get('Access-Control-Expose-Headers')).toBe(
+      'X-Request-Id,Retry-After,Idempotent-Replayed',
+    );
     const other = await app.request('/v1/docs', { headers: { Origin: 'https://evil.example' } });
     expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull();
   });

@@ -6,7 +6,11 @@ import type { RateLimitStore } from '../kernel/rate-limit.ts';
 // Keys can hold an address or an install id, so only their hash is stored.
 const hashKey = (key: string) => createHash('sha256').update(key).digest('base64url');
 
-/** One row per key and window, counted up in a single statement, so parallel hits never race. */
+/**
+ * One row per key and window, counted up in a single statement, so parallel hits never race.
+ * Counts go to the database directly, never into the request's transaction: a request that is
+ * undone still counts. So `rateLimit()` must run before `idempotent()`, outside its transaction.
+ */
 export const createPostgresRateLimitStore = (db: Database): RateLimitStore => ({
   hit: async (key, windowStart, windowEnd) => {
     const [row] = await db
