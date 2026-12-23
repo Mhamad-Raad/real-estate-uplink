@@ -12,9 +12,9 @@ export type PerfPage = {
 };
 
 /**
- * The pages a staff member opens most. Each limit is the size measured when it was set plus about 15%,
- * rounded up to 5 KB (2026-12-23: sign-in 288.8 KB, overview and houses 293.1 KB). Raise one only on
- * purpose, and say why in the pull request.
+ * The pages a staff member opens most. The limits were set on 2026-12-23 at about 15% over the
+ * placeholder pages, and kept when the real pages came in and were slimmed down to sign-in 314.1 KB,
+ * overview 307.3 KB and houses 320.7 KB. Raise one only on purpose, and say why in the pull request.
  */
 export const PAGES: readonly PerfPage[] = [
   { name: 'Sign-in', path: '/login', jsLimitKb: 335 },

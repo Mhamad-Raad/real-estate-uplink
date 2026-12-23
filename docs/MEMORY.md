@@ -178,6 +178,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
   (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-23: a dashboard route ships the client code of everything its import reaches, so a feature `index.ts`
+  that also exports another page's components puts them in this page's scripts. Houses has two entries:
+  `@/features/houses` (list) and `@/features/houses/editor-pages`. `app/global-error.tsx` is in every
+  page's scripts: keep its imports tiny.
+- 2026-12-23: dashboard pages whose main content is data load it on the server (`getServerApi()` from
+  `@/lib/server-api`) and pass it to the hook as first data, or LCP waits for the scripts. The browser gets
+  only its own language's words (`TranslatorProvider` takes `words`); tests pass `words={messages.en}`.
 - 2026-12-23: `pnpm perf:dashboard` builds the dashboard without the kit and measures sign-in, overview and
   houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
