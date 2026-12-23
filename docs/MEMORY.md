@@ -25,10 +25,10 @@ Facts only. No secrets, keys, passwords or personal data.
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Staff sign-in (#56)
-  is on `feat/i2-auth`, not merged, after one strict review round: password, TOTP with recovery,
-  growing pauses, reset email, staff-only `/v1/docs`; the first owner comes from
-  `pnpm --filter @uplink/api bootstrap-owner`. No HTTP adapter for `StaffAuthApi` yet (dashboard login
-  task). In progress: areas, settings and the app config (#59, #60)
+  is on `feat/i2-auth`, not merged: password, TOTP with recovery, known-device cookie, pauses, reset
+  email, staff-only `/v1/docs`; the first owner comes from `pnpm --filter @uplink/api bootstrap-owner`.
+  No HTTP adapter for `StaffAuthApi` yet (dashboard login task). In progress: areas, settings and the
+  app config (#59, #60)
 - **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
@@ -285,6 +285,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
 - 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
   verification row, whose value is the staff id. Decode it before using it.
+- 2026-12-23: a full staff sign-in sets `uplink.known_device` (path `/v1/staff/auth`); wrong passwords from
+  it count apart from the email's limit, so a stranger cannot pause the member's own browsers. The
+  integration browser keeps it after sign-out on purpose.
+- 2026-12-23: production needs Caddy to overwrite `X-Forwarded-For` with the client address (behind
+  Cloudflare: `trusted_proxies` with its ranges, client from `CF-Connecting-IP`) and `TRUST_PROXY=1`;
+  otherwise every sign-in write answers `CLIENT_ADDRESS_UNKNOWN`.
 - 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose (drizzle-kit writes
   it), and formatting it rewrites old snapshots, which must never change.
 - 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
