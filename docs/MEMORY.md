@@ -119,10 +119,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   CI (`check:schema`) fails until the migration is committed. `pnpm db:migrate` and `pnpm db:seed` use
   `DATABASE_MIGRATION_URL` (the owner); the seed refuses NODE_ENV=production and any database not on this
   computer unless `SEED_SAMPLES=yes`.
-- 2026-12-23: the API logs in as a member of `uplink_app` (`DATABASE_URL`), which owns nothing. Migrations
-  must always run as the same owner, or the default grants in migration 0003 miss the new tables. Local
-  Docker creates the `uplink_api` login only on a fresh volume (`infra/docker/postgres/roles.sql`): after
-  pulling this change, reset with `pnpm db:down -v` then `pnpm db:up`.
+- 2026-12-23: the API logs in as a member of the database's app role (`<database>_app`, so `uplink_app` for
+  `uplink`), which owns nothing; only it and the owner may connect. Migrations must always run as the same
+  owner, or the default grants in migration 0003 miss the new tables. Local Docker creates the
+  `uplink_api` login only on a fresh volume (`infra/docker/postgres/roles.sql`): after pulling this
+  change, reset with `pnpm db:down -v` then `pnpm db:up`.
+- 2026-12-23: staging and production API logins: after the first migration of that database, as the owner
+  run `CREATE ROLE uplink_api_<env> LOGIN PASSWORD '<from the server env file>' IN ROLE <database>_app;`
+  (for example `uplink_api_staging` in `uplink_staging_app`). Logins are shared by every database on the
+  server too, so each environment gets its own login and its own password, and is a member of its own app
+  role only. The password goes into that server's `DATABASE_URL`, never into the repo.
+  The owner needs `CREATEROLE` for migration 0003 to create the app role (PostgreSQL 16+ then gives it the
+  admin option it needs for `IN ROLE`); otherwise a superuser creates `<database>_app NOLOGIN` first.
 - 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
   applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
   so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.

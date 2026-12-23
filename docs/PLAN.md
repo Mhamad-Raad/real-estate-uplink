@@ -119,7 +119,7 @@ Activity log. Roles: Owner, Admin, Agent, Photographer, Viewer (matrix in §7).
 | Concern | Choice |
 | --- | --- |
 | HTTP | Hono on Node 24, `@hono/zod-openapi` (OpenAPI 3.1 from the schemas), served at `/v1` |
-| DB | PostgreSQL 18 (for built-in `uuidv7()` ids) with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations; the API logs in as `uplink_app` (owns nothing), migrations as the owner |
+| DB | PostgreSQL 18 (for built-in `uuidv7()` ids) with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations; the API logs in as a member of the database's app role (`<database>_app`, owns nothing), migrations as the owner |
 | Auth | Better Auth (email + password, sessions, admin/roles, TOTP 2FA), Drizzle adapter |
 | Jobs | pg-boss (queue in Postgres); worker is a second entry point of the same app |
 | Images | sharp (libvips); `limitInputPixels` set; one tiling job at a time |
