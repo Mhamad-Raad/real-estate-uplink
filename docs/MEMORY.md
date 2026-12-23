@@ -134,6 +134,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
   applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
   so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.
+- 2026-12-23: staff routes get the signed-in member from `resolveActor` in `createApp`
+  (`src/shared/http/staff-auth.ts`). `main.ts` passes `noStaffSignIn` until staff sign-in lands, so every
+  `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
+- 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
+  city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
+  seed; production needs them written once.
+- 2026-12-23: the error format's `details` (`z.json()`) loops forever in the OpenAPI generator. Route error
+  answers use `errorContent()` (description only), never `apiErrorSchema`, or `/v1/docs` answers 500.
 - 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
   request's transaction on purpose, so a request that is undone still counts.
 - 2026-12-23: inside `idempotent()` the route runs in a transaction. To catch an expected error such as a
