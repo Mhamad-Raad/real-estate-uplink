@@ -16,7 +16,9 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of the house page, contact
+  sheet and saved tab (`packages/i18n/src/messages/{ckb,ar}/{listing,contact,saved}.ts`; for example the
+  contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -160,6 +162,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 
+- 2026-12-23: a Jest test with its own `QueryClient` must set `gcTime: Infinity` for queries and mutations,
+  or the 5-minute clean-up timers keep Jest from exiting. Screens with `OfflineBanner` need `expo-network`
+  mocked (`src/features/listing/house-screen.test.tsx`).
+- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
+  show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -255,6 +264,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
+  `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
+  `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
