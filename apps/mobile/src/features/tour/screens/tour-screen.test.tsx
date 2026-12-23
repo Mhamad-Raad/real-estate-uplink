@@ -86,7 +86,8 @@ const tourCode = () => {
 
 const show = async (api: SampleApi = createSampleApi()) => {
   const queryClient = createQueryClient();
-  queryClient.setDefaultOptions({ queries: { retry: false } });
+  // No retries, and no cache timers left running after a test.
+  queryClient.setDefaultOptions({ queries: { retry: false, gcTime: Infinity } });
   await render(
     <SafeAreaProvider
       initialMetrics={{

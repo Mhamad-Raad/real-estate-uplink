@@ -74,7 +74,8 @@ export const TourStage = ({ code, tour }: StageProps) => {
         </View>
       )}
       <TourTopBar
-        roomName={room?.name ?? null}
+        // While a room opens its name is a placeholder; without a room, the bar names the tour.
+        roomName={room?.name ?? (phase === 'opening' ? null : t('tour.title'))}
         sceneId={sceneId}
         onClose={close}
         onInfo={() => {

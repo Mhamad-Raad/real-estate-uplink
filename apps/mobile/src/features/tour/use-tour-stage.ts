@@ -1,5 +1,12 @@
 import type { GyroscopeState } from '@uplink/contracts';
-import { useReducer, useRef, useState, type ActionDispatch, type RefObject } from 'react';
+import {
+  useCallback,
+  useReducer,
+  useRef,
+  useState,
+  type ActionDispatch,
+  type RefObject,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { haptics } from '@/lib/haptics';
 import { storage } from '@/lib/storage';
@@ -16,6 +23,10 @@ type Hint = { readonly isShown: boolean; readonly showOnce: () => void; readonly
 /** The first time the visitor follows the phone's movement, a hint says what to do. */
 const useGyroscopeHint = (): Hint => {
   const [isShown, setIsShown] = useState(false);
+  // The same function every render, so the hint's timer is not started again by other changes.
+  const hide = useCallback(() => {
+    setIsShown(false);
+  }, []);
   return {
     isShown,
     showOnce: () => {
@@ -23,9 +34,7 @@ const useGyroscopeHint = (): Hint => {
       storage.set(GYROSCOPE_HINT_KEY, true);
       setIsShown(true);
     },
-    hide: () => {
-      setIsShown(false);
-    },
+    hide,
   };
 };
 

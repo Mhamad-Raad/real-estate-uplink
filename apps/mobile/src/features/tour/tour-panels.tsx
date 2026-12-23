@@ -127,10 +127,15 @@ const useRowStyles = createStyles(({ color }) => ({
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: 'flex-end' },
   sheet: { borderBottomStartRadius: 0, borderBottomEndRadius: 0, maxHeight: '80%' },
-  content: { gap: space[4], paddingTop: space[5], paddingHorizontal: screenPadding },
+  content: {
+    flexShrink: 1,
+    gap: space[4],
+    paddingTop: space[5],
+    paddingHorizontal: screenPadding,
+  },
   header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   title: { flex: 1 },
-  list: { flexGrow: 0 },
+  list: { flexGrow: 0, flexShrink: 1 },
   name: { flex: 1 },
   here: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   pressed: { opacity: 0.7 },
