@@ -13,12 +13,12 @@ import { useTheme } from '@/lib/theme';
 import pricePin from '../../../assets/map/price-pin.png';
 import { pinFeatures } from './pin-features';
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, PIN_IMAGE, PIN_SOURCE, pinLayers } from './pin-layers';
-import type { MapPin } from './sample-pins';
+import type { PricePin } from './sample-pins';
 
 const IMAGES = { [PIN_IMAGE]: { source: pricePin, sdf: true } };
 
 type PinsSourceProps = {
-  readonly pins: readonly MapPin[];
+  readonly pins: readonly PricePin[];
   readonly selectedId: string | undefined;
   readonly sourceRef: Ref<GeoJSONSourceRef>;
   readonly onPress: (event: NativeSyntheticEvent<PressEventWithFeatures>) => void;
