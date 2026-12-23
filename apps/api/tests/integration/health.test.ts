@@ -5,7 +5,13 @@ import { createDatabaseProbe } from '../../src/modules/health/infrastructure/dat
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { memoryLogger } from '../support/logger.ts';
 
-const env = { NODE_ENV: 'test' as const, CORS_ORIGINS: [], TRUST_PROXY: false };
+const env = {
+  NODE_ENV: 'test' as const,
+  RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+  RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+  CORS_ORIGINS: [],
+  TRUST_PROXY: false,
+};
 
 const appWith = (url: string) => {
   const { logger } = memoryLogger();

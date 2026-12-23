@@ -57,6 +57,19 @@ describe('handleError', () => {
     });
   });
 
+  it('logs a lasting state once, as a warning', async () => {
+    class SetupMissingError extends DomainError {
+      readonly code = 'INTERNAL';
+      readonly kind = 'unavailable';
+      override readonly logOnce = true;
+    }
+    const { request, log } = throwing(new SetupMissingError('Not set up'));
+    expect((await request()).status).toBe(503);
+    expect((await request()).status).toBe(503);
+    const lines = log.lines.filter(({ message }) => message === 'Not set up');
+    expect(lines.map(({ level }) => level)).toEqual(['warn']);
+  });
+
   it('tells a rate-limited client when to come back', async () => {
     const res = await throwing(new RateLimitedError(42)).request();
     expect(res.status).toBe(429);

@@ -22,13 +22,16 @@ export type SettingsValues = {
 
 export type SettingsGroup = keyof SettingsValues;
 
-export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
-  'contact',
-  'minSupportedVersion',
-  'usdToIqd',
-  'featureFlags',
-  'cityIds',
-];
+const GROUPS = {
+  contact: true,
+  minSupportedVersion: true,
+  usdToIqd: true,
+  featureFlags: true,
+  cityIds: true,
+} as const satisfies Record<SettingsGroup, true>;
+
+/** Every group once; adding a field to `SettingsValues` without it here fails to compile. */
+export const SETTINGS_GROUPS = Object.keys(GROUPS) as readonly SettingsGroup[];
 
 /** When a group last changed and who changed it; null once that account is gone. */
 export type GroupChange = {

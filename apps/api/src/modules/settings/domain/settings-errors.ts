@@ -16,6 +16,7 @@ export class SettingsRuleError extends DomainError {
 export class SettingsMissingError extends DomainError {
   readonly code = 'INTERNAL';
   readonly kind = 'unavailable';
+  override readonly logOnce = true;
   constructor() {
     super('The settings are not set up yet');
   }

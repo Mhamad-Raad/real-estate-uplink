@@ -27,7 +27,13 @@ export type AreaRepository = {
   ) => Promise<Area | null>;
 };
 
+/** Whether houses or owner submissions point at an area. */
+export type AreaUsage = {
+  readonly isInUse: (areaId: string) => Promise<boolean>;
+};
+
 /** Whether the app offers a city, from the settings. */
 export type OfferedCities = {
-  readonly isOffered: (cityId: string) => Promise<boolean>;
+  /** `lock` holds the list until the open unit of work ends. */
+  readonly isOffered: (cityId: string, options: { readonly lock: boolean }) => Promise<boolean>;
 };

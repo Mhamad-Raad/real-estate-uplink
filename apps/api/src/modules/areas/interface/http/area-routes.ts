@@ -31,7 +31,9 @@ export type AreaUseCases = {
   readonly setAreaArchived: ReturnType<typeof createSetAreaArchived>;
 };
 
+const INVALID = { 400: errorContent('The request does not match its schema') };
 const STAFF_FAILURES = {
+  ...INVALID,
   401: errorContent('Not signed in'),
   403: errorContent('Not allowed'),
   422: errorContent('An area rule was broken'),
@@ -92,6 +94,7 @@ const listPublic = createRoute({
   request: { query: publicAreaQuerySchema },
   responses: {
     200: jsonContent(z.array(areaSchema), 'The areas'),
+    ...INVALID,
     404: errorContent('No such city'),
     429: errorContent('Too many requests'),
   },

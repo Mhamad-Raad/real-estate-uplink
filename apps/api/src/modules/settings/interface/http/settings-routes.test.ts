@@ -1,32 +1,10 @@
 import { appConfigSchema, staffSettingsSchema } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { AT, CITY_ID, MAP_VIEW, STAFF_ID } from '../../../../../tests/support/area-fixtures.ts';
-import { inMemoryUseCases } from '../../../../../tests/support/in-memory-use-cases.ts';
-import { memoryLogger } from '../../../../../tests/support/logger.ts';
-import { createApp, PUBLIC_READ_LIMIT } from '../../../../app.ts';
-import { RateLimitedError } from '../../../../shared/kernel/errors.ts';
-import type { RateLimitRule } from '../../../../shared/kernel/rate-limit.ts';
+import { inMemoryApp, TEST_LIMITS } from '../../../../../tests/support/in-memory-app.ts';
+import { publicReadRules } from '../../../../app.ts';
 
-const build = (limit = Number.POSITIVE_INFINITY) => {
-  const hits: { rule: RateLimitRule; subject: string }[] = [];
-  const memory = inMemoryUseCases();
-  const app = createApp({
-    env: { NODE_ENV: 'test', CORS_ORIGINS: [], TRUST_PROXY: false },
-    logger: memoryLogger().logger,
-    socketAddress: () => '203.0.113.7',
-    checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: memory.useCases,
-    rateLimiter: (rule, subject) => {
-      hits.push({ rule, subject });
-      return hits.length > limit ? Promise.reject(new RateLimitedError(30)) : Promise.resolve();
-    },
-    resolveActor: (c) =>
-      Promise.resolve(
-        c.req.header('X-Test-Staff') === 'owner' ? { id: STAFF_ID, role: 'owner' } : null,
-      ),
-  });
-  return { app, hits, memory };
-};
+const build = inMemoryApp;
 
 describe('GET /v1/public/app-config', () => {
   it('answers exactly the app config', async () => {
@@ -61,9 +39,11 @@ describe('GET /v1/public/app-config', () => {
     expect(limited.status).toBe(429);
     expect(limited.headers.get('Retry-After')).toBe('30');
     expect(limited.headers.get('Cache-Control')).toBeNull();
+    const { appConfig } = publicReadRules(TEST_LIMITS);
+    expect(appConfig.limit).toBe(1200);
     expect(hits.map(({ rule, subject }) => [rule, subject])).toEqual([
-      [PUBLIC_READ_LIMIT, '203.0.113.7'],
-      [PUBLIC_READ_LIMIT, '203.0.113.7'],
+      [appConfig, '203.0.113.7'],
+      [appConfig, '203.0.113.7'],
     ]);
   });
 

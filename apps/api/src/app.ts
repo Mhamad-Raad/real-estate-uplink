@@ -7,6 +7,7 @@ import {
 } from './modules/areas/application/list-areas.ts';
 import { createCreateArea, createUpdateArea } from './modules/areas/application/save-area.ts';
 import { createDrizzleAreaRepository } from './modules/areas/infrastructure/drizzle-area-repository.ts';
+import { createDrizzleAreaUsage } from './modules/areas/infrastructure/drizzle-area-usage.ts';
 import { createSettingsOfferedCities } from './modules/areas/infrastructure/settings-offered-cities.ts';
 import {
   type AreaUseCases,
@@ -62,13 +63,14 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
   const writes = {
     areas,
     offeredCities: createSettingsOfferedCities(executor),
+    usage: createDrizzleAreaUsage(executor),
     audit,
     transactions,
   };
   return {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
-      listPublicAreas: createListPublicAreas(areas),
+      listPublicAreas: createListPublicAreas(areas, writes.offeredCities),
       createArea: createCreateArea(writes),
       updateArea: createUpdateArea(writes),
       setAreaArchived: createSetAreaArchived({ ...writes, clock }),
@@ -81,18 +83,31 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
   };
 };
 
-/**
- * Public reads per client address. Generous, because many phones share one address on mobile
- * networks; it stops a single client from flooding the API, not normal use.
- */
-export const PUBLIC_READ_LIMIT: RateLimitRule = {
-  name: 'public-read',
-  limit: 600,
-  windowSeconds: 60,
-};
+/** One limit per public read, so a flood of one cannot use up the other's. */
+export const publicReadRules = (
+  env: Pick<Env, 'RATE_LIMIT_APP_CONFIG_PER_MINUTE' | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'>,
+) => ({
+  appConfig: {
+    name: 'public-app-config',
+    limit: env.RATE_LIMIT_APP_CONFIG_PER_MINUTE,
+    windowSeconds: 60,
+  } satisfies RateLimitRule,
+  areas: {
+    name: 'public-areas',
+    limit: env.RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE,
+    windowSeconds: 60,
+  } satisfies RateLimitRule,
+});
 
 export type AppDependencies = {
-  readonly env: Pick<Env, 'NODE_ENV' | 'CORS_ORIGINS' | 'TRUST_PROXY'>;
+  readonly env: Pick<
+    Env,
+    | 'NODE_ENV'
+    | 'CORS_ORIGINS'
+    | 'TRUST_PROXY'
+    | 'RATE_LIMIT_APP_CONFIG_PER_MINUTE'
+    | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'
+  >;
   readonly logger: Logger;
   readonly socketAddress: (c: Context) => string | undefined;
   readonly checkReadiness: CheckReadiness;
@@ -120,12 +135,13 @@ export const createApp = (dependencies: AppDependencies) => {
   app.notFound(handleNotFound);
 
   app.route('/', createHealthRoutes(checkReadiness));
-  const publicRead = [
-    rateLimit(dependencies.rateLimiter, PUBLIC_READ_LIMIT, byClientIp),
+  const rules = publicReadRules(env);
+  const publicRead = (rule: RateLimitRule) => [
+    rateLimit(dependencies.rateLimiter, rule, byClientIp),
     publicCache(),
   ];
-  app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead));
-  app.route('/', createPublicAreaRoutes(useCases.areas, publicRead));
+  app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead(rules.appConfig)));
+  app.route('/', createPublicAreaRoutes(useCases.areas, publicRead(rules.areas)));
   app.use('/v1/staff/*', requireStaff(dependencies.resolveActor));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));

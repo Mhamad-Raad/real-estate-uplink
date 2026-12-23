@@ -6,6 +6,7 @@ export type AreaRule =
   | 'parent_kind'
   | 'parent_archived'
   | 'map_view_city_only'
+  | 'center_outside_map'
   | 'kind_locked'
   | 'has_active_children'
   | 'offered_city';

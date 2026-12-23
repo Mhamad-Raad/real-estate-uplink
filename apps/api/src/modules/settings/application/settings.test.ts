@@ -12,14 +12,14 @@ const NOW = new Date('2026-12-22T10:00:00Z');
 const admin = staffAs('admin', '00000000-0000-7000-8000-0000000000f2');
 
 describe('reading the settings', () => {
-  it('is for every role that sees the dashboard', async () => {
-    const { useCases } = inMemoryUseCases();
-    const settings = await useCases.settings.getStaffSettings(staffAs('viewer'));
-    expect(settings.values).toEqual(settingsValues());
-    await expect(useCases.settings.getStaffSettings(staffAs('photographer'))).rejects.toThrow(
-      ForbiddenError,
-    );
-  });
+  it.each(['owner', 'admin', 'agent', 'photographer', 'viewer'] as const)(
+    'lets %s read them',
+    async (role) => {
+      const { useCases } = inMemoryUseCases();
+      const settings = await useCases.settings.getStaffSettings(staffAs(role));
+      expect(settings.values).toEqual(settingsValues());
+    },
+  );
 
   it('answers not found before the settings are set up', async () => {
     const { useCases, settings } = inMemoryUseCases();
@@ -73,6 +73,20 @@ describe('saving the settings', () => {
     await expect(
       useCases.settings.updateSettings(admin, { ...settingsValues(), usdToIqd: 1_490 }, 1),
     ).rejects.toThrow(VersionConflictError);
+  });
+
+  it('undoes the save when a row moved on in between', async () => {
+    const { useCases, settings } = inMemoryUseCases();
+    const stored = settings.stored;
+    if (stored === null) throw new Error('The fixture has settings.');
+    const ahead = { ...stored.changes.usdToIqd, version: 2 };
+    const raced = { ...stored, changes: { ...stored.changes, usdToIqd: ahead } };
+    settings.staleRead = stored;
+    settings.stored = raced;
+    await expect(
+      useCases.settings.updateSettings(admin, { ...settingsValues(), usdToIqd: 1_480 }, 1),
+    ).rejects.toThrow(VersionConflictError);
+    expect(settings.stored).toBe(raced);
   });
 
   it('offers only cities that are ready', async () => {

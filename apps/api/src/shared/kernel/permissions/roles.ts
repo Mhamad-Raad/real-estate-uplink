@@ -6,6 +6,7 @@ export const STAFF_ROLES: readonly StaffRole[] = staffRoleSchema.options;
 /** Everything staff can do, one entry per row of the role table in PLAN §7. */
 export const STAFF_ACTIONS = [
   'dashboard.view',
+  'referenceData.view',
   'listing.create',
   'listing.edit',
   'listing.setPrices',

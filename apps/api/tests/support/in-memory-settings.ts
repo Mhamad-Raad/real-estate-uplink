@@ -13,14 +13,20 @@ export class InMemorySettingsRepository implements SettingsRepository {
     this.stored = stored;
   }
 
-  readonly load: SettingsRepository['load'] = () => Promise.resolve(this.stored);
+  /** What `load` answers instead of the stored settings, to act out a write in between. */
+  staleRead: Settings | null = null;
+
+  readonly load: SettingsRepository['load'] = () => Promise.resolve(this.staleRead ?? this.stored);
 
   readonly save: SettingsRepository['save'] = (values, changes) => {
     if (this.stored === null) throw new Error('Nothing to save over');
     const next = { ...this.stored.changes };
+    if (changes.some(({ group, version }) => next[group].version >= version)) {
+      return Promise.resolve(false);
+    }
     for (const { group, ...change } of changes) next[group] = change;
     this.stored = { values, changes: next };
-    return Promise.resolve();
+    return Promise.resolve(true);
   };
 }
 

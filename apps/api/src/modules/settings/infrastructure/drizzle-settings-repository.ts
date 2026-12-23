@@ -2,12 +2,11 @@ import {
   appVersionSchema,
   contactSchema,
   featureFlagsSchema,
-  idSchema,
   platformSchema,
   usdToIqdSchema,
 } from '@uplink/contracts';
-import { settings, SETTING_KEYS, type SettingKey } from '@uplink/db';
-import { inArray } from 'drizzle-orm';
+import { parseOfferedCityIds, settings, SETTING_KEYS, type SettingKey } from '@uplink/db';
+import { inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
@@ -20,8 +19,7 @@ const storedSchema = {
   minSupportedVersion: z.record(platformSchema, appVersionSchema),
   exchangeRate: z.object({ usdToIqd: usdToIqdSchema }),
   featureFlags: featureFlagsSchema,
-  cities: z.array(idSchema),
-} satisfies Record<SettingKey, z.ZodType>;
+} satisfies Record<Exclude<SettingKey, 'cities'>, z.ZodType>;
 
 const keyOf = (group: SettingsGroup): SettingKey => {
   switch (group) {
@@ -74,7 +72,7 @@ const fromRows = (rows: readonly Row[]) => {
       minSupportedVersion: storedSchema.minSupportedVersion.parse(row('minSupportedVersion').value),
       usdToIqd: storedSchema.exchangeRate.parse(row('exchangeRate').value).usdToIqd,
       featureFlags: storedSchema.featureFlags.parse(row('featureFlags').value),
-      cityIds: storedSchema.cities.parse(row('cities').value),
+      cityIds: parseOfferedCityIds(row('cities').value),
     },
     changes: {
       contact: changeOf(row('contact')),
@@ -97,12 +95,20 @@ export const createDrizzleSettingsRepository = (executor: () => Executor): Setti
     return rows.length < SETTING_KEYS.length ? null : fromRows(rows);
   },
   save: async (values, changes) => {
+    let written = 0;
     for (const { group, version, updatedAt, updatedBy } of changes) {
       const row = { value: storedValue(values, group), version, updatedAt, updatedBy };
-      await executor()
+      const saved = await executor()
         .insert(settings)
         .values({ key: keyOf(group), ...row })
-        .onConflictDoUpdate({ target: settings.key, set: row });
+        .onConflictDoUpdate({
+          target: settings.key,
+          set: row,
+          setWhere: lt(settings.version, version),
+        })
+        .returning({ key: settings.key });
+      written += saved.length;
     }
+    return written === changes.length;
   },
 });

@@ -94,6 +94,21 @@ describe('ensurePlacement', () => {
     ).toBe('none');
   });
 
+  it('keeps a city centre inside its map view', () => {
+    const away = { ...city(), centroid: { lat: 36.19, lng: 44.01 } };
+    expect(
+      ruleOf(() => {
+        ensurePlacement(away, governorate());
+      }),
+    ).toBe('center_outside_map');
+    const edge = { ...city(), centroid: { lat: MAP_VIEW.bounds.north, lng: MAP_VIEW.bounds.west } };
+    expect(
+      ruleOf(() => {
+        ensurePlacement(edge, governorate());
+      }),
+    ).toBe('none');
+  });
+
   it('gives a map view to cities only', () => {
     const mapped = { ...newNeighbourhood(), mapView: MAP_VIEW };
     expect(
@@ -105,7 +120,13 @@ describe('ensurePlacement', () => {
 });
 
 describe('ensureUpdateAllowed', () => {
-  const facts = { current: city(), next: city(), hasChildren: false, isOffered: false };
+  const facts = {
+    current: city(),
+    next: city(),
+    hasChildren: false,
+    isInUse: false,
+    isOffered: false,
+  };
 
   it('lets an area change', () => {
     expect(
@@ -125,6 +146,20 @@ describe('ensureUpdateAllowed', () => {
     expect(
       ruleOf(() => {
         ensureUpdateAllowed({ ...facts, next });
+      }),
+    ).toBe('none');
+  });
+
+  it('keeps the kind of an area that houses or submissions use', () => {
+    const next = { ...city(), kind: 'neighborhood' as const };
+    expect(
+      ruleOf(() => {
+        ensureUpdateAllowed({ ...facts, next, isInUse: true });
+      }),
+    ).toBe('kind_locked');
+    expect(
+      ruleOf(() => {
+        ensureUpdateAllowed({ ...facts, isInUse: true });
       }),
     ).toBe('none');
   });

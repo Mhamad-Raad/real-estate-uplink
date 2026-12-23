@@ -26,11 +26,9 @@ describe('listing areas', () => {
     expect(slemani.map(({ id }) => id).sort()).toEqual([CITY_ID, NEIGHBOURHOOD_ID].sort());
   });
 
-  it('keeps photographers to their own tasks', async () => {
+  it('lets every staff role read areas, photographers too', async () => {
     const { useCases } = inMemoryUseCases();
-    await expect(useCases.areas.listStaffAreas(staffAs('photographer'), {})).rejects.toThrow(
-      ForbiddenError,
-    );
+    expect(await useCases.areas.listStaffAreas(staffAs('photographer'), {})).toHaveLength(3);
   });
 
   it('answers not found for an id that is not a city', async () => {
@@ -117,6 +115,23 @@ describe('changing an area', () => {
     const unknown = { ...update, id: '00000000-0000-7000-8000-00000000dead' };
     await expect(useCases.areas.updateArea(owner, unknown)).rejects.toThrow(NotFoundError);
     expect(log.entries).toHaveLength(1);
+  });
+
+  it('keeps the kind of an area that houses or submissions use', async () => {
+    const { useCases, inUse } = inMemoryUseCases();
+    const created = await useCases.areas.createArea(owner, {
+      ...newNeighbourhood(),
+      kind: 'city',
+      parentId: GOVERNORATE_ID,
+    });
+    inUse.add(created.id);
+    const fields = { ...newNeighbourhood(), kind: 'neighborhood' as const };
+    await expect(
+      useCases.areas.updateArea(owner, { id: created.id, version: 1, fields }),
+    ).rejects.toThrow(new AreaRuleError('kind_locked'));
+    inUse.clear();
+    const saved = await useCases.areas.updateArea(owner, { id: created.id, version: 1, fields });
+    expect(saved.kind).toBe('neighborhood');
   });
 
   it('keeps a city on offer ready', async () => {

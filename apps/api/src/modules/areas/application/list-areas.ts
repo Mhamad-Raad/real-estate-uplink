@@ -2,7 +2,7 @@ import { NotFoundError } from '../../../shared/kernel/errors.ts';
 import { ensureCan } from '../../../shared/kernel/permissions/index.ts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import type { Area } from '../domain/area.ts';
-import type { AreaRepository } from './ports.ts';
+import type { AreaRepository, OfferedCities } from './ports.ts';
 
 const forCity = async (areas: AreaRepository, cityId: string, activeOnly: boolean) => {
   const found = await areas.list({ cityId, activeOnly });
@@ -16,14 +16,18 @@ const forCity = async (areas: AreaRepository, cityId: string, activeOnly: boolea
 export const createListStaffAreas =
   (areas: AreaRepository) =>
   async (context: StaffContext, query: { readonly cityId?: string | undefined }) => {
-    ensureCan(context.actor, 'dashboard.view');
+    ensureCan(context.actor, 'referenceData.view');
     return query.cityId === undefined
       ? areas.list({ activeOnly: false })
       : forCity(areas, query.cityId, false);
   };
 
-/** The area picker in the app: an active city and its active neighbourhoods. */
+/** The area picker in the app: a city on offer and its active neighbourhoods. */
 export const createListPublicAreas =
-  (areas: AreaRepository) =>
-  async (cityId: string): Promise<Area[]> =>
-    forCity(areas, cityId, true);
+  (areas: AreaRepository, offeredCities: OfferedCities) =>
+  async (cityId: string): Promise<Area[]> => {
+    if (!(await offeredCities.isOffered(cityId, { lock: false }))) {
+      throw new NotFoundError('city');
+    }
+    return forCity(areas, cityId, true);
+  };

@@ -34,11 +34,13 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
     isOffered: (id: string) =>
       Promise.resolve(settings.stored?.values.cityIds.includes(id) ?? false),
   };
-  const writes = { areas, offeredCities: offered, audit, transactions };
+  const inUse = new Set<string>();
+  const usage = { isInUse: (id: string) => Promise.resolve(inUse.has(id)) };
+  const writes = { areas, offeredCities: offered, usage, audit, transactions };
   const useCases: UseCases = {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
-      listPublicAreas: createListPublicAreas(areas),
+      listPublicAreas: createListPublicAreas(areas, offered),
       createArea: createCreateArea(writes),
       updateArea: createUpdateArea(writes),
       setAreaArchived: createSetAreaArchived({ ...writes, clock }),
@@ -49,5 +51,5 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       getAppConfig: createGetAppConfig(settings, cities),
     },
   };
-  return { useCases, areas, settings, log };
+  return { useCases, areas, settings, log, inUse };
 };

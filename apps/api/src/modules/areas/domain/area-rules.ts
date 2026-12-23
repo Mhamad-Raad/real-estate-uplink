@@ -12,7 +12,8 @@ export const ensureVersion = (area: Pick<Area, 'version'>, version: number) => {
 
 /**
  * An area sits in a parent of the kind above it; an active area only in an active parent. A city
- * may have a map view; other kinds may not. An area never sits in itself, which the kinds rule out.
+ * may have a map view, which holds its centre; other kinds may not. An area never sits in itself,
+ * which the kinds rule out.
  */
 export const ensurePlacement = (fields: AreaFields, parent: ParentLookup, isArchived = false) => {
   if (parent === undefined) throw new AreaRuleError('parent_missing');
@@ -20,6 +21,12 @@ export const ensurePlacement = (fields: AreaFields, parent: ParentLookup, isArch
   if (!isArchived && parent?.archivedAt) throw new AreaRuleError('parent_archived');
   if (fields.mapView !== null && fields.kind !== 'city') {
     throw new AreaRuleError('map_view_city_only');
+  }
+  if (fields.centroid !== null && fields.mapView !== null) {
+    const { lat, lng } = fields.centroid;
+    const { west, south, east, north } = fields.mapView.bounds;
+    const inside = lng >= west && lng <= east && lat >= south && lat <= north;
+    if (!inside) throw new AreaRuleError('center_outside_map');
   }
 };
 
@@ -34,13 +41,21 @@ export type UpdateFacts = {
   readonly current: Area;
   readonly next: AreaFields;
   readonly hasChildren: boolean;
+  /** Houses or submissions point at it. */
+  readonly isInUse: boolean;
   /** The city is in the settings' cities on offer. */
   readonly isOffered: boolean;
 };
 
-/** An area with areas inside keeps its kind, and a city on offer stays ready to offer. */
-export const ensureUpdateAllowed = ({ current, next, hasChildren, isOffered }: UpdateFacts) => {
-  if (hasChildren && next.kind !== current.kind) throw new AreaRuleError('kind_locked');
+/**
+ * An area with areas inside, or that houses or submissions use, keeps its kind; a city on offer
+ * stays ready to offer.
+ */
+export const ensureUpdateAllowed = (facts: UpdateFacts) => {
+  const { current, next, isOffered } = facts;
+  if ((facts.hasChildren || facts.isInUse) && next.kind !== current.kind) {
+    throw new AreaRuleError('kind_locked');
+  }
   if (isOffered && !isReadyToOffer({ ...next, archivedAt: null })) {
     throw new AreaRuleError('offered_city');
   }

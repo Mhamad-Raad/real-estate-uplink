@@ -10,12 +10,13 @@ import {
   ensureVersion,
   type ParentLookup,
 } from '../domain/area-rules.ts';
-import type { AreaRepository, OfferedCities } from './ports.ts';
+import type { AreaRepository, AreaUsage, OfferedCities } from './ports.ts';
 import { withSearchText } from './search-text.ts';
 
 export type SaveAreaDependencies = {
   readonly areas: AreaRepository;
   readonly offeredCities: OfferedCities;
+  readonly usage: AreaUsage;
   readonly audit: AuditTrail;
   readonly transactions: Transactions;
 };
@@ -51,7 +52,7 @@ export type UpdateAreaInput = {
 };
 
 export const createUpdateArea =
-  ({ areas, offeredCities, audit, transactions }: SaveAreaDependencies) =>
+  ({ areas, offeredCities, usage, audit, transactions }: SaveAreaDependencies) =>
   async (context: StaffContext, { id, version, fields }: UpdateAreaInput): Promise<Area> => {
     ensureCan(context.actor, 'area.manage');
     return transactions.run(async () => {
@@ -63,7 +64,8 @@ export const createUpdateArea =
         current,
         next: fields,
         hasChildren: await areas.hasChildren(id, { activeOnly: false }),
-        isOffered: await offeredCities.isOffered(id),
+        isInUse: fields.kind !== current.kind && (await usage.isInUse(id)),
+        isOffered: await offeredCities.isOffered(id, { lock: true }),
       });
       const updated = await areas.update(id, version, withSearchText(fields));
       if (updated === null) throw new VersionConflictError('area');

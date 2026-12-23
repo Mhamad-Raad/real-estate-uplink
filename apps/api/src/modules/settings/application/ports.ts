@@ -3,11 +3,15 @@ import type { GroupChange, Settings, SettingsGroup, SettingsValues } from '../do
 export type SettingsRepository = {
   /** Null until every group has been written once. `lock` holds the rows until the work ends. */
   readonly load: (options: { readonly lock: boolean }) => Promise<Settings | null>;
-  /** Writes the given groups of `values`, each with its change stamp. */
+  /**
+   * Writes the given groups of `values`, each with its change stamp. A row is only written over
+   * when its version is below the new one; answers false when any row was not, so the caller can
+   * undo the work.
+   */
   readonly save: (
     values: SettingsValues,
     changes: readonly (GroupChange & { readonly group: SettingsGroup })[],
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 };
 
 /** A city as the app gets it: its name, centre and map view. */

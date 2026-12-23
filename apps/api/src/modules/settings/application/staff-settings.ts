@@ -1,5 +1,5 @@
 import type { Clock } from '../../../shared/kernel/clock.ts';
-import { NotFoundError } from '../../../shared/kernel/errors.ts';
+import { NotFoundError, VersionConflictError } from '../../../shared/kernel/errors.ts';
 import { ensureCan } from '../../../shared/kernel/permissions/index.ts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
@@ -20,7 +20,7 @@ export const SETTINGS_ENTITY_ID = 'app';
 export const createGetStaffSettings =
   (settings: SettingsRepository) =>
   async (context: StaffContext): Promise<Settings> => {
-    ensureCan(context.actor, 'dashboard.view');
+    ensureCan(context.actor, 'referenceData.view');
     const found = await settings.load({ lock: false });
     if (found === null) throw new NotFoundError('settings');
     return found;
@@ -55,10 +55,11 @@ export const createUpdateSettings =
         ensureCitiesReady(next.cityIds, new Set(ready.map(({ id }) => id)));
       }
       const saved = applyUpdate(current, next, update, { at: clock.now(), by: context.actor.id });
-      await settings.save(
+      const written = await settings.save(
         next,
         update.changed.map((group) => ({ group, ...saved.changes[group] })),
       );
+      if (!written) throw new VersionConflictError('settings');
       await audit.recordStaffWrite(context, {
         action: 'settings.update',
         entity: 'settings',

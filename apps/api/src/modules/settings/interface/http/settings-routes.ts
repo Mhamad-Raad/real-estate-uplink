@@ -47,6 +47,7 @@ const update = createRoute({
   request: { body: jsonBody(updateSettingsRequestSchema) },
   responses: {
     200: jsonContent(staffSettingsSchema, 'The settings as saved'),
+    400: errorContent('The request does not match its schema'),
     401: errorContent('Not signed in'),
     403: errorContent('Not allowed'),
     404: errorContent('Not set up yet'),

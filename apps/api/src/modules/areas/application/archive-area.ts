@@ -30,7 +30,7 @@ const factsFor = async (
   area,
   archived,
   hasActiveChildren: archived && (await areas.hasChildren(area.id, { activeOnly: true })),
-  isOffered: archived && (await offeredCities.isOffered(area.id)),
+  isOffered: archived && (await offeredCities.isOffered(area.id, { lock: true })),
   parent:
     area.parentId === null
       ? null
