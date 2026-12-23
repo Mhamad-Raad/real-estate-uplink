@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import { addressSubject } from '../kernel/address-subject.ts';
 import type { RateLimiter, RateLimitRule } from '../kernel/rate-limit.ts';
 import type { AppEnv } from './app-env.ts';
 
@@ -17,8 +18,9 @@ export const rateLimit =
     await next();
   };
 
-/** The client's address as the subject. */
-export const byClientIp = (c: Context<AppEnv>) => c.var.clientIp;
+/** The client's address as the subject (IPv6 per /64). */
+export const byClientIp = (c: Context<AppEnv>) =>
+  c.var.clientIp === null ? null : addressSubject(c.var.clientIp);
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
