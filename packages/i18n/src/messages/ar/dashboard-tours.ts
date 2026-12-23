@@ -36,7 +36,7 @@ export const dashboardTours = {
     reload: 'إعادة التحميل',
     failed: 'ما نجحت العملية. تأكد من الاتصال وحاول مرة ثانية.',
     saveFirst: 'احفظ تغييراتك قبل النشر.',
-    leaveWarning: 'عندك تغييرات غير محفوظة.',
+    leaveWarning: 'تطلع بدون ما تحفظ تغييراتك؟',
     toolbar: {
       label: 'أدوات الجولة',
       addDoor: 'إضافة باب',

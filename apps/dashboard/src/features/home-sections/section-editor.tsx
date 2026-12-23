@@ -42,7 +42,7 @@ export const SectionEditor = ({
 }) => {
   const { t } = useTranslation();
   const save = useSaveHomeSection();
-  const onFailure = useWriteFailure();
+  const onFailure = useWriteFailure(onDone);
   const [draft, setDraft] = useState<HomeSectionWrite>(() =>
     section ? writableSection(section) : newSection(),
   );

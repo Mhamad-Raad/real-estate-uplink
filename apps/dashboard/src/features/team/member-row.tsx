@@ -1,6 +1,6 @@
 'use client';
 
-import { useUpdateStaff } from '@uplink/api-client';
+import { useTeam, useUpdateStaff } from '@uplink/api-client';
 import { type StaffMember, type StaffRole, staffRoleSchema } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,7 @@ type MemberRowProps = {
 const useChange = ({ member, team }: MemberRowProps) => {
   const { t } = useTranslation();
   const update = useUpdateStaff(member.id);
+  const teamQuery = useTeam();
   const change = (next: { readonly role?: StaffRole; readonly isActive?: boolean }) => {
     const request = memberUpdate(member, next);
     if (!keepsAnOwner(team, member.id, request)) {
@@ -28,9 +29,11 @@ const useChange = ({ member, team }: MemberRowProps) => {
     update.mutate(request, {
       onSuccess: () => toast.success(t('dashboardTeam.saved')),
       onError: (error) => {
-        toast.error(
-          t(writeErrorOf(error) === 'conflict' ? 'dashboardTeam.conflict' : 'dashboardTeam.failed'),
-        );
+        const kind = writeErrorOf(error);
+        // The only change the API refuses as invalid here is one that leaves no active owner.
+        const word = { conflict: 'conflict', invalid: 'lastOwner', failed: 'failed' } as const;
+        toast.error(t(`dashboardTeam.${word[kind]}`));
+        if (kind !== 'failed') void teamQuery.refetch();
       },
     });
   };

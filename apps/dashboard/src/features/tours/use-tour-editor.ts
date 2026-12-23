@@ -7,18 +7,40 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@/ui';
 import { draftProblems, draftReducer, isSameTour, writableParts } from './tour-draft';
 
-/** Leaving with unsaved changes asks first; the browser words the question itself. */
+/** A click on a link to another page of the dashboard, in this tab. */
+const isInAppLeave = (event: MouseEvent) => {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
+  const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+  if (!(link instanceof HTMLAnchorElement) || link.target === '_blank') return false;
+  return link.origin === window.location.origin && link.pathname !== window.location.pathname;
+};
+
+/**
+ * Leaving with unsaved changes asks first: a reload or closing the tab through the browser's own
+ * question, a link inside the dashboard through ours.
+ */
 const useLeaveWarning = (isDirty: boolean) => {
+  const { t } = useTranslation();
+  const question = t('dashboardTours.leaveWarning');
   useEffect(() => {
     if (!isDirty) return undefined;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
+    const confirmLeave = (event: MouseEvent) => {
+      if (!isInAppLeave(event) || window.confirm(question)) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
     window.addEventListener('beforeunload', warn);
+    // Capture runs before the router's own click handling.
+    document.addEventListener('click', confirmLeave, true);
     return () => {
       window.removeEventListener('beforeunload', warn);
+      document.removeEventListener('click', confirmLeave, true);
     };
-  }, [isDirty]);
+  }, [isDirty, question]);
 };
 
 /** Publishes a saved tour, or hides a published one from customers. */

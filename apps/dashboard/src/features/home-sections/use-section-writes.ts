@@ -1,6 +1,6 @@
 'use client';
 
-import { useReorderHomeSections, useSaveHomeSection } from '@uplink/api-client';
+import { useHomeSections, useReorderHomeSections, useSaveHomeSection } from '@uplink/api-client';
 import type { StaffHomeSection } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,17 +8,19 @@ import { writeErrorOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { moveItem, writableSection } from './section-draft';
 
-/** Toasts a failed write in the words for its kind. */
-export const useWriteFailure = () => {
+/**
+ * Toasts a failed write in the words for its kind. After a conflict the sections are read again,
+ * so the next try starts from the newest version; `onConflict` lets an editor close.
+ */
+export const useWriteFailure = (onConflict?: () => void) => {
   const { t } = useTranslation();
+  const sections = useHomeSections();
   return (error: unknown) => {
-    toast.error(
-      t(
-        writeErrorOf(error) === 'conflict'
-          ? 'dashboardHomeSections.conflict'
-          : 'dashboardHomeSections.failed',
-      ),
-    );
+    const isConflict = writeErrorOf(error) === 'conflict';
+    toast.error(t(isConflict ? 'dashboardHomeSections.conflict' : 'dashboardHomeSections.failed'));
+    if (!isConflict) return;
+    void sections.refetch();
+    onConflict?.();
   };
 };
 

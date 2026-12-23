@@ -1,6 +1,6 @@
 'use client';
 
-import { useSaveArea } from '@uplink/api-client';
+import { useSaveArea, useStaffAreas } from '@uplink/api-client';
 import {
   AREA_NAME_LENGTH,
   type AreaWrite,
@@ -74,6 +74,7 @@ const Problems = ({ problems }: { readonly problems: readonly AreaProblem[] }) =
 export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
   const { t } = useTranslation();
   const save = useSaveArea();
+  const areasQuery = useStaffAreas();
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
   const [showProblems, setShowProblems] = useState(false);
@@ -100,13 +101,12 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
               onDone();
             },
             onError: (error) => {
-              toast.error(
-                t(
-                  writeErrorOf(error) === 'conflict'
-                    ? 'dashboardAreas.conflict'
-                    : 'dashboardAreas.failed',
-                ),
-              );
+              const isConflict = writeErrorOf(error) === 'conflict';
+              toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
+              // Read the areas again and close, so the next try starts from the newest version.
+              if (!isConflict) return;
+              void areasQuery.refetch();
+              onDone();
             },
           },
         );

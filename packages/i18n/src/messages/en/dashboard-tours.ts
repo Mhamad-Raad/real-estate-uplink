@@ -37,7 +37,7 @@ export const dashboardTours = {
     reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
     saveFirst: 'Save your changes before publishing.',
-    leaveWarning: 'You have unsaved changes.',
+    leaveWarning: 'Leave without saving your changes?',
     toolbar: {
       label: 'Tour tools',
       addDoor: 'Add door',
