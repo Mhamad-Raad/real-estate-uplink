@@ -3,16 +3,36 @@ import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
 import { auditLog, rateLimits } from '../src/schema/index.ts';
 
-// The API's login: a member of uplink_app, owner of nothing.
-const { db, close } = createDatabase({
-  url: inject('appDatabaseUrl'),
-  maxConnections: 1,
-  applicationName: 'uplink-role-test',
-  onConnectionError: (error) => {
-    throw error;
-  },
+const connect = (url: string) =>
+  createDatabase({
+    url,
+    maxConnections: 1,
+    applicationName: 'uplink-role-test',
+    onConnectionError: (error) => {
+      throw error;
+    },
+  });
+// The API's login: a member of the app role, owner of nothing.
+const { db, close } = connect(inject('appDatabaseUrl'));
+const owner = connect(inject('databaseUrl'));
+afterAll(async () => {
+  await close();
+  await owner.close();
 });
-afterAll(close);
+
+/** The PostgreSQL error code of a failed call, from the error or the query error's cause. */
+const codeOf = async (call: Promise<unknown>) => {
+  const failure: unknown = await call.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
+  for (const candidate of [failure instanceof Error ? failure.cause : undefined, failure]) {
+    if (typeof candidate === 'object' && candidate !== null && 'code' in candidate) {
+      return candidate.code;
+    }
+  }
+  return null;
+};
 
 const entry = {
   action: 'setting.update',
@@ -49,14 +69,31 @@ describe('the API database role', () => {
     ['drop the audit log', sql`drop table audit_log`],
     ['change the schema', sql`alter table listings add column probe text`],
     ['create a table', sql`create table probe (id int)`],
+    [
+      'replace the audit trigger function',
+      sql`create or replace function audit_log_refuse_change() returns trigger language plpgsql as $$ begin return new; end; $$`,
+    ],
   ])('cannot %s', async (_what, statement) => {
-    const failure: unknown = await db.execute(statement).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    const cause = failure instanceof Error ? failure.cause : undefined;
-    const code = typeof cause === 'object' && cause !== null && 'code' in cause ? cause.code : null;
+    const code = await codeOf(db.execute(statement));
     // 42501 is PostgreSQL's insufficient_privilege, also raised for "must be owner".
+    expect(code).toBe('42501');
+  });
+
+  it('reads and writes the tables later migrations add', async () => {
+    await owner.db.execute(sql`create table later_table (id int primary key)`);
+    await db.execute(sql`insert into later_table values (1)`);
+    const rows = await db.execute<{ id: number }>(sql`select id from later_table`);
+    expect(rows.rows).toEqual([{ id: 1 }]);
+  });
+
+  it('is the only kind of login that may connect, besides the owner', async () => {
+    await owner.db.execute(sql`create role outsider_test login password 'outsider-test'`);
+    const url = new URL(inject('appDatabaseUrl'));
+    url.username = 'outsider_test';
+    url.password = 'outsider-test';
+    const outsider = connect(url.toString());
+    const code = await codeOf(outsider.db.execute(sql`select 1`));
+    await outsider.close();
     expect(code).toBe('42501');
   });
 });

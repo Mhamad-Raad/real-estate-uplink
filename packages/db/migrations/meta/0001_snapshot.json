@@ -1,5 +1,5 @@
 {
-  "id": "0da37017-4fd7-45cf-983b-19228f1f9d7d",
+  "id": "4fa67839-39d3-4436-bcb1-e0889e503e67",
   "prevId": "5d818b71-886d-4a6e-b957-5fc35ed6c6bf",
   "version": "7",
   "dialect": "postgresql",
@@ -1845,7 +1845,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         },
         "checksum": {
           "name": "checksum",

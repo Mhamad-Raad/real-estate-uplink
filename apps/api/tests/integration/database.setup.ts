@@ -3,7 +3,7 @@ import type { TestProject } from 'vitest/node';
 
 export default async function setup(project: TestProject) {
   const database = await startTestDatabase();
-  // The API's tests log in as the API does: a member of uplink_app, owner of nothing.
+  // The API's tests log in as the API does: a member of the app role, owner of nothing.
   project.provide('databaseUrl', database.appUrl);
   return database.stop;
 }

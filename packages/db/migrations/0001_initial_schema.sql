@@ -204,7 +204,7 @@ CREATE TABLE "media" (
 	"variants" jsonb,
 	"placeholder" text,
 	"sort_order" integer DEFAULT 0 NOT NULL,
-	"is_private" boolean DEFAULT false NOT NULL,
+	"is_private" boolean DEFAULT true NOT NULL,
 	"checksum" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,

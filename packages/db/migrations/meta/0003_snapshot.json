@@ -1,6 +1,6 @@
 {
-  "id": "ce1340ba-6630-4bc6-a34d-0f17dc8a96cb",
-  "prevId": "28cd1c7a-2074-4df8-b2b5-73f5e3916276",
+  "id": "cdfcc1e6-2f6e-44ab-b4c9-e2fc471f35b5",
+  "prevId": "8d678eff-9124-4523-bcf8-a4973c2515b1",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1845,7 +1845,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         },
         "checksum": {
           "name": "checksum",

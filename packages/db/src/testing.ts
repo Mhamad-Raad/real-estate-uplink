@@ -10,20 +10,22 @@ export const POSTGIS_IMAGE =
 export type TestDatabase = {
   /** The owner, who migrates: for tests of the schema itself. */
   readonly ownerUrl: string;
-  /** A member of `uplink_app`, as the API logs in. API tests use this one. */
+  /** A member of the app role (`uplink_test_app`), as the API logs in. API tests use this one. */
   readonly appUrl: string;
   readonly stop: () => Promise<void>;
 };
 
 const APP_LOGIN = { user: 'uplink_api_test', password: 'uplink-api-test' } as const;
 
-/** Adds the API's kind of login: a member of `uplink_app` that owns nothing. */
+const TEST_DATABASE = 'uplink_test';
+
+/** Adds the API's kind of login: a member of the database's app role, which owns nothing. */
 const createAppLogin = async (ownerUrl: string) => {
   const client = new pg.Client({ connectionString: ownerUrl });
   await client.connect();
   try {
     await client.query(
-      `create role ${APP_LOGIN.user} login password '${APP_LOGIN.password}' in role uplink_app`,
+      `create role ${APP_LOGIN.user} login password '${APP_LOGIN.password}' in role ${TEST_DATABASE}_app`,
     );
   } finally {
     await client.end();
@@ -57,7 +59,7 @@ export const startTestDatabase = async (): Promise<TestDatabase> => {
   const container = await new PostgreSqlContainer(POSTGIS_IMAGE)
     // The official PostGIS images are built for amd64 only; arm64 machines run them emulated.
     .withPlatform('linux/amd64')
-    .withDatabase('uplink_test')
+    .withDatabase(TEST_DATABASE)
     .start();
   const ownerUrl = container.getConnectionUri();
   await migrateDatabase(ownerUrl);
