@@ -7,7 +7,7 @@ import type {
   StaffPrice,
 } from '@uplink/contracts';
 import type { FormSlice } from '../form/use-listing-form';
-import { amountText, countText, parseAmount, parseCount } from '../form/parse-input';
+import { amountText, countText, EMPTY_NUMBER, parseAmount, parseCount } from '../form/parse-input';
 
 export type PricesValues = {
   price: {
@@ -25,8 +25,6 @@ export type PricesValues = {
   };
 };
 
-const NOT_SET = Number.NaN;
-
 const termsOf = (values: PricesValues['price']): PriceTerms => {
   const { currency, terms } = values;
   switch (terms.kind) {
@@ -35,9 +33,9 @@ const termsOf = (values: PricesValues['price']): PriceTerms => {
     case 'installments':
       return {
         kind: 'installments',
-        downPayment: parseAmount(terms.downPayment, currency) ?? NOT_SET,
-        monthlyPayment: parseAmount(terms.monthlyPayment, currency) ?? NOT_SET,
-        months: parseCount(terms.months) ?? NOT_SET,
+        downPayment: parseAmount(terms.downPayment, currency) ?? EMPTY_NUMBER,
+        monthlyPayment: parseAmount(terms.monthlyPayment, currency) ?? EMPTY_NUMBER,
+        months: parseCount(terms.months) ?? EMPTY_NUMBER,
       };
     case 'rent': {
       const deposit = parseAmount(terms.deposit, currency);
@@ -46,11 +44,11 @@ const termsOf = (values: PricesValues['price']): PriceTerms => {
   }
 };
 
-/** The price as staff typed it; amounts that are empty or not numbers come back as NaN. */
+/** The price as staff typed it; empty amounts come back as `EMPTY_NUMBER`, others as NaN. */
 export const priceOf = (values: PricesValues['price']): StaffPrice => ({
   currency: values.currency,
-  official: parseAmount(values.official, values.currency) ?? NOT_SET,
-  ours: parseAmount(values.ours, values.currency) ?? NOT_SET,
+  official: parseAmount(values.official, values.currency) ?? EMPTY_NUMBER,
+  ours: parseAmount(values.ours, values.currency) ?? EMPTY_NUMBER,
   terms: termsOf(values),
 });
 

@@ -2,6 +2,7 @@ import { factProblemCodes, priceProblemCodes } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import type { TFunction } from 'i18next';
 import type { z } from 'zod';
+import { EMPTY_NUMBER } from './parse-input';
 
 type Issue = z.core.$ZodIssue;
 
@@ -24,8 +25,9 @@ const problemOf = (issue: Issue): Problem | undefined => {
 };
 
 const typeMessage = (issue: Issue, t: TFunction, money: boolean) => {
-  if (issue.input === undefined || issue.input === null)
+  if (issue.input === undefined || issue.input === null || issue.input === EMPTY_NUMBER) {
     return t('dashboardHouses.errors.required');
+  }
   if (money) return t('dashboardHouses.errors.amount');
   if (typeof issue.input === 'number' && !Number.isNaN(issue.input)) {
     return t('dashboardHouses.errors.wholeNumber');

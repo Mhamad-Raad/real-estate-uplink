@@ -15,6 +15,7 @@ describe('parse input', () => {
     expect(parseAmount('120,000', 'USD')).toBe(12_000_000);
     expect(parseAmount('0.29', 'USD')).toBe(29);
     expect(parseAmount('1.5', 'USD')).toBe(150);
+    expect(parseAmount('١٫٥', 'USD')).toBe(150);
     expect(parseAmount('1.555', 'USD')).toBeNaN();
     expect(parseAmount('150000000', 'IQD')).toBe(150_000_000);
     expect(parseAmount('1.5', 'IQD')).toBeNaN();
@@ -36,7 +37,9 @@ describe('parse input', () => {
   it('reads positions in degrees', () => {
     expect(parseDegrees('35.561300')).toBe(35.5613);
     expect(parseDegrees('-45.1')).toBe(-45.1);
-    expect(parseDegrees('35,5')).toBe(355);
+    expect(parseDegrees('35,5')).toBe(35.5);
+    expect(parseDegrees('٣٥٫٥')).toBe(35.5);
+    expect(parseDegrees('1,234.5')).toBeNaN();
     expect(parseDegrees('abc')).toBeNaN();
   });
 });

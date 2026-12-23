@@ -7,8 +7,16 @@ import { toLatinDigits } from '@uplink/i18n';
  * with a type error, so the field shows "Enter a number".
  */
 
+/**
+ * Stands for an empty field the schema needs. It is not a finite number, so the schema refuses it,
+ * and the words say "needed" instead of "Enter a number".
+ */
+export const EMPTY_NUMBER = Number.NEGATIVE_INFINITY;
+
 const GROUPING = /[\s,\u066c\u060c]/g;
-const clean = (text: string) => toLatinDigits(text).trim().replace(GROUPING, '');
+const ARABIC_DECIMAL = /\u066b/g;
+const clean = (text: string) =>
+  toLatinDigits(text).trim().replace(GROUPING, '').replace(ARABIC_DECIMAL, '.');
 
 /** A whole number, such as a room count or a year. */
 export const parseCount = (text: string): number | undefined => {
@@ -17,9 +25,11 @@ export const parseCount = (text: string): number | undefined => {
   return /^-?\d+$/.test(value) ? Number(value) : Number.NaN;
 };
 
-/** A position in degrees, such as 35.5613. */
+/** A position in degrees, such as 35.5613. A comma is a decimal point here, never grouping. */
 export const parseDegrees = (text: string): number | undefined => {
-  const value = clean(text);
+  const value = toLatinDigits(text)
+    .trim()
+    .replace(/[,\u066b]/g, '.');
   if (value === '') return undefined;
   return /^-?\d{1,3}(\.\d{1,8})?$/.test(value) ? Number(value) : Number.NaN;
 };

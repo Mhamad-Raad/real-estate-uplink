@@ -7,7 +7,7 @@ import {
 } from '@uplink/contracts';
 import { normalizePhone } from '@uplink/i18n';
 import type { FormSlice } from '../form/use-listing-form';
-import { countText, optionalText, parseCount } from '../form/parse-input';
+import { countText, EMPTY_NUMBER, optionalText, parseCount } from '../form/parse-input';
 
 export type DetailsValues = {
   propertyType: PropertyType;
@@ -67,7 +67,7 @@ const factsOf = (type: PropertyType, facts: DetailsValues['facts']): ListingWrit
   return {
     ...counts,
     // Built area is needed: empty text stays empty so the schema names it.
-    sizeM2: parseCount(facts.sizeM2) ?? Number.NaN,
+    sizeM2: parseCount(facts.sizeM2) ?? EMPTY_NUMBER,
     furnished: facts.furnished,
   };
 };
