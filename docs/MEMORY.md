@@ -269,8 +269,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
 - 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
   verification row, whose value is the staff id. Decode it before using it.
-- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose, and a formatted
-  snapshot breaks the drift check's match with drizzle-kit's output.
+- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose (drizzle-kit writes
+  it), and formatting it rewrites old snapshots, which must never change.
 
 ## Parallel screen work (Iteration 1)
 
