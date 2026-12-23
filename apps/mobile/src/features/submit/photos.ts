@@ -1,5 +1,5 @@
 import { SUBMISSION_LIMITS } from '@uplink/contracts';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import type { DraftPhoto } from './draft';
 
@@ -12,7 +12,13 @@ export type PickedPhotos = {
 };
 
 /** Every pick is a new copy with a new path, so the library id tells repeats apart when there is one. */
-const identity = ({ assetId, uri }: DraftPhoto) => assetId ?? uri;
+export const photoIdentity = ({ assetId, uri }: DraftPhoto) => assetId ?? uri;
+
+/** Only the picker's own copies in the app cache may be deleted, never a photo in the gallery. */
+const isOurCopy = (uri: string) => {
+  const cache = Paths.cache.uri.replace(/\/?$/, '/');
+  return uri.startsWith('file://') && uri.startsWith(cache) && !uri.includes('/../');
+};
 
 /**
  * The photos already chosen plus the new ones, without repeats and within the limit. Also returns
@@ -25,11 +31,11 @@ export const addPhotos = (
   const kept = new Map<string, DraftPhoto>();
   const dropped: DraftPhoto[] = [];
   for (const photo of [...current, ...picked]) {
-    const key = identity(photo);
+    const key = photoIdentity(photo);
     if (kept.has(key) || kept.size >= PHOTO_LIMIT) dropped.push(photo);
     else kept.set(key, photo);
   }
-  const isTrimmed = dropped.some((photo) => !kept.has(identity(photo)));
+  const isTrimmed = dropped.some((photo) => !kept.has(photoIdentity(photo)));
   return { photos: [...kept.values()], isTrimmed, dropped };
 };
 
@@ -39,17 +45,14 @@ export const addPhotos = (
  * left to the system, which empties the cache folder itself; the form must not stop for it.
  */
 export const discardPhotoFiles = (photos: readonly DraftPhoto[]) => {
-  let failed = 0;
-  for (const { uri } of photos) {
+  for (const { uri } of photos.filter(({ uri: path }) => isOurCopy(path))) {
     try {
       const file = new File(uri);
       if (file.exists) file.delete();
     } catch (error: unknown) {
       if (!(error instanceof Error)) throw error;
-      failed += 1;
     }
   }
-  return failed;
 };
 
 /**
@@ -64,7 +67,10 @@ export const pickPhotos = async (room: number): Promise<readonly DraftPhoto[] | 
     orderedSelection: true,
   });
   if (result.canceled) return null;
-  return result.assets
-    .filter(({ type }) => type !== 'video' && type !== 'pairedVideo')
-    .map(({ uri, assetId, width, height }) => ({ uri, assetId: assetId ?? null, width, height }));
+  return (
+    result.assets
+      // Only images: an asset of unknown type can be the gallery item itself rather than a copy.
+      .filter(({ type }) => type === 'image')
+      .map(({ uri, assetId, width, height }) => ({ uri, assetId: assetId ?? null, width, height }))
+  );
 };

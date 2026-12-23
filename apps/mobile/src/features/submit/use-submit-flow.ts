@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { Alert, Keyboard } from 'react-native';
 import { useLocale } from '@/lib/locale';
+import { hasDraftData } from './draft';
 import { submitForm, useSubmitForm } from './form-store';
 import {
   type Field,
@@ -37,7 +38,7 @@ const useStartOver = (onCleared: () => void) => {
 export const useSubmitFlow = () => {
   const locale = useLocale();
   const { draft, step, checked } = useSubmitForm();
-  const { scrollRef, showProblems } = useStepMover(step);
+  const { scrollRef, showProblems } = useStepMover(step, hasDraftData(draft));
   const sending = useSendSubmission();
   const index = STEPS.indexOf(step);
   const [previous, following] = [STEPS[index - 1], STEPS[index + 1]];

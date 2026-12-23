@@ -9,7 +9,7 @@ import { STEPS, type Step } from './submission-form';
  * Each new step starts at the top, however it was reached, and screen readers hear which step it
  * is. Problems scroll back up too, where the marked fields begin, and are read out.
  */
-export const useStepMover = (step: Step) => {
+export const useStepMover = (step: Step, isFilled: boolean) => {
   const { t } = useTranslation();
   const isStill = useReduceMotion();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -25,12 +25,14 @@ export const useStepMover = (step: Step) => {
   useEffect(() => {
     if (shownStep.current === step) return;
     shownStep.current = step;
+    // An emptied form (sent or cleared) goes back to the first step without a word.
+    if (!isFilled) return;
     const progress = t('submit.progress', {
       current: formatNumber(STEPS.indexOf(step) + 1),
       total: formatNumber(STEPS.length),
     });
     AccessibilityInfo.announceForAccessibility(`${progress}. ${t(`submit.steps.${step}`)}`);
-  }, [step, t]);
+  }, [step, t, isFilled]);
 
   return {
     scrollRef,

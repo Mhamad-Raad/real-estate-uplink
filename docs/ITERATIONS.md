@@ -70,7 +70,7 @@ Estimates are working days for one developer with coding agents.
 - [x] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
       with 500 pins at 60 fps. Record results.
 - [x] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
-  Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
+      Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
 - Spikes A–C passed on the iPhone simulator and the Android emulator (release builds, Maestro flows). The
   owner decided on 2026-12-22 not to install on phones until there are real screens, so their real-phone
   measurements and Gate 0 moved to the end of Iteration 1 (see `DECISIONS.md`).

@@ -50,26 +50,26 @@ break native builds, set `node-linker=hoisted` for the repo and record it in `DE
 
 ## 3. Mobile app (`apps/mobile`)
 
-| Concern | Choice |
-| --- | --- |
-| Framework | Expo, latest stable SDK at Iteration 0 (check with `npx expo --version` and the changelog), New Architecture, Hermes |
-| Navigation | Expo Router, typed routes, native tabs (system Liquid Glass tab bar on iOS 26+) |
-| Glass | `expo-glass-effect` (`GlassView`, `GlassContainer`) on iOS 26+; `expo-blur` fallback; one `<Glass>` component in `src/ui` chooses; checks `isLiquidGlassAvailable()` and Reduce Transparency |
-| Native UI | `@expo/ui` where a native control is better (pickers, sliders, menus, sheets) |
-| Motion | Reanimated + Gesture Handler; shared-element style transition card → detail; `expo-haptics` |
-| Images | `expo-image` with blurhash/thumbhash placeholders, sized URLs per device pixel ratio |
-| Lists | FlashList |
-| Data | `packages/api-client` (TanStack Query) + persisted cache in MMKV; retries with backoff |
-| UI state | Zustand for filters and small UI state only |
-| Maps | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
-| 360° tour | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`) |
-| i18n | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `reloadAppAsync()` from `expo` after a language change that flips the direction |
-| Fonts | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time) |
-| Storage | MMKV (cache, saved houses, install id); SecureStore not needed in v1 (no user accounts) |
-| Builds | EAS Build (profiles: development, preview, production); local builds as fallback |
-| Updates | EAS Update channels per profile; runtime version policy `fingerprint` |
-| Errors | Sentry (`@sentry/react-native`) |
-| Tests | Jest + React Native Testing Library for logic components; Maestro flows for journeys |
+| Concern    | Choice                                                                                                                                                                                                                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework  | Expo, latest stable SDK at Iteration 0 (check with `npx expo --version` and the changelog), New Architecture, Hermes                                                                                                                                                                    |
+| Navigation | Expo Router, typed routes, native tabs (system Liquid Glass tab bar on iOS 26+)                                                                                                                                                                                                         |
+| Glass      | `expo-glass-effect` (`GlassView`, `GlassContainer`) on iOS 26+; `expo-blur` fallback; one `<Glass>` component in `src/ui` chooses; checks `isLiquidGlassAvailable()` and Reduce Transparency                                                                                            |
+| Native UI  | `@expo/ui` where a native control is better (pickers, sliders, menus, sheets)                                                                                                                                                                                                           |
+| Motion     | Reanimated + Gesture Handler; shared-element style transition card → detail; `expo-haptics`                                                                                                                                                                                             |
+| Images     | `expo-image` with blurhash/thumbhash placeholders, sized URLs per device pixel ratio                                                                                                                                                                                                    |
+| Lists      | FlashList                                                                                                                                                                                                                                                                               |
+| Data       | `packages/api-client` (TanStack Query) + persisted cache in MMKV; retries with backoff                                                                                                                                                                                                  |
+| UI state   | Zustand for filters and small UI state only                                                                                                                                                                                                                                             |
+| Maps       | `@maplibre/maplibre-react-native` with free OpenFreeMap vector tiles (no key, no account) and our own style built from the design tokens, light and dark; clustering and price pins drawn by the map from one GeoJSON source (Spike C checks street and label quality in Slemani/Erbil) |
+| 360° tour  | `react-native-webview` loading the bundled `tour-viewer` page, built into the app as a JS string module; typed message bridge (`load`, `goToScene`, `sceneChanged`, `hotspotTapped`, `error`, `memoryWarning`)                                                                          |
+| i18n       | `packages/i18n` + i18next; `expo-localization`; RTL via `I18nManager.forceRTL` + `reloadAppAsync()` from `expo` after a language change that flips the direction                                                                                                                        |
+| Fonts      | Space Grotesk, JetBrains Mono, Vazirmatn via `expo-font` (embedded at build time)                                                                                                                                                                                                       |
+| Storage    | MMKV (cache, saved houses, install id); SecureStore not needed in v1 (no user accounts)                                                                                                                                                                                                 |
+| Builds     | EAS Build (profiles: development, preview, production); local builds as fallback                                                                                                                                                                                                        |
+| Updates    | EAS Update channels per profile; runtime version policy `fingerprint`                                                                                                                                                                                                                   |
+| Errors     | Sentry (`@sentry/react-native`)                                                                                                                                                                                                                                                         |
+| Tests      | Jest + React Native Testing Library for logic components; Maestro flows for journeys                                                                                                                                                                                                    |
 
 **Folder layout**
 
@@ -94,20 +94,20 @@ it de-duplicates events and rate-limits public writes together with the IP.
 
 ## 4. Dashboard (`apps/dashboard`)
 
-| Concern | Choice |
-| --- | --- |
-| Framework | Next.js 16 App Router, React 19, TypeScript strict |
-| Styling | Tailwind (preset from `design-tokens`), shadcn/ui restyled; logical CSS only |
-| Data | `packages/api-client` (TanStack Query) in client components; server components call the API with the session cookie |
-| Forms | React Hook Form + Zod resolvers from `contracts` |
-| Tables | TanStack Table (server-side paging, sorting, filters) |
-| Ordering | dnd-kit (featured order, tour rooms, photo order) |
-| Uploads | Uppy with AWS S3 multipart plugin → signed part URLs from the API → R2; resumable |
-| Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
-| Tour editor | `packages/tour-viewer` in editor mode |
-| Charts | small, for the overview only (follow `dataviz` guidance) |
-| API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
-| Tests | Vitest + Testing Library; Playwright for flows |
+| Concern             | Choice                                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Framework           | Next.js 16 App Router, React 19, TypeScript strict                                                                                                |
+| Styling             | Tailwind (preset from `design-tokens`), shadcn/ui restyled; logical CSS only                                                                      |
+| Data                | `packages/api-client` (TanStack Query) in client components; server components call the API with the session cookie                               |
+| Forms               | React Hook Form + Zod resolvers from `contracts`                                                                                                  |
+| Tables              | TanStack Table (server-side paging, sorting, filters)                                                                                             |
+| Ordering            | dnd-kit (featured order, tour rooms, photo order)                                                                                                 |
+| Uploads             | Uppy with AWS S3 multipart plugin → signed part URLs from the API → R2; resumable                                                                 |
+| Maps                | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes                                   |
+| Tour editor         | `packages/tour-viewer` in editor mode                                                                                                             |
+| Charts              | small, for the overview only (follow `dataviz` guidance)                                                                                          |
+| API access          | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure`                        |
+| Tests               | Vitest + Testing Library; Playwright for flows                                                                                                    |
 | Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
 
 Screens: Login (+ TOTP), Overview, Houses (table + editor: Details, Prices, Location, Photos,
@@ -116,19 +116,19 @@ Activity log. Roles: Owner, Admin, Agent, Photographer, Viewer (matrix in §7).
 
 ## 5. API (`apps/api`)
 
-| Concern | Choice |
-| --- | --- |
-| HTTP | Hono on Node 24, `@hono/zod-openapi` (OpenAPI 3.1 from the schemas), served at `/v1` |
-| DB | PostgreSQL 17+ with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations |
-| Auth | Better Auth (email + password, sessions, admin/roles, TOTP 2FA), Drizzle adapter |
-| Jobs | pg-boss (queue in Postgres); worker is a second entry point of the same app |
-| Images | sharp (libvips); `limitInputPixels` set; one tiling job at a time |
-| Storage | Cloudflare R2 via S3 API (`@aws-sdk/client-s3` + presigner); MinIO locally |
-| Email | Resend; Mailpit locally |
-| Alerts | Telegram bot (new lead, new submission, failed job) |
-| Logs | Pino JSON logs with request id; no personal data in logs |
-| Errors | Sentry |
-| Config | env parsed with Zod at startup; the app refuses to start on missing or bad config |
+| Concern | Choice                                                                               |
+| ------- | ------------------------------------------------------------------------------------ |
+| HTTP    | Hono on Node 24, `@hono/zod-openapi` (OpenAPI 3.1 from the schemas), served at `/v1` |
+| DB      | PostgreSQL 17+ with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations      |
+| Auth    | Better Auth (email + password, sessions, admin/roles, TOTP 2FA), Drizzle adapter     |
+| Jobs    | pg-boss (queue in Postgres); worker is a second entry point of the same app          |
+| Images  | sharp (libvips); `limitInputPixels` set; one tiling job at a time                    |
+| Storage | Cloudflare R2 via S3 API (`@aws-sdk/client-s3` + presigner); MinIO locally           |
+| Email   | Resend; Mailpit locally                                                              |
+| Alerts  | Telegram bot (new lead, new submission, failed job)                                  |
+| Logs    | Pino JSON logs with request id; no personal data in logs                             |
+| Errors  | Sentry                                                                               |
+| Config  | env parsed with Zod at startup; the app refuses to start on missing or bad config    |
 
 **Module layout (each feature)**
 
@@ -163,24 +163,24 @@ apps/api/src/
 
 ## 6. Data model (main tables)
 
-| Table | Fields (main) |
-| --- | --- |
-| `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, sold_at, owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
-| `listing_prices` | listing_id, field, old_value, new_value, currency, changed_by, changed_at |
-| `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
-| `tours` | id, listing_id, status, start_scene_id, version, published_at |
-| `tour_scenes` | id, tour_id, media_id, name_i18n, floor, sort_order, initial_yaw, initial_pitch, tiles (jsonb: width, cols, rows, levels, base url) |
-| `tour_links` | id, from_scene_id, to_scene_id, yaw, pitch, label_i18n, target_yaw |
-| `tour_hotspots` | id, scene_id, yaw, pitch, title_i18n, body_i18n, icon |
-| `submissions` | id, reference (`SUB-0001`), owner_name, owner_phone (E.164), area_id, property_type, deal, asking_price, currency, bedrooms, size_m2, notes, consent_at, install_id, status (`new`/`contacted`/`visit_planned`/`converted`/`rejected`), reject_reason, listing_id, assigned_to, timestamps |
-| `leads` | id, listing_id, channel (`call`/`whatsapp`/`callback`), name, phone, preferred_time, install_id, locale, status (`new`/`contacted`/`visit_booked`/`negotiating`/`won`/`lost`), assigned_to, notes, timestamps |
-| `events` | id, type (`view`/`tour_open`/`save`/`share`/`call_tap`/`whatsapp_tap`), listing_id, install_id, created_at; unique per (type, listing, install, hour); partition by month when large |
-| `listing_scores` | listing_id, hot_score, computed_at (job every 15 min, last 14 days, time-decayed) |
-| `home_sections` | id, type (`manual`/`hot`/`latest`/`saved_filter`), title_i18n, filter (jsonb), item_ids (manual), sort_order, is_active, max_items |
-| `areas` | id, parent_id, kind (`governorate`/`city`/`neighborhood`), name_i18n, aliases (text[]), search_text, boundary (geography Polygon, optional), centroid |
-| `staff`, sessions, accounts | from Better Auth + role column |
-| `audit_log` | actor_id, action, entity, entity_id, before (jsonb), after (jsonb), ip, at |
-| `settings` | key, value (jsonb): contact numbers, `minSupportedVersion` per platform, `usdToIqd` + updated_at, feature flags |
+| Table                       | Fields (main)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `listings`                  | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, sold_at, owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
+| `listing_prices`            | listing_id, field, old_value, new_value, currency, changed_by, changed_at                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `media`                     | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `tours`                     | id, listing_id, status, start_scene_id, version, published_at                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `tour_scenes`               | id, tour_id, media_id, name_i18n, floor, sort_order, initial_yaw, initial_pitch, tiles (jsonb: width, cols, rows, levels, base url)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `tour_links`                | id, from_scene_id, to_scene_id, yaw, pitch, label_i18n, target_yaw                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `tour_hotspots`             | id, scene_id, yaw, pitch, title_i18n, body_i18n, icon                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `submissions`               | id, reference (`SUB-0001`), owner_name, owner_phone (E.164), area_id, property_type, deal, asking_price, currency, bedrooms, size_m2, notes, consent_at, install_id, status (`new`/`contacted`/`visit_planned`/`converted`/`rejected`), reject_reason, listing_id, assigned_to, timestamps                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `leads`                     | id, listing_id, channel (`call`/`whatsapp`/`callback`), name, phone, preferred_time, install_id, locale, status (`new`/`contacted`/`visit_booked`/`negotiating`/`won`/`lost`), assigned_to, notes, timestamps                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `events`                    | id, type (`view`/`tour_open`/`save`/`share`/`call_tap`/`whatsapp_tap`), listing_id, install_id, created_at; unique per (type, listing, install, hour); partition by month when large                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `listing_scores`            | listing_id, hot_score, computed_at (job every 15 min, last 14 days, time-decayed)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `home_sections`             | id, type (`manual`/`hot`/`latest`/`saved_filter`), title_i18n, filter (jsonb), item_ids (manual), sort_order, is_active, max_items                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `areas`                     | id, parent_id, kind (`governorate`/`city`/`neighborhood`), name_i18n, aliases (text[]), search_text, boundary (geography Polygon, optional), centroid                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `staff`, sessions, accounts | from Better Auth + role column                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `audit_log`                 | actor_id, action, entity, entity_id, before (jsonb), after (jsonb), ip, at                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `settings`                  | key, value (jsonb): contact numbers, `minSupportedVersion` per platform, `usdToIqd` + updated_at, feature flags                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 Indexes: GIST on `listings.location`; partial indexes on `status = 'published'`; composite for common
 filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
@@ -202,17 +202,17 @@ listing's own currency.
 
 ## 7. Roles and permissions
 
-| Action | Owner | Admin | Agent | Photographer | Viewer |
-| --- | --- | --- | --- | --- | --- |
-| View everything in dashboard | ✓ | ✓ | ✓ | ✓ (own tasks) | ✓ |
-| Create/edit houses | ✓ | ✓ | ✓ | – | – |
-| Set prices | ✓ | ✓ | ✓ | – | – |
-| Publish / archive | ✓ | ✓ | – | – | – |
-| Upload media, build tours | ✓ | ✓ | ✓ | ✓ | – |
-| Submissions and leads | ✓ | ✓ | ✓ | – | – |
-| Home sections, featured | ✓ | ✓ | – | – | – |
-| Areas, settings | ✓ | ✓ | – | – | – |
-| Team and roles | ✓ | – | – | – | – |
+| Action                       | Owner | Admin | Agent | Photographer  | Viewer |
+| ---------------------------- | ----- | ----- | ----- | ------------- | ------ |
+| View everything in dashboard | ✓     | ✓     | ✓     | ✓ (own tasks) | ✓      |
+| Create/edit houses           | ✓     | ✓     | ✓     | –             | –      |
+| Set prices                   | ✓     | ✓     | ✓     | –             | –      |
+| Publish / archive            | ✓     | ✓     | –     | –             | –      |
+| Upload media, build tours    | ✓     | ✓     | ✓     | ✓             | –      |
+| Submissions and leads        | ✓     | ✓     | ✓     | –             | –      |
+| Home sections, featured      | ✓     | ✓     | –     | –             | –      |
+| Areas, settings              | ✓     | ✓     | –     | –             | –      |
+| Team and roles               | ✓     | –     | –     | –             | –      |
 
 Owner and Admin must use TOTP. Permissions are checked in use cases via a `can(actor, action, resource)`
 policy, and covered by tests.
@@ -295,15 +295,15 @@ farms; bedrooms and bathrooms are optional for farms.
 
 ## 11. Hosting, environments, delivery
 
-| Part | Where |
-| --- | --- |
-| API, worker, Postgres, dashboard, (later) web | One VPS, 8 GB RAM (Hetzner), Docker Compose, Caddy for HTTPS |
-| Media | Cloudflare R2 (`public` bucket behind a custom media domain + CDN; `private` bucket, no public access) |
-| Backups | pgBackRest → R2: nightly full + continuous WAL, 30-day retention |
-| DNS/CDN | Cloudflare |
-| Email | Resend |
-| Errors | Sentry |
-| Mobile builds | EAS (free tier), local builds as fallback |
+| Part                                          | Where                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| API, worker, Postgres, dashboard, (later) web | One VPS, 8 GB RAM (Hetzner), Docker Compose, Caddy for HTTPS                                           |
+| Media                                         | Cloudflare R2 (`public` bucket behind a custom media domain + CDN; `private` bucket, no public access) |
+| Backups                                       | pgBackRest → R2: nightly full + continuous WAL, 30-day retention                                       |
+| DNS/CDN                                       | Cloudflare                                                                                             |
+| Email                                         | Resend                                                                                                 |
+| Errors                                        | Sentry                                                                                                 |
+| Mobile builds                                 | EAS (free tier), local builds as fallback                                                              |
 
 Environments: `local` (Docker: Postgres+PostGIS, MinIO, Mailpit), `staging` (same VPS, own database and
 bucket, own subdomains), `production`. Deploys: GitHub Actions builds images to GHCR, then deploys over
@@ -321,16 +321,16 @@ check, bundle size check for dashboard. Before each mobile release: Maestro flow
 
 ## 13. Quality targets
 
-| Target | Limit |
-| --- | --- |
-| Mobile cold start (mid-range Android) | < 2.5 s |
-| Animations and scrolling | 60 fps on mid-range Android |
-| Tour first view on 4G | < 1.5 s (base image) |
-| Tour memory (mid-range Android) | no crash after visiting 15 rooms |
-| API p95 | < 200 ms with 5,000 listings |
-| Dashboard LCP (lab, mobile) | < 2.5 s |
-| List photos | < 120 KB each |
-| Accessibility | VoiceOver/TalkBack usable, contrast 4.5:1, Dynamic Type up to XXL without clipping |
+| Target                                | Limit                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| Mobile cold start (mid-range Android) | < 2.5 s                                                                            |
+| Animations and scrolling              | 60 fps on mid-range Android                                                        |
+| Tour first view on 4G                 | < 1.5 s (base image)                                                               |
+| Tour memory (mid-range Android)       | no crash after visiting 15 rooms                                                   |
+| API p95                               | < 200 ms with 5,000 listings                                                       |
+| Dashboard LCP (lab, mobile)           | < 2.5 s                                                                            |
+| List photos                           | < 120 KB each                                                                      |
+| Accessibility                         | VoiceOver/TalkBack usable, contrast 4.5:1, Dynamic Type up to XXL without clipping |
 
 ## 14. Test devices
 

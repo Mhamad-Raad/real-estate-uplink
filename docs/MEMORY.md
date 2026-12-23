@@ -32,7 +32,7 @@ Facts only. No secrets, keys, passwords or personal data.
 ## How to run Spike A on a real phone (end of Iteration 1)
 
 1. Build a release app with the kit, in `apps/mobile`: `EXPO_PUBLIC_SHOW_KIT=1 pnpm exec expo run:ios
-   --configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
+--configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
    (mid-range Android). Debug builds measure the debugger, not the app.
 2. Settings → Kit → "Glass spike". 200 large cards under the glass top bar and a floating glass panel.
 3. Pick a mode, tap Run, do not touch the screen for 20 s, screenshot the panel. Do it for Auto, Blur, Tint and
@@ -172,6 +172,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   MMKV persister arrives (PLAN §3), set `shouldDehydrateMutation: () => false`, or they land on disk.
 - 2026-12-23: the privacy page promises error reports hold no name or number. When Sentry is added, set
   `sendDefaultPii: false`, drop input breadcrumbs and scrub in `beforeSend`, or the page is wrong.
+- 2026-12-23: the privacy page says our server does not keep the IP with requests. Iteration 2 must keep IPs
+  out of request logs (Pino logs the remote address by default) and hold them in the rate-limit store only
+  for the limit window.
+- 2026-12-23: the form deletes the picker's cached photo copies when it is sent or cleared
+  (`form-store.ts` `reset`). When uploads arrive, delete only after the upload has finished.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 
@@ -183,17 +188,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
   the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
-  | File | Namespaces |
-  | --- | --- |
-  | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
-  | `onboarding` | language, intro, cityPicker |
-  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
-  | `map` | map (only words customers see) |
-  | `settings` | appearance, settings, legal (About, Privacy, Terms) |
-  | `update` | updateRequired |
-  | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
-  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
-  A new feature file is added to all three `index.ts` files in one small pull request before work starts.
+  | File                                                                                                    | Namespaces                                                                                                    |
+  | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units           |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                   |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                |
+  | `map`                                                                                                   | map (only words customers see)                                                                                |
+  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                           |
+  | `update`                                                                                                | updateRequired                                                                                                |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                              |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
 - **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
@@ -217,7 +222,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
   email never lands in the public history.
 - Tokens are edited in `packages/design-tokens/src`; `theme.css` is generated from them (`pnpm --filter
-  @uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
+@uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
   colors, fonts, text sizes, radii and shadows, so only brand classes exist.
 - Imports between TypeScript files in a package use the `.ts` extension, so Node can run them directly.
 - Money amounts are cents for USD and whole dinars for IQD (fils are not used).

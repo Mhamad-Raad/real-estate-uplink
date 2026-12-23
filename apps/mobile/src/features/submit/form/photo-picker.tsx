@@ -7,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { createStyles } from '@/lib/theme';
 import { AppText, Button, IconButton, useToast } from '@/ui';
 import type { DraftPhoto } from '../draft';
-import { addPhotos, discardPhotoFiles, PHOTO_LIMIT, pickPhotos } from '../photos';
+import { addPhotos, discardPhotoFiles, PHOTO_LIMIT, photoIdentity, pickPhotos } from '../photos';
 
 const THUMB = 96;
 
@@ -49,7 +49,7 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
       {photos.length > 0 && (
         <View style={styles.grid}>
           {photos.map((photo, index) => (
-            <View key={photo.uri} style={styles.thumb}>
+            <View key={photoIdentity(photo)} style={styles.thumb}>
               <Image
                 source={{ uri: photo.uri, width: photo.width, height: photo.height }}
                 contentFit="cover"
@@ -66,7 +66,9 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
                   testID={`submit-photo-remove-${index + 1}`}
                   onPress={() => {
                     discardPhotoFiles([photo]);
-                    onChange(photos.filter(({ uri }) => uri !== photo.uri));
+                    onChange(
+                      photos.filter((other) => photoIdentity(other) !== photoIdentity(photo)),
+                    );
                   }}
                 />
               </View>

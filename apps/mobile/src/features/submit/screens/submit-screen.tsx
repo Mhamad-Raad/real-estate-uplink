@@ -53,7 +53,7 @@ export const SubmitScreen = () => {
         title={t(`submit.steps.${step}`)}
       />
       {/* Locked while sending, so the request on its way and its key stay the same. */}
-      <View style={styles.fields} pointerEvents={isSending ? 'none' : 'auto'}>
+      <View style={[styles.fields, isSending && styles.locked]}>
         <StepFields step={step} draft={draft} problems={flow.problems} />
       </View>
       {sendError !== null && flow.isLast && (
@@ -94,5 +94,6 @@ export const SubmitScreen = () => {
 const styles = StyleSheet.create({
   lead: { gap: space[2] },
   fields: { gap: space[5] },
+  locked: { pointerEvents: 'none' },
   actions: { gap: space[3] },
 });

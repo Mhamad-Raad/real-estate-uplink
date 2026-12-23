@@ -8,6 +8,7 @@ jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 const mockFiles = new Map<string, { exists: boolean; delete: jest.Mock }>();
 jest.mock('expo-file-system', () => ({
   File: jest.fn((uri: string) => mockFiles.get(uri)),
+  Paths: { cache: { uri: 'file:///cache' } },
 }));
 
 const pickerMock = jest.mocked(launchImageLibraryAsync);
@@ -46,10 +47,23 @@ describe('discardPhotoFiles', () => {
       }),
     };
     mockFiles.set(photo(1).uri, there).set(photo(2).uri, gone).set(photo(3).uri, stuck);
-    expect(discardPhotoFiles([photo(1), photo(2), photo(3)])).toBe(1);
+    expect(() => {
+      discardPhotoFiles([photo(1), photo(2), photo(3)]);
+    }).not.toThrow();
     expect(File).toHaveBeenCalledTimes(3);
     expect(there.delete).toHaveBeenCalled();
     expect(gone.delete).not.toHaveBeenCalled();
+  });
+
+  it('never touches a gallery item or a file outside the cache', () => {
+    jest.mocked(File).mockClear();
+    const elsewhere = [
+      { ...photo(1), uri: 'content://media/external/images/media/42' },
+      { ...photo(2), uri: 'file:///data/user/photo.jpg' },
+      { ...photo(3), uri: 'file:///cache/../documents/photo.jpg' },
+    ];
+    discardPhotoFiles(elsewhere);
+    expect(File).not.toHaveBeenCalled();
   });
 });
 
@@ -60,6 +74,7 @@ describe('pickPhotos', () => {
       assets: [
         { ...photo(1), assetId: 'lib-1', type: 'image' },
         { ...photo(2), type: 'video' },
+        { ...photo(3), type: null },
       ],
     });
     await expect(pickPhotos(3)).resolves.toEqual([photo(1, 'lib-1')]);
