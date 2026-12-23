@@ -199,7 +199,7 @@ export const dashboardHouses = {
       emptyTitle: 'هێشتا هیچ گۆڕانکارییەک نییە',
       emptyBody: 'هەموو گۆڕانکارییەک لێرە تۆمار دەکرێت.',
       by: 'لەلایەن {{name}}',
-      change: '{{before}} ← {{after}}',
+      change: 'لە {{before}} بۆ {{after}}',
       more: 'زیاتر پیشان بدە',
       actions: {
         create: 'دروستکرا',

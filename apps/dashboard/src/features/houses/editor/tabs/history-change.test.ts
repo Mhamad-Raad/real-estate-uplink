@@ -10,15 +10,15 @@ describe('history change words', () => {
   it('shows price changes as money, with or without the logged currency', () => {
     expect(
       plain(changeText({ field: 'ours', before: '23300000 USD', after: 22_800_000 }, context)),
-    ).toBe('Our price: $233,000 → $228,000');
+    ).toBe('Our price: from $233,000 to $228,000');
     expect(
       plain(changeText({ field: 'official', before: '150000000 IQD', after: null }, context)),
-    ).toBe('Official price: 150,000,000 IQD → —');
+    ).toBe('Official price: from 150,000,000 IQD to —');
   });
 
   it('puts statuses in words and names other changes without values', () => {
     expect(changeText({ field: 'status', before: 'in_review', after: 'published' }, context)).toBe(
-      'Status: In review → Published',
+      'Status: from In review to Published',
     );
     expect(changeText({ field: 'terms', before: '{}', after: '{}' }, context)).toBe(
       'The payment terms changed',

@@ -199,7 +199,7 @@ export const dashboardHouses = {
       emptyTitle: 'ما تغيّر شي بعد',
       emptyBody: 'كل تغيير يُسجَّل هنا.',
       by: 'بواسطة {{name}}',
-      change: '{{before}} ← {{after}}',
+      change: 'من {{before}} إلى {{after}}',
       more: 'عرض المزيد',
       actions: {
         create: 'أُنشئ',
