@@ -232,6 +232,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the cache's timers keep Jest open (`src/features/onboarding/tests/render.tsx`).
 - 2026-12-23: router tests (`expo-router/testing-library`) work once Jest transforms `standard-navigation`
   (`package.json`). Example with the real root layout: `src/features/onboarding/tests/first-launch-order.test.tsx`.
+- 2026-12-23: Maestro on iOS refuses `location: deny`; use `never` there and `deny` on Android
+  (`e2e/parts/fresh-launch-no-location.yaml`). Android still shows its prompt on use: tap
+  `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
+- 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
+- 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
 
 ## Parallel screen work (Iteration 1)
 
