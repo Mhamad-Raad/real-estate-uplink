@@ -1,6 +1,8 @@
 import type { Locale } from '../../../shared/kernel/locale.ts';
 import type { StaffRole } from '../../../shared/kernel/permissions/index.ts';
 import type { RateLimitRule } from '../../../shared/kernel/rate-limit.ts';
+import type { ChallengeEnd } from '../domain/auth-errors.ts';
+import type { Pause } from '../domain/pause-policy.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
 
 export type SessionInfo = {
@@ -25,9 +27,19 @@ export type GatewaySignIn =
   | { readonly kind: 'twoFactorRequired'; readonly cookies: CookieWrites }
   | { readonly kind: 'signedIn'; readonly session: SessionInfo; readonly cookies: CookieWrites };
 
+/** A sign-in waiting for its code: who it is for, and only its own cookie. */
+export type Challenge = {
+  /** Names this sign-in, for counting its wrong codes. */
+  readonly key: string;
+  readonly staffId: string;
+  readonly cookies: AuthCookies;
+};
+
 export type GatewayTwoFactor =
   | { readonly kind: 'invalid' }
-  | { readonly kind: 'expired'; readonly reason: 'expired' | 'tooManyTries' }
+  | { readonly kind: 'expired'; readonly reason: ChallengeEnd }
+  /** Another request with the same sign-in finished first. */
+  | { readonly kind: 'taken' }
   | { readonly kind: 'disabled' }
   | { readonly kind: 'signedIn'; readonly session: SessionInfo; readonly cookies: CookieWrites };
 
@@ -52,10 +64,10 @@ export type AuthGateway = {
     readonly password: string;
     readonly userAgent: string | null;
   }) => Promise<GatewaySignIn>;
-  /** Names the sign-in waiting for its code (from its cookie), or null when there is none. */
-  readonly challengeOf: (cookies: AuthCookies) => string | null;
+  /** The sign-in waiting for its code (from its cookie), or null when there is none or it ended. */
+  readonly challengeOf: (cookies: AuthCookies) => Promise<Challenge | null>;
   readonly verifyTwoFactor: (input: {
-    readonly cookies: AuthCookies;
+    readonly challenge: Challenge;
     readonly method: 'totp' | 'backup';
     readonly code: string;
   }) => Promise<GatewayTwoFactor>;
@@ -73,6 +85,21 @@ export type AuthGateway = {
     cookies: AuthCookies,
     password: string,
   ) => Promise<PasswordCheck<{ readonly cookies: CookieWrites }>>;
+  /** Whether the code is right for the signed-in member's app (no other effect). */
+  readonly checkTotp: (cookies: AuthCookies, code: string) => Promise<boolean>;
+  readonly checkPassword: (staffId: string, password: string) => Promise<boolean>;
+  /** New backup codes; the old ones stop working. */
+  readonly newBackupCodes: (
+    cookies: AuthCookies,
+    password: string,
+  ) => Promise<PasswordCheck<{ readonly backupCodes: readonly string[] }>>;
+  /** A new app secret kept aside; the current one works until the new one is confirmed. */
+  readonly startReplaceTotp: (
+    staff: Pick<StaffAccount, 'id' | 'email'>,
+    ttlSeconds: number,
+  ) => Promise<{ readonly totpUri: string }>;
+  /** Swaps in the waiting secret when the code is right for it. */
+  readonly confirmReplaceTotp: (staffId: string, code: string) => Promise<boolean>;
   /** Changes the password and ends every other session of the member. */
   readonly changePassword: (
     cookies: AuthCookies,
@@ -106,21 +133,40 @@ export type StaffRepository = {
     version: number,
     change: { readonly role: StaffRole; readonly isActive: boolean },
   ) => Promise<StaffAccount | null>;
+  /** Real owners only: sample rows never count. */
   readonly countActiveOwners: () => Promise<number>;
-  /** Owners, active or not. */
+  /** Real owners, active or not. */
   readonly countOwners: () => Promise<number>;
+  /** Real, active owners, for emails about the team. */
+  readonly listActiveOwners: () => Promise<readonly StaffAccount[]>;
   /** Locks the owner rows, so two first-owner runs cannot both pass the check. */
   readonly lockOwners: () => Promise<void>;
   /** Ends every session of the member at once. */
   readonly endSessions: (staffId: string) => Promise<void>;
   readonly endSession: (sessionId: string) => Promise<void>;
+  /** Ends every link and waiting sign-in of the member: reset, invite, code step, trusted device. */
+  readonly endLinks: (staffId: string) => Promise<void>;
 };
 
-/** Counts failures (wrong passwords) per subject in fixed windows. */
-export type FailureCounter = {
-  readonly count: (rule: RateLimitRule, subject: string) => Promise<number>;
-  /** Returns the count including this failure. */
-  readonly record: (rule: RateLimitRule, subject: string) => Promise<number>;
+/**
+ * Wrong-secret counts and pauses per limit and subject. Writes go to the database directly: a
+ * failed attempt must count even when its request is undone.
+ */
+export type AttemptStore = {
+  readonly pauseOf: (rule: RateLimitRule, subject: string) => Promise<Pause | null>;
+  /** Counts one attempt in the current window, in one statement; returns the count with it. */
+  readonly hit: (rule: RateLimitRule, subject: string) => Promise<number>;
+  /** Gives back an attempt that turned out right. */
+  readonly refund: (rule: RateLimitRule, subject: string) => Promise<void>;
+  readonly savePause: (rule: RateLimitRule, subject: string, pause: Pause) => Promise<void>;
+  /** Forgets the subject's counts and pauses (after a password reset). */
+  readonly clear: (rule: RateLimitRule, subject: string) => Promise<void>;
+};
+
+/** Marks that can be taken once until they expire (a used authenticator code). */
+export type OneUseMarks = {
+  /** True for the first taker; false while someone else's mark is still live. */
+  readonly take: (key: string, seconds: number) => Promise<boolean>;
 };
 
 /** Where the set-password links in emails point: a page of the dashboard. */

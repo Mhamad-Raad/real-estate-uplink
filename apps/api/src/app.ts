@@ -8,6 +8,10 @@ import {
 } from './modules/auth/interface/http/session-middleware.ts';
 import { createSignInRoutes } from './modules/auth/interface/http/sign-in-routes.ts';
 import { createTeamRoutes } from './modules/auth/interface/http/team-routes.ts';
+import {
+  createTwoFactorRecoveryRoutes,
+  createTwoFactorRoutes,
+} from './modules/auth/interface/http/two-factor-routes.ts';
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
 import type { Logger } from './shared/kernel/logger.ts';
@@ -20,7 +24,7 @@ import {
   requireOrigin,
   securityHeaders,
 } from './shared/http/guards.ts';
-import { byClientIp, rateLimit } from './shared/http/rate-limit.ts';
+import { byClientIp, rateLimitWrites } from './shared/http/rate-limit.ts';
 import { requestContext } from './shared/http/request-context.ts';
 import { createRouter, createStaffRouter } from './shared/http/router.ts';
 
@@ -33,20 +37,20 @@ export type AppDependencies = {
   readonly limiter: RateLimiter;
 };
 
-// A rough cap on every sign-in route per address; the use cases add the per-account lockout.
+// A rough cap on sign-in writes per address; the use cases add the per-account lockout.
 const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 60, windowSeconds: 60 };
 
 /** The HTTP app with every route and the shared middleware. */
 export const createApp = (dependencies: AppDependencies) => {
   const { env, logger, socketAddress, checkReadiness, auth, limiter } = dependencies;
   const app = createRouter();
-  app.use(requestContext({ logger, trustProxy: env.TRUST_PROXY, socketAddress }));
+  app.use(requestContext({ logger, proxyHops: env.TRUST_PROXY, socketAddress }));
   app.use(securityHeaders());
-  app.use('/v1/*', allowOrigins(env.CORS_ORIGINS));
+  app.use('/v1/*', allowOrigins({ public: env.CORS_ORIGINS, dashboard: env.DASHBOARD_ORIGIN }));
   app.use('/v1/*', limitBody());
   app.use('/v1/*', requireJson());
   app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));
-  app.use('/v1/staff/auth/*', rateLimit(limiter, STAFF_AUTH_PER_IP, byClientIp));
+  app.use('/v1/staff/auth/*', rateLimitWrites(limiter, STAFF_AUTH_PER_IP, byClientIp));
   app.onError(handleError);
   app.notFound(handleNotFound);
 
@@ -54,6 +58,8 @@ export const createApp = (dependencies: AppDependencies) => {
   app.route('/', createHealthRoutes(checkReadiness));
   app.route('/v1/staff/auth', createSignInRoutes(auth));
   app.route('/v1/staff/auth', createAccountRoutes(auth, guard));
+  app.route('/v1/staff/auth', createTwoFactorRoutes(auth, guard));
+  app.route('/v1/staff/auth', createTwoFactorRecoveryRoutes(auth, guard));
   app.route('/v1/staff/team', createTeamRoutes(auth, guard));
 
   // Open while developing; staff only in production (signed in, two-factor on).

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeGateway } from '../../../../tests/support/fake-gateway.ts';
-import { inMemoryAuth, staffAccount } from '../../../../tests/support/in-memory-auth.ts';
+import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
+import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
 import { ForbiddenError, VersionConflictError } from '../../../shared/kernel/errors.ts';
 import type { StaffRole } from '../../../shared/kernel/permissions/index.ts';
 import { StaffEmailTakenError } from '../domain/auth-errors.ts';

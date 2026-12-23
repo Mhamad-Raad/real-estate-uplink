@@ -31,6 +31,16 @@ export class StaffDisabledError extends DomainError {
   }
 }
 
+/** Sign-in for this account paused too often in a day; a password reset opens it again. */
+export class SignInLockedError extends DomainError {
+  readonly code = 'SIGN_IN_LOCKED';
+  readonly kind = 'forbidden';
+
+  constructor() {
+    super('Sign-in is locked until the password is reset');
+  }
+}
+
 export class TwoFactorInvalidError extends DomainError {
   readonly code = 'TWO_FACTOR_INVALID';
   readonly kind = 'unauthenticated';
@@ -41,13 +51,18 @@ export class TwoFactorInvalidError extends DomainError {
   }
 }
 
+export type ChallengeEnd = 'expired' | 'tooManyTries';
+
 /** The sign-in that asked for a code is gone (expired, used, or too many wrong codes). */
 export class TwoFactorChallengeExpiredError extends DomainError {
   readonly code = 'TWO_FACTOR_CHALLENGE_EXPIRED';
   readonly kind = 'unauthenticated';
 
-  constructor(reason: 'expired' | 'tooManyTries') {
+  readonly reason: ChallengeEnd;
+
+  constructor(reason: ChallengeEnd) {
     super('Sign in again', { reason });
+    this.reason = reason;
   }
 }
 

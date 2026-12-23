@@ -1,4 +1,4 @@
-import { staff, staffSessions } from '@uplink/db';
+import { staff, staffSessions, staffVerifications } from '@uplink/db';
 import { and, count, eq, sql } from 'drizzle-orm';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { StaffRepository } from '../application/ports.ts';
@@ -36,8 +36,12 @@ const OWNERS_LOCK = 7_310_001;
 
 type Reads = Pick<
   StaffRepository,
-  'findById' | 'findByEmail' | 'countActiveOwners' | 'countOwners'
+  'findById' | 'findByEmail' | 'countActiveOwners' | 'countOwners' | 'listActiveOwners'
 >;
+
+// Sample rows (seed data) are not people: they never keep the team from losing its last owner.
+const realOwner = and(eq(staff.role, 'owner'), eq(staff.isSample, false));
+const activeOwner = and(realOwner, eq(staff.banned, false));
 
 const reads = (executor: () => Executor): Reads => ({
   findById: async (id) => {
@@ -49,18 +53,16 @@ const reads = (executor: () => Executor): Reads => ({
     return row === undefined ? null : toAccount(row);
   },
   countActiveOwners: async () => {
-    const [row] = await executor()
-      .select({ total: count() })
-      .from(staff)
-      .where(and(eq(staff.role, 'owner'), eq(staff.banned, false)));
+    const [row] = await executor().select({ total: count() }).from(staff).where(activeOwner);
     return row?.total ?? 0;
   },
   countOwners: async () => {
-    const [row] = await executor()
-      .select({ total: count() })
-      .from(staff)
-      .where(eq(staff.role, 'owner'));
+    const [row] = await executor().select({ total: count() }).from(staff).where(realOwner);
     return row?.total ?? 0;
+  },
+  listActiveOwners: async () => {
+    const rows = await executor().select(columns).from(staff).where(activeOwner);
+    return rows.map(toAccount);
   },
 });
 
@@ -100,5 +102,9 @@ export const createDrizzleStaffRepository = (executor: () => Executor): StaffRep
   },
   endSession: async (sessionId) => {
     await executor().delete(staffSessions).where(eq(staffSessions.id, sessionId));
+  },
+  // Every link and waiting sign-in row the library keeps for a member holds their id as value.
+  endLinks: async (staffId) => {
+    await executor().delete(staffVerifications).where(eq(staffVerifications.value, staffId));
   },
 });

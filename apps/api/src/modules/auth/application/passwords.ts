@@ -1,61 +1,53 @@
-import type { Background } from '../../../shared/kernel/background.ts';
-import type { Clock } from '../../../shared/kernel/clock.ts';
-import type { Mailer } from '../../../shared/kernel/mailer.ts';
-import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
-import type { AuditTrail } from '../../audit/application/audit-trail.ts';
-import { ResetTokenInvalidError, WrongPasswordError } from '../domain/auth-errors.ts';
-import { RESET_LINK_SECONDS } from '../domain/session-policy.ts';
-import { RESET_REQUEST_PER_ACCOUNT, RESET_REQUEST_PER_IP } from '../domain/sign-in-limits.ts';
-import { normalizeEmail } from '../domain/staff-account.ts';
 import type { RateLimiter } from '../../../shared/kernel/rate-limit.ts';
+import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
+import { ResetTokenInvalidError } from '../domain/auth-errors.ts';
+import { RESET_LINK_SECONDS } from '../domain/session-policy.ts';
+import {
+  RESET_REQUEST_PER_ACCOUNT,
+  RESET_REQUEST_PER_IP,
+  WRONG_CODE_PER_STAFF,
+  WRONG_PASSWORD_PER_ACCOUNT,
+} from '../domain/sign-in-limits.ts';
+import { mayGetPasswordLink, normalizeEmail, type StaffAccount } from '../domain/staff-account.ts';
+import { clearAttempts } from './attempts.ts';
 import { passwordEmail } from './password-email.ts';
-import type {
-  AuthCookies,
-  AuthGateway,
-  CookieWrites,
-  PasswordLinks,
-  StaffRepository,
-} from './ports.ts';
+import type { AuthCookies, AuthGateway, CookieWrites, PasswordLinks } from './ports.ts';
 import { ipSubject, type RequestMeta } from './request-meta.ts';
+import {
+  checkPasswordAgain,
+  memberSource,
+  recordAuthEvent,
+  type SecretCheckDependencies,
+} from './secret-checks.ts';
 
-export type PasswordDependencies = {
+export type PasswordDependencies = SecretCheckDependencies & {
   readonly gateway: AuthGateway;
-  readonly staff: StaffRepository;
-  readonly audit: AuditTrail;
   readonly limiter: RateLimiter;
-  readonly mailer: Mailer;
-  readonly background: Background;
   readonly links: PasswordLinks;
-  readonly clock: Clock;
 };
 
-const passwordAudit = (action: string, staffId: string) => ({
-  action,
-  entity: 'staff',
-  entityId: staffId,
-  before: null,
-  after: { outcome: action },
-});
+const event = (action: string) => ({ action, after: { outcome: action } });
 
-/** Needs the current password; every other session of the member ends. */
+/** Needs the current password; every other session, link and waiting sign-in of the member ends. */
 export const createChangePassword =
   (deps: PasswordDependencies) =>
   async (
     cookies: AuthCookies,
     context: StaffContext,
+    staff: StaffAccount,
     input: { readonly currentPassword: string; readonly newPassword: string },
   ): Promise<CookieWrites> => {
-    const result = await deps.gateway.changePassword(cookies, input);
-    if (result.kind === 'wrongPassword') throw new WrongPasswordError();
-    await deps.audit.recordStaffWrite(
-      context,
-      passwordAudit('staff.changePassword', context.actor.id),
+    const source = memberSource(context, staff);
+    const result = await checkPasswordAgain(deps, source, () =>
+      deps.gateway.changePassword(cookies, input),
     );
+    await deps.staff.endLinks(staff.id);
+    await recordAuthEvent(deps.audit, source, event('staff.changePassword'));
     return result.cookies;
   };
 
 /**
- * Sends a reset link to an active member's email. The answer is the same whether the email
+ * Sends a reset link to a real, active member's email. The answer is the same whether the email
  * belongs to anyone, and the email goes out after the answer, so its timing tells nothing either.
  */
 export const createRequestPasswordReset =
@@ -65,19 +57,20 @@ export const createRequestPasswordReset =
     await deps.limiter(RESET_REQUEST_PER_IP, ipSubject(meta));
     await deps.limiter(RESET_REQUEST_PER_ACCOUNT, email);
     const staff = await deps.staff.findByEmail(email);
-    if (!staff?.isActive) return;
+    if (staff === null || !mayGetPasswordLink(staff)) return;
     deps.background.run('passwordReset.email', async () => {
       const token = await deps.gateway.issuePasswordToken(staff.id, RESET_LINK_SECONDS);
       const link = deps.links.passwordPage(token);
       await deps.mailer.send(passwordEmail('reset', staff, link, RESET_LINK_SECONDS / 3600));
-      await deps.audit.recordAnonymousWrite(
-        meta,
-        passwordAudit('staff.requestPasswordReset', staff.id),
-      );
+      const source = { origin: meta, member: staff, actor: null };
+      await recordAuthEvent(deps.audit, source, event('staff.requestPasswordReset'));
     });
   };
 
-/** Spends the link's token, sets the new password and ends every session of the member. */
+/**
+ * Spends the link's token and sets the new password. Every session ends, every other link
+ * stops working, and the member's sign-in pauses are lifted.
+ */
 export const createConfirmPasswordReset =
   (deps: PasswordDependencies) =>
   async (
@@ -86,8 +79,13 @@ export const createConfirmPasswordReset =
   ): Promise<void> => {
     const result = await deps.gateway.resetPassword(input);
     if (result.kind === 'invalid') throw new ResetTokenInvalidError();
-    await deps.audit.recordAnonymousWrite(
-      meta,
-      passwordAudit('staff.resetPassword', result.staffId),
-    );
+    const staff = await deps.staff.findById(result.staffId);
+    await deps.staff.endSessions(result.staffId);
+    await deps.staff.endLinks(result.staffId);
+    await clearAttempts(deps.attempts, [
+      { limit: WRONG_CODE_PER_STAFF, subject: result.staffId },
+      ...(staff === null ? [] : [{ limit: WRONG_PASSWORD_PER_ACCOUNT, subject: staff.email }]),
+    ]);
+    const source = { origin: meta, member: staff, actor: null };
+    await recordAuthEvent(deps.audit, source, event('staff.resetPassword'));
   };

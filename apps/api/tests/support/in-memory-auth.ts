@@ -1,38 +1,16 @@
-import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
-import {
-  createChangePassword,
-  createConfirmPasswordReset,
-  createRequestPasswordReset,
-} from '../../src/modules/auth/application/passwords.ts';
 import type {
+  AttemptStore,
   AuthGateway,
-  FailureCounter,
+  OneUseMarks,
   SessionInfo,
   StaffRepository,
 } from '../../src/modules/auth/application/ports.ts';
-import { createSignIn, createVerifyTwoFactor } from '../../src/modules/auth/application/sign-in.ts';
-import {
-  createResolveSession,
-  createSignOut,
-} from '../../src/modules/auth/application/staff-session.ts';
-import {
-  createBootstrapOwner,
-  createInviteStaff,
-  createUpdateStaff,
-} from '../../src/modules/auth/application/team.ts';
-import {
-  createConfirmTwoFactor,
-  createDisableTwoFactor,
-  createStartTwoFactor,
-} from '../../src/modules/auth/application/two-factor.ts';
-import type { AuthUseCases } from '../../src/modules/auth/application/use-cases.ts';
+import type { Pause } from '../../src/modules/auth/domain/pause-policy.ts';
 import type { StaffAccount } from '../../src/modules/auth/domain/staff-account.ts';
 import type { Background } from '../../src/shared/kernel/background.ts';
 import type { Clock } from '../../src/shared/kernel/clock.ts';
 import type { MailMessage } from '../../src/shared/kernel/mailer.ts';
-import { createRateLimiter, windowOf } from '../../src/shared/kernel/rate-limit.ts';
-import { InMemoryAuditLog } from './in-memory-audit-log.ts';
-import { inMemoryTransactions } from './in-memory-transactions.ts';
+import { windowOf } from '../../src/shared/kernel/rate-limit.ts';
 
 export const staffAccount = (overrides: Partial<StaffAccount> = {}): StaffAccount => ({
   id: 'staff-1',
@@ -74,12 +52,20 @@ export class InMemoryStaff implements StaffRepository {
     if (row?.version !== version) return Promise.resolve(null);
     return Promise.resolve(this.add({ ...row, ...change, version: version + 1 }));
   };
+  readonly endedLinks: string[] = [];
+
+  private owners() {
+    return [...this.rows.values()].filter((row) => row.role === 'owner' && !row.isSample);
+  }
+
   readonly countActiveOwners = () =>
-    Promise.resolve(
-      [...this.rows.values()].filter((row) => row.role === 'owner' && row.isActive).length,
-    );
-  readonly countOwners = () =>
-    Promise.resolve([...this.rows.values()].filter((row) => row.role === 'owner').length);
+    Promise.resolve(this.owners().filter((row) => row.isActive).length);
+  readonly countOwners = () => Promise.resolve(this.owners().length);
+  readonly listActiveOwners = () => Promise.resolve(this.owners().filter((row) => row.isActive));
+  readonly endLinks = (staffId: string) => {
+    this.endedLinks.push(staffId);
+    return Promise.resolve();
+  };
   readonly lockOwners = () => {
     this.locks += 1;
     return Promise.resolve();
@@ -98,20 +84,47 @@ export class InMemoryStaff implements StaffRepository {
   };
 }
 
-/** Failure counts per rule, subject and window. */
-export const inMemoryFailures = (
-  clock: Clock,
-): FailureCounter & { counts: Map<string, number> } => {
+/** Attempt counts per rule, subject and window, and pauses; each call is atomic, as in Postgres. */
+export const inMemoryAttempts = (clock: Clock): AttemptStore & { pauses: Map<string, Pause> } => {
   const counts = new Map<string, number>();
-  const keyOf = (rule: { name: string; windowSeconds: number }, subject: string) =>
+  const pauses = new Map<string, Pause>();
+  const windowKey = (rule: { name: string; windowSeconds: number }, subject: string) =>
     `${rule.name}:${subject}:${String(windowOf(clock.now(), rule.windowSeconds).start.getTime())}`;
+  const subjectKey = (rule: { name: string }, subject: string) => `${rule.name}:${subject}`;
   return {
-    counts,
-    count: (rule, subject) => Promise.resolve(counts.get(keyOf(rule, subject)) ?? 0),
-    record: (rule, subject) => {
-      const next = (counts.get(keyOf(rule, subject)) ?? 0) + 1;
-      counts.set(keyOf(rule, subject), next);
+    pauses,
+    pauseOf: (rule, subject) => Promise.resolve(pauses.get(subjectKey(rule, subject)) ?? null),
+    hit: (rule, subject) => {
+      const next = (counts.get(windowKey(rule, subject)) ?? 0) + 1;
+      counts.set(windowKey(rule, subject), next);
       return Promise.resolve(next);
+    },
+    refund: (rule, subject) => {
+      const key = windowKey(rule, subject);
+      counts.set(key, Math.max(0, (counts.get(key) ?? 0) - 1));
+      return Promise.resolve();
+    },
+    savePause: (rule, subject, pause) => {
+      pauses.set(subjectKey(rule, subject), pause);
+      return Promise.resolve();
+    },
+    clear: (rule, subject) => {
+      pauses.delete(subjectKey(rule, subject));
+      for (const key of counts.keys()) {
+        if (key.startsWith(`${subjectKey(rule, subject)}:`)) counts.delete(key);
+      }
+      return Promise.resolve();
+    },
+  };
+};
+
+export const inMemoryMarks = (clock: Clock): OneUseMarks => {
+  const until = new Map<string, number>();
+  return {
+    take: (key, seconds) => {
+      const live = (until.get(key) ?? 0) > clock.now().getTime();
+      if (!live) until.set(key, clock.now().getTime() + seconds * 1000);
+      return Promise.resolve(!live);
     },
   };
 };
@@ -148,7 +161,7 @@ export const unreachableGateway = (): AuthGateway => {
   const fail = () => Promise.reject(new Error('The gateway was not expected to be called'));
   return {
     signIn: fail,
-    challengeOf: () => null,
+    challengeOf: () => Promise.resolve(null),
     verifyTwoFactor: fail,
     session: () => Promise.resolve(null),
     signOut: () => Promise.resolve([]),
@@ -156,6 +169,11 @@ export const unreachableGateway = (): AuthGateway => {
     confirmTwoFactor: fail,
     disableTwoFactor: fail,
     changePassword: fail,
+    checkTotp: fail,
+    checkPassword: fail,
+    newBackupCodes: fail,
+    startReplaceTotp: fail,
+    confirmReplaceTotp: fail,
     issuePasswordToken: fail,
     resetPassword: fail,
   };
@@ -168,57 +186,5 @@ export const fixedClock = (at = new Date('2026-12-23T10:00:00Z')) => {
     advance: (seconds: number) => {
       now = new Date(now.getTime() + seconds * 1000);
     },
-  };
-};
-
-/** Every auth use case on in-memory adapters, with the given gateway. */
-export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
-  const clock = fixedClock();
-  const staff = new InMemoryStaff();
-  const log = new InMemoryAuditLog();
-  const audit = createAuditTrail(log, clock);
-  const failures = inMemoryFailures(clock);
-  const hits = new Map<string, number>();
-  const limiter = createRateLimiter(
-    {
-      hit: (key) => {
-        hits.set(key, (hits.get(key) ?? 0) + 1);
-        return Promise.resolve(hits.get(key) ?? 0);
-      },
-    },
-    clock,
-  );
-  const mail = memoryMailer();
-  const jobs = manualBackground();
-  const { transactions } = inMemoryTransactions();
-  const links = { passwordPage: (token: string) => `https://admin.example.com/p#token=${token}` };
-  const base = { gateway, staff, audit, clock, mailer: mail.mailer, background: jobs.background };
-  const signIn = { ...base, failures };
-  const passwords = { ...base, limiter, links };
-  const team = { ...base, transactions, links };
-  const useCases: AuthUseCases = {
-    signIn: createSignIn(signIn),
-    verifyTwoFactor: createVerifyTwoFactor(signIn),
-    resolveSession: createResolveSession(base),
-    signOut: createSignOut(base),
-    startTwoFactor: createStartTwoFactor(signIn),
-    confirmTwoFactor: createConfirmTwoFactor(signIn),
-    disableTwoFactor: createDisableTwoFactor(signIn),
-    changePassword: createChangePassword(passwords),
-    requestPasswordReset: createRequestPasswordReset(passwords),
-    confirmPasswordReset: createConfirmPasswordReset(passwords),
-    inviteStaff: createInviteStaff(team),
-    updateStaff: createUpdateStaff(team),
-  };
-  return {
-    useCases,
-    bootstrapOwner: createBootstrapOwner(team),
-    staff,
-    log,
-    failures,
-    limiter,
-    clock,
-    mail,
-    jobs,
   };
 };

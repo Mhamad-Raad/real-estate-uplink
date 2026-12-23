@@ -15,7 +15,12 @@ const TOKEN_BYTES = 32;
 
 type AccountCalls = Pick<
   AuthGateway,
-  'startTwoFactor' | 'confirmTwoFactor' | 'disableTwoFactor' | 'changePassword'
+  | 'startTwoFactor'
+  | 'confirmTwoFactor'
+  | 'disableTwoFactor'
+  | 'changePassword'
+  | 'checkTotp'
+  | 'newBackupCodes'
 >;
 type TokenCalls = Pick<AuthGateway, 'issuePasswordToken' | 'resetPassword'>;
 
@@ -54,7 +59,29 @@ const confirmTwoFactorWith =
     }
   };
 
+/** With a signed-in session and two-factor on, the library only checks the code. */
+const checkTotpWith =
+  ({ auth }: StaffAuth): AuthGateway['checkTotp'] =>
+  async (cookies, code) => {
+    try {
+      await auth.api.verifyTOTP({ body: { code }, headers: headersOf(cookies) });
+      return true;
+    } catch (error) {
+      if (WRONG_CODE.has(codeOf(error))) return false;
+      throw error;
+    }
+  };
+
 const accountCalls = (staffAuth: StaffAuth): AccountCalls => ({
+  checkTotp: checkTotpWith(staffAuth),
+  newBackupCodes: async (cookies, password) =>
+    withPassword(async () => {
+      const result = await staffAuth.auth.api.generateBackupCodes({
+        body: { password },
+        headers: headersOf(cookies),
+      });
+      return { backupCodes: result.backupCodes };
+    }),
   startTwoFactor: startTwoFactorWith(staffAuth),
   confirmTwoFactor: confirmTwoFactorWith(staffAuth),
   disableTwoFactor: async (cookies, password) =>

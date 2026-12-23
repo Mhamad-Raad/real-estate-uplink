@@ -65,7 +65,7 @@ const confirmReset = createRoute({
 export const createSignInRoutes = (useCases: AuthUseCases) =>
   createRouter()
     .openapi(signIn, async (c) => {
-      const outcome = await useCases.signIn(c.req.valid('json'), requestMetaOf(c));
+      const outcome = await useCases.signIn(cookiesOf(c), c.req.valid('json'), requestMetaOf(c));
       sendCookies(c, outcome.cookies);
       return outcome.kind === 'twoFactorRequired'
         ? c.json({ status: 'twoFactorRequired' as const }, 200)

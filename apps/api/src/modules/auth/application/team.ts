@@ -8,7 +8,7 @@ import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { StaffChangeNotAllowedError, StaffEmailTakenError } from '../domain/auth-errors.ts';
 import { INVITE_LINK_SECONDS } from '../domain/session-policy.ts';
-import { normalizeEmail, type StaffAccount } from '../domain/staff-account.ts';
+import { mayGetPasswordLink, normalizeEmail, type StaffAccount } from '../domain/staff-account.ts';
 import { ensureStaffChangeAllowed, type StaffChange } from '../domain/staff-changes.ts';
 import { passwordEmail } from './password-email.ts';
 import type { AuthGateway, NewStaff, PasswordLinks, StaffRepository } from './ports.ts';
@@ -35,13 +35,17 @@ const snapshot = (staff: StaffAccount) => ({
   version: staff.version,
 });
 
-/** The new member gets an email with a link to choose their own password. */
-const sendInvite = (deps: TeamDependencies, staff: StaffAccount) => {
-  deps.background.run('staff.inviteEmail', async () => {
-    const token = await deps.gateway.issuePasswordToken(staff.id, INVITE_LINK_SECONDS);
-    const link = deps.links.passwordPage(token);
-    await deps.mailer.send(passwordEmail('invite', staff, link, INVITE_LINK_SECONDS / 3600));
-  });
+/** The new member gets an email with a link to choose their own password; sample rows never. */
+export const createSendInvite = (deps: TeamDependencies) => async (staff: StaffAccount) => {
+  if (!mayGetPasswordLink(staff)) return;
+  const token = await deps.gateway.issuePasswordToken(staff.id, INVITE_LINK_SECONDS);
+  const link = deps.links.passwordPage(token);
+  await deps.mailer.send(passwordEmail('invite', staff, link, INVITE_LINK_SECONDS / 3600));
+};
+
+const sendInviteLater = (deps: TeamDependencies, staff: StaffAccount) => {
+  const send = createSendInvite(deps);
+  deps.background.run('staff.inviteEmail', () => send(staff));
 };
 
 const createStaffRow = async (deps: TeamDependencies, input: InviteInput) => {
@@ -67,7 +71,7 @@ export const createInviteStaff =
       });
       return staff;
     });
-    sendInvite(deps, created);
+    sendInviteLater(deps, created);
     return created;
   };
 
@@ -89,7 +93,10 @@ export const createUpdateStaff =
       ensureStaffChangeAllowed({ actorId: context.actor.id, target, change: input, activeOwners });
       const updated = await deps.staff.update(id, input.version, input);
       if (updated === null) throw new VersionConflictError('staff');
-      if (!updated.isActive) await deps.staff.endSessions(id);
+      if (!updated.isActive) {
+        await deps.staff.endSessions(id);
+        await deps.staff.endLinks(id);
+      }
       const action = target.isActive && !updated.isActive ? 'staff.disable' : 'staff.update';
       await deps.audit.recordStaffWrite(context, {
         action,
@@ -104,7 +111,8 @@ export const createUpdateStaff =
 
 /**
  * The first owner, from a script on the server: there is nobody yet to invite them. Refuses
- * once any owner exists, so it cannot be used to add a second one.
+ * once any real owner exists, so it cannot be used to add a second one. The script sends the
+ * invite itself (`createSendInvite`), so it can say whether the email went out.
  */
 export const createBootstrapOwner =
   (deps: TeamDependencies) =>
@@ -122,6 +130,5 @@ export const createBootstrapOwner =
       });
       return staff;
     });
-    sendInvite(deps, owner);
     return owner;
   };

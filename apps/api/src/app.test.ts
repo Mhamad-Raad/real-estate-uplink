@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inMemoryAuth } from '../tests/support/in-memory-auth.ts';
+import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
@@ -14,7 +14,7 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
     env: {
       NODE_ENV: 'test',
       CORS_ORIGINS: ['https://admin.example.com'],
-      TRUST_PROXY: false,
+      TRUST_PROXY: 0,
       DASHBOARD_ORIGIN: 'https://admin.example.com',
     },
     logger: log.logger,
@@ -141,7 +141,7 @@ describe('API docs', () => {
       env: {
         NODE_ENV: 'production',
         CORS_ORIGINS: [],
-        TRUST_PROXY: true,
+        TRUST_PROXY: 1,
         DASHBOARD_ORIGIN: 'https://admin.example.com',
       },
     });

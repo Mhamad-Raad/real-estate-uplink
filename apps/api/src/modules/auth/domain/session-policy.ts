@@ -13,3 +13,12 @@ export const INVITE_LINK_SECONDS = 3 * DAY_SECONDS;
 /** Whether a session is past its hard limit, however recently it was used. */
 export const isPastMaxAge = (signedInAt: Date, now: Date) =>
   now.getTime() - signedInAt.getTime() >= SESSION_MAX_SECONDS * 1000;
+
+/** The latest a session can end: idle expiry moves forward with use, but never past 30 days. */
+export const sessionEndsAt = (signedInAt: Date, idleExpiresAt: Date) => {
+  const max = new Date(signedInAt.getTime() + SESSION_MAX_SECONDS * 1000);
+  return idleExpiresAt < max ? idleExpiresAt : max;
+};
+
+/** How long a new app secret waits for its first code. */
+export const PENDING_SECRET_SECONDS = 10 * 60;

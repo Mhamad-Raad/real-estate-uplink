@@ -1,5 +1,8 @@
+import type { Database } from '@uplink/db';
 import type {
+  AuthCookies,
   AuthGateway,
+  Challenge,
   CookieWrites,
   GatewaySignIn,
   GatewayTwoFactor,
@@ -9,22 +12,57 @@ import {
   codeOf,
   cookiesAfter,
   headersOf,
+  LOST_RACE,
   readSession,
   WRONG_CODE,
   WRONG_PASSWORD,
   writesOf,
 } from './better-auth-calls.ts';
 import { STAFF_DISABLED_CODE, type StaffAuth } from './better-auth.ts';
+import { createTotpReplacement } from './totp-replacement.ts';
 
-// The challenge cookie is missing or used, or had too many wrong codes: start again.
-const CHALLENGE_GONE = new Set(['INVALID_TWO_FACTOR_COOKIE', 'TOTP_NOT_ENABLED']);
+// The sign-in has no app code set up to check: start again.
+const CHALLENGE_GONE = new Set(['TOTP_NOT_ENABLED']);
+// The challenge was there a moment ago (`challengeOf` found it), so a parallel request with the
+// same sign-in used it, or spent the same backup code first.
+const LOST_TO_PARALLEL = new Set(['INVALID_TWO_FACTOR_COOKIE', LOST_RACE]);
+const NO_BACKUP_CODES = 'BACKUP_CODES_NOT_ENABLED';
 const TOO_MANY_TRIES = new Set([
   'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE',
   'ACCOUNT_TEMPORARILY_LOCKED',
 ]);
 
 // `uplink.two_factor`, or `__Secure-uplink.two_factor` with secure cookies.
-const CHALLENGE_COOKIE = /(?:^|;\s*)(?:__Secure-)?uplink\.two_factor=([^;]+)/;
+const CHALLENGE_COOKIE = /(?:^|;\s*)((?:__Secure-)?uplink\.two_factor)=([^;]+)/;
+
+const decoded = (value: string) => {
+  try {
+    return decodeURIComponent(value);
+  } catch (error) {
+    if (error instanceof URIError) return null;
+    throw error;
+  }
+};
+
+/**
+ * The sign-in waiting for a code, from its cookie: `<id>.<signature>`. Its row in the library's
+ * store names the member, and only someone holding the cookie knows the id. The library still
+ * checks the signature when the code is verified.
+ */
+const challengeWith =
+  ({ auth }: StaffAuth) =>
+  async (cookies: AuthCookies): Promise<Challenge | null> => {
+    const [, name, raw] = CHALLENGE_COOKIE.exec(cookies.header ?? '') ?? [];
+    if (name === undefined || raw === undefined) return null;
+    const value = decoded(raw);
+    const dot = value?.lastIndexOf('.') ?? -1;
+    if (value === null || dot <= 0) return null;
+    const key = value.slice(0, dot);
+    const context = await auth.$context;
+    const found = await context.internalAdapter.findVerificationValue(key);
+    if (found === null || found.expiresAt.getTime() <= Date.now()) return null;
+    return { key, staffId: found.value, cookies: { header: `${name}=${raw}` } };
+  };
 
 /** After a sign-in step set the session cookie, reads the session it made. */
 const signedIn = async (staffAuth: StaffAuth, writes: CookieWrites) => {
@@ -57,7 +95,8 @@ const signInWith =
 
 const twoFactorFailure = (errorCode: string): GatewayTwoFactor | null => {
   if (errorCode === STAFF_DISABLED_CODE) return { kind: 'disabled' };
-  if (WRONG_CODE.has(errorCode)) return { kind: 'invalid' };
+  if (WRONG_CODE.has(errorCode) || errorCode === NO_BACKUP_CODES) return { kind: 'invalid' };
+  if (LOST_TO_PARALLEL.has(errorCode)) return { kind: 'taken' };
   if (CHALLENGE_GONE.has(errorCode)) return { kind: 'expired', reason: 'expired' };
   if (TOO_MANY_TRIES.has(errorCode)) return { kind: 'expired', reason: 'tooManyTries' };
   return null;
@@ -65,10 +104,11 @@ const twoFactorFailure = (errorCode: string): GatewayTwoFactor | null => {
 
 const verifyTwoFactorWith =
   (staffAuth: StaffAuth): AuthGateway['verifyTwoFactor'] =>
-  async ({ cookies, method, code }) => {
+  async ({ challenge, method, code }) => {
     const { auth, hashBackupCode } = staffAuth;
     try {
-      const headers = headersOf(cookies);
+      // Only the challenge's own cookie goes to the library, never the rest of the browser's.
+      const headers = headersOf(challenge.cookies);
       const { headers: written } =
         method === 'totp'
           ? await auth.api.verifyTOTP({ body: { code }, headers, returnHeaders: true })
@@ -86,9 +126,9 @@ const verifyTwoFactorWith =
   };
 
 /** Uses Better Auth's server calls; its HTTP routes are never mounted. */
-export const createBetterAuthGateway = (staffAuth: StaffAuth): AuthGateway => ({
+export const createBetterAuthGateway = (staffAuth: StaffAuth, db: Database): AuthGateway => ({
   signIn: signInWith(staffAuth),
-  challengeOf: (cookies) => CHALLENGE_COOKIE.exec(cookies.header ?? '')?.[1] ?? null,
+  challengeOf: challengeWith(staffAuth),
   verifyTwoFactor: verifyTwoFactorWith(staffAuth),
   session: async (cookies) => readSession(staffAuth, cookies),
   signOut: async (cookies) => {
@@ -99,4 +139,5 @@ export const createBetterAuthGateway = (staffAuth: StaffAuth): AuthGateway => ({
     return writesOf(headers);
   },
   ...createAccountCalls(staffAuth),
+  ...createTotpReplacement(staffAuth, db),
 });

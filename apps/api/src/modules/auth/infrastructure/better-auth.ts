@@ -12,6 +12,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { APIError } from 'better-auth/api';
 import { twoFactor } from 'better-auth/plugins/two-factor';
 import { eq } from 'drizzle-orm';
+import { hkdfSync } from 'node:crypto';
 import type { Logger } from '../../../shared/kernel/logger.ts';
 import {
   RESET_LINK_SECONDS,
@@ -34,7 +35,14 @@ export type StaffAuthOptions = {
 export const STAFF_DISABLED_CODE = 'STAFF_DISABLED';
 
 const COOKIE_PREFIX = 'uplink';
-const TWO_FACTOR_ISSUER = 'Uplink';
+export const TWO_FACTOR_ISSUER = 'Uplink';
+
+/**
+ * One key per use, derived from AUTH_SECRET, so a key leaked from one use (or one library) says
+ * nothing about the others. The library's key signs cookies and encrypts app secrets.
+ */
+const subkey = (secret: string, use: string) =>
+  Buffer.from(hkdfSync('sha256', secret, 'uplink-staff-auth', use, 32)).toString('base64url');
 
 /** The library's messages, without the values it adds after them (they can hold secrets). */
 const authLogger = (logger: Logger) => ({
@@ -92,12 +100,12 @@ const twoFactorPlugin = (backupCodes: ReturnType<typeof createBackupCodeHasher>)
  * links are stored hashed, and passwords use Argon2id.
  */
 export const createStaffAuth = (options: StaffAuthOptions) => {
-  const backupCodes = createBackupCodeHasher(options.secret);
+  const backupCodes = createBackupCodeHasher(subkey(options.secret, 'backup-codes'));
   const auth = betterAuth({
     appName: TWO_FACTOR_ISSUER,
     baseURL: options.baseUrl,
     basePath: '/v1/staff/auth',
-    secret: options.secret,
+    secret: subkey(options.secret, 'auth-library'),
     database: drizzleAdapter(options.db, {
       provider: 'pg',
       schema: { staff, staffSessions, staffAccounts, staffVerifications, staffTwoFactors },

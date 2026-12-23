@@ -19,3 +19,6 @@ export const toActor = (staff: StaffAccount): Actor => ({ id: staff.id, role: st
 
 /** Emails are compared without case or surrounding spaces, so one person has one account. */
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+/** Sample rows (seed data) are never real people: they get no set-password link and no email. */
+export const mayGetPasswordLink = (staff: StaffAccount) => staff.isActive && !staff.isSample;

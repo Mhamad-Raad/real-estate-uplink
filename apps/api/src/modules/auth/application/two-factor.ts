@@ -1,25 +1,22 @@
-import { assertNever } from '../../../shared/kernel/assert-never.ts';
-import type { Clock } from '../../../shared/kernel/clock.ts';
 import { ForbiddenError } from '../../../shared/kernel/errors.ts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
-import type { AuditTrail } from '../../audit/application/audit-trail.ts';
-import {
-  TwoFactorAlreadyEnabledError,
-  TwoFactorInvalidError,
-  TwoFactorNotEnabledError,
-  WrongPasswordError,
-} from '../domain/auth-errors.ts';
-import { WRONG_SETUP_CODE_PER_STAFF } from '../domain/sign-in-limits.ts';
-import { mustUseTwoFactor } from '../domain/two-factor-policy.ts';
+import { TwoFactorAlreadyEnabledError, TwoFactorNotEnabledError } from '../domain/auth-errors.ts';
+import { USED_CODE_SECONDS, WRONG_SETUP_CODE_PER_STAFF } from '../domain/sign-in-limits.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
-import { ensureBelowFailureLimits, recordFailures, type FailureLimit } from './failure-limits.ts';
-import type { AuthCookies, AuthGateway, CookieWrites, FailureCounter } from './ports.ts';
+import { mustUseTwoFactor } from '../domain/two-factor-policy.ts';
+import type { AuthCookies, AuthGateway, CookieWrites, OneUseMarks } from './ports.ts';
+import {
+  checkCodeAgain,
+  checkPasswordAgain,
+  memberSource,
+  recordAuthEvent,
+  type MemberSource,
+  type SecretCheckDependencies,
+} from './secret-checks.ts';
 
-export type TwoFactorDependencies = {
+export type TwoFactorDependencies = SecretCheckDependencies & {
   readonly gateway: AuthGateway;
-  readonly failures: FailureCounter;
-  readonly audit: AuditTrail;
-  readonly clock: Clock;
+  readonly marks: OneUseMarks;
 };
 
 export type TwoFactorSetup = {
@@ -29,15 +26,15 @@ export type TwoFactorSetup = {
 };
 
 /** The secret inside the `otpauth://` link, for typing into an app by hand. */
-const manualKeyOf = (totpUri: string) => new URL(totpUri).searchParams.get('secret') ?? '';
+export const manualKeyOf = (totpUri: string) => new URL(totpUri).searchParams.get('secret') ?? '';
 
-const twoFactorAudit = (context: StaffContext, enabled: boolean) => ({
-  action: enabled ? 'staff.enableTwoFactor' : 'staff.disableTwoFactor',
-  entity: 'staff',
-  entityId: context.actor.id,
-  before: { twoFactorEnabled: !enabled },
-  after: { twoFactorEnabled: enabled },
-});
+export const record = (deps: TwoFactorDependencies, source: MemberSource, action: string) =>
+  recordAuthEvent(deps.audit, source, { action, after: { outcome: action } });
+
+/** A code that worked is spent for its lifetime, so it cannot then sign anyone in. */
+export const spendCode = async (deps: TwoFactorDependencies, staffId: string, code: string) => {
+  await deps.marks.take(`totp:${staffId}:${code}`, USED_CODE_SECONDS);
+};
 
 /**
  * Starts two-factor: a new secret and backup codes, shown once. It only counts once a code from
@@ -45,38 +42,56 @@ const twoFactorAudit = (context: StaffContext, enabled: boolean) => ({
  */
 export const createStartTwoFactor =
   (deps: TwoFactorDependencies) =>
-  async (cookies: AuthCookies, staff: StaffAccount, password: string): Promise<TwoFactorSetup> => {
+  async (
+    cookies: AuthCookies,
+    context: StaffContext,
+    staff: StaffAccount,
+    password: string,
+  ): Promise<TwoFactorSetup> => {
     if (staff.twoFactorEnabled) throw new TwoFactorAlreadyEnabledError();
-    const result = await deps.gateway.startTwoFactor(cookies, password);
-    switch (result.kind) {
-      case 'wrongPassword':
-        throw new WrongPasswordError();
-      case 'alreadyEnabled':
-        throw new TwoFactorAlreadyEnabledError();
-      case 'started':
-        return {
-          totpUri: result.totpUri,
-          manualKey: manualKeyOf(result.totpUri),
-          backupCodes: result.backupCodes,
-        };
-      default:
-        return assertNever(result);
-    }
+    const source = memberSource(context, staff);
+    const result = await checkPasswordAgain(deps, source, async () => {
+      const started = await deps.gateway.startTwoFactor(cookies, password);
+      if (started.kind === 'alreadyEnabled') throw new TwoFactorAlreadyEnabledError();
+      return started.kind === 'wrongPassword' ? started : { ...started, kind: 'ok' as const };
+    });
+    await record(deps, source, 'staff.startTwoFactor');
+    return {
+      totpUri: result.totpUri,
+      manualKey: manualKeyOf(result.totpUri),
+      backupCodes: result.backupCodes,
+    };
   };
 
 export const createConfirmTwoFactor =
   (deps: TwoFactorDependencies) =>
-  async (cookies: AuthCookies, context: StaffContext, code: string): Promise<CookieWrites> => {
-    const limits: [FailureLimit] = [
-      { rule: WRONG_SETUP_CODE_PER_STAFF, subject: context.actor.id },
-    ];
-    await ensureBelowFailureLimits(deps.failures, deps.clock, limits);
-    const result = await deps.gateway.confirmTwoFactor(cookies, code);
-    if (result.kind === 'invalid') {
-      throw new TwoFactorInvalidError(await recordFailures(deps.failures, deps.clock, limits));
-    }
-    await deps.audit.recordStaffWrite(context, twoFactorAudit(context, true));
-    return result.cookies;
+  async (
+    cookies: AuthCookies,
+    context: StaffContext,
+    staff: StaffAccount,
+    code: string,
+  ): Promise<CookieWrites> => {
+    if (staff.twoFactorEnabled) throw new TwoFactorAlreadyEnabledError();
+    const source = memberSource(context, staff);
+    let cookieWrites: CookieWrites = [];
+    const confirm = async () => {
+      const result = await deps.gateway.confirmTwoFactor(cookies, code);
+      if (result.kind === 'ok') cookieWrites = result.cookies;
+      return result.kind === 'ok';
+    };
+    await checkCodeAgain(
+      deps,
+      source,
+      WRONG_SETUP_CODE_PER_STAFF,
+      confirm,
+      'staff.twoFactorSetupFailed',
+    );
+    await spendCode(deps, staff.id, code);
+    await recordAuthEvent(deps.audit, source, {
+      action: 'staff.enableTwoFactor',
+      after: { twoFactorEnabled: true },
+    });
+    return cookieWrites;
   };
 
 /** Owners and admins must keep two-factor on (PLAN §7); the others may turn it off. */
@@ -90,8 +105,14 @@ export const createDisableTwoFactor =
   ): Promise<CookieWrites> => {
     if (mustUseTwoFactor(staff.role)) throw new ForbiddenError('staff.disableTwoFactor');
     if (!staff.twoFactorEnabled) throw new TwoFactorNotEnabledError();
-    const result = await deps.gateway.disableTwoFactor(cookies, password);
-    if (result.kind === 'wrongPassword') throw new WrongPasswordError();
-    await deps.audit.recordStaffWrite(context, twoFactorAudit(context, false));
+    const source = memberSource(context, staff);
+    const result = await checkPasswordAgain(deps, source, () =>
+      deps.gateway.disableTwoFactor(cookies, password),
+    );
+    await deps.staff.endLinks(staff.id);
+    await recordAuthEvent(deps.audit, source, {
+      action: 'staff.disableTwoFactor',
+      after: { twoFactorEnabled: false },
+    });
     return result.cookies;
   };

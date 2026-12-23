@@ -44,9 +44,19 @@ const run = async () => {
   const background = createBackground(logger);
   try {
     const auth = wireAuth({ db: database.db, env, logger, mailer, background, clock: systemClock });
-    const owner = await auth.bootstrapOwner(input);
+    const owner = await auth.owner.bootstrapOwner(input);
+    process.stdout.write(`Owner ${owner.id} made.\n`);
+    try {
+      await auth.owner.sendInvite(owner);
+    } catch (error) {
+      // The owner row stays; a password reset from the sign-in page sends a new link.
+      throw new ScriptError(
+        `The set-password email failed (${JSON.stringify(describeError(error))}). ` +
+          'Fix the mail settings, then ask for a password reset from the sign-in page.',
+      );
+    }
     await background.drain();
-    process.stdout.write(`Owner ${owner.id} made; the set-password email is on its way.\n`);
+    process.stdout.write('The set-password email was sent.\n');
   } finally {
     mailer.close();
     await database.close();

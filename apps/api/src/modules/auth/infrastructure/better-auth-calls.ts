@@ -5,9 +5,14 @@ import type { StaffAuth } from './better-auth.ts';
 export const WRONG_PASSWORD = new Set(['INVALID_EMAIL_OR_PASSWORD', 'INVALID_PASSWORD']);
 export const WRONG_CODE = new Set(['INVALID_CODE', 'INVALID_BACKUP_CODE']);
 
+// A write that lost to a parallel one (a backup code spent twice at once) comes without a code.
+export const LOST_RACE = 'CONFLICT';
+const CONFLICT_STATUS = 409;
+
 /** The library's error code, or rethrows: anything else is a real failure. */
 export const codeOf = (error: unknown): string => {
   if (error instanceof APIError && typeof error.body?.code === 'string') return error.body.code;
+  if (error instanceof APIError && error.statusCode === CONFLICT_STATUS) return LOST_RACE;
   throw error;
 };
 

@@ -3,9 +3,20 @@ import type {
   createConfirmPasswordReset,
   createRequestPasswordReset,
 } from './passwords.ts';
-import type { createSignIn, createVerifyTwoFactor } from './sign-in.ts';
+import type { createSignIn } from './sign-in.ts';
 import type { createResolveSession, createSignOut } from './staff-session.ts';
-import type { createBootstrapOwner, createInviteStaff, createUpdateStaff } from './team.ts';
+import type {
+  createBootstrapOwner,
+  createInviteStaff,
+  createSendInvite,
+  createUpdateStaff,
+} from './team.ts';
+import type {
+  createConfirmReplaceTwoFactor,
+  createNewBackupCodes,
+  createStartReplaceTwoFactor,
+} from './two-factor-recovery.ts';
+import type { createVerifyTwoFactor } from './two-factor-sign-in.ts';
 import type {
   createConfirmTwoFactor,
   createDisableTwoFactor,
@@ -21,6 +32,9 @@ export type AuthUseCases = {
   readonly startTwoFactor: ReturnType<typeof createStartTwoFactor>;
   readonly confirmTwoFactor: ReturnType<typeof createConfirmTwoFactor>;
   readonly disableTwoFactor: ReturnType<typeof createDisableTwoFactor>;
+  readonly newBackupCodes: ReturnType<typeof createNewBackupCodes>;
+  readonly startReplaceTwoFactor: ReturnType<typeof createStartReplaceTwoFactor>;
+  readonly confirmReplaceTwoFactor: ReturnType<typeof createConfirmReplaceTwoFactor>;
   readonly changePassword: ReturnType<typeof createChangePassword>;
   readonly requestPasswordReset: ReturnType<typeof createRequestPasswordReset>;
   readonly confirmPasswordReset: ReturnType<typeof createConfirmPasswordReset>;
@@ -28,4 +42,8 @@ export type AuthUseCases = {
   readonly updateStaff: ReturnType<typeof createUpdateStaff>;
 };
 
-export type BootstrapOwner = ReturnType<typeof createBootstrapOwner>;
+/** For the first-owner script only. */
+export type OwnerBootstrap = {
+  readonly bootstrapOwner: ReturnType<typeof createBootstrapOwner>;
+  readonly sendInvite: ReturnType<typeof createSendInvite>;
+};

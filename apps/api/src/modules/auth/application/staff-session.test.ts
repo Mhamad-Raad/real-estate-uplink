@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fakeGateway, sessionInfo } from '../../../../tests/support/fake-gateway.ts';
-import { inMemoryAuth, staffAccount } from '../../../../tests/support/in-memory-auth.ts';
+import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
+import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
 
 const cookies = { header: 'uplink.session_token=abc' };
 

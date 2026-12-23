@@ -7,23 +7,31 @@ import {
   createConfirmPasswordReset,
   createRequestPasswordReset,
 } from './modules/auth/application/passwords.ts';
-import { createSignIn, createVerifyTwoFactor } from './modules/auth/application/sign-in.ts';
+import { createSignIn } from './modules/auth/application/sign-in.ts';
 import { createResolveSession, createSignOut } from './modules/auth/application/staff-session.ts';
 import {
   createBootstrapOwner,
   createInviteStaff,
+  createSendInvite,
   createUpdateStaff,
 } from './modules/auth/application/team.ts';
+import {
+  createConfirmReplaceTwoFactor,
+  createNewBackupCodes,
+  createStartReplaceTwoFactor,
+} from './modules/auth/application/two-factor-recovery.ts';
+import { createVerifyTwoFactor } from './modules/auth/application/two-factor-sign-in.ts';
 import {
   createConfirmTwoFactor,
   createDisableTwoFactor,
   createStartTwoFactor,
 } from './modules/auth/application/two-factor.ts';
-import type { AuthUseCases } from './modules/auth/application/use-cases.ts';
+import type { AuthUseCases, OwnerBootstrap } from './modules/auth/application/use-cases.ts';
 import { createBetterAuthGateway } from './modules/auth/infrastructure/better-auth-gateway.ts';
 import { createStaffAuth } from './modules/auth/infrastructure/better-auth.ts';
 import { createDrizzleStaffRepository } from './modules/auth/infrastructure/drizzle-staff-repository.ts';
-import { createPostgresFailureCounter } from './modules/auth/infrastructure/postgres-failure-counter.ts';
+import { createPostgresAttemptStore } from './modules/auth/infrastructure/postgres-attempt-store.ts';
+import { createPostgresOneUseMarks } from './modules/auth/infrastructure/postgres-one-use-marks.ts';
 import { createDrizzleTransactions } from './shared/infrastructure/drizzle-transactions.ts';
 import { createPostgresRateLimitStore } from './shared/infrastructure/postgres-rate-limit-store.ts';
 import type { Background } from './shared/kernel/background.ts';
@@ -52,32 +60,41 @@ export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringO
       secureCookies: env.NODE_ENV === 'production',
       logger,
     }),
+    db,
   );
   const staff = createDrizzleStaffRepository(executor);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
-  const failures = createPostgresFailureCounter(db, clock);
+  const attempts = createPostgresAttemptStore(db, clock);
+  const marks = createPostgresOneUseMarks(db, clock);
   const limiter = createRateLimiter(createPostgresRateLimitStore(db), clock);
   // The token goes after `#`, so it never reaches a server log or a Referer header.
   const links = {
     passwordPage: (token: string) => `${env.DASHBOARD_ORIGIN}/login/password#token=${token}`,
   };
-  const signIn = { gateway, staff, failures, audit, clock };
-  const passwords = { gateway, staff, audit, limiter, mailer, background, links, clock };
+  const checks = { attempts, clock, audit, staff, mailer, background };
+  const signIn = { ...checks, gateway, marks };
+  const passwords = { ...checks, gateway, limiter, links };
   const team = { gateway, staff, audit, transactions, mailer, background, links };
-  const twoFactor = { gateway, failures, audit, clock };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
     verifyTwoFactor: createVerifyTwoFactor(signIn),
     resolveSession: createResolveSession({ gateway, staff, clock }),
     signOut: createSignOut({ gateway, staff, clock, audit }),
-    startTwoFactor: createStartTwoFactor(twoFactor),
-    confirmTwoFactor: createConfirmTwoFactor(twoFactor),
-    disableTwoFactor: createDisableTwoFactor(twoFactor),
+    startTwoFactor: createStartTwoFactor(signIn),
+    confirmTwoFactor: createConfirmTwoFactor(signIn),
+    disableTwoFactor: createDisableTwoFactor(signIn),
+    newBackupCodes: createNewBackupCodes(signIn),
+    startReplaceTwoFactor: createStartReplaceTwoFactor(signIn),
+    confirmReplaceTwoFactor: createConfirmReplaceTwoFactor(signIn),
     changePassword: createChangePassword(passwords),
     requestPasswordReset: createRequestPasswordReset(passwords),
     confirmPasswordReset: createConfirmPasswordReset(passwords),
     inviteStaff: createInviteStaff(team),
     updateStaff: createUpdateStaff(team),
   };
-  return { useCases, limiter, bootstrapOwner: createBootstrapOwner(team) };
+  const owner: OwnerBootstrap = {
+    bootstrapOwner: createBootstrapOwner(team),
+    sendInvite: createSendInvite(team),
+  };
+  return { useCases, limiter, owner };
 };

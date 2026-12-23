@@ -1,5 +1,6 @@
 import type {
   AuthGateway,
+  Challenge,
   GatewaySignIn,
   GatewayTwoFactor,
   SessionInfo,
@@ -14,6 +15,18 @@ export const sessionInfo = (overrides: Partial<SessionInfo> = {}): SessionInfo =
   ...overrides,
 });
 
+export const challengeFor = (staffId = 'staff-1'): Challenge => ({
+  key: 'challenge-1',
+  staffId,
+  cookies: { header: 'uplink.two_factor=challenge-1.sig' },
+});
+
+/** Lets the event loop run, so parallel calls really overlap. */
+const tick = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, 1);
+  });
+
 /** A gateway whose answers each test sets, and which records what it was asked. */
 export const fakeGateway = () => {
   const calls: string[] = [];
@@ -21,16 +34,28 @@ export const fakeGateway = () => {
     signIn: { kind: 'invalid' } as GatewaySignIn,
     twoFactor: { kind: 'invalid' } as GatewayTwoFactor,
     session: null as SessionInfo | null,
-    challenge: 'challenge-1' as string | null,
+    challenge: challengeFor() as Challenge | null,
     reset: { kind: 'invalid' } as Awaited<ReturnType<AuthGateway['resetPassword']>>,
+    passwordRight: false,
+    totpRight: false,
+    confirmRight: false,
+  };
+  const password = <T extends object>(name: string, value: T) => {
+    calls.push(name);
+    return Promise.resolve(
+      answers.passwordRight
+        ? { kind: 'ok' as const, ...value }
+        : { kind: 'wrongPassword' as const },
+    );
   };
   const gateway: AuthGateway = {
     ...unreachableGateway(),
-    signIn: (input) => {
+    signIn: async (input) => {
       calls.push(`signIn:${input.email}`);
-      return Promise.resolve(answers.signIn);
+      await tick();
+      return answers.signIn;
     },
-    challengeOf: () => answers.challenge,
+    challengeOf: () => Promise.resolve(answers.challenge),
     verifyTwoFactor: (input) => {
       calls.push(`verify:${input.method}`);
       return Promise.resolve(answers.twoFactor);
@@ -41,6 +66,27 @@ export const fakeGateway = () => {
       calls.push('signOut');
       return Promise.resolve(['uplink.session_token=; Max-Age=0']);
     },
+    changePassword: () => password('changePassword', { cookies: [] }),
+    disableTwoFactor: () => password('disableTwoFactor', { cookies: [] }),
+    newBackupCodes: () => password('newBackupCodes', { backupCodes: ['AAAAA-11111'] }),
+    startTwoFactor: () => {
+      calls.push('startTwoFactor');
+      return Promise.resolve(
+        answers.passwordRight
+          ? {
+              kind: 'started' as const,
+              totpUri: 'otpauth://totp/Uplink:m?secret=ABC',
+              backupCodes: ['AAAAA-11111'],
+            }
+          : { kind: 'wrongPassword' as const },
+      );
+    },
+    confirmTwoFactor: () =>
+      Promise.resolve(answers.confirmRight ? { kind: 'ok', cookies: [] } : { kind: 'invalid' }),
+    checkPassword: () => Promise.resolve(answers.passwordRight),
+    checkTotp: () => Promise.resolve(answers.totpRight),
+    startReplaceTotp: () => Promise.resolve({ totpUri: 'otpauth://totp/Uplink:m?secret=NEW' }),
+    confirmReplaceTotp: () => Promise.resolve(answers.confirmRight),
     issuePasswordToken: (staffId, ttl) => {
       calls.push(`token:${staffId}:${String(ttl)}`);
       return Promise.resolve('t'.repeat(43));
