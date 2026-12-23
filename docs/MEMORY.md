@@ -17,6 +17,8 @@ Facts only. No secrets, keys, passwords or personal data.
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+- **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
+  house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -159,6 +161,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
+- 2026-12-23: MapLibre GL 6 looks for its worker next to its own file, which the bundler moves. The
+  dashboard map calls `setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url))`.
+- 2026-12-23: dashboard component tests that render `@uplink/api-client` hooks need the React dedupe and the
+  inlined react-query in `vitest.config.ts`, and a `ResizeObserver` stub when a form has Radix checkboxes.
+- 2026-12-23: `tsc` skips type errors in every file while any file has a syntax error. With other work in
+  the same tree, check again once it parses.
+- 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
+  (`apps/mobile/fonts.test.ts`).
+- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; Arabic map
+  labels on the dashboard may need MapLibre's RTL text plugin (check on the location tab); the editor does
+  not warn about unsaved changes when leaving a tab.
 
 ## Parallel screen work (Iteration 1)
 
@@ -190,8 +203,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
   `/houses/[code]` plus `/prices|location|photos|tour|translations|history` (tab pages in the editor
   layout), `/tours`, `/tours/[code]`, `/submissions`, `/leads`, `/home-sections`, `/areas`, `/team`,
-  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` still opens Houses; switch it to
-  the overview when that page is real. `e2e/pages.spec.ts` opens every page: add new pages there.
+  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` opens the overview.
+  `e2e/pages.spec.ts` opens every page: add new pages there.
 
 ## Conventions agreed during the work
 
@@ -255,6 +268,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
+  `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
+- Dashboard houses table keeps its filters, sort and page in the URL (`table-query.ts`); a neighbourhood
+  filter counts only with a city.
+- Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
+  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`); saves send the version and show
+  the conflict box on `VERSION_CONFLICT`. Rule codes in issue `params.problem` pick the words.
+- Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 
