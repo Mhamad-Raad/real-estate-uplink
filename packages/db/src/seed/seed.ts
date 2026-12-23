@@ -36,10 +36,34 @@ export class SeedRefusedError extends Error {
   override readonly name = 'SeedRefusedError';
 }
 
-/** Sample data never goes into production, and only uses the fake phone range. */
-export const assertSeedAllowed = (nodeEnv: string | undefined, samples: Samples) => {
-  if (nodeEnv === 'production') {
+export type SeedTarget = {
+  readonly nodeEnv: string | undefined;
+  /** The address of the database the samples would go into. */
+  readonly databaseUrl: string;
+  /** `yes` lets the samples into a database on another machine, such as staging. */
+  readonly seedSamples: string | undefined;
+};
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
+
+const isLocal = (databaseUrl: string) => {
+  const { hostname } = new URL(databaseUrl);
+  return LOCAL_HOSTS.has(hostname);
+};
+
+/**
+ * Sample data never goes into production: not when NODE_ENV says so, and not into a database on
+ * another machine unless SEED_SAMPLES=yes says it is meant to (a staging server). It also uses
+ * only the fake phone range, and every row is marked as a sample.
+ */
+export const assertSeedAllowed = (target: SeedTarget, samples: Samples) => {
+  if (target.nodeEnv === 'production') {
     throw new SeedRefusedError('Sample data never goes into a production database.');
+  }
+  if (!isLocal(target.databaseUrl) && target.seedSamples !== 'yes') {
+    throw new SeedRefusedError(
+      'The database is not on this computer. Set SEED_SAMPLES=yes to seed it anyway.',
+    );
   }
   const phones = [
     samples.settings.contact.phone,

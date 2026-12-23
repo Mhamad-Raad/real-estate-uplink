@@ -11,22 +11,24 @@ const origins = z
   .transform((value) => value.split(',').map((item) => item.trim()))
   .pipe(z.array(origin));
 
-export const envSchema = z
-  .object({
-    NODE_ENV: z.enum(['development', 'test', 'production']),
-    PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
-    HOST: z.string().min(1).default('127.0.0.1'),
-    LOG_LEVEL: z
-      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-      .default('info'),
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-    CORS_ORIGINS: origins.default([]),
-    // Behind our proxy (Caddy) the client address comes from X-Forwarded-For. Production must say
-    // which it is: guessing wrong either puts every client in one rate limit bucket or lets
-    // clients fake their address.
-    TRUST_PROXY: flag.optional(),
-  })
+const envShape = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']),
+  PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
+  HOST: z.string().min(1).default('127.0.0.1'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  CORS_ORIGINS: origins.default([]),
+  // Behind our proxy (Caddy) the client address comes from X-Forwarded-For. Production must say
+  // which it is: guessing wrong either puts every client in one rate limit bucket or lets
+  // clients fake their address.
+  TRUST_PROXY: flag.optional(),
+});
+
+/** Every setting the API reads; `.env.example` lists them all (a test checks it). */
+export const ENV_NAMES = Object.keys(envShape.shape);
+
+export const envSchema = envShape
   .superRefine((env, context) => {
     const insecure = env.CORS_ORIGINS.filter((value) => !value.startsWith('https://'));
     if (env.NODE_ENV === 'production' && insecure.length > 0) {

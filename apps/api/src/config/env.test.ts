@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EnvError, loadEnv } from './env.ts';
+import { ENV_NAMES, EnvError, loadEnv } from './env.ts';
 
 const valid = {
   NODE_ENV: 'development',
@@ -91,5 +92,20 @@ describe('loadEnv', () => {
       'TRUST_PROXY: must be set in production (true behind Caddy)',
     ]);
     expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+  });
+});
+
+describe('.env.example', () => {
+  const lines = readFileSync(new URL('../../../../.env.example', import.meta.url), 'utf8')
+    .split('\n')
+    .filter((line) => line !== '' && !line.startsWith('#'));
+
+  it('lists every setting of the API and the migration login', () => {
+    const names = lines.map((line) => line.split('=')[0]);
+    expect(names).toEqual(expect.arrayContaining([...ENV_NAMES, 'DATABASE_MIGRATION_URL']));
+  });
+
+  it('holds names only, never a value', () => {
+    expect(lines.filter((line) => !/^[A-Z][A-Z0-9_]*=$/.test(line))).toEqual([]);
   });
 });
