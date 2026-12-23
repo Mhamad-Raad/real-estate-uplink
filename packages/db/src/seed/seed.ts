@@ -46,9 +46,20 @@ export type SeedTarget = {
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
+// A connection string can name its server in the query too (`?host=…`), which wins over the host
+// part, so such an address never counts as local.
+const HOST_PARAMS = ['host', 'hostaddr'];
+
 const isLocal = (databaseUrl: string) => {
-  const { hostname } = new URL(databaseUrl);
-  return LOCAL_HOSTS.has(hostname);
+  let url: URL;
+  try {
+    url = new URL(databaseUrl);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    // Not chained: the parse error repeats the address, and the address holds the password.
+    throw new SeedRefusedError('DATABASE_MIGRATION_URL is not a valid URL.');
+  }
+  return LOCAL_HOSTS.has(url.hostname) && !HOST_PARAMS.some((name) => url.searchParams.has(name));
 };
 
 /**

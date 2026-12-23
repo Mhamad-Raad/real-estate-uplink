@@ -201,6 +201,7 @@ export const tourRows = (tour: StaffTour): TourRows => {
       kind: 'panorama',
       storageKey: `samples/panoramas/${tour.id}/${key}`,
       status: 'ready',
+      isPrivate: false,
     })),
     scenes,
     ...linkAndHotspotRows(tour),

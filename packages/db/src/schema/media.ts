@@ -37,7 +37,9 @@ export const media = pgTable(
     variants: jsonb().$type<MediaVariant[]>(),
     placeholder: text(),
     sortOrder: integer().notNull().default(0),
-    isPrivate: boolean().notNull().default(false),
+    // Private unless the upload says it is a public listing photo or panorama: a forgotten flag
+    // must never publish a file.
+    isPrivate: boolean().notNull().default(true),
     checksum: text(),
     ...timestamps(),
   },

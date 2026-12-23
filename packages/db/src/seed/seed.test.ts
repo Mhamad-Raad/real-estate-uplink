@@ -34,6 +34,25 @@ describe('assertSeedAllowed', () => {
     expect(seeding({ ...target, seedSamples: 'yes' })).not.toThrow();
   });
 
+  it('does not count an address that names its server in the query as local', () => {
+    for (const query of ['?host=db.internal', '?hostaddr=10.0.0.5']) {
+      const databaseUrl = `${local.databaseUrl}${query}`;
+      expect(seeding({ ...local, databaseUrl })).toThrow('SEED_SAMPLES=yes');
+    }
+  });
+
+  it('refuses an address that is not a URL, without repeating it', () => {
+    const databaseUrl = 'postgres://uplink:hunter2@[not-a-host:5432/uplink';
+    expect(seeding({ ...local, databaseUrl })).toThrow(
+      'DATABASE_MIGRATION_URL is not a valid URL.',
+    );
+    try {
+      assertSeedAllowed({ ...local, databaseUrl }, createSamples());
+    } catch (error) {
+      expect(String(error)).not.toContain('hunter2');
+    }
+  });
+
   it('never seeds production, whatever else is set', () => {
     for (const databaseUrl of [local.databaseUrl, remote]) {
       const target = { nodeEnv: 'production', databaseUrl, seedSamples: 'yes' };

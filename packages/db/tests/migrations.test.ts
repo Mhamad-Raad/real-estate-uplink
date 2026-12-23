@@ -2,7 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
 import { migrateDatabase } from '../src/migrate.ts';
-import { areas, auditLog, listings, staff } from '../src/schema/index.ts';
+import { areas, auditLog, listings, media, staff, submissions } from '../src/schema/index.ts';
 
 const url = inject('databaseUrl');
 const { db, close } = createDatabase({
@@ -147,6 +147,56 @@ describe('schema', () => {
       .values({ ...listing, officialPrice: 100_000_00, ourPrice: 95_000_00 });
     const saved = await db.select().from(listings).where(eq(listings.code, 'UPL-9001'));
     expect(saved[0]?.ourPrice).toBe(95_000_00);
+  });
+
+  it('has a public point exactly when it has a location', async () => {
+    const listing = await newListing('UPL-9003');
+    const point = { lng: 45.43, lat: 35.56 };
+    await expect(db.insert(listings).values({ ...listing, location: point })).rejects.toThrow();
+    await expect(
+      db.insert(listings).values({ ...listing, publicLocation: point }),
+    ).rejects.toThrow();
+    await expect(
+      db.insert(listings).values({ ...listing, location: point, publicLocation: point }),
+    ).resolves.toBeDefined();
+  });
+
+  it('keeps owner documents and submission media private', async () => {
+    const [house] = await db
+      .insert(listings)
+      .values(await newListing('UPL-9004'))
+      .returning({ id: listings.id });
+    const [submission] = await db
+      .insert(submissions)
+      .values({
+        reference: 'SUB-9001',
+        ownerName: 'Sample Owner',
+        ownerPhone: '+9647500000999',
+        propertyType: 'house',
+        deal: 'sale',
+        locale: 'ckb',
+        consentAt: new Date(),
+        installId: 'test-install',
+      })
+      .returning({ id: submissions.id });
+    const listingId = house?.id ?? '';
+    const file = (key: string) => ({ storageKey: `tests/${key}`, kind: 'photo' as const });
+    await expect(
+      db.insert(media).values({ ...file('deed'), kind: 'document', listingId, isPrivate: false }),
+    ).rejects.toThrow();
+    await expect(
+      db
+        .insert(media)
+        .values({ ...file('sent'), submissionId: submission?.id ?? '', isPrivate: false }),
+    ).rejects.toThrow();
+    const [deed, photo] = await db
+      .insert(media)
+      .values([
+        { ...file('deed-ok'), kind: 'document', listingId },
+        { ...file('photo-ok'), listingId, isPrivate: false },
+      ])
+      .returning({ isPrivate: media.isPrivate });
+    expect([deed?.isPrivate, photo?.isPrivate]).toEqual([true, false]);
   });
 
   it('keeps phones in E.164', async () => {
