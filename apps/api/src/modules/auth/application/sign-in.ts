@@ -99,11 +99,13 @@ export const createSignIn =
       { limit: WRONG_SECRET_PER_IP, subject: ipSubject(meta) },
     ]);
     const source = { origin: meta, member: known, actor: null };
-    const result = await deps.gateway.signIn({
-      email,
-      password: input.password,
-      userAgent: meta.userAgent,
-    });
+    // A failure that is not an answer (the server is busy, the database is down) costs no try.
+    const result = await deps.gateway
+      .signIn({ email, password: input.password, userAgent: meta.userAgent })
+      .catch(async (error: unknown) => {
+        await attempt.succeeded();
+        throw error;
+      });
     if (result.kind === 'invalid' || result.kind === 'disabled') {
       // A turned-off member's right password counts as a wrong one; only the audit tells them apart.
       const failed =

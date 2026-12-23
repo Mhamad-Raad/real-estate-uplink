@@ -64,6 +64,18 @@ export class VersionConflictError extends DomainError {
   }
 }
 
+/** Too much work is waiting already (password hashing); asking again shortly is right. */
+export class ServerBusyError extends DomainError {
+  readonly code = 'SERVER_BUSY';
+  readonly kind = 'unavailable';
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('The server is busy', { retryAfterSeconds });
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
 export class RateLimitedError extends DomainError {
   readonly code = 'RATE_LIMITED';
   readonly kind = 'rate_limited';

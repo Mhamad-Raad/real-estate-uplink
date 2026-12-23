@@ -32,6 +32,8 @@ export const fakeGateway = () => {
   const calls: string[] = [];
   const answers = {
     signIn: { kind: 'invalid' } as GatewaySignIn,
+    /** When set, sign-in fails with it instead of answering. */
+    signInError: null as Error | null,
     twoFactor: { kind: 'invalid' } as GatewayTwoFactor,
     session: null as SessionInfo | null,
     challenge: challengeFor() as Challenge | null,
@@ -54,6 +56,7 @@ export const fakeGateway = () => {
     signIn: async (input) => {
       calls.push(`signIn:${input.email}`);
       await tick();
+      if (answers.signInError !== null) throw answers.signInError;
       return answers.signIn;
     },
     challengeOf: () => Promise.resolve(answers.challenge),

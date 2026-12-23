@@ -28,6 +28,8 @@ export const apiErrorCodeSchema = z.enum([
   'SIGN_IN_LOCKED',
   // A sign-in write whose client address the API cannot tell (a proxy set up wrong).
   'CLIENT_ADDRESS_UNKNOWN',
+  // Too many password checks are waiting; ask again after Retry-After.
+  'SERVER_BUSY',
   // Refusals of the request itself, before any rule runs.
   'BAD_REQUEST',
   'METHOD_NOT_ALLOWED',

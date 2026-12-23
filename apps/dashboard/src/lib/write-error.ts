@@ -29,6 +29,7 @@ export const writeErrorOf = (error: unknown): WriteError => {
     case 'IDEMPOTENCY_IN_PROGRESS':
     case 'NETWORK':
     case 'INTERNAL':
+    case 'SERVER_BUSY':
     case 'INVALID_CREDENTIALS':
     case 'STAFF_DISABLED':
     case 'TWO_FACTOR_INVALID':

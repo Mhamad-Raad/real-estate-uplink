@@ -6,8 +6,8 @@ const deriveNow = promisify(argon2);
 
 // Each hash takes 19 MiB and a libuv thread. Too many sign-ins at once would fill the thread
 // pool (4 threads unless UV_THREADPOOL_SIZE says more) and stall file and DNS work, so at most
-// two run together; the rest wait their turn.
-const atMostTwo = createConcurrencyLimit(2);
+// two run together; the rest wait their turn, and past 50 waiting a sign-in is told to come back.
+const atMostTwo = createConcurrencyLimit({ running: 2, waiting: 50, retryAfterSeconds: 5 });
 
 const derive = (...args: Parameters<typeof deriveNow>) => atMostTwo(() => deriveNow(...args));
 

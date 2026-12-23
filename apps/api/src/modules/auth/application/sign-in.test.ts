@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { fakeGateway, sessionInfo } from '../../../../tests/support/fake-gateway.ts';
 import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
 import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
-import { RateLimitedError } from '../../../shared/kernel/errors.ts';
+import { RateLimitedError, ServerBusyError } from '../../../shared/kernel/errors.ts';
 import { InvalidCredentialsError, SignInLockedError } from '../domain/auth-errors.ts';
 
 const meta = { ip: '203.0.113.7', requestId: 'r-1', userAgent: 'test' };
@@ -75,6 +75,15 @@ describe('signIn', () => {
     expect(
       answers.filter((answer) => answer instanceof RateLimitedError).length,
     ).toBeGreaterThanOrEqual(15);
+  });
+
+  it('gives the try back when the password could not be checked at all', async () => {
+    const { useCases, answers } = setup();
+    const busy = new ServerBusyError(5);
+    answers.signInError = busy;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await expect(useCases.signIn(cookies, input, meta)).rejects.toBe(busy);
+    }
   });
 
   it('gives a right password its try back', async () => {

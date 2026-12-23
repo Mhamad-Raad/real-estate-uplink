@@ -7,6 +7,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RateLimitedError,
+  ServerBusyError,
   VersionConflictError,
 } from '../kernel/errors.ts';
 import { handleError, handleNotFound } from './error-handler.ts';
@@ -59,6 +60,13 @@ describe('handleError', () => {
     const res = await throwing(new RateLimitedError(42)).request();
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('42');
+  });
+
+  it('tells a client to come back when the server is busy', async () => {
+    const res = await throwing(new ServerBusyError(5)).request();
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Retry-After')).toBe('5');
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('SERVER_BUSY');
   });
 
   it('keeps the status of a framework refusal', async () => {

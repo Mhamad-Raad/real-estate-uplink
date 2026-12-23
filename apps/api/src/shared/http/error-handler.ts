@@ -4,7 +4,12 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { assertNever } from '../kernel/assert-never.ts';
 import { describeError } from '../kernel/describe-error.ts';
-import { DomainError, RateLimitedError, type ErrorKind } from '../kernel/errors.ts';
+import {
+  DomainError,
+  RateLimitedError,
+  ServerBusyError,
+  type ErrorKind,
+} from '../kernel/errors.ts';
 import type { AppEnv } from './app-env.ts';
 import { errorBody } from './error-body.ts';
 
@@ -57,7 +62,9 @@ const describeKind = (kind: ErrorKind) => {
 
 const fromDomainError = (c: Context<AppEnv>, error: DomainError) => {
   c.var.logger[describeKind(error.kind)]({ code: error.code }, error.message);
-  if (error instanceof RateLimitedError) c.header('Retry-After', String(error.retryAfterSeconds));
+  if (error instanceof RateLimitedError || error instanceof ServerBusyError) {
+    c.header('Retry-After', String(error.retryAfterSeconds));
+  }
   const body = errorBody(error.code, error.message, c.var.requestId, error.details);
   return c.json(body, STATUS[error.kind]);
 };
