@@ -21,7 +21,8 @@ Facts only. No secrets, keys, passwords or personal data.
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
   and en. Needed before the first TestFlight upload. A draft English line sits in the `expo-location` plugin
-  in `app.config.ts`; the city step's "Use my location" shows it
+  in `app.config.ts`; the city step's "Use my location" shows it. The ckb and ar versions need Expo
+  `locales` (InfoPlist strings), added with the final words
 - **Owner to check:** the Kurdish and Arabic words of the intro, city step and update screen
   (`messages/<locale>/onboarding.ts`, `update.ts`), drafted for a native speaker's review. The intro uses
   two sample photos (`assets/samples`); swap in the owner's real houses before launch
@@ -169,6 +170,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
 - 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
   the cache's timers keep Jest open (`src/features/onboarding/tests/render.tsx`).
+- 2026-12-23: router tests (`expo-router/testing-library`) work once Jest transforms `standard-navigation`
+  (`package.json`). Example with the real root layout: `src/features/onboarding/tests/first-launch-order.test.tsx`.
 
 ## Parallel screen work (Iteration 1)
 
