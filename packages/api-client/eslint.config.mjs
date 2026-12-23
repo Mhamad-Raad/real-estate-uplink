@@ -1,5 +1,6 @@
-import { base, react } from '@uplink/config/eslint';
+import { base, NO_DATABASE_PACKAGE, react } from '@uplink/config/eslint';
 
+/** @type {import('eslint').Linter.Config[]} */
 export default [
   ...base,
   ...react,
@@ -16,6 +17,8 @@ export default [
               group: ['**/sample', '**/sample/**', '@uplink/contracts/samples'],
               message: 'Only the sample adapter uses sample data.',
             },
+            // Setting this rule replaces the shared list, so the database ban is repeated here.
+            NO_DATABASE_PACKAGE,
           ],
         },
       ],

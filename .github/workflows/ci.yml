@@ -28,6 +28,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run lint lint:root format:check typecheck test test:scripts --continue
+      - name: Check the migrations match the database schema
+        run: pnpm --filter @uplink/db check:schema
       - name: Build the dashboard
         run: pnpm --filter @uplink/dashboard build
         env:

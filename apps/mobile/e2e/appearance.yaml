@@ -9,9 +9,7 @@ appId: com.uplinkstudio.realestate
     timeout: 20000
 - takeScreenshot: 'phone-light-language'
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 - takeScreenshot: 'phone-light-home'
 - tapOn: 'ڕێکخستن'
 - tapOn: 'تاریک'
