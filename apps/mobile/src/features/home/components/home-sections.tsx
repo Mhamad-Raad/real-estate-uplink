@@ -1,5 +1,6 @@
 import type { Home } from '@uplink/contracts';
 import { space } from '@uplink/design-tokens';
+import { formatNumber } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '@/ui';
@@ -40,7 +41,7 @@ export const RankedRow = ({ section }: SectionProps) => {
             language="en"
             accessibilityLabel={t('home.rank', { rank: index + 1 })}
           >
-            {String(index + 1)}
+            {formatNumber(index + 1)}
           </AppText>
           <View style={styles.card}>
             <ResultCard card={card} size="compact" />

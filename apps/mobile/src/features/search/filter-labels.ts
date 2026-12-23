@@ -1,5 +1,5 @@
 import { pickText, type Area } from '@uplink/contracts';
-import { formatArea, formatMoneyShort, isolate } from '@uplink/i18n';
+import { formatArea, formatMoneyShort, formatNumber, isolate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/locale';
 import type { ActiveFilter, SearchFilters } from './filters';
@@ -18,8 +18,8 @@ export const useFilterLabel = (filters: SearchFilters, areas: readonly Area[] | 
     if (min !== undefined) return t('search.from', { value: format(min) });
     return t('search.upTo', { value: format(max ?? 0) });
   };
-  const atLeast = (key: 'bedrooms' | 'bathrooms', count: number | undefined) =>
-    `${t(`search.${key}`)} ${t('search.atLeast', { count: count ?? 0 })}`;
+  const atLeast = (key: 'bedroomsChip' | 'bathroomsChip', count: number | undefined) =>
+    t(`search.${key}`, { number: formatNumber(count ?? 0) });
 
   return (filter: ActiveFilter): string => {
     switch (filter.kind) {
@@ -40,13 +40,13 @@ export const useFilterLabel = (filters: SearchFilters, areas: readonly Area[] | 
       case 'price':
         return bounds(filters.priceUsdCents ?? {}, usd);
       case 'downPayment':
-        return `${t('search.downPaymentMax')} ${usd(filters.downPaymentMaxUsdCents ?? 0)}`;
+        return t('search.downPaymentChip', { value: usd(filters.downPaymentMaxUsdCents ?? 0) });
       case 'monthly':
-        return `${t('search.monthlyMax')} ${usd(filters.monthlyMaxUsdCents ?? 0)}`;
+        return t('search.monthlyChip', { value: usd(filters.monthlyMaxUsdCents ?? 0) });
       case 'bedrooms':
-        return atLeast('bedrooms', filters.bedroomsMin);
+        return atLeast('bedroomsChip', filters.bedroomsMin);
       case 'bathrooms':
-        return atLeast('bathrooms', filters.bathroomsMin);
+        return atLeast('bathroomsChip', filters.bathroomsMin);
       case 'size':
         return bounds(filters.sizeM2 ?? {}, (value) => formatArea(value, locale));
       case 'furnished':

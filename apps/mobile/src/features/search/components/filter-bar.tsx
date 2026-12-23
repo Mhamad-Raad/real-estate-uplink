@@ -1,6 +1,7 @@
 import { useAreas } from '@uplink/api-client';
 import { listingSortSchema } from '@uplink/contracts';
 import { screenPadding, space } from '@uplink/design-tokens';
+import { formatNumber } from '@uplink/i18n';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -34,14 +35,14 @@ export const FilterBar = ({ cityId, filters, onChange, onOpenFilters }: FilterBa
           label={
             active.length === 0
               ? t('search.filters')
-              : t('search.filtersCount', { count: active.length })
+              : t('search.filtersCount', { number: formatNumber(active.length) })
           }
           isActive={false}
           onPress={onOpenFilters}
           testID="results-filters"
         />
         <Chip
-          label={`${t('search.sort')}: ${t(`search.sortBy.${filters.sort}`)}`}
+          label={t('search.sortLabel', { sort: t(`search.sortBy.${filters.sort}`) })}
           isActive={isSortOpen}
           onPress={() => {
             setIsSortOpen(!isSortOpen);

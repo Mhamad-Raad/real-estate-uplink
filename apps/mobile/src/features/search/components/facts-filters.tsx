@@ -1,5 +1,5 @@
 import { propertyTypeSchema } from '@uplink/contracts';
-import { formatArea } from '@uplink/i18n';
+import { formatArea, formatNumber } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/locale';
 import { RangeSlider } from '@/ui';
@@ -16,7 +16,10 @@ const RoomChips = ({ filters, onChange, field }: FilterProps & { readonly field:
   const label = t(field === 'bedroomsMin' ? 'search.bedrooms' : 'search.bathrooms');
   const choices = [
     { value: undefined, label: t('search.any') },
-    ...ROOM_STEPS.map((count) => ({ value: count, label: t('search.atLeast', { count }) })),
+    ...ROOM_STEPS.map((count) => ({
+      value: count,
+      label: t('search.atLeast', { number: formatNumber(count) }),
+    })),
   ];
   return (
     <FilterSection title={label}>
@@ -44,7 +47,7 @@ export const FactsFilters = ({ filters, onChange }: FilterProps) => {
   };
   const formatSize = (value: number) => {
     const text = formatArea(value, locale);
-    return value >= SIZE_SCALE.max ? `${text}+` : text;
+    return value >= SIZE_SCALE.max ? t('search.andAbove', { value: text }) : text;
   };
   return (
     <>
