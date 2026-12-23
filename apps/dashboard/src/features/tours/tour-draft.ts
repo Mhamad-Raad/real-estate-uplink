@@ -8,6 +8,7 @@ import {
 } from '@uplink/contracts';
 import type { EditorItem } from '@uplink/tour-viewer';
 import { withText } from '@/lib/i18n-text';
+import { moveItem } from '@/lib/move-item';
 
 export type DraftAction =
   | { readonly type: 'reset'; readonly tour: TourWrite }
@@ -51,14 +52,6 @@ const updateScene = (
   ...tour,
   scenes: tour.scenes.map((scene) => (scene.id === sceneId ? change(scene) : scene)),
 });
-
-/** Moves one item from one place in the list to another; out-of-range moves change nothing. */
-export const moveItem = <Item>(items: readonly Item[], from: number, to: number): Item[] => {
-  const moved = items[from];
-  if (moved === undefined || to < 0 || to >= items.length || from === to) return [...items];
-  const rest = items.filter((_, index) => index !== from);
-  return [...rest.slice(0, to), moved, ...rest.slice(to)];
-};
 
 /** The first free id like `info-3` in a room. */
 export const nextHotspotId = (scene: StaffTourScene) => {

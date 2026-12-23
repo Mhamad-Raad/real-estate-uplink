@@ -10,7 +10,8 @@ import { codeOf } from '@/lib/listing-code';
 import { useHouseByCode } from '@/lib/use-house-by-code';
 import { useLocale } from '@/lib/use-locale';
 import { Button, Field, Input, Skeleton } from '@/ui';
-import { type HouseProblem, moveItem } from './section-draft';
+import { moveItem } from '@/lib/move-item';
+import type { HouseProblem } from './section-draft';
 
 type ManualHousesProps = {
   readonly itemIds: readonly string[];

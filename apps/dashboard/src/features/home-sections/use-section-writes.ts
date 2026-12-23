@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { writeErrorOf } from '@/lib/write-error';
 import { toast } from '@/ui';
-import { moveItem, writableSection } from './section-draft';
+import { moveItem } from '@/lib/move-item';
+import { writableSection } from './section-draft';
 
 /**
  * Toasts a failed write in the words for its kind. After a conflict the sections are read again,
