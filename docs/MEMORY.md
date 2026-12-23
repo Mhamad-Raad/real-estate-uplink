@@ -16,7 +16,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home and search
+  (`packages/i18n/src/messages/{ckb,ar}/home.ts`, `search.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -160,6 +161,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 
+- 2026-12-23: Jest loads FlashList only with `@shopify/flash-list` in `transformIgnorePatterns` and its
+  `jestSetup` in `jest.setup.ts` (both in `apps/mobile`).
+- 2026-12-23: a test that imports a feature's `index.ts` loads its screens. Mock `expo-router`, the gesture
+  library, `@/features/map` and `expo-network` with the helpers in `src/features/search/tests/mocks.tsx`, and
+  import that file before the feature.
+- 2026-12-23: the sample API checks its failure switch after its latency timer. Wait for the error on screen
+  before turning the failure off, or the call succeeds.
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -257,6 +266,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
+
+- Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
+  is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
+  (`withoutConflicts`). The city comes from `useCurrentCity`; city pickers call `useCityChoice().chooseCity`.
+  API cards become kit cards through `toCardData`, or use `ResultCard`. Card hearts use `useSavedHouses`, a
+  stand-in until the Saved feature's hook replaces it.
 
 ## Open questions
 
