@@ -49,10 +49,12 @@ export const createPostgresIdempotencyStore = (executor: () => Executor): Idempo
   },
   // Saved on the open transaction, so the answer commits together with the write it answers.
   save: async (claimId, { status, body }) => {
-    await executor()
+    const saved = await executor()
       .update(idempotencyKeys)
       .set({ responseStatus: status, responseBody: body })
-      .where(eq(idempotencyKeys.claimId, claimId));
+      .where(eq(idempotencyKeys.claimId, claimId))
+      .returning({ claimId: idempotencyKeys.claimId });
+    return saved.length === 1;
   },
   release: async (claimId) => {
     await executor().delete(idempotencyKeys).where(eq(idempotencyKeys.claimId, claimId));

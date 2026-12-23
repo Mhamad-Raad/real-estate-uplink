@@ -42,8 +42,9 @@ export class InMemoryIdempotencyStore implements IdempotencyStore {
   };
 
   readonly save: IdempotencyStore['save'] = (claimId, response) => {
-    for (const row of this.rows.values()) if (row.claimId === claimId) row.response = response;
-    return Promise.resolve();
+    const row = [...this.rows.values()].find((candidate) => candidate.claimId === claimId);
+    if (row !== undefined) row.response = response;
+    return Promise.resolve(row !== undefined);
   };
 
   readonly release: IdempotencyStore['release'] = (claimId) => {

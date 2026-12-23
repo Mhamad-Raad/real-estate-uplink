@@ -4,7 +4,9 @@ import { createHash } from 'node:crypto';
 import { assertNever } from '../kernel/assert-never.ts';
 import type { Clock } from '../kernel/clock.ts';
 import type { Transactions } from '../kernel/transactions.ts';
+import { describeError } from '../kernel/describe-error.ts';
 import {
+  IdempotencyClaimLostError,
   IdempotencyInProgressError,
   IdempotencyKeyReusedError,
   type IdempotencyStore,
@@ -67,6 +69,18 @@ const replay = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
 };
 
 /**
+ * Frees the key after a request that is not kept. If that fails too, the first error is the one
+ * that counts: this one is logged, and the key frees itself once the claim looks crashed.
+ */
+const releaseQuietly = async (c: Context<AppEnv>, store: IdempotencyStore, claimId: string) => {
+  try {
+    await store.release(claimId);
+  } catch (error) {
+    c.var.logger.error({ error: describeError(error) }, 'idempotency key not released');
+  }
+};
+
+/**
  * Public writes send an `Idempotency-Key` header. The first request with a key runs and its answer
  * is saved; a retry with the same key and body gets the saved answer instead of running again.
  *
@@ -111,10 +125,11 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
       await options.transactions.run(async () => {
         await next();
         if (!shouldSave(c.res)) throw new NotKept();
-        await options.store.save(claimId, { status: c.res.status, body: await readBody(c.res) });
+        const answer = { status: c.res.status, body: await readBody(c.res) };
+        if (!(await options.store.save(claimId, answer))) throw new IdempotencyClaimLostError();
       });
     } catch (error) {
-      await options.store.release(claimId);
+      await releaseQuietly(c, options.store, claimId);
       if (!(error instanceof NotKept)) throw error;
     }
     return undefined;

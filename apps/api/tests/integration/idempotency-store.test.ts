@@ -43,7 +43,7 @@ describe('Postgres idempotency store', () => {
 
   it('replays a saved answer and refuses a different request', async () => {
     const claimId = claimIdOf(await store.claim(request('saved-key'), times));
-    await store.save(claimId, { status: 201, body: { reference: 'CB-1' } });
+    expect(await store.save(claimId, { status: 201, body: { reference: 'CB-1' } })).toBe(true);
     expect(await store.claim(request('saved-key'), times)).toEqual({
       kind: 'replay',
       response: { status: 201, body: { reference: 'CB-1' } },
@@ -65,9 +65,9 @@ describe('Postgres idempotency store', () => {
     const takeover = claimIdOf(await store.claim(request('crash-key'), later));
     expect(takeover).not.toBe(crashed);
     await store.release(crashed);
-    await store.save(crashed, { status: 500, body: null });
+    expect(await store.save(crashed, { status: 201, body: null })).toBe(false);
     expect(await store.claim(request('crash-key'), times)).toEqual({ kind: 'in_progress' });
-    await store.save(takeover, { status: 201, body: { reference: 'CB-2' } });
+    expect(await store.save(takeover, { status: 201, body: { reference: 'CB-2' } })).toBe(true);
     expect((await store.claim(request('crash-key'), times)).kind).toBe('replay');
   });
 
