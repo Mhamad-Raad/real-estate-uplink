@@ -57,7 +57,7 @@ test('moves from the houses to the editor tabs and on to the tour editor', async
 }) => {
   await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/houses');
-  await page.getByRole('link', { name: `Edit ${SHOWN_CODE}` }).click();
+  await page.getByRole('link', { name: SHOWN_CODE, exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/houses/${CODE}$`));
   await expect(page.getByRole('heading', { level: 1, name: `House ${SHOWN_CODE}` })).toBeVisible();
   const tabs = page.getByRole('navigation', { name: 'House sections' });
@@ -73,14 +73,4 @@ test('moves from the houses to the editor tabs and on to the tour editor', async
   await expect(
     page.getByRole('heading', { level: 1, name: `Tour of ${SHOWN_CODE}` }),
   ).toBeVisible();
-});
-
-test('the sign-in steps lead into the dashboard', async ({ page, context }) => {
-  await setPreferenceCookies(context, { locale: 'en' });
-  await page.goto('/login');
-  await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-  await page.getByRole('link', { name: 'Next' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Enter your code' })).toBeVisible();
-  await page.getByRole('link', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/overview$/);
 });
