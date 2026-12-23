@@ -1,6 +1,7 @@
 import {
   type AppConfig,
   type Area,
+  type City,
   type FilterContext,
   type Home,
   type ListingCard,
@@ -127,18 +128,33 @@ const similar = (store: SampleStore, code: string): ListingCard[] => {
 const areasOf = (store: SampleStore, cityId: string): Area[] => {
   const wanted = parseInput(idSchema, cityId);
   const byId = new Map(store.state.areas.map((area) => [area.id, area]));
+  const city = byId.get(wanted);
+  if (city?.kind !== 'city' || city.archivedAt !== null) throw notFound('The city');
   return store.state.areas
-    .filter(({ id }) => cityIdOf(id, byId) === wanted)
+    .filter(({ id, archivedAt }) => archivedAt === null && cityIdOf(id, byId) === wanted)
     .map(({ id, parentId, kind, name, centroid }) => ({ id, parentId, kind, name, centroid }));
 };
 
-const appConfig = ({ state }: SampleStore): AppConfig => ({
-  contact: state.settings.contact,
-  minSupportedVersion: state.settings.minSupportedVersion,
-  exchangeRate: { usdToIqd: state.settings.usdToIqd, updatedAt: state.settings.usdToIqdUpdatedAt },
-  cities: state.cities,
-  featureFlags: state.settings.featureFlags,
-});
+/** The cities on offer, in their order, that are ready to show on the map. */
+const offeredCities = ({ state }: SampleStore): City[] =>
+  state.settings.cityIds.flatMap((cityId) => {
+    const area = state.areas.find(({ id }) => id === cityId);
+    if (area?.kind !== 'city' || area.archivedAt !== null) return [];
+    const { centroid, mapView } = area;
+    if (centroid === null || mapView === null) return [];
+    return [{ id: area.id, name: area.name, center: centroid, ...mapView }];
+  });
+
+const appConfig = (store: SampleStore): AppConfig => {
+  const { settings } = store.state;
+  return {
+    contact: settings.contact,
+    minSupportedVersion: settings.minSupportedVersion,
+    exchangeRate: { usdToIqd: settings.usdToIqd, updatedAt: settings.usdToIqdUpdatedAt },
+    cities: offeredCities(store),
+    featureFlags: settings.featureFlags,
+  };
+};
 
 const parseFilters = (filters: ListingFiltersInput) => parseInput(listingFiltersSchema, filters);
 

@@ -1,7 +1,6 @@
 import {
   type ActivityEntry,
   type ApiErrorCode,
-  type City,
   type CreateLeadResponse,
   type CreateSubmissionResponse,
   type Page,
@@ -25,7 +24,6 @@ import type { CallOptions } from '../port.ts';
 
 /** Everything the sample API holds. Records are replaced on write, never changed in place. */
 export type SampleState = {
-  readonly cities: City[];
   areas: StaffArea[];
   listings: StaffListing[];
   tours: StaffTour[];
@@ -64,7 +62,6 @@ export const createStore = (
   return {
     state: {
       ...samples,
-      cities: samples.appConfig.cities,
       leadKeys: new Map(),
       submissionKeys: new Map(),
     },

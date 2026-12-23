@@ -5,7 +5,14 @@ import {
   updateSettingsRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
-import { type SampleStore, answer, checkVersion, parseInput, record } from './store.ts';
+import {
+  type SampleStore,
+  answer,
+  checkVersion,
+  parseInput,
+  record,
+  sampleError,
+} from './store.ts';
 
 /** A new exchange rate moves every listing's US price, as the API's job will. */
 const updateSettings = (store: SampleStore, request: UpdateSettingsRequest): StaffSettings => {
@@ -13,11 +20,24 @@ const updateSettings = (store: SampleStore, request: UpdateSettingsRequest): Sta
   const { state } = store;
   const current = state.settings;
   checkVersion(current, version);
+  const ready = (cityId: string) =>
+    state.areas.some(
+      (area) =>
+        area.id === cityId &&
+        area.kind === 'city' &&
+        area.archivedAt === null &&
+        area.centroid !== null &&
+        area.mapView !== null,
+    );
+  if (!fields.cityIds.every(ready)) {
+    throw sampleError('VALIDATION_FAILED', 'Only active cities with a map view can be offered.');
+  }
   const at = store.now().toISOString();
   const rateChanged = fields.usdToIqd !== current.usdToIqd;
   state.settings = {
     ...fields,
     usdToIqdUpdatedAt: rateChanged ? at : current.usdToIqdUpdatedAt,
+    usdToIqdUpdatedBy: rateChanged ? store.actor.id : current.usdToIqdUpdatedBy,
     version: version + 1,
     updatedAt: at,
     updatedBy: store.actor.id,

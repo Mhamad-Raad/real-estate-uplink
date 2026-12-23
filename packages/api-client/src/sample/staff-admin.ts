@@ -1,17 +1,22 @@
 import {
+  type ArchiveAreaRequest,
   type AreaKind,
   type InviteStaffRequest,
   type ReorderHomeSectionsRequest,
   type SaveAreaRequest,
   type SaveHomeSectionRequest,
   type StaffArea,
+  type StaffAreaQuery,
   type StaffHomeSection,
   type StaffMember,
   type UpdateStaffRequest,
+  archiveAreaRequestSchema,
+  cityIdOf,
   inviteStaffRequestSchema,
   reorderHomeSectionsRequestSchema,
   saveAreaRequestSchema,
   saveHomeSectionRequestSchema,
+  staffAreaQuerySchema,
   updateStaffRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
@@ -113,9 +118,16 @@ const saveArea = (store: SampleStore, id: string | null, request: SaveAreaReques
   if (current && current.kind !== area.kind && hasChildren) {
     throw sampleError('VALIDATION_FAILED', 'An area with areas inside keeps its kind.');
   }
+  if (area.mapView !== null && area.kind !== 'city') {
+    throw sampleError('VALIDATION_FAILED', 'Only a city has a map view.');
+  }
+  if (parent && parent.archivedAt !== null) {
+    throw sampleError('VALIDATION_FAILED', 'An archived area takes no new areas.');
+  }
   const { items, saved } = upsert(store.state.areas, id, version, (current) => ({
     ...area,
     id: current?.id ?? store.newId('area'),
+    archivedAt: current?.archivedAt ?? null,
     version: current ? current.version + 1 : 1,
     updatedAt: store.now().toISOString(),
   }));
@@ -128,6 +140,51 @@ const saveArea = (store: SampleStore, id: string | null, request: SaveAreaReques
     changes: [],
   });
   return saved;
+};
+
+/** Archives an area once nothing active sits inside it, or brings it back under an active parent. */
+const archiveArea = (store: SampleStore, id: string, request: ArchiveAreaRequest): StaffArea => {
+  const { version, archived } = parseInput(archiveAreaRequestSchema, request);
+  const { areas, settings } = store.state;
+  const current = areas.find((item) => item.id === id);
+  const parent = areas.find((item) => item.id === current?.parentId);
+  if (archived && areas.some((item) => item.parentId === id && item.archivedAt === null)) {
+    throw sampleError('VALIDATION_FAILED', 'Archive the areas inside it first.');
+  }
+  if (archived && settings.cityIds.includes(id)) {
+    throw sampleError('VALIDATION_FAILED', 'Take the city off the cities on offer first.');
+  }
+  if (!archived && parent && parent.archivedAt !== null) {
+    throw sampleError('VALIDATION_FAILED', 'Bring back the area around it first.');
+  }
+  const { items, saved } = upsert(areas, id, version, (found) => {
+    if (!found) throw notFound('The area');
+    const archivedAt = archived ? (found.archivedAt ?? store.now().toISOString()) : null;
+    return {
+      ...found,
+      archivedAt,
+      version: found.version + 1,
+      updatedAt: store.now().toISOString(),
+    };
+  });
+  store.state.areas = items;
+  record(store, {
+    action: 'update',
+    entity: 'area',
+    entityId: id,
+    entityLabel: saved.name.ckb,
+    changes: [{ field: 'archived', before: current?.archivedAt !== null, after: archived }],
+  });
+  return saved;
+};
+
+const listAreas = (store: SampleStore, query: StaffAreaQuery): StaffArea[] => {
+  const { cityId } = parseInput(staffAreaQuerySchema, query);
+  const { areas } = store.state;
+  if (cityId === undefined) return areas;
+  const byId = new Map(areas.map((area) => [area.id, area]));
+  if (byId.get(cityId)?.kind !== 'city') throw notFound('The city');
+  return areas.filter(({ id }) => cityIdOf(id, byId) === cityId);
 };
 
 const inviteStaff = (store: SampleStore, request: InviteStaffRequest): StaffMember => {
@@ -187,6 +244,7 @@ type AdminMethods =
   | 'reorderHomeSections'
   | 'listAreas'
   | 'saveArea'
+  | 'setAreaArchived'
   | 'listTeam'
   | 'inviteStaff'
   | 'updateStaff'
@@ -202,8 +260,10 @@ export const sampleAdminApi = (store: SampleStore): Pick<StaffApi, AdminMethods>
     answer(store, options, () => saveSection(store, id, request)),
   reorderHomeSections: (request, options) =>
     answer(store, options, () => reorderSections(store, request)),
-  listAreas: (options) => answer(store, options, () => store.state.areas),
+  listAreas: (query, options) => answer(store, options, () => listAreas(store, query)),
   saveArea: (id, request, options) => answer(store, options, () => saveArea(store, id, request)),
+  setAreaArchived: (id, request, options) =>
+    answer(store, options, () => archiveArea(store, id, request)),
   listTeam: (options) => answer(store, options, () => store.state.team),
   inviteStaff: (request, options) => answer(store, options, () => inviteStaff(store, request)),
   updateStaff: (id, request, options) =>

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { areaKindSchema } from './shared/enums.ts';
 import { bboxSchema, pointSchema } from './shared/geo.ts';
 import { idSchema, instantSchema, versionSchema } from './shared/ids.ts';
-import { i18nLineSchema, lineSchema } from './shared/text.ts';
+import { i18nLineSchema, lineSchema, type I18nText } from './shared/text.ts';
 
 export const AREA_NAME_LENGTH = 80;
 export const MAX_AREA_ALIASES = 20;
@@ -16,6 +16,12 @@ export const areaSchema = z.strictObject({
   centroid: pointSchema.nullable(),
 });
 
+/** Where the map opens for a city: its zoom and the box the map stays in. */
+export const mapViewSchema = z.strictObject({
+  zoom: z.number().min(1).max(20),
+  bounds: bboxSchema,
+});
+
 const areaWriteShape = {
   parentId: idSchema.nullable(),
   kind: areaKindSchema,
@@ -23,6 +29,8 @@ const areaWriteShape = {
   /** Other spellings people search for, such as "Salim St" for شەقامی سالم. */
   aliases: z.array(lineSchema(AREA_NAME_LENGTH)).max(MAX_AREA_ALIASES),
   centroid: pointSchema.nullable(),
+  /** Cities only. A city needs it, and a centroid, before it can be offered in the app. */
+  mapView: mapViewSchema.nullable(),
 };
 
 export const areaWriteSchema = z.strictObject(areaWriteShape);
@@ -30,6 +38,8 @@ export const areaWriteSchema = z.strictObject(areaWriteShape);
 export const staffAreaSchema = z.strictObject({
   ...areaWriteShape,
   id: idSchema,
+  /** Archived areas stay on the houses that use them, but customers and pickers no longer see them. */
+  archivedAt: instantSchema.nullable(),
   version: versionSchema,
   updatedAt: instantSchema,
 });
@@ -39,6 +49,29 @@ export const saveAreaRequestSchema = z.strictObject({
   version: versionSchema.optional(),
   area: areaWriteSchema,
 });
+
+/** `POST /v1/staff/areas`. */
+export const createAreaRequestSchema = z.strictObject({ area: areaWriteSchema });
+
+/** `PUT /v1/staff/areas/{id}`: the version that was read is required. */
+export const updateAreaRequestSchema = z.strictObject({
+  version: versionSchema,
+  area: areaWriteSchema,
+});
+
+/** `POST /v1/staff/areas/{id}/archive`: archive an area, or bring it back. */
+export const archiveAreaRequestSchema = z.strictObject({
+  version: versionSchema,
+  archived: z.boolean(),
+});
+
+/** The Areas screen: everything, or one city with its neighbourhoods. */
+export const staffAreaQuerySchema = z.strictObject({
+  cityId: idSchema.optional(),
+});
+
+/** `GET /v1/public/areas`: the active neighbourhoods of one city, and the city itself. */
+export const publicAreaQuerySchema = z.strictObject({ cityId: idSchema });
 
 /** A city as the app gets it, to centre the map and keep it in reach. */
 export const citySchema = z.strictObject({
@@ -53,6 +86,12 @@ export type Area = z.infer<typeof areaSchema>;
 export type StaffArea = z.infer<typeof staffAreaSchema>;
 export type AreaWrite = z.infer<typeof areaWriteSchema>;
 export type SaveAreaRequest = z.infer<typeof saveAreaRequestSchema>;
+export type CreateAreaRequest = z.infer<typeof createAreaRequestSchema>;
+export type UpdateAreaRequest = z.infer<typeof updateAreaRequestSchema>;
+export type ArchiveAreaRequest = z.infer<typeof archiveAreaRequestSchema>;
+export type StaffAreaQuery = z.infer<typeof staffAreaQuerySchema>;
+export type PublicAreaQuery = z.infer<typeof publicAreaQuerySchema>;
+export type MapView = z.infer<typeof mapViewSchema>;
 export type City = z.infer<typeof citySchema>;
 
 type AreaLink = Pick<Area, 'id' | 'parentId' | 'kind'>;
@@ -70,3 +109,12 @@ export const cityIdOf = (
   }
   return undefined;
 };
+
+/** The words an area is found by: its names in every language and its other spellings. */
+export const areaSearchWords = (area: {
+  readonly name: I18nText;
+  readonly aliases: readonly string[];
+}): string =>
+  [area.name.ckb, area.name.ar, area.name.en, ...area.aliases]
+    .filter((text) => text !== undefined)
+    .join(' ');
