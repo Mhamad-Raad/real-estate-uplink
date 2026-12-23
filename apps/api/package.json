@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "bootstrap-owner": "node --env-file-if-exists=../../.env src/bootstrap-owner.ts",
     "dev": "pnpm run \"/^dev:/\"",
     "dev:http": "node --env-file-if-exists=../../.env --watch src/main.ts | pino-pretty",
     "dev:worker": "node --env-file-if-exists=../../.env --watch src/worker.ts | pino-pretty",
