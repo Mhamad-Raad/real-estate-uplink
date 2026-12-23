@@ -1,4 +1,4 @@
-import { factProblemCodes, priceProblemCodes } from '@uplink/contracts';
+import { factProblemCodes, listingProblemCodes, priceProblemCodes } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import type { TFunction } from 'i18next';
 import type { z } from 'zod';
@@ -6,7 +6,7 @@ import { EMPTY_NUMBER } from './parse-input';
 
 type Issue = z.core.$ZodIssue;
 
-const PROBLEMS = [...priceProblemCodes, ...factProblemCodes, 'feature_twice'] as const;
+const PROBLEMS = [...priceProblemCodes, ...factProblemCodes, ...listingProblemCodes] as const;
 type Problem = (typeof PROBLEMS)[number];
 
 const isProblem = (value: unknown): value is Problem =>

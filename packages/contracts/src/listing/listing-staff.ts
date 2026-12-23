@@ -58,6 +58,10 @@ type ListingWriteShape = {
   readonly features: readonly string[];
 };
 
+/** Rule codes for the house as a whole, beside the price and fact codes (in issue `params`). */
+export const listingProblemCodes = ['feature_twice'] as const;
+export type ListingProblemCode = (typeof listingProblemCodes)[number];
+
 const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
   for (const { code, path, message } of factProblems(listing.propertyType, listing.facts)) {
     context.addIssue({
@@ -73,7 +77,7 @@ const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx)
       code: 'custom',
       path: ['features'],
       message: 'A feature is listed twice.',
-      params: { problem: 'feature_twice' },
+      params: { problem: 'feature_twice' satisfies ListingProblemCode },
       input: listing,
     });
   }
