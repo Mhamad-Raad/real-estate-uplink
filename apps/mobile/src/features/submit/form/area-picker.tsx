@@ -116,6 +116,8 @@ const AreaList = ({ isOpen, cityId, areaId, onClose, onPick }: AreaListProps) =>
           <ErrorState onRetry={() => void areas.refetch()} />
         ) : (
           <FlatList
+            accessibilityRole="radiogroup"
+            accessibilityLabel={t('submit.fields.area')}
             data={matchingAreas(areas.data, query)}
             keyExtractor={({ id }) => id}
             keyboardShouldPersistTaps="handled"

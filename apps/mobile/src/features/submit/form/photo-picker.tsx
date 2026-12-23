@@ -1,4 +1,5 @@
 import { radius, space } from '@uplink/design-tokens';
+import { formatNumber } from '@uplink/i18n';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,7 @@ import { StyleSheet, View } from 'react-native';
 import { createStyles } from '@/lib/theme';
 import { AppText, Button, IconButton, useToast } from '@/ui';
 import type { DraftPhoto } from '../draft';
-import { addPhotos, PHOTO_LIMIT, pickPhotos } from '../photos';
+import { addPhotos, discardPhotoFiles, PHOTO_LIMIT, pickPhotos } from '../photos';
 
 const THUMB = 96;
 
@@ -22,7 +23,7 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
   const toast = useToast();
   const [isPicking, setIsPicking] = useState(false);
   const room = PHOTO_LIMIT - photos.length;
-  const limit = { limit: PHOTO_LIMIT };
+  const limit = { limit: formatNumber(PHOTO_LIMIT) };
 
   const add = async () => {
     setIsPicking(true);
@@ -30,6 +31,7 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
       const picked = await pickPhotos(room);
       if (picked === null) return;
       const next = addPhotos(photos, picked);
+      discardPhotoFiles(next.dropped);
       onChange(next.photos);
       if (next.isTrimmed) toast({ text: t('submit.fields.photosTrimmed', limit), tone: 'error' });
     } catch {
@@ -53,16 +55,17 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
                 contentFit="cover"
                 accessible
                 accessibilityRole="image"
-                accessibilityLabel={t('submit.fields.photo', { index: index + 1 })}
+                accessibilityLabel={t('submit.fields.photo', { index: formatNumber(index + 1) })}
                 style={StyleSheet.absoluteFill}
               />
               <View style={styles.remove}>
                 <IconButton
                   icon="close"
                   surface="glass"
-                  label={t('submit.fields.removePhoto', { index: index + 1 })}
+                  label={t('submit.fields.removePhoto', { index: formatNumber(index + 1) })}
                   testID={`submit-photo-remove-${index + 1}`}
                   onPress={() => {
+                    discardPhotoFiles([photo]);
                     onChange(photos.filter(({ uri }) => uri !== photo.uri));
                   }}
                 />
@@ -81,7 +84,7 @@ export const PhotoPicker = ({ photos, onChange }: PhotoPickerProps) => {
       <AppText variant="caption" tone="text3" accessibilityLiveRegion="polite">
         {room <= 0
           ? t('submit.fields.photosFull', limit)
-          : t('submit.fields.photoCount', { chosen: photos.length, limit: PHOTO_LIMIT })}
+          : t('submit.fields.photoCount', { ...limit, chosen: formatNumber(photos.length) })}
       </AppText>
       <AppText variant="caption" tone="text3">
         {t('submit.fields.photosHint', limit)}

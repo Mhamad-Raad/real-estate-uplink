@@ -79,6 +79,22 @@ describe('toRequest', () => {
     expect(toRequest({ ...complete, propertyType: 'farm' }, 'en')).not.toHaveProperty('bedrooms');
   });
 
+  it('cleans pasted direction marks and line ends instead of refusing them', () => {
+    const pasted = {
+      ...complete,
+      ownerName: '\u202bهەمە کەریم\u202c',
+      price: '\u200f120,000',
+      notes: 'Floor 2\r\nNear the park',
+    };
+    expect(toRequest(pasted, 'ckb')).toEqual(
+      expect.objectContaining({
+        ownerName: 'هەمە کەریم',
+        askingPrice: { amount: 12_000_000, currency: 'USD' },
+        notes: 'Floor 2\nNear the park',
+      }),
+    );
+  });
+
   it('is null until the consent is given', () => {
     expect(toRequest({ ...complete, consent: false }, 'en')).toBeNull();
   });
@@ -117,7 +133,10 @@ describe('hasDraftData', () => {
     expect(hasDraftData({ ...EMPTY_DRAFT, ownerName: ' ' })).toBe(false);
     expect(hasDraftData({ ...EMPTY_DRAFT, deal: 'rent' })).toBe(true);
     expect(
-      hasDraftData({ ...EMPTY_DRAFT, photos: [{ uri: 'file:///a.jpg', width: 1, height: 1 }] }),
+      hasDraftData({
+        ...EMPTY_DRAFT,
+        photos: [{ uri: 'file:///a.jpg', assetId: null, width: 1, height: 1 }],
+      }),
     ).toBe(true);
   });
 });

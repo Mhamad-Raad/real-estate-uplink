@@ -81,7 +81,6 @@ export const submit = {
       reference: 'رقم المتابعة',
       referenceHint: 'احتفظ بهذا الرقم واذكره لما نتصل بك.',
       copy: 'نسخ',
-      copyLabel: 'انسخ الرقم {{reference}}',
       copied: 'تم نسخ الرقم',
       copyFailed: 'ما انسخ الرقم. حاول مرة ثانية.',
       nextTitle: 'ماذا يحدث بعد ذلك؟',

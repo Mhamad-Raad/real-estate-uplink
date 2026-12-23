@@ -110,6 +110,32 @@ describe('SubmitScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
+  it('sends a retry with the same key, and a changed form with a new one', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const calls = jest.spyOn(api.public, 'createSubmission');
+    const keyOf = (call: number) => calls.mock.calls[call]?.[1].idempotencyKey;
+    await show(api);
+    await fillUpToFinish();
+    await fireEvent.press(screen.getByTestId('submit-consent'));
+    api.controls.setFailure('NETWORK');
+    await press('Send');
+    expect(await screen.findByText('Try again')).toBeTruthy();
+    await press('Try again');
+    await waitFor(() => {
+      expect(calls).toHaveBeenCalledTimes(2);
+    });
+    expect(keyOf(1)).toBe(keyOf(0));
+    // Only once that send has failed too does the form open again.
+    expect(await screen.findByText('Try again')).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('submit-notes'), 'Second floor');
+    api.controls.setFailure(null);
+    await press('Try again');
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    });
+    expect(keyOf(2)).not.toBe(keyOf(0));
+  });
+
   it('says when the phone is offline and does not send', async () => {
     mockNetwork.isConnected = false;
     submitForm.goTo('finish');

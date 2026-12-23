@@ -1,8 +1,6 @@
-import { type ComponentRef, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Alert, type ScrollView } from 'react-native';
+import { Alert, Keyboard } from 'react-native';
 import { useLocale } from '@/lib/locale';
-import { useReduceMotion } from '@/lib/reduce-motion';
 import { submitForm, useSubmitForm } from './form-store';
 import {
   type Field,
@@ -10,10 +8,10 @@ import {
   firstStepWithProblems,
   stepProblems,
   toRequest,
-  type Step,
 } from './submission-form';
 import { useSendSubmission } from './use-send-submission';
 import { useStepBackButton } from './use-step-back-button';
+import { useStepMover } from './use-step-mover';
 
 const NO_PROBLEMS: ReadonlySet<Field> = new Set();
 
@@ -35,31 +33,15 @@ const useStartOver = (onCleared: () => void) => {
   };
 };
 
-/** Each new step starts at the top, however it was reached; problems are read out. */
-const useStepMover = (step: Step) => {
-  const { t } = useTranslation();
-  const isStill = useReduceMotion();
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ y: 0, animated: !isStill });
-  }, [step, isStill]);
-  return {
-    scrollRef,
-    announceProblems: () => {
-      AccessibilityInfo.announceForAccessibility(t('submit.errors.check'));
-    },
-  };
-};
-
 /** Moving through the steps, checking each one, sending, and starting over. */
 export const useSubmitFlow = () => {
   const locale = useLocale();
   const { draft, step, checked } = useSubmitForm();
-  const { scrollRef, announceProblems } = useStepMover(step);
+  const { scrollRef, showProblems } = useStepMover(step);
   const sending = useSendSubmission();
   const index = STEPS.indexOf(step);
   const [previous, following] = [STEPS[index - 1], STEPS[index + 1]];
-  useStepBackButton(previous);
+  useStepBackButton(previous, sending.isSending);
 
   const startOver = useStartOver(sending.clearError);
   const goTo = submitForm.goTo;
@@ -79,19 +61,21 @@ export const useSubmitFlow = () => {
           },
     goOn: () => {
       submitForm.markChecked([step]);
-      if (stepProblems(step, draft, locale).size > 0) announceProblems();
+      if (stepProblems(step, draft, locale).size > 0) showProblems();
       else if (following) goTo(following);
     },
     send: () => {
       submitForm.markChecked(STEPS);
       const request = toRequest(draft, locale);
       if (request !== null) {
+        // A field still open could change the form under a send that is on its way.
+        Keyboard.dismiss();
         sending.send(request);
         return;
       }
       const broken = firstStepWithProblems(draft, locale);
       if (broken !== null) goTo(broken);
-      announceProblems();
+      showProblems();
     },
     startOver,
     isSending: sending.isSending,

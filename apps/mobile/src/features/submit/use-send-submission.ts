@@ -1,4 +1,4 @@
-import { useCreateSubmission } from '@uplink/api-client';
+import { isUplinkApiError, useCreateSubmission } from '@uplink/api-client';
 import type { CreateSubmissionRequest } from '@uplink/contracts';
 import { useRouter } from 'expo-router';
 import { haptics } from '@/lib/haptics';
@@ -21,6 +21,13 @@ export const useSendSubmission = () => {
           submitForm.reset();
           mutation.reset();
           router.push({ pathname: '/submission/[reference]', params: { reference } });
+        },
+        onError: (error) => {
+          // The area is gone from the server: the owner picks another one.
+          if (isUplinkApiError(error) && error.code === 'NOT_FOUND') {
+            submitForm.editDraft({ areaId: null });
+            submitForm.goTo('house');
+          }
         },
       },
     );

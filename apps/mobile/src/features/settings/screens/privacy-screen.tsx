@@ -7,6 +7,7 @@ const SECTIONS = [
   'forms',
   'photos',
   'installId',
+  'server',
   'usage',
   'location',
   'map',

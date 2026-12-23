@@ -52,6 +52,10 @@ export const settings = {
         title: 'The install number',
         body: 'When the app is installed, it makes a random number and keeps it on your phone. It is sent with what the app asks our server, so we can count house views once and stop spam, and it is kept with the forms you send. It does not hold your name or number. Deleting the app deletes it.',
       },
+      server: {
+        title: 'Our server',
+        body: 'Like any server, ours sees your phone’s internet address (IP) when the app asks it something. We use it for a short time to stop spam, and we do not keep it with your requests.',
+      },
       usage: {
         title: 'What the app counts',
         body: 'We count house views, 360° tour opens, saves, shares and taps on Call and WhatsApp, together with the install number, to learn which houses people like.',

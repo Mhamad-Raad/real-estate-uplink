@@ -78,7 +78,6 @@ export const submit = {
       reference: 'ژمارەی بەدواداچوون',
       referenceHint: 'ئەم ژمارەیە هەڵبگرە و کاتێک پەیوەندیت پێوە کردین بیڵێ.',
       copy: 'کۆپی بکە',
-      copyLabel: 'ژمارەی {{reference}} کۆپی بکە',
       copied: 'ژمارەکە کۆپی کرا',
       copyFailed: 'کۆپی نەکرا. دووبارە هەوڵ بدەوە.',
       nextTitle: 'دواتر چی دەبێت؟',

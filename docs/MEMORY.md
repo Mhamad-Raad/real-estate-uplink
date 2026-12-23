@@ -13,6 +13,7 @@ Facts only. No secrets, keys, passwords or personal data.
   checks and the look approval moved to the end of Iteration 1
 - **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
   people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
+- **Screens done:** List your house, Settings, About, Privacy and Terms on the mobile app (#42)
 - **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
@@ -167,6 +168,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (camera and microphone off): run `expo prebuild` before the next build.
 - 2026-12-23: a Jest test that renders with `createQueryClient()` must `clear()` the client after each test,
   or cached queries keep timers and Jest reports a worker that did not exit (`submit-screen.test.tsx`).
+- 2026-12-23: TanStack Query keeps a mutation's variables (a form's name and phone) in its cache. When the
+  MMKV persister arrives (PLAN §3), set `shouldDehydrateMutation: () => false`, or they land on disk.
+- 2026-12-23: the privacy page promises error reports hold no name or number. When Sentry is added, set
+  `sendDefaultPii: false`, drop input breadcrumbs and scrub in `beforeSend`, or the page is wrong.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 

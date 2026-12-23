@@ -2,6 +2,7 @@ import { createIdempotencyKey } from '@uplink/api-client';
 import type { CreateSubmissionRequest } from '@uplink/contracts';
 import { useSyncExternalStore } from 'react';
 import { EMPTY_DRAFT, hasDraftData, type SubmissionDraft } from './draft';
+import { discardPhotoFiles } from './photos';
 import { STEPS, type Step } from './submission-form';
 
 /** The key of one send, kept with the request it was made for. */
@@ -51,7 +52,9 @@ export const submitForm = {
   markChecked: (steps: readonly Step[]) => {
     set({ ...state, checked: new Set([...state.checked, ...steps]) });
   },
+  /** After a send or a clear: the form empties and the picked photos leave the phone's cache. */
   reset: () => {
+    discardPhotoFiles(state.draft.photos);
     set(INITIAL);
   },
   /**

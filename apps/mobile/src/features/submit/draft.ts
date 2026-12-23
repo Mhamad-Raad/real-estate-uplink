@@ -1,7 +1,15 @@
 import type { Currency, Deal, PropertyType } from '@uplink/contracts';
 
-/** A photo picked on the phone. In Iteration 1 it stays there: uploads come later. */
-export type DraftPhoto = { readonly uri: string; readonly width: number; readonly height: number };
+/**
+ * A photo picked on the phone: the picker's copy in the app cache. In Iteration 1 it stays there;
+ * uploads come later. The library id, when the phone gives one, spots the same photo picked twice.
+ */
+export type DraftPhoto = {
+  readonly uri: string;
+  readonly assetId: string | null;
+  readonly width: number;
+  readonly height: number;
+};
 
 /** What the owner has typed so far, as typed. Numbers stay text until the form checks them. */
 export type SubmissionDraft = {

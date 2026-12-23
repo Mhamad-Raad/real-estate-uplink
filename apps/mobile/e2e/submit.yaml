@@ -72,3 +72,28 @@ appId: com.uplinkstudio.realestate
 - assertVisible: 'بە ناو هەموو خانوویەکدا بگەڕێ'
 - takeScreenshot: ckb-about
 - tapOn: { id: top-bar-back }
+# The same screens in Arabic and English.
+- tapOn: 'عربي'
+- extendedWaitUntil:
+    visible: 'الإعدادات'
+    timeout: 5000
+- tapOn: 'اعرض بيتك'
+- assertVisible: 'الخطوة 1 من 4'
+- takeScreenshot: ar-submit-owner
+- tapOn: 'الإعدادات'
+- tapOn: { id: settings-privacy }
+- assertVisible: 'رقم التثبيت'
+- takeScreenshot: ar-privacy
+- tapOn: { id: top-bar-back }
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'List your house'
+    timeout: 20000
+- tapOn: 'List your house'
+- assertVisible: 'Step 1 of 4'
+- takeScreenshot: en-submit-owner
+- tapOn: 'Settings'
+- tapOn: { id: settings-privacy }
+- assertVisible: 'The install number'
+- takeScreenshot: en-privacy
+- tapOn: { id: top-bar-back }

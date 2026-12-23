@@ -1,4 +1,5 @@
 import { space } from '@uplink/design-tokens';
+import { formatNumber } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Button, useIsOffline } from '@/ui';
@@ -45,10 +46,14 @@ export const SubmitScreen = () => {
       <StepProgress
         current={index + 1}
         total={STEPS.length}
-        label={t('submit.progress', { current: index + 1, total: STEPS.length })}
+        label={t('submit.progress', {
+          current: formatNumber(index + 1),
+          total: formatNumber(STEPS.length),
+        })}
         title={t(`submit.steps.${step}`)}
       />
-      <View style={styles.fields}>
+      {/* Locked while sending, so the request on its way and its key stay the same. */}
+      <View style={styles.fields} pointerEvents={isSending ? 'none' : 'auto'}>
         <StepFields step={step} draft={draft} problems={flow.problems} />
       </View>
       {sendError !== null && flow.isLast && (

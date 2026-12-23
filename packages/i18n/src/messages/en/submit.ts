@@ -81,7 +81,6 @@ export const submit = {
       reference: 'Reference',
       referenceHint: 'Keep this number and say it when we call you.',
       copy: 'Copy',
-      copyLabel: 'Copy the reference {{reference}}',
       copied: 'Reference copied',
       copyFailed: 'It could not be copied. Please try again.',
       nextTitle: 'What happens next?',

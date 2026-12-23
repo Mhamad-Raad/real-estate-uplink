@@ -30,7 +30,12 @@ const config: ExpoConfig = {
   android: {
     package: APP_ID,
     // The map library asks for exact location. We only ever use the approximate one.
-    blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
+    // The image picker's library asks for storage; the system photo picker does not need it.
+    blockedPermissions: [
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
     adaptiveIcon: {
       foregroundImage: `${BRAND}/adaptive-foreground.png`,
       monochromeImage: `${BRAND}/adaptive-monochrome.png`,

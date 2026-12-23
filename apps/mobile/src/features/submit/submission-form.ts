@@ -4,7 +4,7 @@ import {
   type Locale,
   UNITS_PER_WHOLE,
 } from '@uplink/contracts';
-import { normalizePhone, toLatinDigits } from '@uplink/i18n';
+import { normalizePhone, removeDirectionMarks, toLatinDigits } from '@uplink/i18n';
 import type { SubmissionDraft } from './draft';
 
 /** The four steps of DESIGN §3.12. */
@@ -30,7 +30,7 @@ const WHOLE_NUMBER = /^\d{1,15}$/;
  * not a number when it is not a whole number, so the contract refuses it.
  */
 export const parseWholeNumber = (text: string): number | null => {
-  const digits = toLatinDigits(text).replace(GROUPING, '');
+  const digits = toLatinDigits(removeDirectionMarks(text)).replace(GROUPING, '');
   if (digits === '') return null;
   return WHOLE_NUMBER.test(digits) ? Number(digits) : Number.NaN;
 };
@@ -41,9 +41,10 @@ export const toCandidate = (draft: SubmissionDraft, locale: Locale) => {
   // Farms have no bedrooms (PLAN §9), so a number typed before switching type is dropped.
   const bedrooms = draft.propertyType === 'farm' ? null : parseWholeNumber(draft.bedrooms);
   const sizeM2 = parseWholeNumber(draft.sizeM2);
-  const notes = draft.notes.trim();
+  // Pasted text brings direction marks and Windows line ends, which the contract refuses.
+  const notes = removeDirectionMarks(draft.notes).replace(/\r\n?/g, '\n').trim();
   return {
-    ownerName: draft.ownerName,
+    ownerName: removeDirectionMarks(draft.ownerName),
     ownerPhone: normalizePhone(draft.ownerPhone) ?? draft.ownerPhone,
     ...(draft.areaId !== null && { areaId: draft.areaId }),
     ...(draft.propertyType !== null && { propertyType: draft.propertyType }),

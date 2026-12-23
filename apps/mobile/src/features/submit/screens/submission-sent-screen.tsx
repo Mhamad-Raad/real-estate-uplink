@@ -1,6 +1,6 @@
 import { submissionReferenceSchema } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
-import { isolateLtr } from '@uplink/i18n';
+import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { setStringAsync } from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -50,7 +50,7 @@ const NextSteps = () => {
         <View key={key} style={styles.row}>
           <View style={styles.number}>
             <AppText variant="caption" tone="onAccent">
-              {String(index + 1)}
+              {formatNumber(index + 1)}
             </AppText>
           </View>
           <AppText tone="text2" style={styles.text}>
