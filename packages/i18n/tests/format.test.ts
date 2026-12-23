@@ -3,6 +3,7 @@ import {
   LOCALES,
   formatArea,
   formatDate,
+  formatDateTime,
   formatMoney,
   formatMoneyShort,
   formatNumber,
@@ -72,5 +73,13 @@ describe('numbers, areas and dates', () => {
 
   it('uses the day in Iraq, not in UTC', () => {
     expect(formatDate(new Date('2026-12-31T21:30:00Z'), 'en')).toBe('1 January 2027');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('adds the 24-hour time in Iraq, in Latin digits', () => {
+    const date = new Date('2026-12-20T11:05:00Z');
+    expect(formatDateTime(date, 'en')).toBe('20 December 2026, \u206814:05\u2069');
+    expect(formatDateTime(date, 'ar')).toBe('20 كانون الأول 2026، \u206814:05\u2069');
   });
 });
