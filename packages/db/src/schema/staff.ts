@@ -1,6 +1,6 @@
-import { boolean, index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 import { at, id, timestamps, version } from './columns.ts';
-import { staffRole } from './enums.ts';
+import { locale, staffRole } from './enums.ts';
 
 // Staff login tables, shaped for Better Auth (user, session, account, verification and the
 // two-factor plugin) with our table names. Ids are made by the database.
@@ -12,6 +12,8 @@ export const staff = pgTable('staff', {
   emailVerified: boolean().notNull().default(false),
   image: text(),
   role: staffRole().notNull().default('viewer'),
+  // The language of the emails we send them.
+  locale: locale().notNull().default('ckb'),
   banned: boolean().notNull().default(false),
   banReason: text(),
   banExpires: at(),
@@ -38,7 +40,7 @@ export const staffSessions = pgTable(
     impersonatedBy: uuid().references(() => staff.id, { onDelete: 'set null' }),
     ...timestamps(),
   },
-  (t) => [index().on(t.staffId), index().on(t.impersonatedBy)],
+  (t) => [index().on(t.staffId), index().on(t.impersonatedBy), index().on(t.expiresAt)],
 );
 
 export const staffAccounts = pgTable(
@@ -69,7 +71,7 @@ export const staffVerifications = pgTable(
     expiresAt: at().notNull(),
     ...timestamps(),
   },
-  (t) => [index().on(t.identifier)],
+  (t) => [index().on(t.identifier), index().on(t.expiresAt)],
 );
 
 export const staffTwoFactors = pgTable(
@@ -84,5 +86,6 @@ export const staffTwoFactors = pgTable(
     failedVerificationCount: integer().notNull().default(0),
     lockedUntil: at(),
   },
-  (t) => [index().on(t.staffId)],
+  // One setup per staff member: a second row would leave the sign-in check unsure which to use.
+  (t) => [uniqueIndex().on(t.staffId)],
 );
