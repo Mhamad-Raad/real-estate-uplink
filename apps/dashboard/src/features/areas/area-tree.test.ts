@@ -1,5 +1,6 @@
 import { createSampleApi } from '@uplink/api-client/sample';
 import { MAX_AREA_ALIASES } from '@uplink/contracts';
+import { sampleAreaId } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { aliasesOf, areaProblems, areaTree, newArea, parentChoices } from './area-tree';
 
@@ -36,6 +37,23 @@ describe('parentChoices', () => {
     expect(parentChoices(areas, 'city').every(({ kind }) => kind === 'governorate')).toBe(true);
     expect(parentChoices(areas, 'neighborhood').every(({ kind }) => kind === 'city')).toBe(true);
     expect(parentChoices(areas, 'governorate')).toEqual([]);
+  });
+
+  it('leaves out archived areas, but keeps the parent the area has now', async () => {
+    const api = createSampleApi();
+    const erbil = (await api.staff.listAreas({})).find(({ id }) => id === sampleAreaId('erbil'));
+    if (!erbil) throw new Error('The samples have Erbil.');
+    const { parentId, kind, aliases, centroid, mapView } = erbil;
+    const town = await api.staff.saveArea(null, {
+      area: { parentId, kind, name: { ckb: 'شارۆچکە' }, aliases, centroid, mapView },
+    });
+    await api.staff.setAreaArchived(town.id, { version: 1, archived: true });
+    const areas = await api.staff.listAreas({});
+    const ids = (keepId: string | null) =>
+      parentChoices(areas, 'neighborhood', keepId).map(({ id }) => id);
+    expect(ids(null)).toContain(erbil.id);
+    expect(ids(null)).not.toContain(town.id);
+    expect(ids(town.id)).toContain(town.id);
   });
 });
 

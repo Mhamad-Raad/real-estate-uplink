@@ -52,9 +52,18 @@ export const areaTree = (areas: readonly StaffArea[], locale: Locale, search = '
   return build(null);
 };
 
-/** The areas a new or moved area of this kind can sit in. */
-export const parentChoices = (areas: readonly StaffArea[], kind: AreaKind) =>
-  areas.filter((area) => area.kind === PARENT_KIND[kind]);
+/**
+ * The areas a new or moved area of this kind can sit in: active ones, and `keepId`, the parent the
+ * area has now, even when that one was archived.
+ */
+export const parentChoices = (
+  areas: readonly StaffArea[],
+  kind: AreaKind,
+  keepId: string | null = null,
+) =>
+  areas.filter(
+    (area) => area.kind === PARENT_KIND[kind] && (area.archivedAt === null || area.id === keepId),
+  );
 
 /** Other spellings typed one per line: trimmed, blank lines and repeats dropped. */
 export const aliasesOf = (typed: string) => [
