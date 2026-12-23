@@ -1,10 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createTranslator } from '@uplink/i18n/messages';
 import type { ReactElement } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Alert } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { changeLocale, needsRestartFor } from '@/lib/locale';
+import { ToastProvider } from '@/ui';
 import { submitForm } from '../submit/form-store';
 import { AboutScreen } from './screens/about-screen';
 import { PrivacyScreen } from './screens/privacy-screen';
@@ -33,7 +34,9 @@ const METRICS = {
 const show = (element: ReactElement) =>
   render(
     <SafeAreaProvider initialMetrics={METRICS}>
-      <I18nextProvider i18n={createTranslator('en')}>{element}</I18nextProvider>
+      <I18nextProvider i18n={createTranslator('en')}>
+        <ToastProvider>{element}</ToastProvider>
+      </I18nextProvider>
     </SafeAreaProvider>,
   );
 
@@ -62,7 +65,15 @@ describe('SettingsScreen', () => {
   it('changes the language at once when no form would be lost', async () => {
     await show(<SettingsScreen />);
     await fireEvent.press(screen.getByText('کوردی'));
-    expect(changeLocale).toHaveBeenCalledWith('ckb');
+    await waitFor(() => {
+      expect(changeLocale).toHaveBeenCalledWith('ckb');
+    });
+  });
+
+  it('does nothing when the chosen language is already on', async () => {
+    await show(<SettingsScreen />);
+    await fireEvent.press(screen.getByText('English'));
+    expect(changeLocale).not.toHaveBeenCalled();
   });
 
   it('asks first when the restart would lose a half-filled house form', async () => {
@@ -75,10 +86,26 @@ describe('SettingsScreen', () => {
       'Change the language?',
       expect.any(String),
       expect.any(Array),
+      expect.objectContaining({ cancelable: true }),
     );
     const buttons = alert.mock.calls[0]?.[2] ?? [];
     buttons.find(({ style }) => style === 'destructive')?.onPress?.();
-    expect(changeLocale).toHaveBeenCalledWith('ckb');
+    await waitFor(() => {
+      expect(changeLocale).toHaveBeenCalledWith('ckb');
+    });
+  });
+
+  it('keeps the language and the form when the question is cancelled', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    submitForm.editDraft({ ownerName: 'Hama' });
+    await show(<SettingsScreen />);
+    await fireEvent.press(screen.getByText('کوردی'));
+    const buttons = alert.mock.calls[0]?.[2] ?? [];
+    buttons.find(({ style }) => style === 'cancel')?.onPress?.();
+    await fireEvent.press(screen.getByText('کوردی'));
+    expect(alert).toHaveBeenCalledTimes(2);
+    expect(changeLocale).not.toHaveBeenCalled();
+    expect(submitForm.get().draft.ownerName).toBe('Hama');
   });
 
   it('does not ask when the switch keeps the reading direction', async () => {
@@ -86,7 +113,9 @@ describe('SettingsScreen', () => {
     submitForm.editDraft({ ownerName: 'Hama' });
     await show(<SettingsScreen />);
     await fireEvent.press(screen.getByText('عربي'));
-    expect(changeLocale).toHaveBeenCalledWith('ar');
+    await waitFor(() => {
+      expect(changeLocale).toHaveBeenCalledWith('ar');
+    });
   });
 });
 

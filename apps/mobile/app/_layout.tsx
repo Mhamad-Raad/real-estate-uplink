@@ -5,8 +5,10 @@ import { StatusBar } from 'expo-status-bar';
 import { I18nextProvider } from 'react-i18next';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { Splash, useFirstLaunchStep } from '@/features/onboarding';
+import { useMustUpdate } from '@/features/update';
 import { isKitEnabled } from '@/lib/kit-enabled';
-import { translator, useStoredLocale } from '@/lib/locale';
+import { translator } from '@/lib/locale';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
 import { sampleApi } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
@@ -28,11 +30,70 @@ const navigationTheme = ({ scheme, color }: Theme) => {
   };
 };
 
-const RootLayout = () => {
-  const theme = useTheme();
+/** First launch: language, intro, city, then the app. A build that is too old sees only the update. */
+const AppStack = ({ theme }: { readonly theme: Theme }) => {
   // On iOS the screens own the status bar, and their default does not follow a switch made in the app.
   const statusBarStyle = theme.scheme === 'dark' ? 'light' : 'dark';
-  const hasChosenLanguage = useStoredLocale() !== null;
+  const step = useFirstLaunchStep();
+  const isBlocked = useMustUpdate();
+  const isOpen = step === 'app' && !isBlocked;
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade',
+        ...(Platform.OS === 'ios' && { statusBarStyle }),
+      }}
+    >
+      <Stack.Protected guard={isOpen}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen
+          name="search"
+          options={{ ...sheetOptions(theme), sheetAllowedDetents: [0.92] }}
+        />
+        <Stack.Screen name="results" />
+        <Stack.Screen name="house/[code]/index" />
+        <Stack.Screen name="house/[code]/tour" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="contact" options={sheetOptions(theme)} />
+        <Stack.Screen
+          name="city-sheet"
+          options={{ ...sheetOptions(theme), sheetAllowedDetents: 'fitToContents' }}
+        />
+        <Stack.Screen name="submission/[reference]" />
+        <Stack.Screen name="about" />
+        <Stack.Screen name="privacy" />
+        <Stack.Screen name="terms" />
+      </Stack.Protected>
+      <Stack.Protected guard={isOpen && isKitEnabled}>
+        <Stack.Screen name="kit/index" />
+        <Stack.Screen name="kit/glass" />
+        <Stack.Screen name="kit/sheet" options={sheetOptions(theme)} />
+        <Stack.Screen
+          name="kit/tour"
+          options={Platform.OS === 'ios' ? { statusBarStyle: 'light' } : {}}
+        />
+        <Stack.Screen name="kit/map" />
+      </Stack.Protected>
+      <Stack.Protected guard={!isBlocked && step === 'language'}>
+        <Stack.Screen name="language" />
+      </Stack.Protected>
+      <Stack.Protected guard={!isBlocked && step === 'intro'}>
+        <Stack.Screen name="intro" />
+      </Stack.Protected>
+      {/* Also open later, from Settings, to change the city. */}
+      <Stack.Protected guard={!isBlocked && (step === 'city' || step === 'app')}>
+        <Stack.Screen name="city" />
+      </Stack.Protected>
+      <Stack.Protected guard={isBlocked}>
+        <Stack.Screen name="update-required" />
+      </Stack.Protected>
+    </Stack>
+  );
+};
+
+const RootLayout = () => {
+  const theme = useTheme();
+  const statusBarStyle = theme.scheme === 'dark' ? 'light' : 'dark';
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: theme.color.bg }]}>
       <UplinkApiProvider api={sampleApi}>
@@ -40,49 +101,9 @@ const RootLayout = () => {
           <ThemeProvider value={navigationTheme(theme)}>
             {Platform.OS === 'android' && <StatusBar style={statusBarStyle} />}
             <ToastProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  animation: 'fade',
-                  ...(Platform.OS === 'ios' && { statusBarStyle }),
-                }}
-              >
-                <Stack.Protected guard={hasChosenLanguage}>
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="intro" />
-                  <Stack.Screen name="city" />
-                  <Stack.Screen
-                    name="search"
-                    options={{ ...sheetOptions(theme), sheetAllowedDetents: [0.92] }}
-                  />
-                  <Stack.Screen name="results" />
-                  <Stack.Screen name="house/[code]/index" />
-                  <Stack.Screen
-                    name="house/[code]/tour"
-                    options={{ presentation: 'fullScreenModal' }}
-                  />
-                  <Stack.Screen name="contact" options={sheetOptions(theme)} />
-                  <Stack.Screen name="submission/[reference]" />
-                  <Stack.Screen name="about" />
-                  <Stack.Screen name="privacy" />
-                  <Stack.Screen name="terms" />
-                  <Stack.Screen name="update-required" />
-                </Stack.Protected>
-                <Stack.Protected guard={hasChosenLanguage && isKitEnabled}>
-                  <Stack.Screen name="kit/index" />
-                  <Stack.Screen name="kit/glass" />
-                  <Stack.Screen name="kit/sheet" options={sheetOptions(theme)} />
-                  <Stack.Screen
-                    name="kit/tour"
-                    options={Platform.OS === 'ios' ? { statusBarStyle: 'light' } : {}}
-                  />
-                  <Stack.Screen name="kit/map" />
-                </Stack.Protected>
-                <Stack.Protected guard={!hasChosenLanguage}>
-                  <Stack.Screen name="language" />
-                </Stack.Protected>
-              </Stack>
+              <AppStack theme={theme} />
             </ToastProvider>
+            <Splash />
           </ThemeProvider>
         </I18nextProvider>
       </UplinkApiProvider>

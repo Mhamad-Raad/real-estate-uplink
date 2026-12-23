@@ -3,14 +3,14 @@ import { isolateLtr, type Locale } from '@uplink/i18n';
 import { useRouter, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, StyleSheet, View } from 'react-native';
-import { changeLocale, needsRestartFor, useLocale } from '@/lib/locale';
+import { StyleSheet, View } from 'react-native';
+import { useLocale } from '@/lib/locale';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { AppText, Button, Screen } from '@/ui';
 import { LanguageList } from '../../onboarding';
-import { hasUnsavedSubmission } from '../../submit';
 import { AppearancePicker } from '../appearance-picker';
 import { appVersion } from '../app-version';
+import { askBeforeLanguageChange } from '../ask-before-language-change';
 import { SettingsRows, type SettingsRowItem } from '../settings-rows';
 
 const PAGES = [
@@ -39,22 +39,7 @@ export const SettingsScreen = () => {
   const locale = useLocale();
   const router = useRouter();
 
-  // A switch that flips the reading direction restarts the app, which loses a half-filled form.
-  const chooseLanguage = (next: Locale) => {
-    if (next === locale) return;
-    if (!needsRestartFor(next) || !hasUnsavedSubmission()) {
-      void changeLocale(next);
-      return;
-    }
-    Alert.alert(t('settings.restartTitle'), t('settings.restartBody'), [
-      { text: t('actions.cancel'), style: 'cancel' },
-      {
-        text: t('settings.restartConfirm'),
-        style: 'destructive',
-        onPress: () => void changeLocale(next),
-      },
-    ]);
-  };
+  const confirmLanguage = (next: Locale) => askBeforeLanguageChange(next, locale, t);
 
   const rows: SettingsRowItem[] = PAGES.map(({ key, href, testID }) => ({
     label: t(key),
@@ -69,7 +54,7 @@ export const SettingsScreen = () => {
   return (
     <Screen title={t('tabs.settings')}>
       <Section title={t('language.label')}>
-        <LanguageList selected={locale} onSelect={chooseLanguage} />
+        <LanguageList selected={locale} confirm={confirmLanguage} />
       </Section>
       <Section title={t('appearance.label')}>
         <AppearancePicker />

@@ -146,6 +146,8 @@ describe('sendErrorOf', () => {
     expect(sendErrorOf(new UplinkApiError('RATE_LIMITED', 'slow down'))).toBe('rateLimited');
     expect(sendErrorOf(new UplinkApiError('VALIDATION_FAILED', 'bad'))).toBe('invalid');
     expect(sendErrorOf(new UplinkApiError('INTERNAL', 'boom'))).toBe('generic');
+    expect(sendErrorOf(new UplinkApiError('IDEMPOTENCY_IN_PROGRESS', 'busy'))).toBe('generic');
+    expect(sendErrorOf(new UplinkApiError('PAYLOAD_TOO_LARGE', 'big'))).toBe('generic');
     expect(sendErrorOf(new UplinkApiError('NETWORK', 'gone'))).toBe('network');
     expect(sendErrorOf(new TypeError('Network request failed'))).toBe('network');
   });
