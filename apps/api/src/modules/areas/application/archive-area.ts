@@ -22,20 +22,24 @@ export type ArchiveAreaInput = {
   readonly archived: boolean;
 };
 
+/** Locks in the order every area write uses: the area, its parent, then the cities on offer. */
 const factsFor = async (
   { areas, offeredCities }: ArchiveAreaDependencies,
   area: Area,
   archived: boolean,
-) => ({
-  area,
-  archived,
-  hasActiveChildren: archived && (await areas.hasChildren(area.id, { activeOnly: true })),
-  isOffered: archived && (await offeredCities.isOffered(area.id, { lock: true })),
-  parent:
+) => {
+  const parent =
     area.parentId === null
       ? null
-      : ((await areas.findById(area.parentId, { lock: true })) ?? undefined),
-});
+      : ((await areas.findById(area.parentId, { lock: true })) ?? undefined);
+  return {
+    area,
+    archived,
+    parent,
+    hasActiveChildren: archived && (await areas.hasChildren(area.id, { activeOnly: true })),
+    isOffered: archived && (await offeredCities.isOffered(area.id, { lock: true })),
+  };
+};
 
 /** Archives an area or brings it back. Asking for the state it is already in changes nothing. */
 export const createSetAreaArchived =

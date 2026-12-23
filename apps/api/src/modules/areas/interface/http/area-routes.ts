@@ -46,7 +46,11 @@ const listStaff = createRoute({
   tags: ['areas'],
   summary: 'Every area, or one city and its neighbourhoods',
   request: { query: staffAreaQuerySchema },
-  responses: { 200: jsonContent(z.array(staffAreaSchema), 'The areas'), ...STAFF_FAILURES },
+  responses: {
+    200: jsonContent(z.array(staffAreaSchema), 'The areas'),
+    ...STAFF_FAILURES,
+    404: errorContent('No such city'),
+  },
 });
 
 const create = createRoute({

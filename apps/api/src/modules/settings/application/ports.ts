@@ -4,9 +4,10 @@ export type SettingsRepository = {
   /** Null until every group has been written once. `lock` holds the rows until the work ends. */
   readonly load: (options: { readonly lock: boolean }) => Promise<Settings | null>;
   /**
-   * Writes the given groups of `values`, each with its change stamp. A row is only written over
-   * when its version is below the new one; answers false when any row was not, so the caller can
-   * undo the work.
+   * Writes the given groups of `values` over their rows, each with its change stamp. It never
+   * adds a row: a save follows a full `load`, so every row exists. A row is written only while
+   * its version is below the new one; answers false when any row was not, so the caller undoes
+   * the work.
    */
   readonly save: (
     values: SettingsValues,

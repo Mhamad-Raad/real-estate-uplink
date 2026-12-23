@@ -6,7 +6,7 @@ import {
   usdToIqdSchema,
 } from '@uplink/contracts';
 import { parseOfferedCityIds, settings, SETTING_KEYS, type SettingKey } from '@uplink/db';
-import { inArray, lt } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
@@ -90,22 +90,20 @@ export const createDrizzleSettingsRepository = (executor: () => Executor): Setti
     const query = executor()
       .select()
       .from(settings)
-      .where(inArray(settings.key, [...SETTING_KEYS]));
+      .where(inArray(settings.key, [...SETTING_KEYS]))
+      // Every save locks the rows in key order, so two saves cannot deadlock.
+      .orderBy(asc(settings.key));
     const rows = lock ? await query.for('update') : await query;
     return rows.length < SETTING_KEYS.length ? null : fromRows(rows);
   },
   save: async (values, changes) => {
     let written = 0;
     for (const { group, version, updatedAt, updatedBy } of changes) {
-      const row = { value: storedValue(values, group), version, updatedAt, updatedBy };
+      const key = keyOf(group);
       const saved = await executor()
-        .insert(settings)
-        .values({ key: keyOf(group), ...row })
-        .onConflictDoUpdate({
-          target: settings.key,
-          set: row,
-          setWhere: lt(settings.version, version),
-        })
+        .update(settings)
+        .set({ value: storedValue(values, group), version, updatedAt, updatedBy })
+        .where(and(eq(settings.key, key), lt(settings.version, version)))
         .returning({ key: settings.key });
       written += saved.length;
     }
