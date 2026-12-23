@@ -102,13 +102,30 @@ export const parseInput = <Schema extends z.ZodType>(
   );
 };
 
-/** Houses and submissions sit in a city or one of its neighbourhoods, never a governorate. */
-export const checkPlace = (store: SampleStore, areaId: string) => {
+export type PlaceRules = {
+  /** The area the record is in now: it may stay there after the area was archived. */
+  readonly keep: string | null;
+  /** Owner submissions come only from cities on offer. */
+  readonly onOffer: boolean;
+};
+
+/**
+ * Houses and submissions sit in an active city or one of its neighbourhoods, never a
+ * governorate.
+ */
+export const checkPlace = (store: SampleStore, areaId: string, { keep, onOffer }: PlaceRules) => {
   const areas = new Map(store.state.areas.map((area) => [area.id, area]));
   const area = areas.get(areaId);
   if (!area) throw notFound('The area');
-  if (area.kind === 'governorate' || cityIdOf(areaId, areas) === undefined) {
+  const cityId = cityIdOf(areaId, areas);
+  if (area.kind === 'governorate' || cityId === undefined) {
     throw sampleError('VALIDATION_FAILED', 'Pick a city or a neighbourhood.');
+  }
+  if (area.archivedAt !== null && areaId !== keep) {
+    throw sampleError('VALIDATION_FAILED', 'That area is archived.');
+  }
+  if (onOffer && !store.state.settings.cityIds.includes(cityId)) {
+    throw sampleError('VALIDATION_FAILED', 'That city is not on offer.');
   }
 };
 

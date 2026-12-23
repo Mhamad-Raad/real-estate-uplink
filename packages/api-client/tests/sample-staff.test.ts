@@ -159,6 +159,20 @@ describe('sample staff listings', () => {
     expect(await codeOf(api.public.getListing('UPL-0001'))).toBe('resolved');
   });
 
+  it('keeps a house in an area archived later, but puts no house there anew', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const area = (await api.staff.listAreas({})).find(({ id }) => id === listing.areaId);
+    if (area?.kind !== 'neighborhood') throw new Error('Sample house 1 is in a neighbourhood.');
+    await api.staff.setAreaArchived(area.id, { version: area.version, archived: true });
+    const kept = await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: writeOf(listing),
+    });
+    expect(kept.areaId).toBe(area.id);
+    expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
+  });
+
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));

@@ -79,4 +79,33 @@ describe('sample area rules', () => {
     expect(await errorOf(api.public.listAreas(town.id))).toBe('NOT_FOUND: The city was not found.');
     expect((await api.public.listAreas(erbil.id)).length).toBeGreaterThan(0);
   });
+
+  it('takes an owner submission only in an active area of a city on offer', async () => {
+    const api = fresh();
+    const { erbil } = await erbilAreas(api);
+    const town = await api.staff.saveArea(null, {
+      area: { ...writeOfArea(erbil), name: { ckb: 'شارۆچکە' } },
+    });
+    const ankawa = sampleAreaId('ankawa');
+    await api.staff.setAreaArchived(ankawa, { version: 1, archived: true });
+    const submit = (areaId: string, key: string) =>
+      api.public.createSubmission(
+        {
+          ownerName: 'Dara',
+          ownerPhone: '+9647500000998',
+          areaId,
+          propertyType: 'house',
+          deal: 'sale',
+          askingPrice: { amount: 20_000_000, currency: 'USD' },
+          locale: 'ckb',
+          consent: true,
+        },
+        { idempotencyKey: `key-000000000000000${key}` },
+      );
+    expect(await errorOf(submit(town.id, '1'))).toBe(
+      'VALIDATION_FAILED: That city is not on offer.',
+    );
+    expect(await errorOf(submit(ankawa, '2'))).toBe('VALIDATION_FAILED: That area is archived.');
+    expect((await submit(erbil.id, '3')).reference).toMatch(/^SUB-/);
+  });
 });
