@@ -40,6 +40,56 @@ describe('sample staff listings', () => {
     const overview = overviewSchema.parse(await fresh().staff.getOverview());
     expect(overview.listings.published).toBe(16);
     expect(overview.leadsPerDay).toHaveLength(14);
+    expect(overview.viewsPerDay.map(({ day }) => day)).toEqual(
+      overview.leadsPerDay.map(({ day }) => day),
+    );
+    expect(overview.viewsPerDay.every(({ count }) => count >= 16 * 15)).toBe(true);
+    expect(await fresh().staff.getOverview()).toEqual(overview);
+  });
+
+  it('filters houses by deal, type, area and exact code', async () => {
+    const api = fresh();
+    const rentals = (await api.staff.listListings({ deal: 'rent' }, {})).items;
+    expect(rentals.length).toBeGreaterThan(0);
+    expect(rentals.every(({ price }) => price.terms.kind === 'rent')).toBe(true);
+    const farms = (await api.staff.listListings({ propertyType: 'farm' }, {})).items;
+    expect(farms.length).toBeGreaterThan(0);
+    expect(farms.every(({ propertyType }) => propertyType === 'farm')).toBe(true);
+    const [first] = (await api.staff.listListings({}, {})).items;
+    const inArea = (await api.staff.listListings({ areaId: first?.areaId ?? '' }, {})).items;
+    expect(inArea.every(({ areaId }) => areaId === first?.areaId)).toBe(true);
+    const byCode = await api.staff.listListings({ code: 'UPL-0003' }, {});
+    expect(byCode.items.map(({ code }) => code)).toEqual(['UPL-0003']);
+    expect((await api.staff.listListings({ code: 'UPL-9999' }, {})).items).toEqual([]);
+  });
+
+  it('puts photos in a new order and refuses a missing or stale one', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const ids = listing.photos.map(({ id }) => id).reverse();
+    const saved = await api.staff.reorderListingPhotos(listing.id, {
+      version: listing.version,
+      photoIds: ids,
+    });
+    expect(saved.photos.map(({ id }) => id)).toEqual(ids);
+    expect(saved.version).toBe(listing.version + 1);
+    const missing = api.staff.reorderListingPhotos(listing.id, {
+      version: saved.version,
+      photoIds: ids.slice(1),
+    });
+    expect(await codeOf(missing)).toBe('VALIDATION_FAILED');
+    const stale = api.staff.reorderListingPhotos(listing.id, { version: 1, photoIds: ids });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+  });
+
+  it('sorts houses by price and code both ways', async () => {
+    const api = fresh();
+    const list = async (by: 'price' | 'code', order: 'asc' | 'desc') =>
+      (await api.staff.listListings({ sort: { by, order } }, {})).items;
+    const cheapest = (await list('price', 'asc')).map(({ priceUsdCents }) => priceUsdCents);
+    expect(cheapest).toEqual([...cheapest].sort((a, b) => a - b));
+    const codes = (await list('code', 'desc')).map(({ code }) => code);
+    expect(codes).toEqual([...codes].sort().reverse());
   });
 
   it('finds houses by status, city and text', async () => {

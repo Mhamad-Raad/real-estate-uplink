@@ -5,6 +5,7 @@ import {
   type ListingWrite,
   PAGE_LIMIT,
   type Page,
+  type ReorderListingPhotosRequest,
   type SaveListingRequest,
   type SaveTourRequest,
   type ChangeTourStatusRequest,
@@ -102,6 +103,16 @@ export const useChangeListingStatus = (id: string) => {
   const onSuccess = useListingSaved();
   return useMutation({
     mutationFn: (request: ChangeListingStatusRequest) => api.staff.changeListingStatus(id, request),
+    onSuccess,
+  });
+};
+
+export const useReorderListingPhotos = (id: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: ReorderListingPhotosRequest) =>
+      api.staff.reorderListingPhotos(id, request),
     onSuccess,
   });
 };
