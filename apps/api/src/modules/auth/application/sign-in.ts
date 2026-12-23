@@ -50,20 +50,35 @@ export const withKnownDevice = (
   cookies: CookieWrites,
 ): CookieWrites => [...cookies, ...deps.devices.remember(signedIn.staff)];
 
+/** The browser's known device, when it is one of this member's; null otherwise. */
+export const knownDeviceOf = (
+  devices: KnownDevices,
+  cookies: AuthCookies,
+  member: StaffAccount | null,
+) => {
+  const device = devices.read(cookies);
+  return isKnownDeviceOf(device, member) ? device : null;
+};
+
 /**
- * Strangers who type the member's email all fill the email's limit. A browser where the member
- * finished a sign-in before has a limit of its own, so they cannot pause it.
+ * Strangers who type the member's email all fill the email's limit and their address's. A
+ * browser where the member finished a sign-in before counts only on a limit of its own, so
+ * strangers cannot pause it, even from the same network.
  */
-const passwordLimit = (
+const passwordLimits = (
   deps: SignInDependencies,
   cookies: AuthCookies,
   email: string,
   member: StaffAccount | null,
-): LimitUse => {
-  const device = deps.devices.read(cookies);
-  return isKnownDeviceOf(device, member)
-    ? { limit: WRONG_PASSWORD_PER_DEVICE, subject: `${email}:${device.deviceId}` }
-    : { limit: WRONG_PASSWORD_PER_ACCOUNT, subject: email };
+  meta: RequestMeta,
+): [LimitUse, ...LimitUse[]] => {
+  const device = knownDeviceOf(deps.devices, cookies, member);
+  return device === null
+    ? [
+        { limit: WRONG_PASSWORD_PER_ACCOUNT, subject: email },
+        { limit: WRONG_SECRET_PER_IP, subject: ipSubject(meta) },
+      ]
+    : [{ limit: WRONG_PASSWORD_PER_DEVICE, subject: `${email}:${device.deviceId}` }];
 };
 
 /** The member is signed in: the entry names them as the one acting. */
@@ -94,10 +109,7 @@ export const createSignIn =
   ): Promise<SignInOutcome> => {
     const email = normalizeEmail(input.email);
     const known = await deps.staff.findByEmail(email);
-    const attempt = await startSecretCheck(deps, [
-      passwordLimit(deps, cookies, email, known),
-      { limit: WRONG_SECRET_PER_IP, subject: ipSubject(meta) },
-    ]);
+    const attempt = await startSecretCheck(deps, passwordLimits(deps, cookies, email, known, meta));
     const source = { origin: meta, member: known, actor: null };
     // A failure that is not an answer (the server is busy, the database is down) costs no try.
     const result = await deps.gateway

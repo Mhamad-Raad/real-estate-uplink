@@ -135,4 +135,20 @@ describe('known devices', () => {
     await strangerPausesTheEmail(auth);
     expect(await answerOf(auth.useCases.signIn(browser, right, ownerAt))).toBe('paused');
   });
+
+  it("is not paused by its address's limit, but still by its own", async () => {
+    const auth = setup();
+    const browser = await knownBrowser(auth);
+    auth.answers.signIn = { kind: 'invalid' };
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      const other = { email: `guess${String(attempt)}@example.com`, password: 'x' };
+      await answerOf(auth.useCases.signIn(noCookies, other, ownerAt));
+    }
+    expect(await answerOf(auth.useCases.signIn(noCookies, wrong, ownerAt))).toBe('paused');
+    expect(await answerOf(auth.useCases.signIn(browser, wrong, ownerAt))).toBe(4);
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await answerOf(auth.useCases.signIn(browser, wrong, ownerAt));
+    }
+    expect(await answerOf(auth.useCases.signIn(browser, right, ownerAt))).toBe('paused');
+  });
 });
