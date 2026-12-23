@@ -1,5 +1,5 @@
 {
-  "id": "fa5e5f4f-2a49-4377-aa9f-6248577deeb7",
+  "id": "f8d2371b-d51f-40b1-9372-70bc36cdfea8",
   "prevId": "cdfcc1e6-2f6e-44ab-b4c9-e2fc471f35b5",
   "version": "7",
   "dialect": "postgresql",
@@ -2093,6 +2093,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "device_epoch": {
+          "name": "device_epoch",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "is_sample": {
           "name": "is_sample",

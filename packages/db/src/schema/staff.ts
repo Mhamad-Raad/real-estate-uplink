@@ -18,6 +18,8 @@ export const staff = pgTable('staff', {
   banReason: text(),
   banExpires: at(),
   twoFactorEnabled: boolean().notNull().default(false),
+  // Raised when a password reset or turning the member off forgets every browser they used.
+  deviceEpoch: integer().notNull().default(0),
   isSample: boolean().notNull().default(false),
   version: version(),
   ...timestamps(),
