@@ -13,7 +13,7 @@ import { FactsFilters } from '../components/facts-filters';
 import { FeatureFilters } from '../components/feature-filters';
 import { PriceFilter } from '../components/price-filter';
 import { useCurrentCity } from '../current-city';
-import { useFilterStore } from '../filter-store';
+import { useCityFilters } from '../filter-store';
 import type { FilterProps } from '../components/filter-props';
 import { SortFilter } from '../components/sort-filter';
 import { clearFilters, committed, setFilter, type SearchFilters } from '../filters';
@@ -29,9 +29,9 @@ const showLabel = (count: number | undefined, t: ReturnType<typeof useTranslatio
 };
 
 /** Puts the draft in place and shows the results. */
-const useShowResults = () => {
+const useShowResults = (cityId: string) => {
   const router = useRouter();
-  const setFilters = useFilterStore((state) => state.setFilters);
+  const { setFilters } = useCityFilters(cityId);
   return (draft: SearchFilters) => {
     setFilters(committed(draft));
     // From Results the sheet just closes; from Home it opens Results in its place.
@@ -41,7 +41,7 @@ const useShowResults = () => {
 
 const ShowButton = ({ cityId, draft }: { cityId: string; draft: SearchFilters }) => {
   const { t } = useTranslation();
-  const show = useShowResults();
+  const show = useShowResults(cityId);
   const count = useMatchCount(cityId, draft);
   return (
     <Button
@@ -93,8 +93,10 @@ const SearchText = ({ filters, onChange, onSubmit }: FilterProps & { onSubmit: (
 const SheetBody = ({ cityId }: { cityId: string }) => {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const show = useShowResults();
-  const [draft, setDraft] = useState(() => useFilterStore.getState().filters);
+  const show = useShowResults(cityId);
+  const { filters } = useCityFilters(cityId);
+  // The sheet works on a copy; nothing changes until Show.
+  const [draft, setDraft] = useState(filters);
   const props = { filters: draft, onChange: setDraft };
   return (
     <View style={styles.sheet}>

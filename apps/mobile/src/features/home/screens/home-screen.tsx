@@ -58,9 +58,8 @@ const HomeStatus = ({ city, home }: { city: City; home: ReturnType<typeof useHom
   );
 };
 
-const CityHome = ({ city, onCityPress }: { city: City; onCityPress: () => void }) => {
+const CityHome = ({ city }: { city: City }) => {
   const router = useRouter();
-  const locale = useLocale();
   const styles = useStyles();
   const { color } = useTheme();
   const insets = useSafeAreaInsets();
@@ -80,8 +79,7 @@ const CityHome = ({ city, onCityPress }: { city: City; onCityPress: () => void }
       }}
       ListHeaderComponent={
         <HomeHeader
-          cityName={pickText(city.name, locale)}
-          onCityPress={onCityPress}
+          cityId={city.id}
           onSearchPress={() => {
             router.push({ pathname: '/search', params: { focus: 'text' } });
           }}
@@ -108,16 +106,11 @@ const CityHome = ({ city, onCityPress }: { city: City; onCityPress: () => void }
 
 /** Home for the current city: its title, search, quick chips and the staff-picked sections. */
 export const HomeScreen = () => {
-  const router = useRouter();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const city = useCurrentCity();
   // iOS adds the safe area to scrolling screens itself; these two do not scroll.
   const top = { paddingTop: Platform.OS === 'ios' ? insets.top : insets.top + space[2] };
-  // The city switch sheet is the city feature's; until it lands, the city screen stands in.
-  const openCitySwitch = () => {
-    router.push('/city');
-  };
   switch (city.status) {
     case 'loading':
       return (
@@ -132,7 +125,7 @@ export const HomeScreen = () => {
         </View>
       );
     case 'ready':
-      return <CityHome city={city.city} onCityPress={openCitySwitch} />;
+      return <CityHome city={city.city} />;
   }
 };
 

@@ -12,7 +12,7 @@ import { ResultsList } from '../components/results-list';
 import { ResultsMap } from '../components/results-map';
 import { ViewToggle } from '../components/view-toggle';
 import { useCurrentCity } from '../current-city';
-import { useFilterStore } from '../filter-store';
+import { useCityFilters, useFilterStore } from '../filter-store';
 import { clearFilters, toQuery, type SearchFilters } from '../filters';
 
 type ResultsTopProps = {
@@ -72,7 +72,9 @@ const ResultsTop = ({ cityId, count, filters, onChange }: ResultsTopProps) => {
 
 const ResultsBody = ({ city }: { readonly city: City }) => {
   const styles = useStyles();
-  const { filters, setFilters, view, setView } = useFilterStore();
+  const { filters, setFilters } = useCityFilters(city.id);
+  const view = useFilterStore((state) => state.view);
+  const setView = useFilterStore((state) => state.setView);
   const query = toQuery(city.id, filters);
   const count = useMapPins(query).data?.length;
   const clear = () => {

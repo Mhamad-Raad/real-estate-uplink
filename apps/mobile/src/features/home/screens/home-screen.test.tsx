@@ -8,6 +8,7 @@ import {
   mockRouterCalls,
 } from '../../search/tests/mocks';
 import { renderScreen, sampleApiForTests } from '../../search/tests/render';
+import { storage } from '@/lib/storage';
 // After the mocks it needs, which run as soon as the search feature loads.
 import { useFilterStore } from '@/features/search';
 import { HomeScreen } from './home-screen';
@@ -23,7 +24,12 @@ const slemani = sampleAreaId('slemani');
 describe('HomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useFilterStore.setState({ filters: { sort: 'newest' }, view: 'list' });
+    useFilterStore.setState({ filters: { sort: 'newest' }, cityId: null, view: 'list' });
+    storage.set('cityId', slemani);
+  });
+
+  afterEach(() => {
+    storage.remove('cityId');
   });
 
   it('shows the city as the title and the sections staff set up', async () => {
@@ -57,8 +63,8 @@ describe('HomeScreen', () => {
       pathname: '/search',
       params: { focus: 'text' },
     });
-    await fireEvent.press(screen.getByLabelText('Change city, now Slemani'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/city');
+    await fireEvent.press(screen.getByTestId('city-switcher'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/city-sheet');
   });
 
   it('says when a city has no houses yet', async () => {

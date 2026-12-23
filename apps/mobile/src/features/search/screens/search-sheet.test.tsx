@@ -19,7 +19,7 @@ const slemani = sampleAreaId('slemani');
 describe('SearchSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useFilterStore.setState({ filters: EMPTY_FILTERS, view: 'list' });
+    useFilterStore.setState({ filters: EMPTY_FILTERS, cityId: null, view: 'list' });
   });
 
   it('counts the matches live and opens Results with the filters on Show', async () => {

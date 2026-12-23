@@ -13,6 +13,15 @@ const METRICS = {
   insets: { top: 47, bottom: 34, left: 0, right: 0 },
 };
 
+const clients: ReturnType<typeof createQueryClient>[] = [];
+
+// A query cache keeps timers for minutes, which would keep the test run open.
+afterEach(() => {
+  clients.splice(0).forEach((client) => {
+    client.clear();
+  });
+});
+
 export const sampleApiForTests = () => createSampleApi({ now: () => SAMPLE_EPOCH });
 
 type Options = { readonly api?: SampleApi; readonly locale?: Locale };
@@ -21,6 +30,7 @@ type Options = { readonly api?: SampleApi; readonly locale?: Locale };
 export const renderScreen = async (element: ReactElement, options: Options = {}) => {
   const api = options.api ?? sampleApiForTests();
   const client = createQueryClient();
+  clients.push(client);
   // Error states show at once instead of after the app's retries.
   client.setDefaultOptions({ queries: { retry: false } });
   const view = await render(

@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { UplinkApiError } from '@uplink/api-client';
 import { sampleAreaId } from '@uplink/contracts/samples';
+import { storage } from '@/lib/storage';
 import { useFilterStore } from '../filter-store';
 import { EMPTY_FILTERS } from '../filters';
 import {
@@ -26,7 +27,7 @@ const countText = () => plain(screen.getByTestId('results-count').props.children
 describe('ResultsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    useFilterStore.setState({ filters: EMPTY_FILTERS, view: 'list' });
+    useFilterStore.setState({ filters: EMPTY_FILTERS, cityId: null, view: 'list' });
     mockNetwork.isConnected = true;
   });
 
@@ -103,7 +104,6 @@ describe('ResultsScreen', () => {
 
   it('loads the next page at the end of the list, and retries a page that failed', async () => {
     const api = sampleApiForTests();
-    const all = await api.public.listMapPins({ cityId: slemani });
     let failNext = true;
     const searchListings: typeof api.public.searchListings = (filters, page, options) => {
       if (page.cursor !== undefined && failNext) {
@@ -118,8 +118,9 @@ describe('ResultsScreen', () => {
     expect(await screen.findAllByLabelText(/Save this house/)).toHaveLength(2);
     await fireEvent(screen.getByTestId('results-list'), 'endReached');
     await fireEvent.press(await screen.findByText('Try again'));
+    // The list may ask for more pages on its own once it grows, so only the first page is exact.
     await waitFor(() => {
-      expect(screen.getAllByLabelText(/Save this house/)).toHaveLength(Math.min(4, all.length));
+      expect(screen.getAllByLabelText(/Save this house/).length).toBeGreaterThan(2);
     });
   });
 
@@ -158,5 +159,17 @@ describe('ResultsScreen', () => {
     });
     await screen.findByTestId(`pin-${first.id}`);
     expect(screen.queryByTestId('pin-sheet')).toBeNull();
+  });
+
+  it('drops areas picked in another city', async () => {
+    storage.set('cityId', sampleAreaId('erbil'));
+    useFilterStore.setState({
+      filters: { ...EMPTY_FILTERS, deal: 'sale', areaIds: [sampleAreaId('sarchnar')] },
+      cityId: slemani,
+    });
+    await renderScreen(<ResultsScreen />);
+    expect(await screen.findByTestId('results-chip-deal')).toBeTruthy();
+    expect(screen.queryByTestId(`results-chip-area-${sampleAreaId('sarchnar')}`)).toBeNull();
+    storage.remove('cityId');
   });
 });

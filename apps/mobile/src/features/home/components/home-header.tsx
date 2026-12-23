@@ -1,14 +1,13 @@
-import { minTouchTarget, radius, screenPadding, space } from '@uplink/design-tokens';
+import { radius, screenPadding, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Chip, Glass, Icon, OfflineBanner } from '@/ui';
-import { useFilterStore } from '@/features/search';
+import { CitySwitcher } from '@/features/onboarding';
+import { useCityFilters } from '@/features/search';
 import { applyQuick, isQuickOn, QUICK_FILTERS, type QuickFilter } from '../quick-filters';
 
 type HomeHeaderProps = {
-  readonly cityName: string;
-  /** The city switch; its sheet belongs to the city feature. */
-  readonly onCityPress: () => void;
+  readonly cityId: string;
   readonly onSearchPress: () => void;
   readonly onQuickFilter: () => void;
 };
@@ -24,10 +23,9 @@ const QUICK_WORDS = {
 } as const satisfies Record<QuickFilter, string>;
 
 /** Shortcuts that set one filter and open Results. */
-const QuickChips = ({ onQuickFilter }: { readonly onQuickFilter: () => void }) => {
+const QuickChips = ({ cityId, onQuickFilter }: Omit<HomeHeaderProps, 'onSearchPress'>) => {
   const { t } = useTranslation();
-  const filters = useFilterStore((state) => state.filters);
-  const setFilters = useFilterStore((state) => state.setFilters);
+  const { filters, setFilters } = useCityFilters(cityId);
   return (
     <ScrollView
       horizontal
@@ -52,25 +50,12 @@ const QuickChips = ({ onQuickFilter }: { readonly onQuickFilter: () => void }) =
   );
 };
 
-/** The city as the large title, the search field and the quick chips. */
-export const HomeHeader = ({
-  cityName,
-  onCityPress,
-  onSearchPress,
-  onQuickFilter,
-}: HomeHeaderProps) => {
+/** The city switch as the title, the search field and the quick chips. */
+export const HomeHeader = ({ cityId, onSearchPress, onQuickFilter }: HomeHeaderProps) => {
   const { t } = useTranslation();
   return (
     <View style={styles.header}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('home.changeCity', { city: cityName })}
-        onPress={onCityPress}
-        style={styles.city}
-        testID="home-city"
-      >
-        <AppText variant="title1">{cityName}</AppText>
-      </Pressable>
+      <CitySwitcher />
       <Pressable
         accessibilityRole="search"
         accessibilityLabel={t('home.search')}
@@ -84,7 +69,7 @@ export const HomeHeader = ({
           </AppText>
         </Glass>
       </Pressable>
-      <QuickChips onQuickFilter={onQuickFilter} />
+      <QuickChips cityId={cityId} onQuickFilter={onQuickFilter} />
       <OfflineBanner />
     </View>
   );
@@ -92,7 +77,6 @@ export const HomeHeader = ({
 
 const styles = StyleSheet.create({
   header: { gap: space[4], paddingBottom: space[2] },
-  city: { minHeight: minTouchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
   search: {
     minHeight: 52,
     flexDirection: 'row',

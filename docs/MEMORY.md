@@ -355,7 +355,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
-  (`withoutConflicts`). The city comes from `useCurrentCity`; city pickers call `useCityChoice().chooseCity`.
+  (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
+  areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
   API cards become kit cards through `toCardData`, or use `ResultCard`. Card hearts use `useSavedHouses`, a
   stand-in until the Saved feature's hook replaces it.
 
