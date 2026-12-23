@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
+import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
+import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { describe, expect, it, vi } from 'vitest';
+import { TranslatorProvider } from '@/lib/translator-provider';
+import type { EditorTab } from '../editor-tabs';
+import { writeOf } from './form/listing-write';
+import { HouseTab } from './house-tab';
+import { EditorStatus } from './status-bar';
+
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/houses/UPL-0001',
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+
+// Radix checkboxes in a form measure themselves; jsdom has no ResizeObserver.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  },
+);
+
+const sampleApi = () => createSampleApi({ now: () => SAMPLE_EPOCH });
+
+const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001') =>
+  render(
+    <TranslatorProvider locale="en">
+      <UplinkApiProvider api={api} queryClient={createQueryClient()}>
+        <EditorStatus code={code} />
+        <HouseTab code={code} tab={tab} />
+      </UplinkApiProvider>
+    </TranslatorProvider>,
+  );
+
+const houseOf = async (api: SampleApi, code: string) => {
+  const [house] = (await api.staff.listListings({ code }, {})).items;
+  if (!house) throw new Error(`No sample house ${code}.`);
+  return house;
+};
+
+describe('house editor tab', () => {
+  it('shows a broken price rule on its field and saves a valid price', async () => {
+    const api = sampleApi();
+    show(api, 'prices');
+    const ours = await screen.findByRole('textbox', { name: 'Price through us' });
+    fireEvent.change(ours, { target: { value: '999999999' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Our price cannot be above the official price.')).toBeTruthy();
+    expect(ours.getAttribute('aria-invalid')).toBe('true');
+
+    fireEvent.change(ours, { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(async () => {
+      expect((await houseOf(api, 'UPL-0001')).price.ours).toBe(100_000);
+    });
+  });
+
+  it('says when someone else saved first, and reloads their version', async () => {
+    const api = sampleApi();
+    show(api, 'translations');
+    const [kurdishTitle] = await screen.findAllByRole('textbox', { name: 'Title' });
+    if (!kurdishTitle) throw new Error('No Kurdish title field.');
+    const house = await houseOf(api, 'UPL-0001');
+    await api.staff.saveListing(house.id, {
+      version: house.version,
+      listing: { ...writeOf(house), title: { ckb: 'ناوی کەسێکی تر' } },
+    });
+    fireEvent.change(kurdishTitle, { target: { value: 'ناوی من' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Someone else saved this house first')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    await waitFor(() => {
+      const [kurdish] = screen.getAllByRole('textbox', { name: 'Title' });
+      expect((kurdish as HTMLInputElement).value).toBe('ناوی کەسێکی تر');
+    });
+    expect(screen.queryByText('Someone else saved this house first')).toBeNull();
+  });
+
+  it('says a code that is not a house was not found', async () => {
+    show(sampleApi(), 'details', 'UPL-9999');
+    expect(await screen.findByText('We could not find this house')).toBeTruthy();
+  });
+
+  it('offers a retry when the house does not load', async () => {
+    const api = sampleApi();
+    api.controls.setFailure('FORBIDDEN');
+    show(api, 'details');
+    const retry = await screen.findByRole('button', { name: 'Try again' });
+    api.controls.setFailure(null);
+    fireEvent.click(retry);
+    expect(await screen.findByRole('form', { name: 'About the house' })).toBeTruthy();
+  });
+
+  it('lists what is missing before a house can be published', async () => {
+    const api = sampleApi();
+    show(api, 'history', 'UPL-0010');
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Change status' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Make it In review' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+    await waitFor(async () => {
+      expect((await houseOf(api, 'UPL-0010')).status).toBe('in_review');
+    });
+    expect(await screen.findByText('Not ready to publish yet:')).toBeTruthy();
+    expect(screen.getByText('Add the owner agreement')).toBeTruthy();
+  });
+});
