@@ -1,17 +1,7 @@
 import { createInstance, type i18n } from 'i18next';
 import { DEFAULT_LOCALE, isLocale, type Locale } from '../locale.ts';
 import { pluralForm, pluralForms } from '../plural-form.ts';
-import type { ckb } from './ckb/index.ts';
 import type { Words } from './index.ts';
-
-declare module 'i18next' {
-  // i18next reads its types from this interface, so it cannot be a type alias.
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
-  interface CustomTypeOptions {
-    defaultNS: 'translation';
-    resources: { translation: typeof ckb };
-  }
-}
 
 type PluralRule = {
   readonly select: (count: number) => Intl.LDMLPluralRule;

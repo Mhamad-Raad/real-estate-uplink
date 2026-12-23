@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button, Field, Input } from '@/ui';
 import { FormAlert } from './form-alert';
@@ -11,9 +12,13 @@ import { minutesUntil, type PasswordProblem } from './sign-in-problems';
 import { fieldErrorKey, type PasswordForm, passwordFormSchema } from './sign-in-forms';
 import { useSignIn } from './sign-in-context';
 
+/** The sign-in errors; scoped, as a `count` call on every dashboard word is too large to type-check. */
+type ErrorWords = TFunction<'translation', 'dashboardAuth.errors'>;
+
 /** Step one: email and password. Right details lead to the code step. */
 export const PasswordStep = () => {
   const { t } = useTranslation();
+  const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const router = useRouter();
   const { port, setChallengeId } = useSignIn();
   const [problem, setProblem] = useState<PasswordProblem>();
@@ -49,7 +54,7 @@ export const PasswordStep = () => {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
-      <FormAlert message={problem && describePasswordProblem(problem, t)} />
+      <FormAlert message={problem && describePasswordProblem(problem, errorWords)} />
       <Field
         label={t('dashboardAuth.email')}
         {...(emailError && { error: t(`dashboardAuth.errors.${emailError}`) })}
@@ -87,16 +92,13 @@ export const PasswordStep = () => {
   );
 };
 
-const describePasswordProblem = (
-  problem: PasswordProblem,
-  t: ReturnType<typeof useTranslation>['t'],
-) => {
+const describePasswordProblem = (problem: PasswordProblem, t: ErrorWords) => {
   switch (problem.kind) {
     case 'wrong_details':
-      return t('dashboardAuth.errors.wrongDetails', { count: problem.triesLeft });
+      return t('wrongDetails', { count: problem.triesLeft });
     case 'locked':
-      return t('dashboardAuth.errors.locked', { count: minutesUntil(problem.until, new Date()) });
+      return t('locked', { count: minutesUntil(problem.until, new Date()) });
     case 'failed':
-      return t('dashboardAuth.errors.failed');
+      return t('failed');
   }
 };

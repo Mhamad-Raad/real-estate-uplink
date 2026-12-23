@@ -1,7 +1,61 @@
 import type { LocaleMessages } from '../locale-messages.ts';
 import type { dashboardLeads as source } from '../ckb/dashboard-leads.ts';
 
-export const dashboardLeads = { dashboardLeads: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'en'
->;
+export const dashboardLeads = {
+  dashboardLeads: {
+    board: 'Leads by status',
+    statuses: {
+      new: 'New',
+      contacted: 'Contacted',
+      visit_booked: 'Visit booked',
+      negotiating: 'Negotiating',
+      won: 'Won',
+      lost: 'Lost',
+    },
+    channels: { call: 'Called', whatsapp: 'WhatsApp', callback: 'Asked for a call back' },
+    times: {
+      morning: 'Morning',
+      afternoon: 'Afternoon',
+      evening: 'Evening',
+      any: 'Any time',
+    },
+    count_one: '{{count}} lead',
+    count_other: '{{count}} leads',
+    emptyColumn: 'Nothing here',
+    emptyTitle: 'No leads yet',
+    emptyBody: 'When a customer calls, messages or asks for a call back, the lead shows up here.',
+    channelFilter: 'Channel',
+    allChannels: 'Every channel',
+    assigneeFilter: 'Assigned to',
+    everyone: 'Everyone',
+    nobody: 'No one',
+    more: 'Show more',
+    open: 'Open the lead for {{code}}',
+    moveTo: 'Move to',
+    drag: 'Drag the lead for {{code}} to another column',
+    dragHelp:
+      'Press space to pick up a lead, the arrow keys to move it between columns, and space again to drop it. Escape cancels.',
+    picked: 'Picked up the lead for {{code}}.',
+    over: 'Over {{status}}.',
+    dropped: 'Moved to {{status}}.',
+    cancelled: 'Move cancelled.',
+    moved: 'Lead moved to {{status}}',
+    detailTitle: 'Lead for {{code}}',
+    house: 'House',
+    channel: 'How they reached us',
+    customer: 'Customer',
+    phone: 'Phone',
+    bestTime: 'Best time to call',
+    language: 'Language',
+    received: 'Received',
+    status: 'Status',
+    assignee: 'Assigned to',
+    notes: 'Notes',
+    notesHint: 'Only the team sees these.',
+    saveNotes: 'Save notes',
+    saved: 'Lead updated',
+    conflict: 'Someone else changed this lead first. It now shows their version; try again.',
+    failed: 'That did not work. Check your connection and try again.',
+    readOnly: 'Your role can look at leads but not change them.',
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

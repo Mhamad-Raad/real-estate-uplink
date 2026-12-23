@@ -8,7 +8,8 @@
     "./webview-html": {
       "types": "./webview-html.d.ts",
       "default": "./dist/webview-html.js"
-    }
+    },
+    "./viewer.css": "./src/viewer.css"
   },
   "scripts": {
     "build": "vite build",

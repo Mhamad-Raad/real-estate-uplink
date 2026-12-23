@@ -14,12 +14,15 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
   launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
   in CI (#49, job "Dashboard speed", a required check on `main`)
+  launch (#64); dashboard sign-in, overview, houses table and editor (#44); dashboard tour editor,
+  submissions, leads, home sections, areas, team, settings and activity log (#45)
 - **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
-  home and search, list your house and settings, house page, tour screen, dashboard admin pages
+  home and search, list your house and settings, house page, tour screen
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
-  house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`)
+  house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
+  and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. In progress: staff sign-in
   (#56, then the `/v1/docs` staff gate), areas, settings and the app config (#59, #60)
@@ -249,7 +252,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`apps/mobile/fonts.test.ts`).
 - 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the editor
   drops unsaved edits when leaving a tab without a warning; the dashboard CSP `connect-src` must add the
-  API origin in Iteration 2 (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
+  API origin in Iteration 2 and the media origin in place of the sample one (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
   `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
@@ -262,6 +265,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
+  shared group (`units`, `cities`, …) adds it to `SharedWithDashboard` in `packages/i18n/src/messages/index.ts`.
+  If TS2589 comes back on a `t()` call with `count`, use a `keyPrefix` `t` (`features/auth/code-form.tsx`).
+- 2026-12-23: a Radix Select or Switch inside a dashboard `Table` needs a `relative` wrapper, or its
+  hidden native control escapes the scroll box and widens the phone page (`features/team/member-row.tsx`).
+- 2026-12-23: dashboard Playwright: `setUpSample`/`setSampleFailure` switch the sample latency and errors;
+  sample panoramas are served by `page.route` from `e2e/fixtures` (WebGL works headless); moving by link
+  keeps sample data, a reload starts it over; `type="email"` inputs drop typed spaces.
 
 ## Parallel screen work (Iteration 1)
 
@@ -280,7 +291,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | `settings` | appearance, settings |
   | `update` | updateRequired |
   | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
-  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
   A new feature file is added to all three `index.ts` files in one small pull request before work starts.
 - **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
@@ -377,6 +388,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
+- Dashboard roles: `useCan(action)` (`src/lib/staff-role.tsx`) hides what a role may not do; the account
+  menu has "Act as (sample)" to switch roles until real sign-in. The API use cases still decide.
+- Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
+  explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
+  read again and the editor closes. The activity log stores money as `"<smallest unit> <currency>"`.
+- The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
+  out when the real API and sign-in replace it.
+- Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
+  settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
+  is in the sample adapter and the areas screen; move it to contracts when the API gets it.
 
 ## Open questions
 
