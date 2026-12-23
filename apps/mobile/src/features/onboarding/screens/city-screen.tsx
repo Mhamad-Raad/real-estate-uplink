@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Screen } from '@/ui';
 import { CityChoice } from '../city/city-choice';
+import { useLeave } from '../city/use-leave';
 import { storeCityId, useCityId } from '../first-launch';
 
 /**
@@ -14,6 +15,7 @@ export const CityScreen = () => {
   const router = useRouter();
   const cityId = useCityId();
   const [isFirstLaunch] = useState(cityId === null);
+  const leave = useLeave();
   // The stored choice opens the app. Waits for the render that also opens the app's routes.
   useEffect(() => {
     if (isFirstLaunch && cityId !== null) router.replace('/');
@@ -23,18 +25,10 @@ export const CityScreen = () => {
       <CityChoice
         onChosen={({ id }) => {
           storeCityId(id);
-          if (!isFirstLaunch) router.back();
+          if (!isFirstLaunch) leave();
         }}
       />
-      {!isFirstLaunch && (
-        <Button
-          variant="ghost"
-          label={t('actions.back')}
-          onPress={() => {
-            router.back();
-          }}
-        />
-      )}
+      {!isFirstLaunch && <Button variant="ghost" label={t('actions.back')} onPress={leave} />}
     </Screen>
   );
 };
