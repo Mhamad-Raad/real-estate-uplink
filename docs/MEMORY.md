@@ -20,8 +20,10 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
-  `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. In progress: staff sign-in
-  (#56, then the `/v1/docs` staff gate), areas, settings and the app config (#59, #60)
+  `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
+  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
+  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
+  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -147,7 +149,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
 - 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
   city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
-  seed; production needs them written once.
+  seed; production needs them written once. The 503 is logged once per process, as a warning.
+- 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
+  `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
+- 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
+  database) make their own database with `createScratchDatabase` (`@uplink/db/testing`, through
+  `tests/support/route-database.ts`). Each costs one migration run, slow on Apple silicon (emulated).
 - 2026-12-23: the error format's `details` (`z.json()`) loops forever in the OpenAPI generator. Route error
   answers use `errorContent()` (description only), never `apiErrorSchema`, or `/v1/docs` answers 500.
 - 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
