@@ -13,10 +13,13 @@ const ICONS = {
   check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
   close: { ios: 'xmark', android: 'close' },
   error: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
+  gyroscope: { ios: 'gyroscope', android: 'screen_rotation' },
   heart: { ios: 'heart', android: 'favorite' },
   // Android symbols have no filled style, and colour alone is not enough to tell them apart.
   heartFilled: { ios: 'heart.fill', android: 'heart_check' },
+  info: { ios: 'info.circle', android: 'info' },
   offline: { ios: 'wifi.slash', android: 'wifi_off' },
+  rooms: { ios: 'square.grid.2x2', android: 'grid_view' },
   search: { ios: 'magnifyingglass', android: 'search' },
   size: { ios: 'square.dashed', android: 'square_foot' },
 } as const satisfies Record<string, SymbolNames>;

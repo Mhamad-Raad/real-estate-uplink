@@ -59,7 +59,11 @@ const RootLayout = () => {
                   <Stack.Screen name="house/[code]/index" />
                   <Stack.Screen
                     name="house/[code]/tour"
-                    options={{ presentation: 'fullScreenModal' }}
+                    options={{
+                      presentation: 'fullScreenModal',
+                      // The tour is always dark.
+                      ...(Platform.OS === 'ios' && { statusBarStyle: 'light' as const }),
+                    }}
                   />
                   <Stack.Screen name="contact" options={sheetOptions(theme)} />
                   <Stack.Screen name="submission/[reference]" />
