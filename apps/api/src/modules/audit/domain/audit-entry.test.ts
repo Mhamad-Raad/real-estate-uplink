@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createAuditEntry,
-  InvalidAuditEntryError,
-  PERSONAL_VALUE,
-  type AuditEntry,
-} from './audit-entry.ts';
+import { createAuditEntry, InvalidAuditEntryError, type AuditEntry } from './audit-entry.ts';
+import { PRIVATE_VALUE } from './audit-mask.ts';
 
 const entry: AuditEntry = {
   actorId: 'staff-1',
@@ -55,12 +51,12 @@ describe('createAuditEntry', () => {
         owner: { ownerPhone: '+9647511111111' },
       },
     });
-    expect(masked.before).toEqual({ status: 'new', phone: PERSONAL_VALUE, name: null });
+    expect(masked.before).toEqual({ status: 'new', phone: PRIVATE_VALUE, name: null });
     expect(masked.after).toEqual({
       status: 'contacted',
-      phone: PERSONAL_VALUE,
-      contacts: [{ email: PERSONAL_VALUE, ownerName: PERSONAL_VALUE }],
-      owner: { ownerPhone: PERSONAL_VALUE },
+      phone: PRIVATE_VALUE,
+      contacts: [{ email: PRIVATE_VALUE, ownerName: PRIVATE_VALUE }],
+      owner: { ownerPhone: PRIVATE_VALUE },
     });
   });
 });
