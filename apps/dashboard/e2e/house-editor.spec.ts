@@ -92,11 +92,11 @@ test('photos move with the keyboard and the order saves', async ({ page }) => {
 
 test('the location takes typed positions and the privacy choice', async ({ page }) => {
   await page.goto(`/houses/${CODE}/location`);
+  const map = page.getByRole('region', { name: 'Map of the house location' });
+  await expect(map.locator('canvas')).toBeVisible();
   await expect(
-    page
-      .getByRole('region', { name: 'Map of the house location' })
-      .or(page.getByText('The map did not load. You can still type the position.')),
-  ).toBeVisible();
+    page.getByText('The map did not load. You can still type the position.'),
+  ).toBeHidden();
   await page.getByRole('textbox', { name: 'Latitude' }).fill('35.5601');
   const approximate = page.getByRole('button', { name: 'Approximate area' });
   await approximate.click();

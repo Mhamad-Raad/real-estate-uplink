@@ -169,9 +169,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; Arabic map
-  labels on the dashboard may need MapLibre's RTL text plugin (check on the location tab); the editor does
-  not warn about unsaved changes when leaving a tab.
+- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the editor
+  drops unsaved edits when leaving a tab without a warning; the dashboard CSP `connect-src` must add the
+  API origin in Iteration 2 (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
+  `src/mocks` until uploads exist (Iteration 3).
 
 ## Parallel screen work (Iteration 1)
 
@@ -270,11 +271,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
 - Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
   `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
-- Dashboard houses table keeps its filters, sort and page in the URL (`table-query.ts`); a neighbourhood
-  filter counts only with a city.
+- Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
+  a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
-  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`); saves send the version and show
-  the conflict box on `VERSION_CONFLICT`. Rule codes in issue `params.problem` pick the words.
+  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`). A save sends the version the
+  fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
+  is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
