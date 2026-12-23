@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { Button, buttonStyles, Field, Input } from '@/ui';
 import { FormAlert } from './form-alert';
@@ -17,6 +18,9 @@ import {
   fieldErrorKey,
 } from './sign-in-forms';
 import { type CodeProblem, endsTheCodeStep } from './sign-in-problems';
+
+/** The sign-in errors; scoped, as a `count` call on every dashboard word is too large to type-check. */
+type ErrorWords = TFunction<'translation', 'dashboardAuth.errors'>;
 
 /** Step two: the six-digit code. Without a challenge from step one it only offers the way back. */
 export const CodeStep = () => {
@@ -44,6 +48,7 @@ const BackLink = () => {
 
 const CodeEntry = ({ challengeId }: { readonly challengeId: string }) => {
   const { t } = useTranslation();
+  const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const router = useRouter();
   const { port } = useSignIn();
   const [problem, setProblem] = useState<CodeProblem>();
@@ -78,7 +83,7 @@ const CodeEntry = ({ challengeId }: { readonly challengeId: string }) => {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
-      <FormAlert message={problem && describeCodeProblem(problem, t)} />
+      <FormAlert message={problem && describeCodeProblem(problem, errorWords)} />
       {!isOver && (
         <>
           <Field
@@ -114,15 +119,15 @@ const CodeEntry = ({ challengeId }: { readonly challengeId: string }) => {
   );
 };
 
-const describeCodeProblem = (problem: CodeProblem, t: ReturnType<typeof useTranslation>['t']) => {
+const describeCodeProblem = (problem: CodeProblem, t: ErrorWords) => {
   switch (problem.kind) {
     case 'wrong_code':
-      return t('dashboardAuth.errors.wrongCode', { count: problem.triesLeft });
+      return t('wrongCode', { count: problem.triesLeft });
     case 'too_many_tries':
-      return t('dashboardAuth.errors.tooManyCodes');
+      return t('tooManyCodes');
     case 'expired':
-      return t('dashboardAuth.errors.expired');
+      return t('expired');
     case 'failed':
-      return t('dashboardAuth.errors.failed');
+      return t('failed');
   }
 };

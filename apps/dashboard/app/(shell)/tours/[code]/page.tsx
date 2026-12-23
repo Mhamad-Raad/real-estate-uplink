@@ -1,4 +1,4 @@
-import { TourEditorPage, tourEditorMetadata } from '@/features/tours';
+import { TourEditorPage, tourEditorMetadata } from '@/features/tours/tour-editor-page';
 
 type Props = { readonly params: Promise<{ readonly code: string }> };
 

@@ -247,6 +247,28 @@ describe('sample staff records', () => {
     expect(await codeOf(toInactive)).toBe('VALIDATION_FAILED');
   });
 
+  it('still moves work whose assignee was switched off', async () => {
+    const api = fresh();
+    const team = await api.staff.listTeam();
+    const agents = new Set(team.filter(({ role }) => role === 'agent').map(({ id }) => id));
+    const leads = (await api.staff.listLeads({}, {})).items;
+    const lead = leads.find(({ assignedTo }) => assignedTo !== null && agents.has(assignedTo));
+    const member = team.find(({ id }) => id === lead?.assignedTo);
+    if (!lead || !member) throw new Error('The samples have an assigned lead.');
+    await api.staff.updateStaff(member.id, {
+      version: member.version,
+      role: member.role,
+      isActive: false,
+    });
+    const moved = await api.staff.updateLead(lead.id, {
+      version: lead.version,
+      status: 'won',
+      assignedTo: lead.assignedTo,
+      notes: null,
+    });
+    expect(moved).toMatchObject({ status: 'won', assignedTo: member.id });
+  });
+
   it('keeps lead notes unless they are cleared', async () => {
     const api = fresh();
     const lead = (await api.staff.listLeads({}, { limit: 50 })).items.find(({ notes }) => notes);

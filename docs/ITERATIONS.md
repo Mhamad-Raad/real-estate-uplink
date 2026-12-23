@@ -104,10 +104,10 @@ Estimates are working days for one developer with coding agents.
   - [ ] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
-- [ ] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
+- [x] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
 - [ ] Real-phone checks moved from Iteration 0: spikes A–C on a real iOS 26 iPhone and a mid-range
       Android (glass fps, tour memory and room changes, map fps with 500 pins, Sorani labels), numbers in

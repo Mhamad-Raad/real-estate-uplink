@@ -1,11 +1,10 @@
 'use client';
 
-import type { DragEndEvent } from '@dnd-kit/core';
-import { arrayMove } from '@dnd-kit/sortable';
 import { useReorderListingPhotos } from '@uplink/api-client';
 import type { Photo, StaffListing } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { moveItem } from '@/lib/move-item';
 import { toast } from '@/ui';
 import { type Reload, type SaveTrouble, saveTroubleOf } from '../form/use-listing-form';
 
@@ -49,15 +48,8 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
   const reorder = useReorderListingPhotos(listing.id);
   const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(listing);
 
-  const move = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    setOrder((photos) =>
-      arrayMove(
-        photos,
-        photos.findIndex(({ id }) => id === active.id),
-        photos.findIndex(({ id }) => id === over.id),
-      ),
-    );
+  const move = (from: number, to: number) => {
+    setOrder((photos) => moveItem(photos, from, to));
   };
 
   const save = () => {
