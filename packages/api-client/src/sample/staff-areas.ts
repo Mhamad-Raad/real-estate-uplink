@@ -38,6 +38,7 @@ const isReadyCity = (area: AreaWrite) =>
 /** Where an area may sit and what it may hold, as the API's area rules say. */
 const checkPlacement = (store: SampleStore, area: AreaWrite, current: StaffArea | undefined) => {
   const parent = store.state.areas.find(({ id }) => id === area.parentId);
+  if (area.parentId !== null && parent === undefined) throw refuse('The parent area is not there.');
   if ((parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
     throw refuse(`A ${area.kind} cannot sit there.`);
   }
@@ -62,6 +63,7 @@ const checkUpdate = (store: SampleStore, current: StaffArea, area: AreaWrite) =>
     listings.some(({ areaId }) => areaId === id) ||
     submissions.some(({ areaId }) => areaId === id);
   if (current.kind !== area.kind && inUse) throw refuse('An area in use keeps its kind.');
+  if (current.parentId !== area.parentId && inUse) throw refuse('An area in use keeps its parent.');
   if (settings.cityIds.includes(id) && !isReadyCity(area)) {
     throw refuse('A city on offer keeps its centre and map view.');
   }

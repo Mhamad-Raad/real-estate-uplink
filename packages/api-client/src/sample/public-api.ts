@@ -129,7 +129,10 @@ const areasOf = (store: SampleStore, cityId: string): Area[] => {
   const wanted = parseInput(idSchema, cityId);
   const byId = new Map(store.state.areas.map((area) => [area.id, area]));
   const city = byId.get(wanted);
-  if (city?.kind !== 'city' || city.archivedAt !== null) throw notFound('The city');
+  const isOffered = store.state.settings.cityIds.includes(wanted);
+  if (city?.kind !== 'city' || city.archivedAt !== null || !isOffered) {
+    throw notFound('The city');
+  }
   return store.state.areas
     .filter(({ id, archivedAt }) => archivedAt === null && cityIdOf(id, byId) === wanted)
     .map(({ id, parentId, kind, name, centroid }) => ({ id, parentId, kind, name, centroid }));
