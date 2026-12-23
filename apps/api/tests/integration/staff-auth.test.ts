@@ -10,6 +10,7 @@ import {
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
+import { pruneStaffAuth } from '../../src/modules/auth/infrastructure/prune-staff-auth.ts';
 import { createBackground } from '../../src/shared/infrastructure/background.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
@@ -298,6 +299,17 @@ describe('sessions', () => {
       sql`update staff_sessions set created_at = now() - interval '31 days' where staff_id = (select id from staff where email = 'agent2@example.com')`,
     );
     expect((await browser.get('/v1/staff/auth/session')).status).toBe(401);
+  });
+
+  it('that ended are pruned by the worker', async () => {
+    await db.execute(
+      sql`update staff_sessions set expires_at = now() - interval '1 minute' where staff_id = (select id from staff where email = 'agent2@example.com')`,
+    );
+    await pruneStaffAuth(db, new Date());
+    const left = await db.execute(
+      sql`select count(*)::int as n from staff_sessions where expires_at < now() or created_at < now() - interval '30 days'`,
+    );
+    expect(left.rows[0]).toEqual({ n: 0 });
   });
 
   it('sign-out ends the session and clears the cookie', async () => {
