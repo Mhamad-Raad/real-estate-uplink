@@ -1,16 +1,20 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { UplinkApiProvider } from '@uplink/api-client';
+import { FIRST_PAGE, UplinkApiProvider } from '@uplink/api-client';
+import type { ActivityEntry, Overview, Page } from '@uplink/contracts';
 import { createSampleApi } from '@uplink/api-client/sample';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { messages } from '@uplink/i18n/messages';
 import { OverviewDashboard } from './overview-dashboard';
 
-const show = (api = createSampleApi({ now: () => SAMPLE_EPOCH })) => {
+type Initial = { initialOverview?: Overview; initialActivity?: Page<ActivityEntry> };
+
+const show = (api = createSampleApi({ now: () => SAMPLE_EPOCH }), initial: Initial = {}) => {
   render(
-    <TranslatorProvider locale="en">
+    <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api}>
-        <OverviewDashboard />
+        <OverviewDashboard {...initial} />
       </UplinkApiProvider>
     </TranslatorProvider>,
   );
@@ -41,6 +45,24 @@ describe('Overview', () => {
     const table = screen.getByRole('region', { name: 'Views' });
     // A header row and one row per day.
     expect(within(table).getAllByRole('row')).toHaveLength(15);
+  });
+
+  it('shows what the server loaded in the first render, with no loading state', async () => {
+    const server = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [initialOverview, initialActivity] = await Promise.all([
+      server.staff.getOverview(),
+      server.staff.listActivity({}, FIRST_PAGE),
+    ]);
+    show(createSampleApi({ now: () => SAMPLE_EPOCH, latencyMs: 60_000 }), {
+      initialOverview,
+      initialActivity,
+    });
+    const numbers = screen.getByRole('list', { name: 'Numbers' });
+    expect(within(numbers).getByText('16')).toBeTruthy();
+    expect(screen.getAllByRole('img')).toHaveLength(14);
+    const activity = screen.getByRole('region', { name: 'Latest activity' });
+    expect(activity.getAttribute('aria-busy')).toBeNull();
+    expect(within(activity).getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 
   it('offers a retry when the numbers cannot load', async () => {

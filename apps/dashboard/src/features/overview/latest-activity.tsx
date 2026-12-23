@@ -1,7 +1,7 @@
 'use client';
 
 import { useActivity } from '@uplink/api-client';
-import { type ActivityEntry, listingCodeSchema } from '@uplink/contracts';
+import { type ActivityEntry, listingCodeSchema, type Page } from '@uplink/contracts';
 import { formatDate, isolate, isolateLtr } from '@uplink/i18n';
 import Link from 'next/link';
 import { useId } from 'react';
@@ -57,10 +57,14 @@ const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
   );
 };
 
-export const LatestActivity = () => {
+export const LatestActivity = ({
+  initialPage,
+}: {
+  readonly initialPage: Page<ActivityEntry> | undefined;
+}) => {
   const { t } = useTranslation();
   const headingId = useId();
-  const activity = useActivity({});
+  const activity = useActivity({}, initialPage);
   const entries = activity.data?.pages[0]?.items.slice(0, SHOWN);
   return (
     <section
