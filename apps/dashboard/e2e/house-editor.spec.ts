@@ -78,10 +78,21 @@ test('photos move with the keyboard and the order saves', async ({ page }) => {
   const secondPhoto = await page
     .getByRole('img', { name: `Photo 2 of ${SHOWN_CODE}` })
     .getAttribute('src');
+  // Each step waits for what a screen reader hears, so a key never lands before the last one is done.
+  const heard = (words: string) =>
+    expect(page.getByText(words, { exact: true })).toBeAttached({ timeout: 1000 });
   await second.focus();
   await page.keyboard.press('Space');
-  await page.keyboard.press('ArrowLeft');
+  // Picking up is heard first, then at once where the photo is over: its own place.
+  await heard('The photo moved to place 2.');
+  // The library measures the places a moment after the pick-up; an arrow before that is ignored, and
+  // another press from place 1 has nowhere further to go.
+  await expect(async () => {
+    await page.keyboard.press('ArrowLeft');
+    await heard('The photo moved to place 1.');
+  }).toPass();
   await page.keyboard.press('Space');
+  await heard('The photo was dropped at place 1.');
   await expect(page.getByRole('img', { name: `Photo 1 of ${SHOWN_CODE}` })).toHaveAttribute(
     'src',
     secondPhoto ?? '',
