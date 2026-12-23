@@ -75,7 +75,7 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!(.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@uplink/.*|nitro-core|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie))"
+      "node_modules/(?!(.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@uplink/.*|nitro-core|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie|standard-navigation))"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/jest.setup.ts"
