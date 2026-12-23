@@ -58,15 +58,26 @@ type ListingWriteShape = {
   readonly features: readonly string[];
 };
 
+/** Rule codes for the house as a whole, beside the price and fact codes (in issue `params`). */
+export const listingProblemCodes = ['feature_twice'] as const;
+export type ListingProblemCode = (typeof listingProblemCodes)[number];
+
 const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
-  for (const { path, message } of factProblems(listing.propertyType, listing.facts)) {
-    context.addIssue({ code: 'custom', path: ['facts', ...path], message, input: listing });
+  for (const { code, path, message } of factProblems(listing.propertyType, listing.facts)) {
+    context.addIssue({
+      code: 'custom',
+      path: ['facts', ...path],
+      message,
+      params: { problem: code },
+      input: listing,
+    });
   }
   if (new Set(listing.features).size !== listing.features.length) {
     context.addIssue({
       code: 'custom',
       path: ['features'],
       message: 'A feature is listed twice.',
+      params: { problem: 'feature_twice' satisfies ListingProblemCode },
       input: listing,
     });
   }
@@ -113,5 +124,15 @@ export const changeListingStatusRequestSchema = z.strictObject({
   status: listingStatusSchema,
 });
 
+/** Staff put the photos in a new order: every photo of the house, each once. */
+export const reorderListingPhotosRequestSchema = z.strictObject({
+  version: versionSchema,
+  photoIds: z
+    .array(idSchema)
+    .max(PHOTO_LIMITS.perListing)
+    .refine((ids) => new Set(ids).size === ids.length, { error: 'A photo is listed twice.' }),
+});
+
 export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
+export type ReorderListingPhotosRequest = z.infer<typeof reorderListingPhotosRequestSchema>;
 export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;

@@ -7,9 +7,7 @@ appId: com.uplinkstudio.realestate
 - launchApp:
     clearState: true
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 - tapOn: 'ڕێکخستن'
 # The app's own dark mode, so the run does not depend on the phone's setting.
 - tapOn: 'تاریک'

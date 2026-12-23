@@ -29,6 +29,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // The update-required screen opens it.
+    playStoreUrl: `https://play.google.com/store/apps/details?id=${APP_ID}`,
     // The map library asks for exact location. We only ever use the approximate one.
     blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
     adaptiveIcon: {
@@ -47,6 +49,20 @@ const config: ExpoConfig = {
     'expo-status-bar',
     ['expo-font', fontPlugin],
     '@maplibre/maplibre-react-native',
+    [
+      'expo-location',
+      {
+        // The owner words this reason in ckb, ar and en before the first TestFlight upload (MEMORY).
+        locationWhenInUsePermission:
+          'Your approximate location picks the city nearest you. It stays on your phone.',
+        // Only "while using the app", only approximate, and no motion data.
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
+      },
+    ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };

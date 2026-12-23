@@ -20,6 +20,13 @@ export const writeErrorOf = (error: unknown): WriteError => {
     case 'LISTING_PRICE_INVALID':
     case 'LISTING_STATUS_INVALID':
     case 'UPDATE_REQUIRED':
+    case 'BAD_REQUEST':
+    case 'METHOD_NOT_ALLOWED':
+    case 'PAYLOAD_TOO_LARGE':
+    case 'UNSUPPORTED_MEDIA_TYPE':
+    case 'IDEMPOTENCY_KEY_REQUIRED':
+    case 'IDEMPOTENCY_KEY_REUSED':
+    case 'IDEMPOTENCY_IN_PROGRESS':
     case 'NETWORK':
     case 'INTERNAL':
       return 'failed';

@@ -87,8 +87,8 @@ Estimates are working days for one developer with coding agents.
       use placeholder photos clearly marked as samples).
 - [ ] Mobile screens, in light and dark (all states: loading with skeletons, empty, error with retry,
       success, offline, update-required):
-  - [ ] Splash animation (logo grid) and language picker
-  - [ ] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
+  - [x] Splash animation (logo grid) and language picker
+  - [x] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
         next, shown once
   - [ ] City: location question with the reason, picking by hand, switching city on Home
   - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
@@ -104,7 +104,7 @@ Estimates are working days for one developer with coding agents.
   - [ ] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
 - [ ] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
@@ -120,11 +120,11 @@ Estimates are working days for one developer with coding agents.
 
 - [ ] `apps/api` skeleton: Hono, composition roots (HTTP + worker), env schema, error mapper,
       request id, Pino, health/readiness endpoints, OpenAPI at `/v1/docs` (staff only in production).
-- [ ] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
+- [x] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
       factories; PostGIS + pg_trgm extensions.
 - [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
-- [ ] Permission policy `can()` + tests for the role matrix.
-- [ ] Audit log, rate limiting (Postgres store), idempotency keys.
+- [x] Permission policy `can()` + tests for the role matrix.
+- [x] Audit log, rate limiting (Postgres store), idempotency keys.
 - [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
 - [ ] Exchange-rate setting with "last updated".

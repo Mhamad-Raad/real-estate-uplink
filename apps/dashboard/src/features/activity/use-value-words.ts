@@ -33,7 +33,7 @@ const useCodeWords = (entity: ActivityEntity) => {
       }
       case 'listing': {
         const parsed = listingStatusSchema.safeParse(value);
-        return parsed.success ? t(`dashboardActivity.listingStatuses.${parsed.data}`) : undefined;
+        return parsed.success ? t(`dashboardHouses.status.${parsed.data}`) : undefined;
       }
       case 'home_section':
       case 'area':

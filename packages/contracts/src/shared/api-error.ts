@@ -11,6 +11,15 @@ export const apiErrorCodeSchema = z.enum([
   'LISTING_PRICE_INVALID',
   'LISTING_STATUS_INVALID',
   'UPDATE_REQUIRED',
+  // Refusals of the request itself, before any rule runs.
+  'BAD_REQUEST',
+  'METHOD_NOT_ALLOWED',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
+  // The first request with this key is still running: asking again a little later is right.
+  'IDEMPOTENCY_IN_PROGRESS',
   'NETWORK',
   'INTERNAL',
 ]);

@@ -6,9 +6,7 @@ appId: com.uplinkstudio.realestate
     clearState: true
 # Kurdish first, so the run also covers right-to-left.
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 - tapOn: 'ڕێکخستن'
 - tapOn: 'Kit'
 - scrollUntilVisible:

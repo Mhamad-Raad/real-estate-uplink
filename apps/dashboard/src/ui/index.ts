@@ -22,3 +22,4 @@ export { TabLinks } from './tab-links';
 export { Tabs } from './tabs';
 export { Toaster, toast } from './toaster';
 export { Checkbox, Switch } from './toggles';
+export { HousePhoto } from './house-photo';

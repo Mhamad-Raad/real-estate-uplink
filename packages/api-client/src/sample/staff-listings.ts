@@ -1,22 +1,20 @@
 import {
   type ChangeListingStatusRequest,
+  type ReorderListingPhotosRequest,
   type ListingWrite,
   type SaveListingRequest,
-  type SaveTourRequest,
   type StaffListing,
   type StaffListingQuery,
   type StaffPrice,
-  type ChangeTourStatusRequest,
-  changeTourStatusRequestSchema,
-  type StaffTour,
   canChangeListingStatus,
   changeListingStatusRequestSchema,
   cityIdOf,
+  dealOf,
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
+  reorderListingPhotosRequestSchema,
   saveListingRequestSchema,
-  saveTourRequestSchema,
   staffListingQuerySchema,
   toUsdCents,
 } from '@uplink/contracts';
@@ -35,31 +33,46 @@ import {
   sampleError,
 } from './store.ts';
 
-const findListing = (store: SampleStore, id: string) => {
+export const findListing = (store: SampleStore, id: string) => {
   const listing = store.state.listings.find((item) => item.id === id);
   if (!listing) throw notFound('The house');
   return listing;
 };
 
-const replaceListing = (store: SampleStore, listing: StaffListing) => {
+export const replaceListing = (store: SampleStore, listing: StaffListing) => {
   store.state.listings = store.state.listings.map((item) =>
     item.id === listing.id ? listing : item,
   );
   return listing;
 };
 
+const SORTERS = {
+  updated: (a: StaffListing, b: StaffListing) => a.updatedAt.localeCompare(b.updatedAt),
+  price: (a: StaffListing, b: StaffListing) => a.priceUsdCents - b.priceUsdCents,
+  code: (a: StaffListing, b: StaffListing) => a.code.localeCompare(b.code),
+} as const;
+
 const listListings = (store: SampleStore, query: StaffListingQuery) => {
-  const { status, cityId, q } = parseInput(staffListingQuerySchema, query);
+  const { status, deal, propertyType, cityId, areaId, code, q, sort } = parseInput(
+    staffListingQuerySchema,
+    query,
+  );
   const areas = new Map(store.state.areas.map((area) => [area.id, area]));
   const words = q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
+  const { by, order } = sort ?? { by: 'updated', order: 'desc' };
+  const direction = order === 'asc' ? 1 : -1;
   return store.state.listings
     .filter((listing) => status === undefined || listing.status === status)
+    .filter((listing) => deal === undefined || dealOf(listing.price.terms) === deal)
+    .filter((listing) => propertyType === undefined || listing.propertyType === propertyType)
     .filter((listing) => cityId === undefined || cityIdOf(listing.areaId, areas) === cityId)
+    .filter((listing) => areaId === undefined || listing.areaId === areaId)
+    .filter((listing) => code === undefined || listing.code === code)
     .filter((listing) => {
       const text = normalizeSearchText(listingSearchWords(listing, areas));
       return words.every((word) => text.includes(word));
     })
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => direction * SORTERS[by](a, b) || a.id.localeCompare(b.id));
 };
 
 /** Fields every write sets: who, when, the next version and the price in US cents. */
@@ -194,67 +207,24 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
   return replaceListing(store, saved);
 };
 
-const saveTour = (store: SampleStore, listingId: string, request: SaveTourRequest): StaffTour => {
-  const { version, tour } = parseInput(saveTourRequestSchema, request);
-  const listing = findListing(store, listingId);
-  const current = store.state.tours.find((item) => item.listingId === listingId);
-  if (current) checkVersion(current, version);
-  const at = store.now().toISOString();
-  const saved: StaffTour = current
-    ? { ...current, ...tour, version: version + 1, updatedAt: at }
-    : {
-        ...tour,
-        id: store.newId('tour'),
-        listingId,
-        status: 'draft',
-        version: 1,
-        publishedAt: null,
-        updatedAt: at,
-      };
-  store.state.tours = [saved, ...store.state.tours.filter((item) => item.id !== saved.id)];
-  if (listing.tourId !== saved.id) replaceListing(store, { ...listing, tourId: saved.id });
+const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPhotosRequest) => {
+  const { version, photoIds } = parseInput(reorderListingPhotosRequestSchema, request);
+  const current = findListing(store, id);
+  checkVersion(current, version);
+  const byId = new Map(current.photos.map((photo) => [photo.id, photo]));
+  const photos = photoIds.flatMap((photoId) => byId.get(photoId) ?? []);
+  if (photos.length !== current.photos.length || photoIds.length !== photos.length) {
+    throw sampleError('VALIDATION_FAILED', 'Send every photo of the house, each once.');
+  }
+  const saved = stamped(store, { ...current, photos, version: version + 1 });
   record(store, {
     action: 'update',
-    entity: 'tour',
-    entityId: saved.id,
-    entityLabel: listing.code,
-    changes: [],
+    entity: 'listing',
+    entityId: id,
+    entityLabel: saved.code,
+    changes: [{ field: 'photos', before: null, after: null }],
   });
-  return saved;
-};
-
-const findTour = (store: SampleStore, listingId: string) => {
-  const tour = store.state.tours.find((item) => item.listingId === listingId);
-  if (!tour) throw notFound('The tour');
-  return tour;
-};
-
-const changeTourStatus = (
-  store: SampleStore,
-  listingId: string,
-  request: ChangeTourStatusRequest,
-): StaffTour => {
-  const { version, status } = parseInput(changeTourStatusRequestSchema, request);
-  const listing = findListing(store, listingId);
-  const current = findTour(store, listingId);
-  checkVersion(current, version);
-  const at = store.now().toISOString();
-  const saved: StaffTour = {
-    ...current,
-    status,
-    version: version + 1,
-    publishedAt: status === 'published' ? at : current.publishedAt,
-    updatedAt: at,
-  };
-  store.state.tours = store.state.tours.map((item) => (item.id === saved.id ? saved : item));
-  record(store, {
-    action: status === 'published' ? 'publish' : 'change_status',
-    entity: 'tour',
-    entityId: saved.id,
-    entityLabel: listing.code,
-    changes: [{ field: 'status', before: current.status, after: status }],
-  });
-  return saved;
+  return replaceListing(store, saved);
 };
 
 export const sampleListingsApi = (
@@ -267,9 +237,7 @@ export const sampleListingsApi = (
   | 'createListing'
   | 'saveListing'
   | 'changeListingStatus'
-  | 'getTour'
-  | 'saveTour'
-  | 'changeTourStatus'
+  | 'reorderListingPhotos'
 > => ({
   getOverview: (options) => answer(store, options, () => overview(store)),
   listListings: (query, page, options) =>
@@ -280,13 +248,6 @@ export const sampleListingsApi = (
     answer(store, options, () => saveListing(store, id, request)),
   changeListingStatus: (id, request, options) =>
     answer(store, options, () => changeStatus(store, id, request)),
-  getTour: (listingId, options) =>
-    answer(store, options, () => {
-      findListing(store, listingId);
-      return store.state.tours.find((tour) => tour.listingId === listingId) ?? null;
-    }),
-  saveTour: (listingId, request, options) =>
-    answer(store, options, () => saveTour(store, listingId, request)),
-  changeTourStatus: (listingId, request, options) =>
-    answer(store, options, () => changeTourStatus(store, listingId, request)),
+  reorderListingPhotos: (id, request, options) =>
+    answer(store, options, () => reorderPhotos(store, id, request)),
 });
