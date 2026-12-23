@@ -83,8 +83,6 @@ export const LocationTab = ({
             dir="ltr"
           />
         </div>
-      </FormSection>
-      <FormSection title={t('dashboardHouses.location.precision')} isWide>
         <Controller
           control={form.control}
           name="locationPrecision"

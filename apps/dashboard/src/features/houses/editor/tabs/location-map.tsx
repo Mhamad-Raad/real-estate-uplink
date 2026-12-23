@@ -4,7 +4,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '@uplink/contracts';
 import { themes } from '@uplink/design-tokens';
 import { createMapStyle } from '@uplink/map-style';
-import { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { useScheme } from '../use-scheme';
 import { useUiLocale } from '../use-ui-locale';
@@ -21,6 +21,12 @@ type LocationMapProps = {
 };
 
 const ZOOM = 15;
+
+/*
+ * The library looks for its worker next to its own file, which the bundler moves. This hands the
+ * bundler the worker file, so it is served from our own origin (the policy's worker-src).
+ */
+setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url).href);
 const toPoint = ({ lat, lng }: { lat: number; lng: number }): Point => ({ lat, lng });
 
 /**
@@ -88,7 +94,12 @@ export const LocationMap = ({
     };
   }, []);
 
+  // The map starts in the first mode and language; later switches redraw it.
+  const drawn = useRef(`${scheme}:${locale}`);
   useEffect(() => {
+    const look = `${scheme}:${locale}`;
+    if (look === drawn.current) return;
+    drawn.current = look;
     map.current?.setStyle(createMapStyle(themes[scheme].color, locale));
   }, [scheme, locale]);
 
