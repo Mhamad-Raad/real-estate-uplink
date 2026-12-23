@@ -17,7 +17,7 @@ Facts only. No secrets, keys, passwords or personal data.
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
-- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` (not pushed yet) has
+- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
   the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
   `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
   there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
@@ -116,8 +116,21 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   to `onError`. A middleware that answers must go through `c` (`c.body`, `c.json`), or headers set
   earlier (request id, security headers) are lost.
 - 2026-12-23: a contracts enum change needs a database migration: run `pnpm --filter @uplink/db generate`.
-  CI (`check:schema`) fails until the migration is committed. `pnpm db:seed` needs `DATABASE_URL` and
-  refuses NODE_ENV=production.
+  CI (`check:schema`) fails until the migration is committed. `pnpm db:migrate` and `pnpm db:seed` use
+  `DATABASE_MIGRATION_URL` (the owner); the seed refuses NODE_ENV=production and any database not on this
+  computer unless `SEED_SAMPLES=yes`.
+- 2026-12-23: the API logs in as a member of `uplink_app` (`DATABASE_URL`), which owns nothing. Migrations
+  must always run as the same owner, or the default grants in migration 0003 miss the new tables. Local
+  Docker creates the `uplink_api` login only on a fresh volume (`infra/docker/postgres/roles.sql`): after
+  pulling this change, reset with `pnpm db:down -v` then `pnpm db:up`.
+- 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
+  applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
+  so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.
+- 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
+  request's transaction on purpose, so a request that is undone still counts.
+- 2026-12-23: inside `idempotent()` the route runs in a transaction. To catch an expected error such as a
+  unique key (23505) and go on, wrap that write in its own `transactions.run(...)` (a savepoint), or the
+  failed statement aborts the whole transaction.
 - 2026-12-23: adapters take `executor` from `createDrizzleTransactions(db)`, never the database itself, so
   they write on the open transaction. A new adapter that takes `db` directly would commit outside it.
 - 2026-12-23: sample media keys start with `samples/`; the media URL presenter must serve them from
@@ -134,7 +147,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-22: the migrate script takes a Postgres session lock, so two containers starting together do
   not both migrate. Drizzle tracks migrations by the time in `meta/_journal.json`: never edit a migration
   that has run anywhere; add a new one.
-
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
   choices until a reload (a server function call cannot be cancelled). Accepted for now.
 - 2026-12-21: axe flags `aria-hidden-focus` behind an open Radix menu although focus is trapped in it. Only

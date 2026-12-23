@@ -119,7 +119,7 @@ Activity log. Roles: Owner, Admin, Agent, Photographer, Viewer (matrix in §7).
 | Concern | Choice |
 | --- | --- |
 | HTTP | Hono on Node 24, `@hono/zod-openapi` (OpenAPI 3.1 from the schemas), served at `/v1` |
-| DB | PostgreSQL 17+ with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations |
+| DB | PostgreSQL 18 (for built-in `uuidv7()` ids) with PostGIS and `pg_trgm`; Drizzle ORM + drizzle-kit migrations; the API logs in as `uplink_app` (owns nothing), migrations as the owner |
 | Auth | Better Auth (email + password, sessions, admin/roles, TOTP 2FA), Drizzle adapter |
 | Jobs | pg-boss (queue in Postgres); worker is a second entry point of the same app |
 | Images | sharp (libvips); `limitInputPixels` set; one tiling job at a time |
@@ -165,7 +165,7 @@ apps/api/src/
 
 | Table | Fields (main) |
 | --- | --- |
-| `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, sold_at, owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
+| `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), public_location (the same point, snapped when hidden; map search uses only this), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, closed_at (sold or rented), owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
 | `listing_prices` | listing_id, field, old_value, new_value, currency, changed_by, changed_at |
 | `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
 | `tours` | id, listing_id, status, start_scene_id, version, published_at |
@@ -182,7 +182,7 @@ apps/api/src/
 | `audit_log` | actor_id, action, entity, entity_id, before (jsonb), after (jsonb), ip, at |
 | `settings` | key, value (jsonb): contact numbers, `minSupportedVersion` per platform, `usdToIqd` + updated_at, feature flags |
 
-Indexes: GIST on `listings.location`; partial indexes on `status = 'published'`; composite for common
+Indexes: GIST on `listings.location` and `listings.public_location`; partial indexes on `status = 'published'`; composite for common
 filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
 `events (listing_id, created_at)`.
 
