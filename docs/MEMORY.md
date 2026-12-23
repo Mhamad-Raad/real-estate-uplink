@@ -286,8 +286,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
   verification row, whose value is the staff id. Decode it before using it.
 - 2026-12-23: a full staff sign-in sets `uplink.known_device` (path `/v1/staff/auth`); wrong passwords from
-  it count apart from the email's limit, so a stranger cannot pause the member's own browsers. The
-  integration browser keeps it after sign-out on purpose.
+  it count apart from the email's and the address's limits, so a stranger cannot pause the member's
+  own browsers. The integration browser keeps it after sign-out on purpose. A reset, a password change
+  and a new phone return a fresh one; routes must send the cookies the use case returns.
+- 2026-12-24: rate-limit subjects for an address always go through `addressSubject` (IPv6 by /64).
+- 2026-12-24: `POST /v1/staff/team/{id}/password-link` (owner's "send a set-password link") is in the API
+  and `StaffApi.sendPasswordLink`; its dashboard button waits for the team screen (#77) or the HTTP
+  adapter task.
 - 2026-12-23: production needs Caddy to overwrite `X-Forwarded-For` with the client address (behind
   Cloudflare: `trusted_proxies` with its ranges, client from `CF-Connecting-IP`) and `TRUST_PROXY=1`;
   otherwise every sign-in write answers `CLIENT_ADDRESS_UNKNOWN`.

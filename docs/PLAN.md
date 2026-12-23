@@ -277,16 +277,20 @@ farms; bedrooms and bathrooms are optional for farms.
   lockout and slow-down after failed logins.
   - Better Auth runs as a library behind our own `/v1/staff/auth` routes; its own routes are never
     mounted. Each attempt counts before the password or code is checked (one statement per limit),
-    so parallel guesses never pass a limit. All limits are per 15 minutes, and every one also
-    counts 20 wrong secrets per address. Same answer for an unknown email and for a turned-off
-    member.
+    so parallel guesses never pass a limit; a check refused by one limit gives the others their
+    try back, and a check that could not run (server busy, database down) costs none. All limits
+    are per 15 minutes, and every one also counts 20 wrong secrets per address (an IPv6 client
+    counts per /64; an IPv4-mapped address as its IPv4), except from a known device of the member.
+    Same answer for an unknown email and for a turned-off member. At most 2 password hashes run at
+    once and 50 wait; past that the API answers `SERVER_BUSY` (503, Retry-After).
   - Sign-in passwords: a full sign-in sets a known-device cookie (signed with its own key from
     `AUTH_SECRET`, httpOnly, SameSite Strict, Secure in production, path `/v1/staff/auth`, 90 days)
     holding the member, a random device id and the member's device epoch. From a known device, 5
     wrong passwords per email and device; from anywhere else, 5 wrong passwords per email. A
     stranger therefore fills only the email's limit, which pauses for a fixed 15 minutes; the
-    member's own browsers keep working. A password reset or turning the member off raises the
-    epoch, which forgets every device.
+    member's own browsers keep working. A password reset, a password change, a new phone or turning
+    the member off raises the epoch, which forgets every device; the browser that made the change
+    (or used the reset link) is remembered again with the new epoch.
   - The password typed again while signed in (password change, two-factor, new backup codes, new
     phone): 5 wrong per member. Codes: 5 wrong end a two-factor sign-in (and its stored row); 10
     wrong per member at sign-in; 10 wrong per member while signed in (setup, new phone, new backup
@@ -302,14 +306,21 @@ farms; bedrooms and bathrooms are optional for farms.
   - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted, with keys derived
     from `AUTH_SECRET`. An authenticator code works once (90 s). Reset and invite links last 1 hour
     and 3 days and work once; a reset, a password change or turning a member off ends every other
-    link and waiting sign-in, and a reset ends every session.
+    link and waiting sign-in, a reset ends every session, and a password change or a new phone ends
+    every other session.
   - Recovery: new backup codes need the password, then a code; a new phone needs the password and a
     current code (from the app or a backup code) and gets a new secret that replaces the old one
     only once its first code is confirmed. A password change, new backup codes, a new phone and
-    turning two-factor off email the member and the owners.
-  - Reset emails: the same answer always; no new link while one sent in the last 15 minutes still
-    works, and at most 5 a day per member. Failed sends are logged with the SMTP codes only, never
-    the server's reply (it repeats the address).
+    turning two-factor off email the member and the owners, and so does resetting a password the
+    member had (not an invite's first password).
+  - Reset emails: the same answer always, whether sent or not. Per email 3 an hour, then nothing is
+    sent (silently, with an audit entry); no new link while one sent in the last 15 minutes still
+    works; at most 5 a day per member. Only the per-address limit (10 an hour) answers 429. A request
+    from a known device of the member skips those three and counts per device instead (3 an hour,
+    growing), so a stranger cannot keep the member from a link. A failed send gives the 15-minute
+    mark and the day's count back. An owner can also send a member a set-password link from the team
+    page, outside the cap (10 an hour per owner, audited). Failed sends are logged with the SMTP
+    codes only, never the server's reply (it repeats the address).
   - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
     checks). Cookies are httpOnly, SameSite Lax, Secure in production, set by the API host only.
     CORS allows credentials only for the dashboard origin on staff routes.
