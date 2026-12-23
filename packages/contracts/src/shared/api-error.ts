@@ -11,6 +11,19 @@ export const apiErrorCodeSchema = z.enum([
   'LISTING_PRICE_INVALID',
   'LISTING_STATUS_INVALID',
   'UPDATE_REQUIRED',
+  // Staff sign-in. A wrong email and a wrong password get the same code.
+  'INVALID_CREDENTIALS',
+  'STAFF_DISABLED',
+  'TWO_FACTOR_INVALID',
+  'TWO_FACTOR_SETUP_REQUIRED',
+  'TWO_FACTOR_ALREADY_ENABLED',
+  'TWO_FACTOR_NOT_ENABLED',
+  'TWO_FACTOR_CHALLENGE_EXPIRED',
+  'RESET_TOKEN_INVALID',
+  'STAFF_EMAIL_TAKEN',
+  'STAFF_CHANGE_NOT_ALLOWED',
+  // A cookie-based write from a page that is not the dashboard.
+  'ORIGIN_NOT_ALLOWED',
   // Refusals of the request itself, before any rule runs.
   'BAD_REQUEST',
   'METHOD_NOT_ALLOWED',
