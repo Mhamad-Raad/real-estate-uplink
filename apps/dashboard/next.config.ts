@@ -10,8 +10,10 @@ const contentSecurityPolicy = [
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-  // The house map loads its tiles, style and fonts from OpenFreeMap and draws in blob workers.
-  "connect-src 'self' https://tiles.openfreemap.org",
+  // The house map loads its tiles, style and fonts from OpenFreeMap and draws in blob workers. The
+  // tour viewer fetches panoramas, for now from the sample media origin (`SAMPLE_MEDIA_ORIGIN` in
+  // packages/contracts); the real media origin replaces it with uploads (Iteration 3).
+  "connect-src 'self' https://tiles.openfreemap.org https://samples.uplink.invalid",
   "worker-src 'self' blob:",
 ].join('; ');
 
@@ -36,6 +38,7 @@ const config: NextConfig = {
     '@uplink/design-tokens',
     '@uplink/i18n',
     '@uplink/map-style',
+    '@uplink/tour-viewer',
   ],
   poweredByHeader: false,
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),

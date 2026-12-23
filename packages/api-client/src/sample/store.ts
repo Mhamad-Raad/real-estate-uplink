@@ -112,9 +112,16 @@ export const checkPlace = (store: SampleStore, areaId: string) => {
   }
 };
 
-/** Work goes only to people on the team who can still sign in. */
-export const checkAssignee = (store: SampleStore, staffId: string | null) => {
-  if (staffId === null) return;
+/**
+ * New work goes only to people on the team who can still sign in. Keeping the assignee a record
+ * already has is fine, so switching someone off does not freeze their leads and submissions.
+ */
+export const checkAssignee = (
+  store: SampleStore,
+  staffId: string | null,
+  current: string | null,
+) => {
+  if (staffId === null || staffId === current) return;
   if (!store.state.team.some(({ id, isActive }) => id === staffId && isActive)) {
     throw sampleError('VALIDATION_FAILED', 'Assign it to an active team member.');
   }
