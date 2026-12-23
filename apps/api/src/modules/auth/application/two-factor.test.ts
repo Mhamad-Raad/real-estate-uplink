@@ -41,11 +41,17 @@ describe('turning two-factor on and off', () => {
   });
 
   it('an agent may turn it off with the password, which ends their links', async () => {
-    const { useCases, answers, staff, log } = setup();
+    const { useCases, answers, staff, log, jobs, mail } = setup();
+    staff.add(staffAccount({ id: 'owner-1', role: 'owner', email: 'owner@example.com' }));
     answers.passwordRight = true;
     await useCases.disableTwoFactor(cookies, context, withTwoFactor, 'pw');
     expect(staff.endedLinks).toEqual(['staff-1']);
     expect(log.entries.map((entry) => entry.action)).toEqual(['staff.disableTwoFactor']);
+    await jobs.flush();
+    expect(mail.sent.map((sent) => [sent.to, sent.subject])).toEqual([
+      ['member@example.com', 'چوونەژوورەوەی دوو هەنگاوی کوژایەوە'],
+      ['owner@example.com', 'ئەندامێکی تیم چوونەژوورەوەی دوو هەنگاوی کوژاندەوە'],
+    ]);
   });
 
   it('cannot start or confirm again once it is on', async () => {
@@ -75,7 +81,7 @@ describe('turning two-factor on and off', () => {
 });
 
 describe('the password asked again', () => {
-  it('counts with the sign-in limit on the email: five wrong, then paused', async () => {
+  it('counts per member: five wrong, then paused, without pausing sign-in', async () => {
     const { useCases } = setup();
     const names: string[] = [];
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -83,13 +89,11 @@ describe('the password asked again', () => {
     }
     expect(names.slice(0, 4)).toEqual(Array(4).fill(WrongPasswordError.name));
     expect(names.slice(4)).toEqual([RateLimitedError.name, RateLimitedError.name]);
-    await expect(
-      useCases.signIn(
-        { header: null },
-        { email: member.email, password: 'x' },
-        { ...context, userAgent: null },
-      ),
-    ).rejects.toThrow(RateLimitedError);
+    const signIn = { email: member.email, password: 'x' };
+    const elsewhere = { ip: '198.51.100.9', requestId: 'r', userAgent: null };
+    expect(await nameOf(useCases.signIn({ header: null }, signIn, elsewhere))).toBe(
+      'InvalidCredentialsError',
+    );
   });
 
   it('applies to the password change and turning two-factor off too', async () => {
@@ -104,37 +108,83 @@ describe('the password asked again', () => {
 });
 
 describe('recovery', () => {
-  it('new backup codes need a fresh code and the password', async () => {
-    const { useCases, answers, log } = setup();
+  const codes = { password: 'pw', code: '123456' };
+
+  it('new backup codes need the password, then a fresh code from the app', async () => {
+    const { useCases, answers, log, jobs, mail } = setup();
     answers.totpRight = true;
     answers.passwordRight = true;
-    const input = { password: 'pw', code: '123456' };
-    expect(await useCases.newBackupCodes(cookies, context, withTwoFactor, input)).toEqual([
+    expect(await useCases.newBackupCodes(cookies, context, withTwoFactor, codes)).toEqual([
       'AAAAA-11111',
     ]);
-    await expect(useCases.newBackupCodes(cookies, context, withTwoFactor, input)).rejects.toThrow(
+    await expect(useCases.newBackupCodes(cookies, context, withTwoFactor, codes)).rejects.toThrow(
       TwoFactorInvalidError,
     );
     expect(log.entries.map((entry) => entry.action)).toContain('staff.newBackupCodes');
+    await jobs.flush();
+    expect(mail.sent.map((sent) => sent.subject)).toEqual(['کۆدی یەدەگی نوێ بۆ Uplink']);
   });
 
-  it('a new phone: the password first, then a code from the new app', async () => {
-    const { useCases, answers, staff, log } = setup();
+  it('a wrong password for new backup codes never reaches the code check', async () => {
+    const { useCases, answers, calls } = setup();
+    answers.totpRight = true;
+    await expect(useCases.newBackupCodes(cookies, context, withTwoFactor, codes)).rejects.toThrow(
+      WrongPasswordError,
+    );
+    expect(calls).not.toContain('newBackupCodes');
+  });
+
+  it('counts wrong codes for new backup codes on the growing setup limit', async () => {
+    const { useCases, answers, attempts } = setup();
     answers.passwordRight = true;
-    const started = await useCases.startReplaceTwoFactor(context, withTwoFactor, 'pw');
+    for (let tried = 0; tried < 10; tried += 1) {
+      await nameOf(useCases.newBackupCodes(cookies, context, withTwoFactor, codes));
+    }
+    expect([...attempts.pauses.keys()]).toEqual(['twoFactor.wrongSetupCode.staff:staff-1']);
+    expect([...attempts.pauses.values()][0]?.untilReset).toBe(false);
+  });
+
+  it('a new phone: the password and a current code, then a code from the new app', async () => {
+    const { useCases, answers, staff, log, jobs, mail } = setup();
+    answers.passwordRight = true;
+    answers.totpRight = true;
+    const input = { ...codes, method: 'totp' as const };
+    const started = await useCases.startReplaceTwoFactor(cookies, context, withTwoFactor, input);
     expect(started.manualKey).toBe('NEW');
     await expect(
       useCases.confirmReplaceTwoFactor(context, withTwoFactor, '000000'),
     ).rejects.toThrow(TwoFactorInvalidError);
     answers.confirmRight = true;
-    await useCases.confirmReplaceTwoFactor(context, withTwoFactor, '123456');
+    await useCases.confirmReplaceTwoFactor(context, withTwoFactor, '654321');
     expect(staff.endedLinks).toEqual(['staff-1']);
     expect(log.entries.map((entry) => entry.action)).toContain('staff.replaceTwoFactor');
+    await jobs.flush();
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]?.subject).toBe('کۆدەکانی چوونەژوورەوەت گوازرانەوە بۆ مۆبایلێکی نوێ');
+  });
+
+  it('a new phone with the password alone is refused', async () => {
+    const { useCases, answers } = setup();
+    answers.passwordRight = true;
+    const input = { ...codes, method: 'totp' as const };
+    await expect(
+      useCases.startReplaceTwoFactor(cookies, context, withTwoFactor, input),
+    ).rejects.toThrow(TwoFactorInvalidError);
+  });
+
+  it('a new phone with a backup code spends it, since the old phone may be gone', async () => {
+    const { useCases, answers, calls } = setup();
+    answers.passwordRight = true;
+    answers.backupRight = true;
+    const input = { password: 'pw', method: 'backup' as const, code: 'BBBBB-22222' };
+    await useCases.startReplaceTwoFactor(cookies, context, withTwoFactor, input);
+    expect(calls).toContain('spendBackupCode:BBBBB-22222');
   });
 
   it('needs two-factor to be on', async () => {
     const { useCases } = setup();
-    await expect(useCases.startReplaceTwoFactor(context, member, 'pw')).rejects.toThrow(
+    const input = { ...codes, method: 'totp' as const };
+    await expect(useCases.startReplaceTwoFactor(cookies, context, member, input)).rejects.toThrow(
       TwoFactorNotEnabledError,
     );
   });

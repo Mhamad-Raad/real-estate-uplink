@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isKnownDeviceOf } from './known-device.ts';
 import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
 import { StaffChangeNotAllowedError } from './auth-errors.ts';
 import { isPastMaxAge, SESSION_MAX_SECONDS } from './session-policy.ts';
@@ -77,5 +78,31 @@ describe('staff changes', () => {
         activeOwners: 2,
       });
     }).not.toThrow();
+  });
+
+  it('never counts a sample owner as the last one', () => {
+    const sample = staffAccount({ id: 'sample-1', role: 'owner', isSample: true });
+    expect(() => {
+      ensureStaffChangeAllowed({
+        actorId: owner.id,
+        target: sample,
+        change: { role: 'owner', isActive: false },
+        activeOwners: 1,
+      });
+    }).not.toThrow();
+  });
+});
+
+describe('known devices', () => {
+  const member = staffAccount({ id: 'staff-1', deviceEpoch: 2 });
+  const device = { staffId: 'staff-1', deviceId: 'd', epoch: 2 };
+
+  it('counts only for its member, at their current epoch, while they are active', () => {
+    expect(isKnownDeviceOf(device, member)).toBe(true);
+    expect(isKnownDeviceOf(null, member)).toBe(false);
+    expect(isKnownDeviceOf(device, null)).toBe(false);
+    expect(isKnownDeviceOf({ ...device, staffId: 'staff-2' }, member)).toBe(false);
+    expect(isKnownDeviceOf({ ...device, epoch: 1 }, member)).toBe(false);
+    expect(isKnownDeviceOf(device, { ...member, isActive: false })).toBe(false);
   });
 });

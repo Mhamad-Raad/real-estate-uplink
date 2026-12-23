@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { vi } from 'vitest';
 
 type Requester = {
   readonly request: (path: string, init?: RequestInit) => Response | Promise<Response>;
@@ -69,6 +70,15 @@ export const totpCode = (totpUri: string, at = Date.now()) => {
   const offset = (digest[digest.length - 1] ?? 0) & 0x0f;
   const value = (digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
   return String(value).padStart(6, '0');
+};
+
+/**
+ * The next code from the app. A code works once, so the faked clock (`vi.useFakeTimers` with
+ * `Date`) is stepped 30 s first.
+ */
+export const nextCode = (totpUri: string) => {
+  vi.setSystemTime(Date.now() + 30_000);
+  return totpCode(totpUri);
 };
 
 /** The token in a set-password email link. */

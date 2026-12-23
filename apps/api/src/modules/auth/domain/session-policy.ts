@@ -22,3 +22,6 @@ export const sessionEndsAt = (signedInAt: Date, idleExpiresAt: Date) => {
 
 /** How long a new app secret waits for its first code. */
 export const PENDING_SECRET_SECONDS = 10 * 60;
+
+/** How long a browser stays a known device after a full sign-in on it. */
+export const KNOWN_DEVICE_SECONDS = 90 * DAY_SECONDS;

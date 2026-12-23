@@ -50,6 +50,48 @@ describe('requestPasswordReset', () => {
       useCases.requestPasswordReset({ email: 'member@example.com' }, { ...meta, ip: '10.0.0.9' }),
     ).rejects.toThrow(RateLimitedError);
   });
+
+  it('sends no new link while one from the last 15 minutes still works', async () => {
+    const { useCases, mail, jobs, clock, log } = setup();
+    const ask = () => useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+    await ask();
+    await jobs.flush();
+    clock.advance(14 * 60);
+    await expect(ask()).resolves.toBeUndefined();
+    await jobs.flush();
+    expect(mail.sent).toHaveLength(1);
+    expect(log.entries.at(-1)?.after).toEqual({ outcome: 'notSent', reason: 'recentLink' });
+    clock.advance(60);
+    await ask();
+    await jobs.flush();
+    expect(mail.sent).toHaveLength(2);
+  });
+
+  it('sends a link again at once after the last one was used', async () => {
+    const { useCases, answers, mail, jobs } = setup();
+    const ask = () => useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+    await ask();
+    await jobs.flush();
+    answers.reset = { kind: 'ok', staffId: 'staff-1' };
+    await useCases.confirmPasswordReset(
+      { token: 'x'.repeat(43), newPassword: 'a pass phrase' },
+      meta,
+    );
+    await ask();
+    await jobs.flush();
+    expect(mail.sent).toHaveLength(2);
+  });
+
+  it('sends at most five reset emails to a member in a day', async () => {
+    const { useCases, mail, jobs, clock, log } = setup();
+    for (let hour = 0; hour < 7; hour += 1) {
+      await useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+      await jobs.flush();
+      clock.advance(60 * 60);
+    }
+    expect(mail.sent).toHaveLength(5);
+    expect(log.entries.at(-1)?.after).toEqual({ outcome: 'notSent', reason: 'dailyCap' });
+  });
 });
 
 describe('confirmPasswordReset', () => {

@@ -6,19 +6,38 @@ const HOUR = 60 * 60;
 /**
  * What happens once a limit on wrong secrets is used up:
  * - `none`: nothing more; the subject itself ends (a sign-in waiting for its code).
+ * - `fixed`: a pause of one window, every time.
  * - `growing`: a pause, longer each time in a day (the slow-down of PLAN §10).
  * - `untilReset`: the same, but the third pause in a day holds until a password reset.
  */
-export type PauseKind = 'none' | 'growing' | 'untilReset';
+export type PauseKind = 'none' | 'fixed' | 'growing' | 'untilReset';
 
 /** At most `limit` wrong secrets (passwords or codes) per `windowSeconds` for one subject. */
 export type SecretLimit = RateLimitRule & { readonly pause: PauseKind };
 
-// Wrong passwords per email, wherever a password is typed (sign-in, or again to change it or
-// two-factor). An email with no account counts like a real one. It pauses but never needs a
-// reset: anyone can type an email, so that would let a stranger lock the owner out.
+// Wrong sign-in passwords per email, from browsers that are not a known device of the member.
+// An email with no account counts like a real one. Anyone can type an email, so this pause
+// stays short and never grows: a stranger can keep it paused, but only for strangers, since
+// the member's own known browsers count on their own limit below.
 export const WRONG_PASSWORD_PER_ACCOUNT: SecretLimit = {
   name: 'signIn.wrongPassword.account',
+  limit: 5,
+  windowSeconds: QUARTER_HOUR,
+  pause: 'fixed',
+};
+
+// Wrong sign-in passwords per email from one known device: a browser where the member finished
+// a sign-in before. Only that browser fills it, so it can grow.
+export const WRONG_PASSWORD_PER_DEVICE: SecretLimit = {
+  name: 'signIn.wrongPassword.device',
+  limit: 5,
+  windowSeconds: QUARTER_HOUR,
+  pause: 'growing',
+};
+
+// Wrong passwords typed again by a signed-in member (to change it, or two-factor), per member.
+export const WRONG_PASSWORD_AGAIN_PER_STAFF: SecretLimit = {
+  name: 'account.wrongPassword.staff',
   limit: 5,
   windowSeconds: QUARTER_HOUR,
   pause: 'growing',
@@ -49,7 +68,8 @@ export const WRONG_CODE_PER_STAFF: SecretLimit = {
   pause: 'untilReset',
 };
 
-// Wrong codes from a signed-in member turning two-factor on or moving it to a new phone.
+// Wrong codes from a signed-in member: turning two-factor on, moving it to a new phone, or
+// asking for new backup codes.
 export const WRONG_SETUP_CODE_PER_STAFF: SecretLimit = {
   name: 'twoFactor.wrongSetupCode.staff',
   limit: 10,
@@ -57,7 +77,7 @@ export const WRONG_SETUP_CODE_PER_STAFF: SecretLimit = {
   pause: 'growing',
 };
 
-// Reset emails, so nobody can flood a staff member's inbox or probe many emails.
+// Reset requests, so nobody can flood a staff member's inbox or probe many emails.
 export const RESET_REQUEST_PER_ACCOUNT: RateLimitRule = {
   name: 'passwordReset.account',
   limit: 3,
@@ -68,6 +88,19 @@ export const RESET_REQUEST_PER_IP: RateLimitRule = {
   limit: 10,
   windowSeconds: HOUR,
 };
+
+// Reset emails actually sent to one member in a day; past it, requests are taken but send none.
+export const RESET_EMAIL_PER_STAFF_DAY: RateLimitRule = {
+  name: 'passwordReset.email.staff',
+  limit: 5,
+  windowSeconds: 24 * HOUR,
+};
+
+/** No new reset link while one sent this recently can still be used. */
+export const RESET_EMAIL_GAP_SECONDS = QUARTER_HOUR;
+
+/** At most one "sign-in paused" email per member in this time. */
+export const PAUSE_EMAIL_GAP_SECONDS = 24 * HOUR;
 
 /** How long an authenticator code stays used: its own 30 s plus the step before and after. */
 export const USED_CODE_SECONDS = 90;

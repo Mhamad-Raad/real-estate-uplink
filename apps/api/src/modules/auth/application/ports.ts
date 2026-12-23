@@ -2,6 +2,7 @@ import type { Locale } from '../../../shared/kernel/locale.ts';
 import type { StaffRole } from '../../../shared/kernel/permissions/index.ts';
 import type { RateLimitRule } from '../../../shared/kernel/rate-limit.ts';
 import type { ChallengeEnd } from '../domain/auth-errors.ts';
+import type { KnownDevice } from '../domain/known-device.ts';
 import type { Pause } from '../domain/pause-policy.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
 
@@ -66,6 +67,8 @@ export type AuthGateway = {
   }) => Promise<GatewaySignIn>;
   /** The sign-in waiting for its code (from its cookie), or null when there is none or it ended. */
   readonly challengeOf: (cookies: AuthCookies) => Promise<Challenge | null>;
+  /** Ends a sign-in waiting for its code, so its cookie no longer works. */
+  readonly endChallenge: (challenge: Challenge) => Promise<void>;
   readonly verifyTwoFactor: (input: {
     readonly challenge: Challenge;
     readonly method: 'totp' | 'backup';
@@ -87,6 +90,8 @@ export type AuthGateway = {
   ) => Promise<PasswordCheck<{ readonly cookies: CookieWrites }>>;
   /** Whether the code is right for the signed-in member's app (no other effect). */
   readonly checkTotp: (cookies: AuthCookies, code: string) => Promise<boolean>;
+  /** Whether the backup code is one of the signed-in member's; a right one is spent. */
+  readonly spendBackupCode: (cookies: AuthCookies, code: string) => Promise<boolean>;
   readonly checkPassword: (staffId: string, password: string) => Promise<boolean>;
   /** New backup codes; the old ones stop working. */
   readonly newBackupCodes: (
@@ -146,7 +151,22 @@ export type StaffRepository = {
   readonly endSession: (sessionId: string) => Promise<void>;
   /** Ends every link and waiting sign-in of the member: reset, invite, code step, trusted device. */
   readonly endLinks: (staffId: string) => Promise<void>;
+  /** Forgets every browser the member signed in from (raises their device epoch). */
+  readonly forgetDevices: (staffId: string) => Promise<void>;
 };
+
+/** The known-device cookie: signed, so only the API can make one. */
+export type KnownDevices = {
+  /** The device the cookie names, when its signature is right; null otherwise. */
+  readonly read: (cookies: AuthCookies) => KnownDevice | null;
+  /** A new cookie for this browser, after a full sign-in. */
+  readonly remember: (member: {
+    readonly id: string;
+    readonly deviceEpoch: number;
+  }) => CookieWrites;
+};
+
+export type AttemptHit = { readonly hits: number; readonly windowStart: Date };
 
 /**
  * Wrong-secret counts and pauses per limit and subject. Writes go to the database directly: a
@@ -154,10 +174,10 @@ export type StaffRepository = {
  */
 export type AttemptStore = {
   readonly pauseOf: (rule: RateLimitRule, subject: string) => Promise<Pause | null>;
-  /** Counts one attempt in the current window, in one statement; returns the count with it. */
-  readonly hit: (rule: RateLimitRule, subject: string) => Promise<number>;
-  /** Gives back an attempt that turned out right. */
-  readonly refund: (rule: RateLimitRule, subject: string) => Promise<void>;
+  /** Counts one attempt in the current window, in one statement; returns the count and window. */
+  readonly hit: (rule: RateLimitRule, subject: string) => Promise<AttemptHit>;
+  /** Gives back an attempt that turned out right, in the window it was counted in. */
+  readonly refund: (rule: RateLimitRule, subject: string, windowStart: Date) => Promise<void>;
   readonly savePause: (rule: RateLimitRule, subject: string, pause: Pause) => Promise<void>;
   /** Forgets the subject's counts and pauses (after a password reset). */
   readonly clear: (rule: RateLimitRule, subject: string) => Promise<void>;
@@ -167,6 +187,8 @@ export type AttemptStore = {
 export type OneUseMarks = {
   /** True for the first taker; false while someone else's mark is still live. */
   readonly take: (key: string, seconds: number) => Promise<boolean>;
+  /** Lets the mark be taken again at once. */
+  readonly release: (key: string) => Promise<void>;
 };
 
 /** Where the set-password links in emails point: a page of the dashboard. */

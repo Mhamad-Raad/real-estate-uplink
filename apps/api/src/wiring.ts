@@ -30,6 +30,7 @@ import type { AuthUseCases, OwnerBootstrap } from './modules/auth/application/us
 import { createBetterAuthGateway } from './modules/auth/infrastructure/better-auth-gateway.ts';
 import { createStaffAuth } from './modules/auth/infrastructure/better-auth.ts';
 import { createDrizzleStaffRepository } from './modules/auth/infrastructure/drizzle-staff-repository.ts';
+import { createKnownDeviceCookies } from './modules/auth/infrastructure/known-device-cookie.ts';
 import { createPostgresAttemptStore } from './modules/auth/infrastructure/postgres-attempt-store.ts';
 import { createPostgresOneUseMarks } from './modules/auth/infrastructure/postgres-one-use-marks.ts';
 import { createDrizzleTransactions } from './shared/infrastructure/drizzle-transactions.ts';
@@ -52,16 +53,18 @@ export type WiringOptions = {
 /** Builds the auth module on one database: adapters, then its use cases. */
 export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringOptions) => {
   const { transactions, executor } = createDrizzleTransactions(db);
+  const secureCookies = env.NODE_ENV === 'production';
   const gateway = createBetterAuthGateway(
     createStaffAuth({
       db,
       secret: env.AUTH_SECRET,
       baseUrl: env.API_ORIGIN,
-      secureCookies: env.NODE_ENV === 'production',
+      secureCookies,
       logger,
     }),
     db,
   );
+  const devices = createKnownDeviceCookies({ secret: env.AUTH_SECRET, secureCookies });
   const staff = createDrizzleStaffRepository(executor);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
   const attempts = createPostgresAttemptStore(db, clock);
@@ -71,8 +74,8 @@ export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringO
   const links = {
     passwordPage: (token: string) => `${env.DASHBOARD_ORIGIN}/login/password#token=${token}`,
   };
-  const checks = { attempts, clock, audit, staff, mailer, background };
-  const signIn = { ...checks, gateway, marks };
+  const checks = { attempts, marks, clock, audit, staff, mailer, background };
+  const signIn = { ...checks, gateway, devices };
   const passwords = { ...checks, gateway, limiter, links };
   const team = { gateway, staff, audit, transactions, mailer, background, links };
   const useCases: AuthUseCases = {

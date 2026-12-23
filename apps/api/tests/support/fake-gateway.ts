@@ -38,6 +38,7 @@ export const fakeGateway = () => {
     reset: { kind: 'invalid' } as Awaited<ReturnType<AuthGateway['resetPassword']>>,
     passwordRight: false,
     totpRight: false,
+    backupRight: false,
     confirmRight: false,
   };
   const password = <T extends object>(name: string, value: T) => {
@@ -56,6 +57,10 @@ export const fakeGateway = () => {
       return answers.signIn;
     },
     challengeOf: () => Promise.resolve(answers.challenge),
+    endChallenge: (challenge) => {
+      calls.push(`endChallenge:${challenge.key}`);
+      return Promise.resolve();
+    },
     verifyTwoFactor: (input) => {
       calls.push(`verify:${input.method}`);
       return Promise.resolve(answers.twoFactor);
@@ -85,6 +90,10 @@ export const fakeGateway = () => {
       Promise.resolve(answers.confirmRight ? { kind: 'ok', cookies: [] } : { kind: 'invalid' }),
     checkPassword: () => Promise.resolve(answers.passwordRight),
     checkTotp: () => Promise.resolve(answers.totpRight),
+    spendBackupCode: (_cookies, code) => {
+      calls.push(`spendBackupCode:${code}`);
+      return Promise.resolve(answers.backupRight);
+    },
     startReplaceTotp: () => Promise.resolve({ totpUri: 'otpauth://totp/Uplink:m?secret=NEW' }),
     confirmReplaceTotp: () => Promise.resolve(answers.confirmRight),
     issuePasswordToken: (staffId, ttl) => {

@@ -2,7 +2,7 @@ import type { Clock } from '../../../shared/kernel/clock.ts';
 import { RateLimitedError } from '../../../shared/kernel/errors.ts';
 import { windowOf } from '../../../shared/kernel/rate-limit.ts';
 import { SignInLockedError } from '../domain/auth-errors.ts';
-import { nextPause, pauseState } from '../domain/pause-policy.ts';
+import { nextPause, pauseState, type Pause } from '../domain/pause-policy.ts';
 import type { SecretLimit } from '../domain/sign-in-limits.ts';
 import type { AttemptStore } from './ports.ts';
 
@@ -12,8 +12,8 @@ export type LimitUse = { readonly limit: SecretLimit; readonly subject: string }
 export type FailedAttempt = {
   /** Tries left on each limit, in the order given, after this failure. */
   readonly triesLeft: readonly number[];
-  /** Limits this failure used up and paused (for the email and the audit). */
-  readonly paused: readonly LimitUse[];
+  /** Limits this failure used up, with the pause each got (for the email and the audit). */
+  readonly paused: readonly (LimitUse & { readonly pause: Pause })[];
   /** What to answer instead of "wrong" when this failure paused anything. */
   readonly refusal: RateLimitedError | SignInLockedError | null;
 };
@@ -54,29 +54,39 @@ export const takeAttempt = async (
   uses: readonly [LimitUse, ...LimitUse[]],
 ): Promise<Attempt> => {
   await refuseIfPaused(store, clock, uses);
-  const counts = await Promise.all(uses.map((use) => store.hit(use.limit, use.subject)));
+  const taken = await Promise.all(
+    uses.map(async (use) => ({ ...use, ...(await store.hit(use.limit, use.subject)) })),
+  );
   const now = clock.now();
-  const over = uses.filter((use, index) => (counts[index] ?? 0) > use.limit.limit);
+  const over = taken.filter((use) => use.hits > use.limit.limit);
   if (over.length > 0) {
     const ends = over.map((use) => windowOf(now, use.limit.windowSeconds).end);
     throw new RateLimitedError(Math.max(...ends.map((end) => secondsUntil(end, now))));
   }
   return {
     succeeded: async () => {
-      await Promise.all(uses.map((use) => store.refund(use.limit, use.subject)));
+      await Promise.all(taken.map((use) => store.refund(use.limit, use.subject, use.windowStart)));
     },
     failed: async () => {
-      const usedUp = uses.filter((use, index) => (counts[index] ?? 0) === use.limit.limit);
-      const toPause = usedUp.filter((use) => use.limit.pause !== 'none');
-      const pauses = await Promise.all(toPause.map((use) => pause(store, clock, use)));
+      const toPause = taken.filter(
+        (use) => use.hits === use.limit.limit && use.limit.pause !== 'none',
+      );
+      const paused = await Promise.all(
+        toPause.map(async (use) => ({
+          limit: use.limit,
+          subject: use.subject,
+          pause: await pause(store, clock, use),
+        })),
+      );
+      const pauses = paused.map((use) => use.pause);
       const longest = Math.max(0, ...pauses.map((next) => secondsUntil(next.lockedUntil, now)));
       const refusal = pauses.some((next) => next.untilReset)
         ? new SignInLockedError()
         : longest > 0
           ? new RateLimitedError(longest)
           : null;
-      const triesLeft = uses.map((use, index) => use.limit.limit - (counts[index] ?? 0));
-      return { triesLeft, paused: toPause, refusal };
+      const triesLeft = taken.map((use) => use.limit.limit - use.hits);
+      return { triesLeft, paused, refusal };
     },
   };
 };

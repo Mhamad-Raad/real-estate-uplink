@@ -65,8 +65,32 @@ describe('wrong passwords', () => {
   });
 });
 
+describe('a known device', () => {
+  it("is not paused by a stranger's wrong passwords, and neither is its re-check", async () => {
+    const member = await t.addMember('known', 'agent', PASSWORD);
+    const { browser, res } = await t.signIn(member.email, PASSWORD);
+    expect(res.status).toBe(200);
+    expect([...browser.jar.keys()]).toContain('uplink.known_device');
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await t.signIn(member.email, 'a stranger guessing');
+    }
+    expect((await t.signIn(member.email, PASSWORD)).res.status).toBe(429);
+    const again = await browser.post('/v1/staff/auth/sign-in', {
+      email: member.email,
+      password: PASSWORD,
+    });
+    expect(again.status).toBe(200);
+    const change = await browser.post('/v1/staff/auth/password/change', {
+      currentPassword: PASSWORD,
+      newPassword: 'a known device pass phrase',
+    });
+    expect(change.status).toBe(200);
+    t.secrets.push('a known device pass phrase');
+  });
+});
+
 describe('the password typed again while signed in', () => {
-  it('counts with the sign-in limit, so a signed-in browser cannot guess it', async () => {
+  it('counts per member, so a signed-in browser cannot guess it, apart from sign-in', async () => {
     const member = await t.addMember('again', 'agent', PASSWORD);
     const { browser } = await t.signIn(member.email, PASSWORD);
     const codes: unknown[] = [];
@@ -80,7 +104,7 @@ describe('the password typed again while signed in', () => {
     expect(codes).toEqual([...Array<string>(4).fill('INVALID_CREDENTIALS'), 'RATE_LIMITED']);
     const twoFactor = await browser.post('/v1/staff/auth/two-factor/setup', { password: PASSWORD });
     expect(twoFactor.status).toBe(429);
-    expect((await t.signIn(member.email, PASSWORD)).res.status).toBe(429);
+    expect((await t.signIn(member.email, PASSWORD)).res.status).toBe(200);
   });
 });
 

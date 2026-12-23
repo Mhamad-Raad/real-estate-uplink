@@ -6,6 +6,7 @@ import {
   passwordConfirmationSchema,
   signedInResponseSchema,
   twoFactorConfirmRequestSchema,
+  twoFactorReplaceRequestSchema,
   twoFactorReplaceResponseSchema,
   twoFactorSetupResponseSchema,
 } from '@uplink/contracts';
@@ -64,9 +65,10 @@ const laterRoutes = ({ full }: Guards) => ({
     method: 'post',
     path: '/two-factor/replace',
     tags,
-    summary: 'A new app secret for a new phone; the old app works until it is confirmed',
+    summary:
+      'A new app secret for a new phone (password and a current code); the old app works until it is confirmed',
     middleware: [full] as const,
-    request: { body: jsonBody(passwordConfirmationSchema) },
+    request: { body: jsonBody(twoFactorReplaceRequestSchema) },
     responses: { 200: answer('Scan the code next', twoFactorReplaceResponseSchema) },
   }),
   confirmReplace: createRoute({
@@ -141,12 +143,14 @@ export const createTwoFactorRecoveryRoutes = (useCases: AuthUseCases, guard: Ses
       return c.json({ backupCodes: [...codes] }, 200);
     })
     .openapi(later.replace, async (c) => {
-      const { password } = c.req.valid('json');
       const { staffContext, signedIn } = c.var;
-      return c.json(
-        await useCases.startReplaceTwoFactor(staffContext, signedIn.staff, password),
-        200,
+      const started = await useCases.startReplaceTwoFactor(
+        cookiesOf(c),
+        staffContext,
+        signedIn.staff,
+        c.req.valid('json'),
       );
+      return c.json(started, 200);
     })
     .openapi(later.confirmReplace, async (c) => {
       const { code } = c.req.valid('json');

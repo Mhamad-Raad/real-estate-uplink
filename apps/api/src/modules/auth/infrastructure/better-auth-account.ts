@@ -3,6 +3,7 @@ import type { AuthGateway } from '../application/ports.ts';
 import {
   codeOf,
   headersOf,
+  LOST_RACE,
   withPassword,
   WRONG_CODE,
   WRONG_PASSWORD,
@@ -20,6 +21,7 @@ type AccountCalls = Pick<
   | 'disableTwoFactor'
   | 'changePassword'
   | 'checkTotp'
+  | 'spendBackupCode'
   | 'newBackupCodes'
 >;
 type TokenCalls = Pick<AuthGateway, 'issuePasswordToken' | 'resetPassword'>;
@@ -72,8 +74,26 @@ const checkTotpWith =
     }
   };
 
+/** With a signed-in session the library only spends the code; no new session is made. */
+const spendBackupCodeWith =
+  ({ auth, hashBackupCode }: StaffAuth): AuthGateway['spendBackupCode'] =>
+  async (cookies, code) => {
+    try {
+      await auth.api.verifyBackupCode({
+        body: { code: hashBackupCode(code), disableSession: true },
+        headers: headersOf(cookies),
+      });
+      return true;
+    } catch (error) {
+      const errorCode = codeOf(error);
+      if (WRONG_CODE.has(errorCode) || errorCode === LOST_RACE) return false;
+      throw error;
+    }
+  };
+
 const accountCalls = (staffAuth: StaffAuth): AccountCalls => ({
   checkTotp: checkTotpWith(staffAuth),
+  spendBackupCode: spendBackupCodeWith(staffAuth),
   newBackupCodes: async (cookies, password) =>
     withPassword(async () => {
       const result = await staffAuth.auth.api.generateBackupCodes({

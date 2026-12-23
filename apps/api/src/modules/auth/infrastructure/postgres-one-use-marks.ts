@@ -1,5 +1,5 @@
 import { rateLimits, type Database } from '@uplink/db';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import type { Clock } from '../../../shared/kernel/clock.ts';
 import type { OneUseMarks } from '../application/ports.ts';
@@ -30,5 +30,10 @@ export const createPostgresOneUseMarks = (db: Database, clock: Clock): OneUseMar
       })
       .returning({ hits: rateLimits.hits });
     return row?.hits === 1;
+  },
+  release: async (key) => {
+    await db
+      .delete(rateLimits)
+      .where(and(eq(rateLimits.key, hashKey(key)), eq(rateLimits.windowStart, NO_WINDOW)));
   },
 });

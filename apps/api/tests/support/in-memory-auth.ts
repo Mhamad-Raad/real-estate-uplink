@@ -7,6 +7,7 @@ import type {
 } from '../../src/modules/auth/application/ports.ts';
 import type { Pause } from '../../src/modules/auth/domain/pause-policy.ts';
 import type { StaffAccount } from '../../src/modules/auth/domain/staff-account.ts';
+import { createKnownDeviceCookies } from '../../src/modules/auth/infrastructure/known-device-cookie.ts';
 import type { Background } from '../../src/shared/kernel/background.ts';
 import type { Clock } from '../../src/shared/kernel/clock.ts';
 import type { MailMessage } from '../../src/shared/kernel/mailer.ts';
@@ -20,6 +21,7 @@ export const staffAccount = (overrides: Partial<StaffAccount> = {}): StaffAccoun
   locale: 'ckb',
   isActive: true,
   twoFactorEnabled: false,
+  deviceEpoch: 0,
   version: 1,
   createdAt: new Date('2026-12-01T10:00:00Z'),
   isSample: false,
@@ -66,6 +68,11 @@ export class InMemoryStaff implements StaffRepository {
     this.endedLinks.push(staffId);
     return Promise.resolve();
   };
+  readonly forgetDevices = (staffId: string) => {
+    const row = this.rows.get(staffId);
+    if (row !== undefined) this.add({ ...row, deviceEpoch: row.deviceEpoch + 1 });
+    return Promise.resolve();
+  };
   readonly lockOwners = () => {
     this.locks += 1;
     return Promise.resolve();
@@ -88,20 +95,22 @@ export class InMemoryStaff implements StaffRepository {
 export const inMemoryAttempts = (clock: Clock): AttemptStore & { pauses: Map<string, Pause> } => {
   const counts = new Map<string, number>();
   const pauses = new Map<string, Pause>();
-  const windowKey = (rule: { name: string; windowSeconds: number }, subject: string) =>
-    `${rule.name}:${subject}:${String(windowOf(clock.now(), rule.windowSeconds).start.getTime())}`;
+  const windowKey = (rule: { name: string }, subject: string, start: Date) =>
+    `${rule.name}:${subject}:${String(start.getTime())}`;
   const subjectKey = (rule: { name: string }, subject: string) => `${rule.name}:${subject}`;
   return {
     pauses,
     pauseOf: (rule, subject) => Promise.resolve(pauses.get(subjectKey(rule, subject)) ?? null),
     hit: (rule, subject) => {
-      const next = (counts.get(windowKey(rule, subject)) ?? 0) + 1;
-      counts.set(windowKey(rule, subject), next);
-      return Promise.resolve(next);
+      const windowStart = windowOf(clock.now(), rule.windowSeconds).start;
+      const key = windowKey(rule, subject, windowStart);
+      const hits = (counts.get(key) ?? 0) + 1;
+      counts.set(key, hits);
+      return Promise.resolve({ hits, windowStart });
     },
-    refund: (rule, subject) => {
-      const key = windowKey(rule, subject);
-      counts.set(key, Math.max(0, (counts.get(key) ?? 0) - 1));
+    refund: (rule, subject, windowStart) => {
+      const key = windowKey(rule, subject, windowStart);
+      if (counts.has(key)) counts.set(key, Math.max(0, (counts.get(key) ?? 0) - 1));
       return Promise.resolve();
     },
     savePause: (rule, subject, pause) => {
@@ -125,6 +134,10 @@ export const inMemoryMarks = (clock: Clock): OneUseMarks => {
       const live = (until.get(key) ?? 0) > clock.now().getTime();
       if (!live) until.set(key, clock.now().getTime() + seconds * 1000);
       return Promise.resolve(!live);
+    },
+    release: (key) => {
+      until.delete(key);
+      return Promise.resolve();
     },
   };
 };
@@ -162,6 +175,7 @@ export const unreachableGateway = (): AuthGateway => {
   return {
     signIn: fail,
     challengeOf: () => Promise.resolve(null),
+    endChallenge: fail,
     verifyTwoFactor: fail,
     session: () => Promise.resolve(null),
     signOut: () => Promise.resolve([]),
@@ -170,6 +184,7 @@ export const unreachableGateway = (): AuthGateway => {
     disableTwoFactor: fail,
     changePassword: fail,
     checkTotp: fail,
+    spendBackupCode: fail,
     checkPassword: fail,
     newBackupCodes: fail,
     startReplaceTotp: fail,
@@ -178,6 +193,13 @@ export const unreachableGateway = (): AuthGateway => {
     resetPassword: fail,
   };
 };
+
+/** The real known-device cookies, with a test secret. */
+export const testDevices = () =>
+  createKnownDeviceCookies({
+    secret: 'test-known-device-secret-0123456789abcdef',
+    secureCookies: false,
+  });
 
 export const fixedClock = (at = new Date('2026-12-23T10:00:00Z')) => {
   let now = at;

@@ -39,14 +39,16 @@ export const createPostgresAttemptStore = (db: Database, clock: Clock): AttemptS
       })
       .returning({ hits: rateLimits.hits });
     if (row === undefined) throw new Error('Attempt counter returned no row');
-    return row.hits;
+    return { hits: row.hits, windowStart: start };
   },
-  refund: async (rule, subject) => {
-    const { start } = windowOf(clock.now(), rule.windowSeconds);
+  // The window the attempt was counted in, which may have ended while its secret was checked.
+  refund: async (rule, subject, windowStart) => {
     await db
       .update(rateLimits)
       .set({ hits: sql`greatest(${rateLimits.hits} - 1, 0)` })
-      .where(and(eq(rateLimits.key, hashKey(rule, subject)), eq(rateLimits.windowStart, start)));
+      .where(
+        and(eq(rateLimits.key, hashKey(rule, subject)), eq(rateLimits.windowStart, windowStart)),
+      );
   },
   savePause: async (rule, subject, pause) => {
     const row = { ...pause, expiresAt: pauseExpiresAt(pause) };

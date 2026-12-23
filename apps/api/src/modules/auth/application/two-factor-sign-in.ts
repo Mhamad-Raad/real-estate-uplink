@@ -21,7 +21,7 @@ import {
   startSecretCheck,
   type SecretSource,
 } from './secret-checks.ts';
-import { loadSignedIn, recordSignIn, type SignInDependencies } from './sign-in.ts';
+import { loadSignedIn, recordSignIn, withKnownDevice, type SignInDependencies } from './sign-in.ts';
 import type { SignedInSession } from './signed-in-session.ts';
 
 export type TwoFactorInput = { readonly method: 'totp' | 'backup'; readonly code: string };
@@ -39,8 +39,15 @@ type Step = {
   readonly perMember: Attempt;
 };
 
-const endChallenge = async (step: Step, reason: ChallengeEnd): Promise<never> => {
-  await recordAuthEvent(step.deps.audit, step.source, {
+/** Too many wrong codes end the sign-in for good: the library's own row goes too. */
+const endChallenge = async (
+  deps: SignInDependencies,
+  challenge: Challenge,
+  source: SecretSource,
+  reason: ChallengeEnd,
+): Promise<never> => {
+  if (reason === 'tooManyTries') await deps.gateway.endChallenge(challenge);
+  await recordAuthEvent(deps.audit, source, {
     action: 'staff.twoFactorChallengeEnded',
     after: { reason },
   });
@@ -56,8 +63,24 @@ const wrongCode = async (step: Step, action: string): Promise<never> => {
   const member = await failSecret(step.deps, step.perMember, step.source, action);
   if (member.refusal !== null) throw member.refusal;
   const left = challenge.triesLeft[0] ?? 0;
-  if (left <= 0) return endChallenge(step, 'tooManyTries');
+  if (left <= 0) return endChallenge(step.deps, step.challenge, step.source, 'tooManyTries');
   throw new TwoFactorInvalidError(left);
+};
+
+/**
+ * A code that already signed someone in: the session it just made ends. The library used up
+ * the sign-in on it, so the answer is to start again.
+ */
+const reusedCode = async (step: Step, sessionId: string): Promise<never> => {
+  await step.deps.staff.endSession(sessionId);
+  await step.perChallenge.succeeded();
+  const member = await failSecret(
+    step.deps,
+    step.perMember,
+    step.source,
+    'staff.twoFactorCodeReused',
+  );
+  throw member.refusal ?? new TwoFactorChallengeExpiredError('expired');
 };
 
 /** Each authenticator code works once: a copied code is refused for its whole lifetime. */
@@ -76,7 +99,7 @@ const finish = async (
       return wrongCode(step, 'staff.twoFactorFailed');
     case 'expired':
       await giveBack(step);
-      return endChallenge(step, result.reason);
+      return endChallenge(step.deps, step.challenge, step.source, result.reason);
     case 'taken':
       await giveBack(step);
       throw new TwoFactorInvalidError();
@@ -84,15 +107,12 @@ const finish = async (
       await giveBack(step);
       throw new StaffDisabledError();
     case 'signedIn': {
-      if (!(await isFreshCode(step, input))) {
-        await step.deps.staff.endSession(result.session.id);
-        return wrongCode(step, 'staff.twoFactorCodeReused');
-      }
+      if (!(await isFreshCode(step, input))) return reusedCode(step, result.session.id);
       await giveBack(step);
       const signedIn = await loadSignedIn(step.deps, result.session);
       const action = input.method === 'backup' ? 'staff.signInBackupCode' : 'staff.signIn';
       await recordSignIn(step.deps, signedIn, meta, action);
-      return { signedIn, cookies: result.cookies };
+      return { signedIn, cookies: withKnownDevice(step.deps, signedIn, result.cookies) };
     }
     default:
       return assertNever(result);
@@ -111,11 +131,7 @@ const takeChallengeAttempt = async (
     ]);
   } catch (error) {
     if (!(error instanceof RateLimitedError)) throw error;
-    await recordAuthEvent(deps.audit, source, {
-      action: 'staff.twoFactorChallengeEnded',
-      after: { reason: 'tooManyTries' },
-    });
-    throw new TwoFactorChallengeExpiredError('tooManyTries');
+    return endChallenge(deps, challenge, source, 'tooManyTries');
   }
 };
 

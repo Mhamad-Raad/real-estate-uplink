@@ -4,7 +4,8 @@ import { TwoFactorAlreadyEnabledError, TwoFactorNotEnabledError } from '../domai
 import { USED_CODE_SECONDS, WRONG_SETUP_CODE_PER_STAFF } from '../domain/sign-in-limits.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
 import { mustUseTwoFactor } from '../domain/two-factor-policy.ts';
-import type { AuthCookies, AuthGateway, CookieWrites, OneUseMarks } from './ports.ts';
+import { endMemberLinks } from './member-links.ts';
+import type { AuthCookies, AuthGateway, CookieWrites } from './ports.ts';
 import {
   checkCodeAgain,
   checkPasswordAgain,
@@ -13,11 +14,9 @@ import {
   type MemberSource,
   type SecretCheckDependencies,
 } from './secret-checks.ts';
+import { alertTeam } from './team-alerts.ts';
 
-export type TwoFactorDependencies = SecretCheckDependencies & {
-  readonly gateway: AuthGateway;
-  readonly marks: OneUseMarks;
-};
+export type TwoFactorDependencies = SecretCheckDependencies & { readonly gateway: AuthGateway };
 
 export type TwoFactorSetup = {
   readonly totpUri: string;
@@ -109,10 +108,11 @@ export const createDisableTwoFactor =
     const result = await checkPasswordAgain(deps, source, () =>
       deps.gateway.disableTwoFactor(cookies, password),
     );
-    await deps.staff.endLinks(staff.id);
+    await endMemberLinks(deps, staff.id);
     await recordAuthEvent(deps.audit, source, {
       action: 'staff.disableTwoFactor',
       after: { twoFactorEnabled: false },
     });
+    alertTeam(deps, 'twoFactorOff', staff);
     return result.cookies;
   };

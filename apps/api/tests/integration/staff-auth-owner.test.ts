@@ -7,14 +7,9 @@ import { staff, staffAccounts, staffTwoFactors, staffVerifications } from '@upli
 import { eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { errorOf, staffAuthApp } from '../support/staff-auth-app.ts';
-import { staffBrowser, tokenIn, totpCode } from '../support/staff-browser.ts';
+import { nextCode, staffBrowser, tokenIn } from '../support/staff-browser.ts';
 
-// The app's clock is stepped 30 s for each new authenticator code, since a code works once.
 vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
-const nextCode = (uri: string) => {
-  vi.setSystemTime(Date.now() + 30_000);
-  return totpCode(uri);
-};
 
 const t = staffAuthApp('owner');
 const PASSWORD = 'a long owner pass phrase';
@@ -125,7 +120,7 @@ describe('signing in with a code', () => {
     expect((await verify(first.browser, 'totp', code)).status).toBe(200);
     const copy = await t.signIn(OWNER_EMAIL, PASSWORD);
     expect((await errorOf(await verify(copy.browser, 'totp', code))).code).toBe(
-      'TWO_FACTOR_INVALID',
+      'TWO_FACTOR_CHALLENGE_EXPIRED',
     );
     expect((await copy.browser.get('/v1/staff/auth/session')).status).toBe(401);
   });
@@ -172,7 +167,11 @@ describe('recovery', () => {
 
   it('a new phone: the old app works until the new one is confirmed', async () => {
     const owner = await ownerBrowser();
-    const started = await owner.post('/v1/staff/auth/two-factor/replace', { password: PASSWORD });
+    const replace = '/v1/staff/auth/two-factor/replace';
+    const alone = await owner.post(replace, { password: PASSWORD, method: 'totp', code: '000000' });
+    expect((await errorOf(alone)).code).toBe('TWO_FACTOR_INVALID');
+    const current = { password: PASSWORD, method: 'totp', code: nextCode(totpUri) };
+    const started = await owner.post(replace, current);
     const replacing = (await started.json()) as { totpUri: string; manualKey: string };
     t.secrets.push(replacing.manualKey);
     await ownerBrowser();
@@ -227,7 +226,7 @@ describe('the team', () => {
     expect(off.status).toBe(200);
     expect((await agent.browser.get('/v1/staff/auth/session')).status).toBe(401);
     const again = await t.signIn(AGENT_EMAIL, AGENT_PASSWORD);
-    expect((await errorOf(again.res)).code).toBe('STAFF_DISABLED');
+    expect((await errorOf(again.res)).code).toBe('INVALID_CREDENTIALS');
     const links = await t.db
       .select()
       .from(staffVerifications)

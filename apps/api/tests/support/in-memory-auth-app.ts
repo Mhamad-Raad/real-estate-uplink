@@ -36,6 +36,7 @@ import {
   inMemoryMarks,
   manualBackground,
   memoryMailer,
+  testDevices,
   unreachableGateway,
 } from './in-memory-auth.ts';
 import { InMemoryAuditLog } from './in-memory-audit-log.ts';
@@ -45,9 +46,10 @@ const countingLimiter = (clock: ReturnType<typeof fixedClock>) => {
   const hits = new Map<string, number>();
   return createRateLimiter(
     {
-      hit: (key) => {
-        hits.set(key, (hits.get(key) ?? 0) + 1);
-        return Promise.resolve(hits.get(key) ?? 0);
+      hit: (key, windowStart) => {
+        const windowed = `${key}:${String(windowStart.getTime())}`;
+        hits.set(windowed, (hits.get(windowed) ?? 0) + 1);
+        return Promise.resolve(hits.get(windowed) ?? 0);
       },
     },
     clock,
@@ -68,8 +70,9 @@ export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
   const { transactions } = inMemoryTransactions();
   const links = { passwordPage: (token: string) => `https://admin.example.com/p#token=${token}` };
   const base = { gateway, staff, audit, clock, mailer: mail.mailer, background: jobs.background };
-  const signIn = { ...base, attempts, marks };
-  const passwords = { ...base, attempts, limiter, links };
+  const devices = testDevices();
+  const signIn = { ...base, attempts, marks, devices };
+  const passwords = { ...base, attempts, marks, limiter, links };
   const team = { ...base, transactions, links };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
@@ -95,6 +98,8 @@ export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
     staff,
     log,
     attempts,
+    marks,
+    devices,
     limiter,
     clock,
     mail,

@@ -1,8 +1,14 @@
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
-import { InvalidCredentialsError, StaffDisabledError } from '../domain/auth-errors.ts';
-import { WRONG_PASSWORD_PER_ACCOUNT, WRONG_SECRET_PER_IP } from '../domain/sign-in-limits.ts';
-import { normalizeEmail, toActor } from '../domain/staff-account.ts';
-import type { AuthCookies, AuthGateway, CookieWrites, OneUseMarks, SessionInfo } from './ports.ts';
+import { InvalidCredentialsError } from '../domain/auth-errors.ts';
+import { isKnownDeviceOf } from '../domain/known-device.ts';
+import {
+  WRONG_PASSWORD_PER_ACCOUNT,
+  WRONG_PASSWORD_PER_DEVICE,
+  WRONG_SECRET_PER_IP,
+} from '../domain/sign-in-limits.ts';
+import { normalizeEmail, toActor, type StaffAccount } from '../domain/staff-account.ts';
+import type { LimitUse } from './attempts.ts';
+import type { AuthCookies, AuthGateway, CookieWrites, KnownDevices, SessionInfo } from './ports.ts';
 import { ipSubject, type RequestMeta } from './request-meta.ts';
 import {
   failSecret,
@@ -14,7 +20,7 @@ import { signedInSession, type SignedInSession } from './signed-in-session.ts';
 
 export type SignInDependencies = SecretCheckDependencies & {
   readonly gateway: AuthGateway;
-  readonly marks: OneUseMarks;
+  readonly devices: KnownDevices;
 };
 
 export type SignInOutcome =
@@ -37,6 +43,29 @@ export const endPreviousSession = async (deps: SignInDependencies, cookies: Auth
   if (previous !== null) await deps.staff.endSession(previous.session.id);
 };
 
+/** After a full sign-in this browser becomes a known device of the member. */
+export const withKnownDevice = (
+  deps: SignInDependencies,
+  signedIn: SignedInSession,
+  cookies: CookieWrites,
+): CookieWrites => [...cookies, ...deps.devices.remember(signedIn.staff)];
+
+/**
+ * Strangers who type the member's email all fill the email's limit. A browser where the member
+ * finished a sign-in before has a limit of its own, so they cannot pause it.
+ */
+const passwordLimit = (
+  deps: SignInDependencies,
+  cookies: AuthCookies,
+  email: string,
+  member: StaffAccount | null,
+): LimitUse => {
+  const device = deps.devices.read(cookies);
+  return isKnownDeviceOf(device, member)
+    ? { limit: WRONG_PASSWORD_PER_DEVICE, subject: `${email}:${device.deviceId}` }
+    : { limit: WRONG_PASSWORD_PER_ACCOUNT, subject: email };
+};
+
 /** The member is signed in: the entry names them as the one acting. */
 export const recordSignIn = async (
   deps: SignInDependencies,
@@ -51,10 +80,10 @@ export const recordSignIn = async (
   );
 
 /**
- * Email and password. The attempt counts against the email and the address before the
- * password is checked, so at most five wrong passwords per email ever reach the check, even in
- * parallel. A wrong email and a wrong password look the same, in the answer and in how long it
- * takes (the library hashes the password either way).
+ * Email and password. The attempt counts against the email (or the known device) and the
+ * address before the password is checked, so at most five wrong passwords per email ever reach
+ * the check, even in parallel. A wrong email, a wrong password and a turned-off member look the
+ * same, in the answer and in how long it takes (the library hashes the password either way).
  */
 export const createSignIn =
   (deps: SignInDependencies) =>
@@ -64,29 +93,27 @@ export const createSignIn =
     meta: RequestMeta,
   ): Promise<SignInOutcome> => {
     const email = normalizeEmail(input.email);
+    const known = await deps.staff.findByEmail(email);
     const attempt = await startSecretCheck(deps, [
-      { limit: WRONG_PASSWORD_PER_ACCOUNT, subject: email },
+      passwordLimit(deps, cookies, email, known),
       { limit: WRONG_SECRET_PER_IP, subject: ipSubject(meta) },
     ]);
-    const known = await deps.staff.findByEmail(email);
     const source = { origin: meta, member: known, actor: null };
     const result = await deps.gateway.signIn({
       email,
       password: input.password,
       userAgent: meta.userAgent,
     });
-    if (result.kind === 'invalid') {
-      const failed = await failSecret(deps, attempt, source, 'staff.signInFailed');
+    if (result.kind === 'invalid' || result.kind === 'disabled') {
+      // A turned-off member's right password counts as a wrong one; only the audit tells them apart.
+      const failed =
+        result.kind === 'invalid'
+          ? await failSecret(deps, attempt, source, 'staff.signInFailed')
+          : await failSecret(deps, attempt, source, 'staff.signInRefused', 'disabled');
       throw failed.refusal ?? new InvalidCredentialsError(failed.triesLeft[0] ?? 0);
     }
     await attempt.succeeded();
     switch (result.kind) {
-      case 'disabled':
-        await recordAuthEvent(deps.audit, source, {
-          action: 'staff.signInRefused',
-          after: { outcome: 'disabled' },
-        });
-        throw new StaffDisabledError();
       case 'twoFactorRequired':
         await endPreviousSession(deps, cookies);
         await recordAuthEvent(deps.audit, source, {
@@ -98,7 +125,11 @@ export const createSignIn =
         await endPreviousSession(deps, cookies);
         const signedIn = await loadSignedIn(deps, result.session);
         await recordSignIn(deps, signedIn, meta, 'staff.signIn');
-        return { kind: 'signedIn', signedIn, cookies: result.cookies };
+        return {
+          kind: 'signedIn',
+          signedIn,
+          cookies: withKnownDevice(deps, signedIn, result.cookies),
+        };
       }
       default:
         return assertNever(result);

@@ -10,6 +10,8 @@ export type StaffAccount = {
   readonly locale: Locale;
   readonly isActive: boolean;
   readonly twoFactorEnabled: boolean;
+  /** Raised to forget every browser the member used (a password reset, turning them off). */
+  readonly deviceEpoch: number;
   readonly version: number;
   readonly createdAt: Date;
   readonly isSample: boolean;

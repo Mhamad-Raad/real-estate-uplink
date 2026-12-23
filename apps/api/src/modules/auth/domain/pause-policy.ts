@@ -22,12 +22,16 @@ export type PauseState =
 
 const plusSeconds = (at: Date, seconds: number) => new Date(at.getTime() + seconds * 1000);
 
-/** Each pause in a day lasts twice the one before (one window, two, four…), at most a day. */
+/**
+ * A `fixed` pause lasts one window. Otherwise each pause in a day lasts twice the one before
+ * (one window, two, four…), at most a day.
+ */
 export const nextPause = (limit: SecretLimit, previous: Pause | null, now: Date): Pause => {
   const sameDay =
     previous !== null && now.getTime() - previous.firstLockedAt.getTime() < DAY_SECONDS * 1000;
   const locks = sameDay ? previous.locks + 1 : 1;
-  const seconds = Math.min(limit.windowSeconds * 2 ** (locks - 1), DAY_SECONDS);
+  const growth = limit.pause === 'fixed' ? 1 : 2 ** (locks - 1);
+  const seconds = Math.min(limit.windowSeconds * growth, DAY_SECONDS);
   return {
     locks,
     firstLockedAt: sameDay ? previous.firstLockedAt : now,

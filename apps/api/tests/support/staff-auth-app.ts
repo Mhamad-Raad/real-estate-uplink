@@ -95,6 +95,7 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
       locale: 'ckb' as const,
       isActive: true,
       twoFactorEnabled: false,
+      deviceEpoch: 0,
       isSample: false,
     };
     await auth.owner.sendInvite(member);

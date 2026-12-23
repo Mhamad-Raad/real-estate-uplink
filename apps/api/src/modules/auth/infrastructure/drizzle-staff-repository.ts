@@ -12,6 +12,7 @@ const columns = {
   locale: staff.locale,
   banned: staff.banned,
   twoFactorEnabled: staff.twoFactorEnabled,
+  deviceEpoch: staff.deviceEpoch,
   version: staff.version,
   createdAt: staff.createdAt,
   isSample: staff.isSample,
@@ -106,5 +107,11 @@ export const createDrizzleStaffRepository = (executor: () => Executor): StaffRep
   // Every link and waiting sign-in row the library keeps for a member holds their id as value.
   endLinks: async (staffId) => {
     await executor().delete(staffVerifications).where(eq(staffVerifications.value, staffId));
+  },
+  forgetDevices: async (staffId) => {
+    await executor()
+      .update(staff)
+      .set({ deviceEpoch: sql`${staff.deviceEpoch} + 1` })
+      .where(eq(staff.id, staffId));
   },
 });

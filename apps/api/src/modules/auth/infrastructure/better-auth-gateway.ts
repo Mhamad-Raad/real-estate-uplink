@@ -32,8 +32,12 @@ const TOO_MANY_TRIES = new Set([
   'ACCOUNT_TEMPORARILY_LOCKED',
 ]);
 
-// `uplink.two_factor`, or `__Secure-uplink.two_factor` with secure cookies.
-const CHALLENGE_COOKIE = /(?:^|;\s*)((?:__Secure-)?uplink\.two_factor)=([^;]+)/;
+// `__Secure-uplink.two_factor` with secure cookies (production), else `uplink.two_factor`; the
+// other name is never read, so a cookie set without the prefix cannot stand in for it.
+const challengeCookie = (secure: boolean) =>
+  secure
+    ? /(?:^|;\s*)(__Secure-uplink\.two_factor)=([^;]+)/
+    : /(?:^|;\s*)(uplink\.two_factor)=([^;]+)/;
 
 const decoded = (value: string) => {
   try {
@@ -50,9 +54,9 @@ const decoded = (value: string) => {
  * checks the signature when the code is verified.
  */
 const challengeWith =
-  ({ auth }: StaffAuth) =>
+  ({ auth, secureCookies }: StaffAuth) =>
   async (cookies: AuthCookies): Promise<Challenge | null> => {
-    const [, name, raw] = CHALLENGE_COOKIE.exec(cookies.header ?? '') ?? [];
+    const [, name, raw] = challengeCookie(secureCookies).exec(cookies.header ?? '') ?? [];
     if (name === undefined || raw === undefined) return null;
     const value = decoded(raw);
     const dot = value?.lastIndexOf('.') ?? -1;
@@ -129,6 +133,10 @@ const verifyTwoFactorWith =
 export const createBetterAuthGateway = (staffAuth: StaffAuth, db: Database): AuthGateway => ({
   signIn: signInWith(staffAuth),
   challengeOf: challengeWith(staffAuth),
+  endChallenge: async (challenge) => {
+    const context = await staffAuth.auth.$context;
+    await context.internalAdapter.deleteVerificationByIdentifier(challenge.key);
+  },
   verifyTwoFactor: verifyTwoFactorWith(staffAuth),
   session: async (cookies) => readSession(staffAuth, cookies),
   signOut: async (cookies) => {

@@ -75,7 +75,10 @@ export const createInviteStaff =
     return created;
   };
 
-/** Changes a member's role, or turns them off; turning off ends all their sessions at once. */
+/**
+ * Changes a member's role, or turns them off; turning off ends all their sessions and links at
+ * once and forgets their browsers.
+ */
 export const createUpdateStaff =
   (deps: TeamDependencies) =>
   async (
@@ -96,6 +99,7 @@ export const createUpdateStaff =
       if (!updated.isActive) {
         await deps.staff.endSessions(id);
         await deps.staff.endLinks(id);
+        await deps.staff.forgetDevices(id);
       }
       const action = target.isActive && !updated.isActive ? 'staff.disable' : 'staff.update';
       await deps.audit.recordStaffWrite(context, {

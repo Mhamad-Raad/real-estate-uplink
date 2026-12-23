@@ -10,18 +10,20 @@ import type {
 } from '../../audit/application/audit-trail.ts';
 import { TwoFactorInvalidError, WrongPasswordError } from '../domain/auth-errors.ts';
 import {
-  WRONG_PASSWORD_PER_ACCOUNT,
+  PAUSE_EMAIL_GAP_SECONDS,
+  WRONG_PASSWORD_AGAIN_PER_STAFF,
   WRONG_SECRET_PER_IP,
   type SecretLimit,
 } from '../domain/sign-in-limits.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
 import { takeAttempt, type Attempt, type FailedAttempt, type LimitUse } from './attempts.ts';
-import { pausedEmails } from './pause-email.ts';
-import type { AttemptStore, PasswordCheck, StaffRepository } from './ports.ts';
+import type { AttemptStore, OneUseMarks, PasswordCheck, StaffRepository } from './ports.ts';
 import { ipSubject } from './request-meta.ts';
+import { alertTeam } from './team-alerts.ts';
 
 export type SecretCheckDependencies = {
   readonly attempts: AttemptStore;
+  readonly marks: OneUseMarks;
   readonly clock: Clock;
   readonly audit: AuditTrail;
   readonly staff: StaffRepository;
@@ -53,11 +55,12 @@ export const recordAuthEvent = async (
   else await audit.recordStaffWrite({ actor: source.actor, ...source.origin }, entry);
 };
 
-const tellAboutPause = (deps: SecretCheckDependencies, member: StaffAccount) => {
-  deps.background.run('signIn.pausedEmail', async () => {
-    const owners = await deps.staff.listActiveOwners();
-    for (const message of pausedEmails(member, owners)) await deps.mailer.send(message);
-  });
+// A stranger can pause an email again and again, so the member and the owners hear about it at
+// most once a day.
+const tellAboutPause = async (deps: SecretCheckDependencies, member: StaffAccount) => {
+  if (await deps.marks.take(`pauseEmail:${member.id}`, PAUSE_EMAIL_GAP_SECONDS)) {
+    alertTeam(deps, 'paused', member);
+  }
 };
 
 /** Keeps the failure; a pause is recorded, and the member and the owners are told by email. */
@@ -66,17 +69,18 @@ export const failSecret = async (
   attempt: Attempt,
   source: SecretSource,
   action: string,
+  outcome: string = action,
 ): Promise<FailedAttempt> => {
   const failed = await attempt.failed();
-  await recordAuthEvent(deps.audit, source, { action, after: { outcome: action } });
+  await recordAuthEvent(deps.audit, source, { action, after: { outcome } });
   for (const use of failed.paused) {
     await recordAuthEvent(deps.audit, source, {
       action: 'staff.signInPaused',
-      after: { limit: use.limit.name, untilReset: failed.refusal?.code === 'SIGN_IN_LOCKED' },
+      after: { limit: use.limit.name, untilReset: use.pause.untilReset },
     });
   }
   const aboutMember = failed.paused.some((use) => use.limit.name !== WRONG_SECRET_PER_IP.name);
-  if (aboutMember && source.member !== null) tellAboutPause(deps, source.member);
+  if (aboutMember && source.member !== null) await tellAboutPause(deps, source.member);
   return failed;
 };
 
@@ -114,8 +118,8 @@ const settle = async <T>(
 };
 
 /**
- * The password again, to change it or two-factor. It counts with sign-in's limits on the email
- * and the address, so a signed-in browser cannot be used to guess it either.
+ * The password again, to change it or two-factor. It counts per member (not per email, so a
+ * stranger's wrong sign-ins never block it) and per address.
  */
 export const checkPasswordAgain = async <T extends object>(
   deps: SecretCheckDependencies,
@@ -123,7 +127,7 @@ export const checkPasswordAgain = async <T extends object>(
   run: () => Promise<PasswordCheck<T>>,
 ): Promise<T> => {
   const attempt = await startSecretCheck(deps, [
-    { limit: WRONG_PASSWORD_PER_ACCOUNT, subject: source.member.email },
+    { limit: WRONG_PASSWORD_AGAIN_PER_STAFF, subject: source.member.id },
     { limit: WRONG_SECRET_PER_IP, subject: ipSubject(source.origin) },
   ]);
   const check = async () => {

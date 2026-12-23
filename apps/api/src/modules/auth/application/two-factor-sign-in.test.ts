@@ -28,12 +28,17 @@ const answerOf = async (attempt: Promise<unknown>) => {
 
 describe('verifyTwoFactor', () => {
   it('says how many tries are left, ends the sign-in at five, and records each', async () => {
-    const { useCases, log } = setup();
+    const { useCases, log, calls } = setup();
     const answers: unknown[] = [];
     for (let attempt = 0; attempt < 6; attempt += 1) {
       answers.push(await answerOf(useCases.verifyTwoFactor(cookies, code, meta)));
     }
     expect(answers).toEqual([4, 3, 2, 1, 'tooManyTries', 'tooManyTries']);
+    // The library's own row for the sign-in goes too, so its cookie can never be used again.
+    expect(calls.filter((call) => call.startsWith('endChallenge:'))).toEqual([
+      'endChallenge:challenge-1',
+      'endChallenge:challenge-1',
+    ]);
     const actions = log.entries.map((entry) => entry.action);
     expect(actions.filter((action) => action === 'staff.twoFactorFailed')).toHaveLength(5);
     expect(actions).toContain('staff.twoFactorChallengeEnded');
@@ -69,15 +74,16 @@ describe('verifyTwoFactor', () => {
     expect(calls).toEqual([]);
   });
 
-  it('refuses a code that was already used, and ends the session it made', async () => {
-    const { useCases, answers, staff } = setup();
+  it('refuses a code that was already used, ends the session it made, and starts over', async () => {
+    const { useCases, answers, staff, log } = setup();
     answers.twoFactor = { kind: 'signedIn', session: sessionInfo(), cookies: [] };
     await useCases.verifyTwoFactor(cookies, code, meta);
     const second = sessionInfo({ id: 'session-2' });
     staff.sessions.set('second', second);
     answers.twoFactor = { kind: 'signedIn', session: second, cookies: [] };
-    expect(await answerOf(useCases.verifyTwoFactor(cookies, code, meta))).toBe(4);
+    expect(await answerOf(useCases.verifyTwoFactor(cookies, code, meta))).toBe('expired');
     expect(staff.sessions.has('second')).toBe(false);
+    expect(log.entries.map((entry) => entry.action)).toContain('staff.twoFactorCodeReused');
   });
 
   it('accepts the same code again once it has expired', async () => {

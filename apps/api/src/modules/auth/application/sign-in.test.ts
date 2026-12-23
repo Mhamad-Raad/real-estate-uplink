@@ -3,11 +3,7 @@ import { fakeGateway, sessionInfo } from '../../../../tests/support/fake-gateway
 import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
 import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
 import { RateLimitedError } from '../../../shared/kernel/errors.ts';
-import {
-  InvalidCredentialsError,
-  SignInLockedError,
-  StaffDisabledError,
-} from '../domain/auth-errors.ts';
+import { InvalidCredentialsError, SignInLockedError } from '../domain/auth-errors.ts';
 
 const meta = { ip: '203.0.113.7', requestId: 'r-1', userAgent: 'test' };
 const cookies = { header: null };
@@ -18,6 +14,26 @@ const setup = () => {
   const auth = inMemoryAuth(fake.gateway);
   auth.staff.add(staffAccount());
   return { ...fake, ...auth };
+};
+
+type Auth = ReturnType<typeof setup>;
+
+/** Five wrong passwords per round, waiting out each pause; the pause each round got. */
+const pauseRounds = async (
+  useCases: Auth['useCases'],
+  clock: Auth['clock'],
+  from: { readonly header: string | null },
+) => {
+  const pauses: number[] = [];
+  for (let round = 0; round < 3; round += 1) {
+    let error: unknown = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      error = await codeOf(useCases.signIn(from, input, meta));
+    }
+    if (error instanceof RateLimitedError) pauses.push(error.retryAfterSeconds);
+    clock.advance(pauses.at(-1) ?? 0);
+  }
+  return pauses;
 };
 
 const codeOf = async (attempt: Promise<unknown>) => {
@@ -72,23 +88,16 @@ describe('signIn', () => {
     expect(await codeOf(useCases.signIn(cookies, input, meta))).toBe(1);
   });
 
-  it('pauses longer each time in a day, and tells the member and the owners', async () => {
+  it('pauses an email for a fixed 15 minutes, and emails about it once a day', async () => {
     const { useCases, clock, staff, jobs, mail, log } = setup();
     staff.add(staffAccount({ id: 'owner-1', role: 'owner', email: 'owner@example.com' }));
-    const pauseSeconds: number[] = [];
-    for (let round = 0; round < 3; round += 1) {
-      let error: unknown = null;
-      for (let attempt = 0; attempt < 5; attempt += 1) {
-        error = await codeOf(useCases.signIn(cookies, input, meta));
-      }
-      if (error instanceof RateLimitedError) pauseSeconds.push(error.retryAfterSeconds);
-      clock.advance(pauseSeconds.at(-1) ?? 0);
-    }
-    expect(pauseSeconds).toEqual([900, 1800, 3600]);
+    const pauses = await pauseRounds(useCases, clock, cookies);
+    expect(pauses).toEqual([900, 900, 900]);
     await jobs.flush();
-    expect(mail.sent.map((message) => message.to)).toEqual(
-      expect.arrayContaining(['member@example.com', 'owner@example.com']),
-    );
+    expect(mail.sent.map((message) => message.to).sort()).toEqual([
+      'member@example.com',
+      'owner@example.com',
+    ]);
     expect(log.entries.filter((entry) => entry.action === 'staff.signInPaused')).toHaveLength(3);
   });
 
@@ -102,10 +111,13 @@ describe('signIn', () => {
     expect(JSON.stringify(log.entries)).not.toContain('nobody@example.com');
   });
 
-  it('says a turned-off member is turned off, after the right password', async () => {
-    const { useCases, answers } = setup();
+  it('answers a turned-off member like a wrong password, and records why', async () => {
+    const { useCases, answers, log } = setup();
     answers.signIn = { kind: 'disabled' };
-    await expect(useCases.signIn(cookies, input, meta)).rejects.toThrow(StaffDisabledError);
+    expect(await codeOf(useCases.signIn(cookies, input, meta))).toBe(4);
+    expect(log.entries.map((entry) => [entry.action, entry.after])).toEqual([
+      ['staff.signInRefused', { outcome: 'disabled' }],
+    ]);
   });
 
   it('ends the session the browser already had', async () => {

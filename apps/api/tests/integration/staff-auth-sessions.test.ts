@@ -49,7 +49,8 @@ describe('sessions', () => {
     const { browser } = await t.signIn(member.email, PASSWORD);
     const cookie = browser.cookieHeader();
     expect((await browser.post('/v1/staff/auth/sign-out')).status).toBe(200);
-    expect(browser.jar.size).toBe(0);
+    // Only the known-device cookie stays: the browser is still one the member used.
+    expect([...browser.jar.keys()]).toEqual(['uplink.known_device']);
     const reused = await t.app.request('/v1/staff/auth/session', { headers: { Cookie: cookie } });
     expect(reused.status).toBe(401);
   });
