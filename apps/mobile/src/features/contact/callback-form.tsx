@@ -1,0 +1,138 @@
+import { useCreateLead } from '@uplink/api-client';
+import { LEAD_LIMITS, type PreferredTime, preferredTimeSchema } from '@uplink/contracts';
+import { space } from '@uplink/design-tokens';
+import { formatPhone } from '@uplink/i18n';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Keyboard, StyleSheet, View } from 'react-native';
+import { haptics } from '@/lib/haptics';
+import { useLocale } from '@/lib/locale';
+import { AppText, Button, Chip, PhoneField, SuccessState, TextField } from '@/ui';
+import { type CallbackValues, checkCallback, sendErrorKey } from './callback-request';
+import { useSendKey } from './use-send-key';
+
+const TIMES = preferredTimeSchema.options;
+
+const TimeChips = ({
+  value,
+  onChange,
+}: {
+  readonly value: PreferredTime;
+  readonly onChange: (time: PreferredTime) => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <View style={styles.field}>
+      <AppText variant="caption" tone="text3">
+        {t('contact.callBack.time')}
+      </AppText>
+      <View style={styles.chips}>
+        {TIMES.map((time) => (
+          <Chip
+            key={time}
+            label={t(`contact.callBack.times.${time}`)}
+            isActive={value === time}
+            onPress={() => {
+              onChange(time);
+            }}
+            testID={`callback-time-${time}`}
+          />
+        ))}
+      </View>
+    </View>
+  );
+};
+
+type CallbackFormProps = { readonly code: string; readonly onDone: () => void };
+
+/** Name, number and a good time; we call back. Sent once per answers, however often it is tapped. */
+export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  const [values, setValues] = useState<CallbackValues>({ name: '', phone: '', time: 'any' });
+  const [isChecked, setIsChecked] = useState(false);
+  const lead = useCreateLead();
+  const key = useSendKey(JSON.stringify(values));
+  const { request, problems } = checkCallback(values, code, locale);
+  const change = (next: Partial<CallbackValues>) => {
+    setValues({ ...values, ...next });
+    if (lead.isError) lead.reset();
+  };
+
+  if (lead.isSuccess && request) {
+    return (
+      <SuccessState
+        title={t('contact.callBack.sentTitle')}
+        body={t('contact.callBack.sentBody', { phone: formatPhone(request.phone) })}
+        action={{ label: t('contact.callBack.done'), onPress: onDone }}
+      />
+    );
+  }
+
+  const send = () => {
+    Keyboard.dismiss();
+    setIsChecked(true);
+    if (!request) return;
+    lead.mutate({ request, idempotencyKey: key }, { onSuccess: haptics.success });
+  };
+  const shown = isChecked ? problems : null;
+  return (
+    <View style={styles.form} testID="callback-form">
+      <View style={styles.field}>
+        <AppText variant="title3" accessibilityRole="header">
+          {t('contact.callBack.title')}
+        </AppText>
+        <AppText tone="text3">{t('contact.callBack.body')}</AppText>
+      </View>
+      <TextField
+        label={t('contact.callBack.name')}
+        value={values.name}
+        onChangeText={(name) => {
+          change({ name });
+        }}
+        error={shown?.name ? t('contact.callBack.nameMissing') : undefined}
+        maxLength={LEAD_LIMITS.name}
+        autoComplete="name"
+        textContentType="name"
+        editable={!lead.isPending}
+        testID="callback-name"
+      />
+      <View style={styles.field}>
+        <PhoneField
+          value={values.phone}
+          onChangeText={(phone) => {
+            change({ phone });
+          }}
+        />
+        {shown?.phone === 'missing' && (
+          <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
+            {t('contact.callBack.phoneMissing')}
+          </AppText>
+        )}
+      </View>
+      <TimeChips
+        value={values.time}
+        onChange={(time) => {
+          change({ time });
+        }}
+      />
+      {lead.isError && (
+        <AppText tone="danger" accessibilityRole="alert" testID="callback-error">
+          {t(sendErrorKey(lead.error))}
+        </AppText>
+      )}
+      <Button
+        label={t('contact.callBack.send')}
+        icon="call"
+        onPress={send}
+        isLoading={lead.isPending}
+      />
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  form: { gap: space[5] },
+  field: { gap: space[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+});
