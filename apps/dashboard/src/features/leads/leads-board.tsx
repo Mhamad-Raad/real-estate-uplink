@@ -1,6 +1,5 @@
 'use client';
 
-import { Accessibility } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { useStaffLeads } from '@uplink/api-client';
 import {
@@ -13,12 +12,11 @@ import { isolateLtr } from '@uplink/i18n';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMembers } from '@/lib/directory';
+import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { Button, EmptyState, ErrorState, Field, LoadingRows, Select, Sheet } from '@/ui';
 import { leadColumns, statusOfTarget } from './lead-board';
 import { LeadColumn } from './lead-column';
 import { LeadDetail } from './lead-detail';
-
-type AccessibilityOptions = NonNullable<ConstructorParameters<typeof Accessibility>[1]>;
 
 const ALL = 'all';
 
@@ -33,24 +31,20 @@ const useAccessibility = (leads: readonly StaffLead[]) => {
     const status = statusOfTarget(id);
     return status === undefined ? undefined : t(`dashboardLeads.statuses.${status}`);
   };
-  const options: AccessibilityOptions = {
-    screenReaderInstructions: { draggable: t('dashboardLeads.dragHelp') },
-    announcements: {
-      dragstart: ({ operation: { source } }) =>
-        source ? t('dashboardLeads.picked', { code: codeOf(source.id) }) : undefined,
-      dragover: ({ operation: { target } }) => {
-        const status = statusName(target?.id);
-        return status === undefined ? undefined : t('dashboardLeads.over', { status });
-      },
-      dragend: ({ operation: { target }, canceled }) => {
-        const status = statusName(target?.id);
-        return canceled || status === undefined
-          ? t('dashboardLeads.cancelled')
-          : t('dashboardLeads.dropped', { status });
-      },
+  return useDragAccessibility(t('dashboardLeads.dragHelp'), {
+    dragstart: ({ operation: { source } }) =>
+      source ? t('dashboardLeads.picked', { code: codeOf(source.id) }) : undefined,
+    dragover: ({ operation: { target } }) => {
+      const status = statusName(target?.id);
+      return status === undefined ? undefined : t('dashboardLeads.over', { status });
     },
-  };
-  return Accessibility.configure(options);
+    dragend: ({ operation: { target }, canceled }) => {
+      const status = statusName(target?.id);
+      return canceled || status === undefined
+        ? t('dashboardLeads.cancelled')
+        : t('dashboardLeads.dropped', { status });
+    },
+  });
 };
 
 const Filters = ({

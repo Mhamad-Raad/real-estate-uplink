@@ -1,14 +1,13 @@
 'use client';
 
-import { Accessibility } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react';
+import { formatNumber } from '@uplink/i18n';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { Badge, Button, cn, focusRing } from '@/ui';
-
-type AccessibilityOptions = NonNullable<ConstructorParameters<typeof Accessibility>[1]>;
 
 export type RoomRow = { readonly id: string; readonly name: string };
 
@@ -115,29 +114,25 @@ const RoomItem = ({
 const useAccessibility = (rooms: readonly RoomRow[]) => {
   const { t } = useTranslation();
   const nameOf = (id: unknown) => rooms.find((room) => room.id === id)?.name ?? '';
-  const place = (index: number) => String(index + 1);
-  const options: AccessibilityOptions = {
-    screenReaderInstructions: { draggable: t('dashboardTours.rooms.dragHelp') },
-    announcements: {
-      dragstart: ({ operation: { source } }) =>
-        source ? t('dashboardTours.rooms.picked', { room: nameOf(source.id) }) : undefined,
-      dragover: ({ operation: { source } }) =>
-        isSortable(source)
-          ? t('dashboardTours.rooms.over', {
-              room: nameOf(source.id),
-              position: place(source.index),
-            })
-          : undefined,
-      dragend: ({ operation: { source }, canceled }) => {
-        if (!isSortable(source)) return undefined;
-        const room = nameOf(source.id);
-        return canceled
-          ? t('dashboardTours.rooms.cancelled', { room })
-          : t('dashboardTours.rooms.dropped', { room, position: place(source.index) });
-      },
+  const place = (index: number) => formatNumber(index + 1);
+  return useDragAccessibility(t('dashboardTours.rooms.dragHelp'), {
+    dragstart: ({ operation: { source } }) =>
+      source ? t('dashboardTours.rooms.picked', { room: nameOf(source.id) }) : undefined,
+    dragover: ({ operation: { source } }) =>
+      isSortable(source)
+        ? t('dashboardTours.rooms.over', {
+            room: nameOf(source.id),
+            position: place(source.index),
+          })
+        : undefined,
+    dragend: ({ operation: { source }, canceled }) => {
+      if (!isSortable(source)) return undefined;
+      const room = nameOf(source.id);
+      return canceled
+        ? t('dashboardTours.rooms.cancelled', { room })
+        : t('dashboardTours.rooms.dropped', { room, position: place(source.index) });
     },
-  };
-  return Accessibility.configure(options);
+  });
 };
 
 /** The rooms in the order customers walk the room list, sortable by drag or by the arrows. */

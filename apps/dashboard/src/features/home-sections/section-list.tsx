@@ -1,6 +1,5 @@
 'use client';
 
-import { Accessibility } from '@dnd-kit/dom';
 import { DragDropProvider } from '@dnd-kit/react';
 import { isSortable } from '@dnd-kit/react/sortable';
 import { pickText, type StaffHomeSection } from '@uplink/contracts';
@@ -8,38 +7,33 @@ import { formatNumber } from '@uplink/i18n';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCities } from '@/lib/use-cities';
+import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { useLocale } from '@/lib/use-locale';
 import { SectionRow } from './section-row';
 import { useSectionWrites } from './use-section-writes';
-
-type AccessibilityOptions = NonNullable<ConstructorParameters<typeof Accessibility>[1]>;
 
 /** Announcements and instructions for moving a section with the keyboard, in our words. */
 const useAccessibility = (titleOf: (id: unknown) => string) => {
   const { t } = useTranslation();
   const place = (index: number) => formatNumber(index + 1);
-  const options: AccessibilityOptions = {
-    screenReaderInstructions: { draggable: t('dashboardHomeSections.dragHelp') },
-    announcements: {
-      dragstart: ({ operation: { source } }) =>
-        source ? t('dashboardHomeSections.picked', { title: titleOf(source.id) }) : undefined,
-      dragover: ({ operation: { source } }) =>
-        isSortable(source)
-          ? t('dashboardHomeSections.over', {
-              title: titleOf(source.id),
-              position: place(source.index),
-            })
-          : undefined,
-      dragend: ({ operation: { source }, canceled }) => {
-        if (!isSortable(source)) return undefined;
-        const title = titleOf(source.id);
-        return canceled
-          ? t('dashboardHomeSections.cancelled', { title })
-          : t('dashboardHomeSections.dropped', { title, position: place(source.index) });
-      },
+  return useDragAccessibility(t('dashboardHomeSections.dragHelp'), {
+    dragstart: ({ operation: { source } }) =>
+      source ? t('dashboardHomeSections.picked', { title: titleOf(source.id) }) : undefined,
+    dragover: ({ operation: { source } }) =>
+      isSortable(source)
+        ? t('dashboardHomeSections.over', {
+            title: titleOf(source.id),
+            position: place(source.index),
+          })
+        : undefined,
+    dragend: ({ operation: { source }, canceled }) => {
+      if (!isSortable(source)) return undefined;
+      const title = titleOf(source.id);
+      return canceled
+        ? t('dashboardHomeSections.cancelled', { title })
+        : t('dashboardHomeSections.dropped', { title, position: place(source.index) });
     },
-  };
-  return Accessibility.configure(options);
+  });
 };
 
 type SectionListProps = {
