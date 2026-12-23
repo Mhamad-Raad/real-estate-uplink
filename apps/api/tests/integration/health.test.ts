@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, inject, it } from 'vitest';
-import { createApp } from '../../src/app.ts';
+import { createApp, createUseCases } from '../../src/app.ts';
 import { createCheckReadiness } from '../../src/modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from '../../src/modules/health/infrastructure/database-probe.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
@@ -15,6 +15,9 @@ const appWith = (url: string) => {
     logger,
     socketAddress: () => undefined,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], 2000),
+    useCases: createUseCases(database.db, { now: () => new Date() }),
+    rateLimiter: () => Promise.resolve(),
+    resolveActor: () => Promise.resolve(null),
   });
   return { app, database };
 };

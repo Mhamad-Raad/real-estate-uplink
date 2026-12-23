@@ -1,0 +1,34 @@
+import type { GroupChange, Settings, SettingsGroup, SettingsValues } from '../domain/settings.ts';
+
+export type SettingsRepository = {
+  /** Null until every group has been written once. `lock` holds the rows until the work ends. */
+  readonly load: (options: { readonly lock: boolean }) => Promise<Settings | null>;
+  /** Writes the given groups of `values`, each with its change stamp. */
+  readonly save: (
+    values: SettingsValues,
+    changes: readonly (GroupChange & { readonly group: SettingsGroup })[],
+  ) => Promise<void>;
+};
+
+/** A city as the app gets it: its name, centre and map view. */
+export type OfferedCity = {
+  readonly id: string;
+  readonly name: {
+    readonly ckb: string;
+    readonly ar?: string | undefined;
+    readonly en?: string | undefined;
+  };
+  readonly center: { readonly lat: number; readonly lng: number };
+  readonly zoom: number;
+  readonly bounds: {
+    readonly west: number;
+    readonly south: number;
+    readonly east: number;
+    readonly north: number;
+  };
+};
+
+/** Reads cities from the areas: only active cities with a centre and a map view. */
+export type CityDirectory = {
+  readonly readyCities: (ids: readonly string[]) => Promise<OfferedCity[]>;
+};

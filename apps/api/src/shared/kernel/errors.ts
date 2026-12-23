@@ -28,6 +28,14 @@ export abstract class DomainError extends Error {
   }
 }
 
+export class UnauthenticatedError extends DomainError {
+  readonly code = 'UNAUTHENTICATED';
+  readonly kind = 'unauthenticated';
+  constructor() {
+    super('Sign in first');
+  }
+}
+
 export class ForbiddenError extends DomainError {
   readonly code = 'FORBIDDEN';
   readonly kind = 'forbidden';

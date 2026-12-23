@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
@@ -13,6 +14,9 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve(READY),
+    useCases: inMemoryUseCases().useCases,
+    rateLimiter: () => Promise.resolve(),
+    resolveActor: () => Promise.resolve(null),
     ...overrides,
   });
   return { app, lines: log.lines };
