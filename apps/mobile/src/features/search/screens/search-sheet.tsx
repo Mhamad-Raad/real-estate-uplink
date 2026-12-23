@@ -1,24 +1,151 @@
-import { useRouter } from 'expo-router';
+import { SEARCH_TEXT_LENGTH } from '@uplink/contracts';
+import { radius, screenPadding, space } from '@uplink/design-tokens';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { BuildingSheet } from '@/ui';
+import { Platform, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createStyles } from '@/lib/theme';
+import { AppText, Button, ErrorState, LogoGridLoader, OfflineBanner, TextField } from '@/ui';
+import { AreaFilter } from '../components/area-filter';
+import { DealFilters } from '../components/deal-filters';
+import { FactsFilters } from '../components/facts-filters';
+import { FeatureFilters } from '../components/feature-filters';
+import { PriceFilter } from '../components/price-filter';
+import { useCurrentCity } from '../current-city';
+import { useFilterStore } from '../filter-store';
+import { clearFilters, setFilter, type SearchFilters } from '../filters';
+import { useMatchCount } from '../use-match-count';
 
-export const SearchSheet = () => {
+const isIos = Platform.OS === 'ios';
+
+/** "Show 12 houses"; plain words while counting, and a plain "none" for zero in every language. */
+const showLabel = (count: number | undefined, t: ReturnType<typeof useTranslation>['t']) => {
+  if (count === undefined) return t('search.show');
+  if (count === 0) return t('search.noMatchTitle');
+  return t('search.showCount', { houses: t('units.houses', { count }) });
+};
+
+const ShowButton = ({ cityId, draft }: { cityId: string; draft: SearchFilters }) => {
   const { t } = useTranslation();
   const router = useRouter();
+  const setFilters = useFilterStore((state) => state.setFilters);
+  const count = useMatchCount(cityId, draft);
   return (
-    <BuildingSheet
-      title={t('search.title')}
-      links={[
-        {
-          label: t('search.show'),
-          onPress: () => {
-            router.replace('/results');
-          },
-        },
-      ]}
-      onBack={() => {
-        router.back();
+    <Button
+      label={showLabel(count, t)}
+      onPress={() => {
+        setFilters(draft);
+        // From Results the sheet just closes; from Home it opens Results in its place.
+        router.dismissTo('/results');
       }}
     />
   );
 };
+
+const SheetBody = ({ cityId }: { cityId: string }) => {
+  const { t } = useTranslation();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const [draft, setDraft] = useState(() => useFilterStore.getState().filters);
+  const props = { filters: draft, onChange: setDraft };
+  return (
+    <View style={styles.sheet}>
+      {/* Only iOS draws a grabber itself. */}
+      {!isIos && <View style={styles.grabber} />}
+      <View style={styles.header}>
+        <AppText variant="title2" accessibilityRole="header" style={styles.title}>
+          {t('search.title')}
+        </AppText>
+        <Button
+          variant="ghost"
+          label={t('search.clearAll')}
+          onPress={() => {
+            setDraft(clearFilters(draft));
+          }}
+        />
+      </View>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.content}
+        testID="search-sheet"
+      >
+        <OfflineBanner />
+        <TextField
+          label={t('search.textLabel')}
+          placeholder={t('search.placeholder')}
+          value={draft.q ?? ''}
+          maxLength={SEARCH_TEXT_LENGTH}
+          autoFocus={focus === 'text'}
+          returnKeyType="search"
+          onChangeText={(text) => {
+            setDraft(setFilter(draft, 'q', text === '' ? undefined : text));
+          }}
+          testID="search-text"
+        />
+        <DealFilters {...props} />
+        <AreaFilter cityId={cityId} {...props} />
+        <PriceFilter {...props} />
+        <FactsFilters {...props} />
+        <FeatureFilters {...props} />
+      </ScrollView>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + space[3] }]}>
+        <ShowButton cityId={cityId} draft={draft} />
+      </View>
+    </View>
+  );
+};
+
+/** Search text and every filter in one tall sheet, with a live count on the button. */
+export const SearchSheet = () => {
+  const styles = useStyles();
+  const city = useCurrentCity();
+  switch (city.status) {
+    case 'loading':
+      return (
+        <View style={[styles.sheet, styles.centered]}>
+          <LogoGridLoader />
+        </View>
+      );
+    case 'error':
+      return (
+        <View style={[styles.sheet, styles.centered]}>
+          <ErrorState onRetry={city.retry} />
+        </View>
+      );
+    case 'ready':
+      return <SheetBody cityId={city.city.id} />;
+  }
+};
+
+const useStyles = createStyles(({ color }) => ({
+  sheet: { flex: 1 },
+  centered: { alignItems: 'center', justifyContent: 'center' },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingTop: isIos ? space[6] : space[4],
+    paddingStart: screenPadding,
+    paddingEnd: space[2],
+  },
+  title: { flex: 1 },
+  grabber: {
+    alignSelf: 'center',
+    width: space[10],
+    height: space[1],
+    marginTop: space[3],
+    borderRadius: radius.pill,
+    backgroundColor: color.lineStrong,
+  },
+  content: { gap: space[6], padding: screenPadding, paddingBottom: space[10] },
+  bottom: {
+    paddingTop: space[3],
+    paddingHorizontal: screenPadding,
+    borderTopWidth: 1,
+    borderTopColor: color.line,
+    backgroundColor: isIos ? 'transparent' : color.bgRaised,
+  },
+}));

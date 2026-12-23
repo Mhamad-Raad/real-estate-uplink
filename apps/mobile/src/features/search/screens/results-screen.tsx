@@ -1,32 +1,111 @@
+import { useMapPins } from '@uplink/api-client';
+import type { City } from '@uplink/contracts';
+import { screenPadding, space } from '@uplink/design-tokens';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { BuildingScreen } from '@/ui';
+import { View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { createStyles } from '@/lib/theme';
+import { AppText, ErrorState, IconButton, LogoGridLoader, OfflineBanner } from '@/ui';
+import { FilterBar } from '../components/filter-bar';
+import { ResultsList } from '../components/results-list';
+import { ResultsMap } from '../components/results-map';
+import { ViewToggle } from '../components/view-toggle';
+import { useCurrentCity } from '../current-city';
+import { useFilterStore } from '../filter-store';
+import { clearFilters, toQuery } from '../filters';
 
-const SAMPLE_CODE = 'UPL-0002';
-
-export const ResultsScreen = () => {
+const ResultsBody = ({ city }: { readonly city: City }) => {
   const { t } = useTranslation();
   const router = useRouter();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const { filters, setFilters, view, setView } = useFilterStore();
+  const query = toQuery(city.id, filters);
+  const count = useMapPins(query).data?.length;
+  const clear = () => {
+    setFilters(clearFilters(filters));
+  };
   return (
-    <BuildingScreen
-      title={t('search.results')}
-      links={[
-        {
-          label: t('search.title'),
-          onPress: () => {
+    <View style={styles.screen}>
+      <View style={[styles.top, { paddingTop: insets.top + space[2] }]}>
+        <View style={styles.titleRow}>
+          <IconButton
+            icon="back"
+            label={t('actions.back')}
+            onPress={() => {
+              router.back();
+            }}
+            testID="results-back"
+          />
+          <View style={styles.title}>
+            <AppText variant="title2" accessibilityRole="header" numberOfLines={1}>
+              {t('search.results')}
+            </AppText>
+            <AppText
+              variant="caption"
+              tone="text3"
+              accessibilityLiveRegion="polite"
+              testID="results-count"
+            >
+              {count === undefined ? ' ' : t('units.houses', { count })}
+            </AppText>
+          </View>
+        </View>
+        <FilterBar
+          cityId={city.id}
+          filters={filters}
+          onChange={setFilters}
+          onOpenFilters={() => {
             router.push('/search');
-          },
-        },
-        {
-          label: t('listing.title'),
-          onPress: () => {
-            router.push({ pathname: '/house/[code]', params: { code: SAMPLE_CODE } });
-          },
-        },
-      ]}
-      onBack={() => {
-        router.back();
-      }}
-    />
+          }}
+        />
+        <View style={styles.banner}>
+          <OfflineBanner />
+        </View>
+      </View>
+      {view === 'list' ? (
+        <ResultsList query={query} onClearFilters={clear} />
+      ) : (
+        <ResultsMap city={city} query={query} onClearFilters={clear} />
+      )}
+      <ViewToggle view={view} onChange={setView} />
+    </View>
   );
 };
+
+/** The houses that match, as a list or on the map, with the filters above them. */
+export const ResultsScreen = () => {
+  const styles = useStyles();
+  const city = useCurrentCity();
+  switch (city.status) {
+    case 'loading':
+      return (
+        <View style={[styles.screen, styles.centered]}>
+          <LogoGridLoader />
+        </View>
+      );
+    case 'error':
+      return (
+        <View style={[styles.screen, styles.centered]}>
+          <ErrorState onRetry={city.retry} />
+        </View>
+      );
+    case 'ready':
+      return <ResultsBody city={city.city} />;
+  }
+};
+
+const useStyles = createStyles(({ color }) => ({
+  screen: { flex: 1, backgroundColor: color.bg },
+  centered: { alignItems: 'center', justifyContent: 'center' },
+  top: { gap: space[3], paddingBottom: space[3], backgroundColor: color.bg },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: space[3],
+  },
+  title: { flex: 1 },
+  banner: { paddingHorizontal: screenPadding },
+}));
