@@ -7,7 +7,7 @@ import { createMapStyle } from '@uplink/map-style';
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { useScheme } from '../use-scheme';
-import { useUiLocale } from '../use-ui-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 
 type LocationMapProps = {
   /** Where the pin is now; undefined while the typed position is not valid. */
@@ -17,7 +17,8 @@ type LocationMapProps = {
   readonly label: string;
   readonly pinLabel: string;
   readonly onPick: (point: Point) => void;
-  readonly onFail: () => void;
+  /** Called when the map cannot draw, and with false once it has drawn. */
+  readonly onFail: (hasFailed: boolean) => void;
 };
 
 const ZOOM = 15;
@@ -66,9 +67,10 @@ export const LocationMap = ({
         center: [center.lng, center.lat],
         zoom: ZOOM,
       });
-    } catch {
+    } catch (error) {
       // No WebGL in this browser: the typed position still works.
-      callbacks.current.onFail();
+      reportError(error);
+      callbacks.current.onFail(true);
       return undefined;
     }
     const pin = new Marker({ draggable: true, color: themes[firstScheme].color.accent })
@@ -82,8 +84,16 @@ export const LocationMap = ({
       pin.setLngLat(event.lngLat);
       callbacks.current.onPick(toPoint(event.lngLat));
     });
-    created.on('error', () => {
-      callbacks.current.onFail();
+    // After the first draw, an error is one tile or label that did not come; the map still works.
+    let hasDrawn = false;
+    created.once('load', () => {
+      hasDrawn = true;
+      callbacks.current.onFail(false);
+    });
+    created.on('error', ({ error }) => {
+      if (hasDrawn) return;
+      reportError(error);
+      callbacks.current.onFail(true);
     });
     map.current = created;
     marker.current = pin;

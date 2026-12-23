@@ -7,7 +7,7 @@ import {
   type StaffListing,
 } from '@uplink/contracts';
 import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Controller, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ChoiceGroup, Skeleton } from '@/ui';
@@ -37,7 +37,13 @@ export const LocationTab = ({
   const typed = useWatch({ control: form.control, name: 'location' });
   const precision = useWatch({ control: form.control, name: 'locationPrecision' });
   const parsed = pointSchema.safeParse(pointOf(typed));
-  const point = parsed.success ? parsed.data : undefined;
+  const lat = parsed.data?.lat;
+  const lng = parsed.data?.lng;
+  // A new object on every render would move the map each time; only a changed position should.
+  const point = useMemo(
+    () => (lat === undefined || lng === undefined ? undefined : { lat, lng }),
+    [lat, lng],
+  );
 
   const pick = ({ lat, lng }: Point) => {
     const options = { shouldDirty: true, shouldValidate: true } as const;
@@ -58,9 +64,7 @@ export const LocationTab = ({
           label={t('dashboardHouses.location.map')}
           pinLabel={t('dashboardHouses.location.pin')}
           onPick={pick}
-          onFail={() => {
-            setMapFailed(true);
-          }}
+          onFail={setMapFailed}
         />
         {mapFailed && (
           <p role="status" className="text-caption text-warning">
