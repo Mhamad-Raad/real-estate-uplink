@@ -32,4 +32,4 @@ appId: com.uplinkstudio.realestate
 - assertVisible: 'List your house'
 - assertNotVisible: 'Choose your language'
 - assertNotVisible: 'Skip'
-- assertNotVisible: 'Choose your city'
+- assertNotVisible: 'Use my location'

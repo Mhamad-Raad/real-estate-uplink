@@ -2,9 +2,7 @@
 # Each step shows once. Location is refused, so the city is picked by hand.
 appId: com.uplinkstudio.realestate
 ---
-- launchApp:
-    clearState: true
-    permissions: { location: deny }
+- runFlow: parts/fresh-launch-no-location.yaml
 - extendedWaitUntil:
     visible: { id: 'language-ckb' }
     timeout: 20000
@@ -14,7 +12,12 @@ appId: com.uplinkstudio.realestate
 - extendedWaitUntil:
     visible: 'بەناو هەموو خانووێکدا بڕۆ'
     timeout: 20000
-- assertVisible: { id: 'intro-door' }
+# The picture is hidden from screen readers, which also hides it from iOS test queries.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: { id: 'intro-door' }
 - takeScreenshot: 'ckb-intro-1'
 - tapOn: 'دواتر'
 - extendedWaitUntil:
@@ -32,6 +35,12 @@ appId: com.uplinkstudio.realestate
     timeout: 10000
 - takeScreenshot: 'ckb-city'
 - tapOn: 'شوێنەکەم بەکاربهێنە'
+# Android asks at the moment of use even when the permission starts refused.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: { id: 'com.android.permissioncontroller:id/permission_deny_button' }
 - extendedWaitUntil:
     visible: { id: 'city-locate-problem' }
     timeout: 10000
@@ -50,9 +59,7 @@ appId: com.uplinkstudio.realestate
 - assertNotVisible: 'شوێنەکەم بەکاربهێنە'
 
 # English, from a fresh install. On a left-to-right phone this needs no restart.
-- launchApp:
-    clearState: true
-    permissions: { location: deny }
+- runFlow: parts/fresh-launch-no-location.yaml
 - extendedWaitUntil:
     visible: 'English'
     timeout: 20000
