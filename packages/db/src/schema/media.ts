@@ -43,6 +43,11 @@ export const media = pgTable(
   },
   (t) => [
     check('media_belongs_to_one', sql`num_nonnulls(${t.listingId}, ${t.submissionId}) <= 1`),
+    // Owner agreements and what owners send with a submission are never public.
+    check(
+      'media_private_when_personal',
+      sql`${t.isPrivate} or (${t.kind} <> 'document' and ${t.submissionId} is null)`,
+    ),
     index().on(t.listingId, t.sortOrder),
     index().on(t.submissionId),
   ],

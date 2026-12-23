@@ -110,6 +110,10 @@ export const listings = pgTable(
       'listings_amounts_not_negative',
       sql`${t.downPayment} >= 0 and ${t.monthlyPayment} >= 0 and ${t.deposit} >= 0`,
     ),
+    check(
+      'listings_public_location_with_location',
+      sql`(${t.location} is null) = (${t.publicLocation} is null)`,
+    ),
     check('listings_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
     index('listings_location_gist_idx').using('gist', t.location),
     index('listings_public_location_gist_idx').using('gist', t.publicLocation),

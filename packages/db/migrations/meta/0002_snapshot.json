@@ -1,6 +1,6 @@
 {
-  "id": "3af8b7e7-7bd6-4f47-9c6f-7625faed4639",
-  "prevId": "59af2671-f08f-4c7b-809f-5fa26186534e",
+  "id": "28cd1c7a-2074-4df8-b2b5-73f5e3916276",
+  "prevId": "0da37017-4fd7-45cf-983b-19228f1f9d7d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1748,6 +1748,10 @@
           "name": "listings_amounts_not_negative",
           "value": "\"listings\".\"down_payment\" >= 0 and \"listings\".\"monthly_payment\" >= 0 and \"listings\".\"deposit\" >= 0"
         },
+        "listings_public_location_with_location": {
+          "name": "listings_public_location_with_location",
+          "value": "(\"listings\".\"location\" is null) = (\"listings\".\"public_location\" is null)"
+        },
         "listings_owner_phone_e164": {
           "name": "listings_owner_phone_e164",
           "value": "\"listings\".\"owner_phone\" ~ '^\\+[1-9][0-9]{7,14}$'"
@@ -1945,6 +1949,10 @@
         "media_belongs_to_one": {
           "name": "media_belongs_to_one",
           "value": "num_nonnulls(\"media\".\"listing_id\", \"media\".\"submission_id\") <= 1"
+        },
+        "media_private_when_personal": {
+          "name": "media_private_when_personal",
+          "value": "\"media\".\"is_private\" or (\"media\".\"kind\" <> 'document' and \"media\".\"submission_id\" is null)"
         }
       },
       "isRLSEnabled": false

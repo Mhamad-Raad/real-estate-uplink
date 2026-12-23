@@ -187,6 +187,7 @@ CREATE TABLE "listings" (
 	CONSTRAINT "listings_our_price_not_above_official" CHECK ("listings"."our_price" <= "listings"."official_price"),
 	CONSTRAINT "listings_installment_months_positive" CHECK ("listings"."installment_months" > 0),
 	CONSTRAINT "listings_amounts_not_negative" CHECK ("listings"."down_payment" >= 0 and "listings"."monthly_payment" >= 0 and "listings"."deposit" >= 0),
+	CONSTRAINT "listings_public_location_with_location" CHECK (("listings"."location" is null) = ("listings"."public_location" is null)),
 	CONSTRAINT "listings_owner_phone_e164" CHECK ("listings"."owner_phone" ~ '^\+[1-9][0-9]{7,14}$')
 );
 --> statement-breakpoint
@@ -208,7 +209,8 @@ CREATE TABLE "media" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "media_storage_key_unique" UNIQUE("storage_key"),
-	CONSTRAINT "media_belongs_to_one" CHECK (num_nonnulls("media"."listing_id", "media"."submission_id") <= 1)
+	CONSTRAINT "media_belongs_to_one" CHECK (num_nonnulls("media"."listing_id", "media"."submission_id") <= 1),
+	CONSTRAINT "media_private_when_personal" CHECK ("media"."is_private" or ("media"."kind" <> 'document' and "media"."submission_id" is null))
 );
 --> statement-breakpoint
 CREATE TABLE "settings" (
