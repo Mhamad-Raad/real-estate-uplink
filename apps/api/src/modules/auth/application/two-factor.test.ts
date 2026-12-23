@@ -152,10 +152,16 @@ describe('recovery', () => {
     const started = await useCases.startReplaceTwoFactor(cookies, context, withTwoFactor, input);
     expect(started.manualKey).toBe('NEW');
     await expect(
-      useCases.confirmReplaceTwoFactor(context, withTwoFactor, '000000'),
+      useCases.confirmReplaceTwoFactor(context, withTwoFactor, {
+        code: '000000',
+        currentSessionId: 'session-1',
+      }),
     ).rejects.toThrow(TwoFactorInvalidError);
     answers.confirmRight = true;
-    await useCases.confirmReplaceTwoFactor(context, withTwoFactor, '654321');
+    await useCases.confirmReplaceTwoFactor(context, withTwoFactor, {
+      code: '654321',
+      currentSessionId: 'session-1',
+    });
     expect(staff.endedLinks).toEqual(['staff-1']);
     expect(log.entries.map((entry) => entry.action)).toContain('staff.replaceTwoFactor');
     await jobs.flush();

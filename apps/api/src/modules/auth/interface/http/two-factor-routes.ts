@@ -155,7 +155,11 @@ export const createTwoFactorRecoveryRoutes = (useCases: AuthUseCases, guard: Ses
     .openapi(later.confirmReplace, async (c) => {
       const { code } = c.req.valid('json');
       const { staffContext, signedIn } = c.var;
-      await useCases.confirmReplaceTwoFactor(staffContext, signedIn.staff, code);
+      const cookies = await useCases.confirmReplaceTwoFactor(staffContext, signedIn.staff, {
+        code,
+        currentSessionId: signedIn.session.id,
+      });
+      sendCookies(c, cookies);
       return c.json(ACCEPTED, 200);
     });
 };

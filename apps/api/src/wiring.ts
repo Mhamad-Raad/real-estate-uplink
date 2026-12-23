@@ -2,10 +2,10 @@ import type { Database } from '@uplink/db';
 import type { Env } from './config/env.ts';
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
+import { createRequestPasswordReset } from './modules/auth/application/password-reset-request.ts';
 import {
   createChangePassword,
   createConfirmPasswordReset,
-  createRequestPasswordReset,
 } from './modules/auth/application/passwords.ts';
 import { createSignIn } from './modules/auth/application/sign-in.ts';
 import { createResolveSession, createSignOut } from './modules/auth/application/staff-session.ts';
@@ -13,6 +13,7 @@ import {
   createBootstrapOwner,
   createInviteStaff,
   createSendInvite,
+  createSendPasswordLink,
   createUpdateStaff,
 } from './modules/auth/application/team.ts';
 import {
@@ -76,8 +77,8 @@ export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringO
   };
   const checks = { attempts, marks, clock, audit, staff, mailer, background };
   const signIn = { ...checks, gateway, devices };
-  const passwords = { ...checks, gateway, limiter, links };
-  const team = { gateway, staff, audit, transactions, mailer, background, links };
+  const passwords = { ...checks, gateway, limiter, links, devices };
+  const team = { gateway, staff, audit, transactions, mailer, background, links, limiter };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
     verifyTwoFactor: createVerifyTwoFactor(signIn),
@@ -94,6 +95,7 @@ export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringO
     confirmPasswordReset: createConfirmPasswordReset(passwords),
     inviteStaff: createInviteStaff(team),
     updateStaff: createUpdateStaff(team),
+    sendPasswordLink: createSendPasswordLink(team),
   };
   const owner: OwnerBootstrap = {
     bootstrapOwner: createBootstrapOwner(team),

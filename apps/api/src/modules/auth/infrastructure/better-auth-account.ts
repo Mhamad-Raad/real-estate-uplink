@@ -140,9 +140,13 @@ const tokenCalls = ({ auth }: StaffAuth): TokenCalls => ({
     const context = await auth.$context;
     const found = await context.internalAdapter.findVerificationValue(`${RESET_PREFIX}${token}`);
     if (found === null || found.expiresAt.getTime() <= Date.now()) return { kind: 'invalid' };
+    const accounts = await context.internalAdapter.findAccounts(found.value);
+    const hadPassword = accounts.some(
+      (account) => account.providerId === 'credential' && Boolean(account.password),
+    );
     try {
       await auth.api.resetPassword({ body: { token, newPassword } });
-      return { kind: 'ok', staffId: found.value };
+      return { kind: 'ok', staffId: found.value, hadPassword };
     } catch (error) {
       if (codeOf(error) === 'INVALID_TOKEN') return { kind: 'invalid' };
       throw error;

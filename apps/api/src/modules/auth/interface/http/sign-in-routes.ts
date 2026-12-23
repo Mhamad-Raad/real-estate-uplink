@@ -56,7 +56,8 @@ const confirmReset = createRoute({
   method: 'post',
   path: '/password/reset',
   tags,
-  summary: 'Sets a new password with the link token; every session ends',
+  summary:
+    'Sets a new password with the link token; every session ends, this browser becomes known',
   request: { body: jsonBody(passwordResetConfirmSchema) },
   responses: { 200: answer('Password set', acceptedResponseSchema) },
 });
@@ -89,10 +90,10 @@ export const createSignInRoutes = (useCases: AuthUseCases) =>
       return c.json(ACCEPTED, 200);
     })
     .openapi(requestReset, async (c) => {
-      await useCases.requestPasswordReset(c.req.valid('json'), requestMetaOf(c));
+      await useCases.requestPasswordReset(cookiesOf(c), c.req.valid('json'), requestMetaOf(c));
       return c.json(ACCEPTED, 200);
     })
     .openapi(confirmReset, async (c) => {
-      await useCases.confirmPasswordReset(c.req.valid('json'), requestMetaOf(c));
+      sendCookies(c, await useCases.confirmPasswordReset(c.req.valid('json'), requestMetaOf(c)));
       return c.json(ACCEPTED, 200);
     });

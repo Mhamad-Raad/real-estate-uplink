@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { fakeGateway } from '../../../../tests/support/fake-gateway.ts';
 import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
 import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
-import { ForbiddenError, VersionConflictError } from '../../../shared/kernel/errors.ts';
+import {
+  ForbiddenError,
+  NotFoundError,
+  RateLimitedError,
+  VersionConflictError,
+} from '../../../shared/kernel/errors.ts';
 import type { StaffRole } from '../../../shared/kernel/permissions/index.ts';
-import { StaffEmailTakenError } from '../domain/auth-errors.ts';
-import { INVITE_LINK_SECONDS } from '../domain/session-policy.ts';
+import { StaffChangeNotAllowedError, StaffEmailTakenError } from '../domain/auth-errors.ts';
+import { INVITE_LINK_SECONDS, RESET_LINK_SECONDS } from '../domain/session-policy.ts';
 
 const contextOf = (role: StaffRole, id = `${role}-1`) => ({
   actor: { id, role },
@@ -101,5 +106,53 @@ describe('bootstrapOwner', () => {
     expect(owner.role).toBe('owner');
     expect(auth.staff.locks).toBe(1);
     expect(auth.log.entries[0]).toMatchObject({ action: 'staff.create', actorId: null });
+  });
+});
+
+describe('sendPasswordLink', () => {
+  const agent = staffAccount({ id: 'agent-1', email: 'agent@example.com' });
+
+  it('lets only the owner send one', async () => {
+    const { useCases, staff } = setup();
+    staff.add(agent);
+    await expect(useCases.sendPasswordLink(contextOf('admin'), agent.id)).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+
+  it('emails the member a reset link at once, outside their reset cap, and records it', async () => {
+    const { useCases, staff, mail, log, calls } = setup();
+    staff.add(agent);
+    await useCases.sendPasswordLink(contextOf('owner'), agent.id);
+    expect(calls).toEqual([`token:agent-1:${String(RESET_LINK_SECONDS)}`]);
+    expect(mail.sent.map((sent) => sent.to)).toEqual(['agent@example.com']);
+    expect(log.entries.map((entry) => [entry.action, entry.actorId, entry.entityId])).toEqual([
+      ['staff.sendPasswordLink', 'owner-1', 'agent-1'],
+    ]);
+  });
+
+  it('refuses a turned-off member, a sample row and someone unknown', async () => {
+    const { useCases, staff } = setup();
+    staff.add({ ...agent, isActive: false });
+    staff.add(staffAccount({ id: 'sample-1', email: 's@example.com', isSample: true }));
+    for (const id of ['agent-1', 'sample-1']) {
+      await expect(useCases.sendPasswordLink(contextOf('owner'), id)).rejects.toThrow(
+        StaffChangeNotAllowedError,
+      );
+    }
+    await expect(useCases.sendPasswordLink(contextOf('owner'), 'nobody')).rejects.toThrow(
+      NotFoundError,
+    );
+  });
+
+  it('counts per owner', async () => {
+    const { useCases, staff } = setup();
+    staff.add(agent);
+    for (let sent = 0; sent < 10; sent += 1) {
+      await useCases.sendPasswordLink(contextOf('owner'), agent.id);
+    }
+    await expect(useCases.sendPasswordLink(contextOf('owner'), agent.id)).rejects.toThrow(
+      RateLimitedError,
+    );
   });
 });

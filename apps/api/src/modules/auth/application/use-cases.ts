@@ -1,14 +1,12 @@
-import type {
-  createChangePassword,
-  createConfirmPasswordReset,
-  createRequestPasswordReset,
-} from './passwords.ts';
+import type { createRequestPasswordReset } from './password-reset-request.ts';
+import type { createChangePassword, createConfirmPasswordReset } from './passwords.ts';
 import type { createSignIn } from './sign-in.ts';
 import type { createResolveSession, createSignOut } from './staff-session.ts';
 import type {
   createBootstrapOwner,
   createInviteStaff,
   createSendInvite,
+  createSendPasswordLink,
   createUpdateStaff,
 } from './team.ts';
 import type {
@@ -40,6 +38,7 @@ export type AuthUseCases = {
   readonly confirmPasswordReset: ReturnType<typeof createConfirmPasswordReset>;
   readonly inviteStaff: ReturnType<typeof createInviteStaff>;
   readonly updateStaff: ReturnType<typeof createUpdateStaff>;
+  readonly sendPasswordLink: ReturnType<typeof createSendPasswordLink>;
 };
 
 /** For the first-owner script only. */

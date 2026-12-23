@@ -30,6 +30,10 @@ export const staffEmail = {
         subject: 'Your Uplink password was changed',
         body: "Hi {{name}},\n\nThe password of your account was just changed. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
       },
+      reset: {
+        subject: 'Your Uplink password was reset',
+        body: "Hi {{name}},\n\nA new password was just set for your account from a reset link. If this wasn't you, ask for a new link from the sign-in page now and tell the owner.",
+      },
       twoFactorOff: {
         subject: 'Two-factor sign-in was turned off',
         body: "Hi {{name}},\n\nTwo-factor sign-in was just turned off for your account. If this wasn't you, set a new password from the sign-in page now and tell the owner.",
@@ -47,6 +51,10 @@ export const staffEmail = {
       password: {
         subject: 'A team member changed their password',
         body: '{{name}} changed their password. If they did not do this, someone may be in their account.',
+      },
+      reset: {
+        subject: 'A team member reset their password',
+        body: '{{name}} set a new password from a reset link. If they did not do this, someone may have their email.',
       },
       twoFactorOff: {
         subject: 'A team member turned off two-factor sign-in',

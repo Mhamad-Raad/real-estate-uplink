@@ -89,6 +89,22 @@ export const RESET_REQUEST_PER_IP: RateLimitRule = {
   windowSeconds: HOUR,
 };
 
+// Reset requests from a known device of the member: they skip the per-email limit and the
+// daily cap, which a stranger can use up, and count here instead.
+export const RESET_REQUEST_PER_DEVICE: SecretLimit = {
+  name: 'passwordReset.device',
+  limit: 3,
+  windowSeconds: HOUR,
+  pause: 'growing',
+};
+
+// Set-password links an owner sends from the team page, per owner.
+export const PASSWORD_LINK_PER_OWNER: RateLimitRule = {
+  name: 'team.passwordLink.owner',
+  limit: 10,
+  windowSeconds: HOUR,
+};
+
 // Reset emails actually sent to one member in a day; past it, requests are taken but send none.
 export const RESET_EMAIL_PER_STAFF_DAY: RateLimitRule = {
   name: 'passwordReset.email.staff',

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { fakeGateway } from '../../../../tests/support/fake-gateway.ts';
 import { inMemoryAuth } from '../../../../tests/support/in-memory-auth-app.ts';
 import { staffAccount } from '../../../../tests/support/in-memory-auth.ts';
-import { RateLimitedError } from '../../../shared/kernel/errors.ts';
 import { ResetTokenInvalidError } from '../domain/auth-errors.ts';
 
 const meta = { ip: '203.0.113.7', requestId: 'r-1', userAgent: null };
+const noCookies = { header: null };
 
 const setup = () => {
   const fake = fakeGateway();
@@ -18,7 +18,7 @@ const setup = () => {
 describe('requestPasswordReset', () => {
   it('emails an active member in their language, after the answer', async () => {
     const { useCases, mail, jobs, log } = setup();
-    await useCases.requestPasswordReset({ email: 'MEMBER@example.com' }, meta);
+    await useCases.requestPasswordReset(noCookies, { email: 'MEMBER@example.com' }, meta);
     expect(mail.sent).toEqual([]);
     await jobs.flush();
     expect(mail.sent[0]?.subject).toBe('A new password for Uplink');
@@ -29,31 +29,32 @@ describe('requestPasswordReset', () => {
   it('sends nothing for an unknown or turned-off email, with the same answer', async () => {
     const { useCases, mail, jobs } = setup();
     await expect(
-      useCases.requestPasswordReset({ email: 'nobody@example.com' }, meta),
+      useCases.requestPasswordReset(noCookies, { email: 'nobody@example.com' }, meta),
     ).resolves.toBeUndefined();
     await expect(
-      useCases.requestPasswordReset({ email: 'off@example.com' }, meta),
+      useCases.requestPasswordReset(noCookies, { email: 'off@example.com' }, meta),
     ).resolves.toBeUndefined();
     await jobs.flush();
     expect(mail.sent).toEqual([]);
   });
 
-  it('limits requests per email', async () => {
-    const { useCases } = setup();
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      await useCases.requestPasswordReset(
-        { email: 'member@example.com' },
-        { ...meta, ip: `10.0.0.${String(attempt)}` },
-      );
+  it('limits requests per email without saying so', async () => {
+    const { useCases, jobs, mail, log } = setup();
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const from = { ...meta, ip: `10.0.0.${String(attempt)}` };
+      await expect(
+        useCases.requestPasswordReset(noCookies, { email: 'member@example.com' }, from),
+      ).resolves.toBeUndefined();
+      await jobs.flush();
     }
-    await expect(
-      useCases.requestPasswordReset({ email: 'member@example.com' }, { ...meta, ip: '10.0.0.9' }),
-    ).rejects.toThrow(RateLimitedError);
+    expect(mail.sent.length).toBeLessThanOrEqual(3);
+    expect(log.entries.at(-1)?.after).toEqual({ outcome: 'notSent', reason: 'perEmail' });
   });
 
   it('sends no new link while one from the last 15 minutes still works', async () => {
     const { useCases, mail, jobs, clock, log } = setup();
-    const ask = () => useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+    const ask = () =>
+      useCases.requestPasswordReset(noCookies, { email: 'member@example.com' }, meta);
     await ask();
     await jobs.flush();
     clock.advance(14 * 60);
@@ -64,28 +65,31 @@ describe('requestPasswordReset', () => {
     clock.advance(60);
     await ask();
     await jobs.flush();
-    expect(mail.sent).toHaveLength(2);
+    const links = mail.sent.filter((sent) => sent.subject === 'A new password for Uplink');
+    expect(links).toHaveLength(2);
   });
 
   it('sends a link again at once after the last one was used', async () => {
     const { useCases, answers, mail, jobs } = setup();
-    const ask = () => useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+    const ask = () =>
+      useCases.requestPasswordReset(noCookies, { email: 'member@example.com' }, meta);
     await ask();
     await jobs.flush();
-    answers.reset = { kind: 'ok', staffId: 'staff-1' };
+    answers.reset = { kind: 'ok', staffId: 'staff-1', hadPassword: true };
     await useCases.confirmPasswordReset(
       { token: 'x'.repeat(43), newPassword: 'a pass phrase' },
       meta,
     );
     await ask();
     await jobs.flush();
-    expect(mail.sent).toHaveLength(2);
+    const links = mail.sent.filter((sent) => sent.subject === 'A new password for Uplink');
+    expect(links).toHaveLength(2);
   });
 
   it('sends at most five reset emails to a member in a day', async () => {
     const { useCases, mail, jobs, clock, log } = setup();
     for (let hour = 0; hour < 7; hour += 1) {
-      await useCases.requestPasswordReset({ email: 'member@example.com' }, meta);
+      await useCases.requestPasswordReset(noCookies, { email: 'member@example.com' }, meta);
       await jobs.flush();
       clock.advance(60 * 60);
     }
@@ -107,7 +111,7 @@ describe('confirmPasswordReset', () => {
 
   it('records a reset without the password', async () => {
     const { useCases, answers, log } = setup();
-    answers.reset = { kind: 'ok', staffId: 'staff-1' };
+    answers.reset = { kind: 'ok', staffId: 'staff-1', hadPassword: true };
     await useCases.confirmPasswordReset(
       { token: 'x'.repeat(43), newPassword: 'a new pass phrase' },
       meta,

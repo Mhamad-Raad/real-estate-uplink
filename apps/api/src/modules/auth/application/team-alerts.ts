@@ -5,11 +5,13 @@ import { mayGetPasswordLink, type StaffAccount } from '../domain/staff-account.t
 import type { StaffRepository } from './ports.ts';
 
 /** Things a member and the owners hear about, in case it was not the member. */
-export type AlertKind = 'paused' | 'password' | 'twoFactorOff' | 'twoFactorMoved' | 'backupCodes';
+export type AlertKind =
+  'paused' | 'password' | 'reset' | 'twoFactorOff' | 'twoFactorMoved' | 'backupCodes';
 
 const MEMBER_KEYS = {
   paused: 'staffEmail.paused',
   password: 'staffEmail.changed.password',
+  reset: 'staffEmail.changed.reset',
   twoFactorOff: 'staffEmail.changed.twoFactorOff',
   twoFactorMoved: 'staffEmail.changed.twoFactorMoved',
   backupCodes: 'staffEmail.changed.backupCodes',
@@ -18,6 +20,7 @@ const MEMBER_KEYS = {
 const OWNER_KEYS = {
   paused: 'staffEmail.pausedOwner',
   password: 'staffEmail.changedOwner.password',
+  reset: 'staffEmail.changedOwner.reset',
   twoFactorOff: 'staffEmail.changedOwner.twoFactorOff',
   twoFactorMoved: 'staffEmail.changedOwner.twoFactorMoved',
   backupCodes: 'staffEmail.changedOwner.backupCodes',

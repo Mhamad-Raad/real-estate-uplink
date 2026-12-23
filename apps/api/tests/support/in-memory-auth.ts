@@ -83,6 +83,12 @@ export class InMemoryStaff implements StaffRepository {
     }
     return Promise.resolve();
   };
+  readonly endOtherSessions = (staffId: string, keepSessionId: string) => {
+    for (const [key, session] of this.sessions) {
+      if (session.staffId === staffId && session.id !== keepSessionId) this.sessions.delete(key);
+    }
+    return Promise.resolve();
+  };
   readonly endSession = (sessionId: string) => {
     for (const [key, session] of this.sessions) {
       if (session.id === sessionId) this.sessions.delete(key);

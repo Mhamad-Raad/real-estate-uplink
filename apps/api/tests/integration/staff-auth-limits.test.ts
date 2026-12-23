@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorOf, staffAuthApp } from '../support/staff-auth-app.ts';
-import { staffBrowser } from '../support/staff-browser.ts';
+import { staffBrowser, tokenIn } from '../support/staff-browser.ts';
 
 const t = staffAuthApp('limits');
 const PASSWORD = 'a member pass phrase';
@@ -86,6 +86,29 @@ describe('a known device', () => {
     });
     expect(change.status).toBe(200);
     t.secrets.push('a known device pass phrase');
+  });
+});
+
+describe('a reset', () => {
+  it("makes the browser that used the link known, so a stranger's guesses do not pause it", async () => {
+    const member = await t.addMember('reset', 'agent', PASSWORD);
+    const resetting = staffBrowser(t.app);
+    await resetting.post('/v1/staff/auth/password/reset-request', { email: member.email });
+    const token = tokenIn((await t.lastMailTo(member.email)).text);
+    const fresh = 'a reset pass phrase here';
+    t.secrets.push(token, fresh);
+    const reset = await resetting.post('/v1/staff/auth/password/reset', {
+      token,
+      newPassword: fresh,
+    });
+    expect(reset.status).toBe(200);
+    for (let attempt = 0; attempt < 5; attempt += 1) await t.signIn(member.email, 'a guess');
+    expect((await t.signIn(member.email, fresh)).res.status).toBe(429);
+    const own = await resetting.post('/v1/staff/auth/sign-in', {
+      email: member.email,
+      password: fresh,
+    });
+    expect(own.status).toBe(200);
   });
 });
 

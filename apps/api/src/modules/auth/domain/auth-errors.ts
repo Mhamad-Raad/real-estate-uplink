@@ -111,12 +111,15 @@ export class StaffEmailTakenError extends DomainError {
   }
 }
 
-/** A change that would lock the team out: changing yourself, or leaving no active owner. */
+/**
+ * A change that would lock the team out (changing yourself, leaving no active owner), or a
+ * set-password link for someone who gets none (turned off, or a sample row).
+ */
 export class StaffChangeNotAllowedError extends DomainError {
   readonly code = 'STAFF_CHANGE_NOT_ALLOWED';
   readonly kind = 'conflict';
 
-  constructor(reason: 'self' | 'lastOwner' | 'ownerExists') {
+  constructor(reason: 'self' | 'lastOwner' | 'ownerExists' | 'noPasswordLink') {
     super(`This staff change is not allowed: ${reason}`, { reason });
   }
 }

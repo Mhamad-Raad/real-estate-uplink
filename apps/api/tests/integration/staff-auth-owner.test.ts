@@ -37,13 +37,8 @@ beforeAll(async () => {
 
 const verify = (browser: ReturnType<typeof staffBrowser>, method: string, code: string) =>
   browser.post('/v1/staff/auth/two-factor/verify', { method, code });
-
 /** A signed-in owner with two-factor done. */
-const ownerBrowser = async () => {
-  const { browser } = await t.signIn(OWNER_EMAIL, PASSWORD);
-  expect((await verify(browser, 'totp', nextCode(totpUri))).status).toBe(200);
-  return browser;
-};
+const ownerBrowser = () => t.signInWithCode(OWNER_EMAIL, PASSWORD, totpUri);
 
 describe('the first owner', () => {
   it('can be made only once', async () => {
@@ -209,6 +204,9 @@ describe('the team', () => {
       role: 'viewer',
     });
     expect((await errorOf(refused)).code).toBe('FORBIDDEN');
+    const link = await owner.post(`/v1/staff/team/${agentId}/password-link`);
+    expect(link.status).toBe(200);
+    await t.setPassword(AGENT_EMAIL, AGENT_PASSWORD);
   });
 
   it('turning an agent off ends their sessions and links, and stops sign-in', async () => {

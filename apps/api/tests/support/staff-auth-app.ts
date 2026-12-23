@@ -9,7 +9,7 @@ import { systemClock } from '../../src/shared/kernel/clock.ts';
 import { wireAuth } from '../../src/wiring.ts';
 import { memoryMailer } from './in-memory-auth.ts';
 import { memoryLogger } from './logger.ts';
-import { DASHBOARD, staffBrowser, tokenIn } from './staff-browser.ts';
+import { DASHBOARD, nextCode, staffBrowser, tokenIn } from './staff-browser.ts';
 
 /**
  * The whole API on the test database, with mail kept in memory. Each auth test file gets its own
@@ -80,6 +80,14 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     return { browser, res };
   };
 
+  /** Signs in with the password, then the next code from the app (faked clock). */
+  const signInWithCode = async (email: string, password: string, totpUri: string) => {
+    const { browser } = await signIn(email, password);
+    const code = { method: 'totp', code: nextCode(totpUri) };
+    expect((await browser.post('/v1/staff/auth/two-factor/verify', code)).status).toBe(200);
+    return browser;
+  };
+
   /** A member made straight in the database, who then sets a password from the invite. */
   const addMember = async (name: string, role: Exclude<StaffRole, 'owner'>, password: string) => {
     const [row] = await db
@@ -122,6 +130,7 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     lastMailTo,
     setPassword,
     signIn,
+    signInWithCode,
     addMember,
     auditOf,
   };

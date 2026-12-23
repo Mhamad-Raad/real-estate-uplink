@@ -2,12 +2,14 @@ import type { Background } from '../../../shared/kernel/background.ts';
 import { NotFoundError, VersionConflictError } from '../../../shared/kernel/errors.ts';
 import { DEFAULT_LOCALE } from '../../../shared/kernel/locale.ts';
 import type { Mailer } from '../../../shared/kernel/mailer.ts';
+import type { RateLimiter } from '../../../shared/kernel/rate-limit.ts';
 import { ensureCan, type StaffRole } from '../../../shared/kernel/permissions/index.ts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { StaffChangeNotAllowedError, StaffEmailTakenError } from '../domain/auth-errors.ts';
-import { INVITE_LINK_SECONDS } from '../domain/session-policy.ts';
+import { INVITE_LINK_SECONDS, RESET_LINK_SECONDS } from '../domain/session-policy.ts';
+import { PASSWORD_LINK_PER_OWNER } from '../domain/sign-in-limits.ts';
 import { mayGetPasswordLink, normalizeEmail, type StaffAccount } from '../domain/staff-account.ts';
 import { ensureStaffChangeAllowed, type StaffChange } from '../domain/staff-changes.ts';
 import { passwordEmail } from './password-email.ts';
@@ -21,6 +23,7 @@ export type TeamDependencies = {
   readonly mailer: Mailer;
   readonly background: Background;
   readonly links: PasswordLinks;
+  readonly limiter: RateLimiter;
 };
 
 export type InviteInput = {
@@ -110,6 +113,31 @@ export const createUpdateStaff =
         after: snapshot(updated),
       });
       return updated;
+    });
+  };
+
+/**
+ * The owner sends an existing member a link to set a new password, for when the member cannot
+ * get one themselves (someone keeps using up their reset emails). Outside the daily cap of
+ * reset emails, counted per owner instead. Sent before the answer, so the owner knows it went.
+ */
+export const createSendPasswordLink =
+  (deps: TeamDependencies) =>
+  async (context: StaffContext, id: string): Promise<void> => {
+    ensureCan(context.actor, 'staff.manage');
+    await deps.limiter(PASSWORD_LINK_PER_OWNER, context.actor.id);
+    const target = await deps.staff.findById(id);
+    if (target === null) throw new NotFoundError('staff');
+    if (!mayGetPasswordLink(target)) throw new StaffChangeNotAllowedError('noPasswordLink');
+    const token = await deps.gateway.issuePasswordToken(target.id, RESET_LINK_SECONDS);
+    const link = deps.links.passwordPage(token);
+    await deps.mailer.send(passwordEmail('reset', target, link, RESET_LINK_SECONDS / 3600));
+    await deps.audit.recordStaffWrite(context, {
+      action: 'staff.sendPasswordLink',
+      entity: 'staff',
+      entityId: target.id,
+      before: null,
+      after: { outcome: 'sent' },
     });
   };
 

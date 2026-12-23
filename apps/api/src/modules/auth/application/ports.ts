@@ -116,7 +116,11 @@ export type AuthGateway = {
   readonly resetPassword: (input: {
     readonly token: string;
     readonly newPassword: string;
-  }) => Promise<{ readonly kind: 'invalid' } | { readonly kind: 'ok'; readonly staffId: string }>;
+  }) => Promise<
+    | { readonly kind: 'invalid' }
+    /** `hadPassword` is false for an invite's first password. */
+    | { readonly kind: 'ok'; readonly staffId: string; readonly hadPassword: boolean }
+  >;
 };
 
 export type NewStaff = {
@@ -149,6 +153,8 @@ export type StaffRepository = {
   /** Ends every session of the member at once. */
   readonly endSessions: (staffId: string) => Promise<void>;
   readonly endSession: (sessionId: string) => Promise<void>;
+  /** Ends every session of the member but the one given. */
+  readonly endOtherSessions: (staffId: string, keepSessionId: string) => Promise<void>;
   /** Ends every link and waiting sign-in of the member: reset, invite, code step, trusted device. */
   readonly endLinks: (staffId: string) => Promise<void>;
   /** Forgets every browser the member signed in from (raises their device epoch). */

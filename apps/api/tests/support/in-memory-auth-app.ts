@@ -1,8 +1,8 @@
 import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
+import { createRequestPasswordReset } from '../../src/modules/auth/application/password-reset-request.ts';
 import {
   createChangePassword,
   createConfirmPasswordReset,
-  createRequestPasswordReset,
 } from '../../src/modules/auth/application/passwords.ts';
 import type { AuthGateway } from '../../src/modules/auth/application/ports.ts';
 import { createSignIn } from '../../src/modules/auth/application/sign-in.ts';
@@ -14,6 +14,7 @@ import {
   createBootstrapOwner,
   createInviteStaff,
   createSendInvite,
+  createSendPasswordLink,
   createUpdateStaff,
 } from '../../src/modules/auth/application/team.ts';
 import {
@@ -72,8 +73,8 @@ export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
   const base = { gateway, staff, audit, clock, mailer: mail.mailer, background: jobs.background };
   const devices = testDevices();
   const signIn = { ...base, attempts, marks, devices };
-  const passwords = { ...base, attempts, marks, limiter, links };
-  const team = { ...base, transactions, links };
+  const passwords = { ...base, attempts, marks, limiter, links, devices };
+  const team = { ...base, transactions, links, limiter };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
     verifyTwoFactor: createVerifyTwoFactor(signIn),
@@ -90,6 +91,7 @@ export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
     confirmPasswordReset: createConfirmPasswordReset(passwords),
     inviteStaff: createInviteStaff(team),
     updateStaff: createUpdateStaff(team),
+    sendPasswordLink: createSendPasswordLink(team),
   };
   return {
     useCases,

@@ -1,5 +1,5 @@
 import { staff, staffSessions, staffVerifications } from '@uplink/db';
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, ne, sql } from 'drizzle-orm';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { StaffRepository } from '../application/ports.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
@@ -103,6 +103,11 @@ export const createDrizzleStaffRepository = (executor: () => Executor): StaffRep
   },
   endSession: async (sessionId) => {
     await executor().delete(staffSessions).where(eq(staffSessions.id, sessionId));
+  },
+  endOtherSessions: async (staffId, keepSessionId) => {
+    await executor()
+      .delete(staffSessions)
+      .where(and(eq(staffSessions.staffId, staffId), ne(staffSessions.id, keepSessionId)));
   },
   // Every link and waiting sign-in row the library keeps for a member holds their id as value.
   endLinks: async (staffId) => {

@@ -4,7 +4,8 @@ import { PENDING_SECRET_SECONDS } from '../domain/session-policy.ts';
 import { USED_CODE_SECONDS, WRONG_SETUP_CODE_PER_STAFF } from '../domain/sign-in-limits.ts';
 import type { StaffAccount } from '../domain/staff-account.ts';
 import { endMemberLinks } from './member-links.ts';
-import type { AuthCookies } from './ports.ts';
+import { forgetDevicesButThis } from './device-epoch.ts';
+import type { AuthCookies, CookieWrites } from './ports.ts';
 import {
   checkCodeAgain,
   checkPasswordAgain,
@@ -93,9 +94,18 @@ export const createStartReplaceTwoFactor =
     return { totpUri, manualKey: manualKeyOf(totpUri) };
   };
 
+/**
+ * Swaps in the new phone. Every other session and browser of the member is forgotten, since
+ * the old phone may be in someone else's hands; this session and browser stay.
+ */
 export const createConfirmReplaceTwoFactor =
   (deps: TwoFactorDependencies) =>
-  async (context: StaffContext, staff: StaffAccount, code: string): Promise<void> => {
+  async (
+    context: StaffContext,
+    staff: StaffAccount,
+    input: { readonly code: string; readonly currentSessionId: string },
+  ): Promise<CookieWrites> => {
+    const { code } = input;
     ensureOn(staff);
     const source = memberSource(context, staff);
     const check = () => deps.gateway.confirmReplaceTotp(staff.id, code);
@@ -109,6 +119,9 @@ export const createConfirmReplaceTwoFactor =
     await spendCode(deps, staff.id, code);
     // Sign-ins waiting for a code from the old app, and trusted devices, end with it.
     await endMemberLinks(deps, staff.id);
+    await deps.staff.endOtherSessions(staff.id, input.currentSessionId);
+    const device = await forgetDevicesButThis(deps, staff.id);
     await record(deps, source, 'staff.replaceTwoFactor');
     alertTeam(deps, 'twoFactorMoved', staff);
+    return device;
   };

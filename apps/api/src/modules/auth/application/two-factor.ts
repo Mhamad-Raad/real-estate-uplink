@@ -5,7 +5,7 @@ import { USED_CODE_SECONDS, WRONG_SETUP_CODE_PER_STAFF } from '../domain/sign-in
 import type { StaffAccount } from '../domain/staff-account.ts';
 import { mustUseTwoFactor } from '../domain/two-factor-policy.ts';
 import { endMemberLinks } from './member-links.ts';
-import type { AuthCookies, AuthGateway, CookieWrites } from './ports.ts';
+import type { AuthCookies, AuthGateway, CookieWrites, KnownDevices } from './ports.ts';
 import {
   checkCodeAgain,
   checkPasswordAgain,
@@ -16,7 +16,10 @@ import {
 } from './secret-checks.ts';
 import { alertTeam } from './team-alerts.ts';
 
-export type TwoFactorDependencies = SecretCheckDependencies & { readonly gateway: AuthGateway };
+export type TwoFactorDependencies = SecretCheckDependencies & {
+  readonly gateway: AuthGateway;
+  readonly devices: KnownDevices;
+};
 
 export type TwoFactorSetup = {
   readonly totpUri: string;

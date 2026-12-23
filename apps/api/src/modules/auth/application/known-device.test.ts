@@ -119,21 +119,59 @@ describe('known devices', () => {
     auth.answers.passwordRight = true;
     const context = { actor: { id: owner.id, role: owner.role }, ip: ownerAt.ip, requestId: 'r' };
     const change = { currentPassword: 'right', newPassword: 'a new pass phrase' };
-    await expect(
-      auth.useCases.changePassword({ header: 'uplink.session_token=s' }, context, owner, change),
-    ).resolves.toEqual([]);
+    const written = await auth.useCases.changePassword(
+      { header: 'uplink.session_token=s' },
+      context,
+      owner,
+      change,
+    );
+    expect(asSent(written).header).toMatch(/^uplink\.known_device=owner-1\.[\w-]+\.1\./);
   });
 
-  it('a password reset forgets every known browser of the member', async () => {
+  it('a password reset forgets every other browser and makes this one known', async () => {
     const auth = setup();
-    const browser = await knownBrowser(auth);
-    auth.answers.reset = { kind: 'ok', staffId: owner.id };
-    await auth.useCases.confirmPasswordReset(
-      { token: 't'.repeat(43), newPassword: 'a new pass phrase' },
-      ownerAt,
+    const before = await knownBrowser(auth);
+    auth.answers.reset = { kind: 'ok', staffId: owner.id, hadPassword: true };
+    const resetting = asSent(
+      await auth.useCases.confirmPasswordReset(
+        { token: 't'.repeat(43), newPassword: 'a new pass phrase' },
+        ownerAt,
+      ),
     );
     await strangerPausesTheEmail(auth);
-    expect(await answerOf(auth.useCases.signIn(browser, right, ownerAt))).toBe('paused');
+    expect(await answerOf(auth.useCases.signIn(before, right, ownerAt))).toBe('paused');
+    auth.answers.signIn = {
+      kind: 'signedIn',
+      session: sessionInfo({ staffId: owner.id }),
+      cookies: [],
+    };
+    expect(await answerOf(auth.useCases.signIn(resetting, right, ownerAt))).toBe('signedIn');
+  });
+
+  it('a password change or a new phone keeps only this browser known', async () => {
+    const auth = setup();
+    const other = await knownBrowser(auth);
+    const owner2fa = { ...owner, twoFactorEnabled: true };
+    auth.staff.add(owner2fa);
+    auth.answers.confirmRight = true;
+    const context = { actor: { id: owner.id, role: owner.role }, ip: ownerAt.ip, requestId: 'r' };
+    auth.staff.sessions.set('here', sessionInfo({ id: 'here', staffId: owner.id }));
+    auth.staff.sessions.set('there', sessionInfo({ id: 'there', staffId: owner.id }));
+    const here = asSent(
+      await auth.useCases.confirmReplaceTwoFactor(context, owner2fa, {
+        code: '123456',
+        currentSessionId: 'here',
+      }),
+    );
+    expect([...auth.staff.sessions.keys()]).toEqual(['here']);
+    await strangerPausesTheEmail(auth);
+    expect(await answerOf(auth.useCases.signIn(other, right, ownerAt))).toBe('paused');
+    auth.answers.signIn = {
+      kind: 'signedIn',
+      session: sessionInfo({ staffId: owner.id }),
+      cookies: [],
+    };
+    expect(await answerOf(auth.useCases.signIn(here, right, ownerAt))).toBe('signedIn');
   });
 
   it("is not paused by its address's limit, but still by its own", async () => {
