@@ -12,6 +12,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
+  launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
+  in CI (#49, job "Dashboard speed", a required check on `main`)
   launch (#64); dashboard sign-in, overview, houses table and editor (#44); dashboard tour editor,
   submissions, leads, home sections, areas, team, settings and activity log (#45)
 - **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
@@ -76,6 +78,7 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Things learned (gotchas)
 
+- API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
@@ -200,6 +203,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
   (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-23: a dashboard route ships the client code of everything its import reaches, so a feature `index.ts`
+  that also exports another page's components puts them in this page's scripts. Each route imports only
+  its own page: `@/features/houses` (list) and `houses/editor-pages`, `@/features/tours` (list) and
+  `tours/tour-editor-page`, `auth/login-page` and `auth/login-code-page` (the auth index holds only the
+  shared layout and metadata). `app/global-error.tsx` is in every page's scripts: keep its imports tiny.
+- 2026-12-23: dashboard pages whose main content is data load it on the server (`getServerApi()` from
+  `@/lib/server-api`) and pass it to the hook as first data, or LCP waits for the scripts. The browser gets
+  only its own language's words (`TranslatorProvider` takes `words`); tests pass `words={messages.en}`.
+- 2026-12-23: `pnpm perf:dashboard` builds the dashboard without the kit and measures sign-in, overview and
+  houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
+  2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
+  load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`

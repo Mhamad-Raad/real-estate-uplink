@@ -1,4 +1,5 @@
-import { authMetadata, LoginCodePage } from '@/features/auth';
+import { authMetadata } from '@/features/auth';
+import { LoginCodePage } from '@/features/auth/login-code-page';
 
 export const generateMetadata = authMetadata('code');
 
