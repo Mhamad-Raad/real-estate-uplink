@@ -5,10 +5,8 @@ import {
   type DeedType,
   deedTypeSchema,
   featureCodeSchema,
-  pickText,
   type PropertyType,
   propertyTypeSchema,
-  type StaffArea,
   type StaffListing,
 } from '@uplink/contracts';
 import { useMemo } from 'react';
@@ -20,32 +18,16 @@ import { SelectField, SwitchField, TextField } from '../form/fields';
 import { type Reload, useListingForm } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
 import { useUiLocale } from '@/lib/use-ui-locale';
+import { areaOptions } from './area-options';
 import { type DetailsValues, detailsSlice, type FactField, factFieldsFor } from './details-values';
 
 type Form = ReturnType<typeof useListingForm<DetailsValues>>['form'];
 
-/** Cities and neighbourhoods, each neighbourhood with its city, in name order. */
-const useAreaOptions = () => {
+/** The areas a house can be put in; see `areaOptions`. */
+const useAreaOptions = (keepId: string | undefined) => {
   const areas = useStaffAreas();
   const locale = useUiLocale();
-  return useMemo(() => {
-    const list: readonly StaffArea[] = areas.data ?? [];
-    const byId = new Map(list.map((area) => [area.id, area]));
-    return list
-      .filter(({ kind }) => kind !== 'governorate')
-      .map((area) => {
-        const parent = area.parentId === null ? undefined : byId.get(area.parentId);
-        const name = pickText(area.name, locale);
-        return {
-          value: area.id,
-          label:
-            area.kind === 'neighborhood' && parent
-              ? `${name} · ${pickText(parent.name, locale)}`
-              : name,
-        };
-      })
-      .sort((a, b) => a.label.localeCompare(b.label, locale));
-  }, [areas.data, locale]);
+  return useMemo(() => areaOptions(areas.data ?? [], locale, keepId), [areas.data, locale, keepId]);
 };
 
 const FACT_WORDS = {
@@ -60,7 +42,7 @@ const FACT_WORDS = {
 const AboutSection = ({ form }: { readonly form: Form }) => {
   const { t } = useTranslation();
   const type = useWatch({ control: form.control, name: 'propertyType' });
-  const areaOptions = useAreaOptions();
+  const options = useAreaOptions(form.formState.defaultValues?.areaId);
   return (
     <FormSection title={t('dashboardHouses.details.heading')}>
       <SelectField<DetailsValues, PropertyType>
@@ -75,7 +57,7 @@ const AboutSection = ({ form }: { readonly form: Form }) => {
         name="areaId"
         label={t('dashboardHouses.details.area')}
         placeholder={t('dashboardHouses.details.areaPlaceholder')}
-        options={areaOptions}
+        options={options}
       />
       <TextField<DetailsValues>
         form={form}
