@@ -39,12 +39,12 @@ const withinTime = async <T>(task: Promise<T>, ms: number): Promise<T | null> =>
 export const locatePhone = async (): Promise<PhonePosition> => {
   const { granted } = await requestForegroundPermissionsAsync();
   if (!granted) return { kind: 'denied' };
-  const position =
-    (await getLastKnownPositionAsync({ maxAge: RECENT_MS })) ??
-    (await withinTime(
-      getCurrentPositionAsync({ accuracy: Accuracy.Lowest, mayShowUserSettingsDialog: false }),
-      PATIENCE_MS,
-    ));
+  const position = await withinTime(
+    (async () =>
+      (await getLastKnownPositionAsync({ maxAge: RECENT_MS })) ??
+      getCurrentPositionAsync({ accuracy: Accuracy.Lowest, mayShowUserSettingsDialog: false }))(),
+    PATIENCE_MS,
+  );
   if (position === null) return { kind: 'unavailable' };
   return {
     kind: 'found',

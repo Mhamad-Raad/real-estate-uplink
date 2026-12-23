@@ -83,6 +83,40 @@ it('picks the nearest city from the approximate location', async () => {
   });
 });
 
+it('keeps the position off the phone storage and hands over only the city', async () => {
+  allow(true);
+  jest.mocked(getCurrentPositionAsync).mockResolvedValue(position(35.57, 45.41));
+  const onChosen = await showChoice();
+  const keysBefore = storage.getAllKeys();
+  await fireEvent.press(screen.getByText('Use my location'));
+  await waitFor(() => {
+    expect(onChosen).toHaveBeenCalledTimes(1);
+  });
+  expect(storage.getAllKeys()).toEqual(keysBefore);
+  expect(onChosen.mock.calls[0]).toEqual([slemani]);
+});
+
+it('does nothing with a fix that arrives after the screen closed', async () => {
+  allow(true);
+  let deliver: (value: ReturnType<typeof position>) => void = () => undefined;
+  jest.mocked(getCurrentPositionAsync).mockReturnValue(
+    new Promise((resolve) => {
+      deliver = resolve;
+    }),
+  );
+  const onChosen = jest.fn();
+  const view = await renderOnboarding(<CityChoice onChosen={onChosen} />);
+  await screen.findByText('Slemani');
+  await fireEvent.press(screen.getByText('Use my location'));
+  expect(getCurrentPositionAsync).toHaveBeenCalled();
+  await view.unmount();
+  deliver(position(35.57, 45.41));
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  expect(onChosen).not.toHaveBeenCalled();
+});
+
 it('uses a recent known position without waiting for a new one', async () => {
   allow(true);
   jest.mocked(getLastKnownPositionAsync).mockResolvedValue(position(36.2, 44.0));
