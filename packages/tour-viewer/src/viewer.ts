@@ -1,10 +1,13 @@
 import { Viewer } from '@photo-sphere-viewer/core';
 import { EquirectangularTilesAdapter } from '@photo-sphere-viewer/equirectangular-tiles-adapter';
+import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { VirtualTourPlugin } from '@photo-sphere-viewer/virtual-tour-plugin';
-import type { Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
+import type { GyroscopeState, Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
 import { PANORAMA_COLOR } from './colors.ts';
 import { doorElement, doorSize, hotspotElement } from './elements.ts';
+import { followGyroscope } from './gyroscope.ts';
+import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
 import { transitionFor } from './transition.ts';
 
@@ -12,16 +15,21 @@ export type TourViewerEvents = {
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped: (sceneId: string, hotspotId: string) => void;
   readonly onError: (code: TourErrorCode, detail: string) => void;
+  readonly onGyroscope: (state: GyroscopeState) => void;
 };
 
 export type TourViewerSetup = {
   readonly tour: Tour;
   readonly sceneId?: string | undefined;
   readonly options: ViewerOptions;
+  /** Images the app gave the page itself, used instead of their URLs. */
+  readonly files?: Pick<LocalFiles, 'resolve'>;
 };
 
 export type TourViewer = {
   readonly goToScene: (sceneId: string) => void;
+  /** Follows the phone's movement, or stops. The answer comes through `onGyroscope`. */
+  readonly setGyroscope: (isOn: boolean) => void;
   /** Reloads the room with smaller tiles. Stays on for the rest of the tour. */
   readonly switchToLowMemory: () => void;
   readonly destroy: () => void;
@@ -61,11 +69,11 @@ export const describeError = (error: unknown) =>
 
 const createViewer = (
   container: HTMLElement,
-  { tour, sceneId, options }: TourViewerSetup,
+  { tour, sceneId, options, files = NO_LOCAL_FILES }: TourViewerSetup,
   onDoor: (sceneId: string) => void,
 ) => {
   const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
-  const nodes = toNodes(tour, options.lowMemory, hotspotElement);
+  const nodes = toNodes(tour, options.lowMemory, hotspotElement, files);
   return new Viewer({
     container,
     adapter: EquirectangularTilesAdapter.withConfig({ baseBlur: true, showErrorTile: false }),
@@ -79,6 +87,8 @@ const createViewer = (
     keyboard: false,
     plugins: [
       MarkersPlugin,
+      // Roll tilts the room with the phone, which is hard to read and can make people dizzy.
+      GyroscopePlugin.withConfig({ roll: false, touchmove: true }),
       VirtualTourPlugin.withConfig({
         dataMode: 'client',
         positionMode: 'manual',
@@ -103,16 +113,37 @@ const createViewer = (
   });
 };
 
+const prepare = (container: HTMLElement, { reduceMotion }: ViewerOptions) => {
+  // Doors are placed by position from the start edge, so the page stays left to right. Each
+  // name picks its own direction.
+  container.dir = 'ltr';
+  container.classList.toggle('uplink-reduce-motion', reduceMotion);
+};
+
+/** A drag or a room change stops following the phone; only a drag ends it. */
+const gyroscopeFor = (
+  viewer: Viewer,
+  isChangingRoom: () => boolean,
+  { onGyroscope }: Pick<TourViewerEvents, 'onGyroscope'>,
+) => {
+  const gyroscope = followGyroscope(
+    viewer.getPlugin<GyroscopePlugin>(GyroscopePlugin),
+    isChangingRoom,
+    onGyroscope,
+  );
+  viewer
+    .getPlugin<VirtualTourPlugin>(VirtualTourPlugin)
+    .addEventListener('node-changed', gyroscope.onRoomChanged);
+  return gyroscope.set;
+};
+
 /** Shows a tour in `container`. Errors go to `onError`; nothing is thrown after this returns. */
 export const mountTourViewer = (
   container: HTMLElement,
   setup: TourViewerSetup,
   events: TourViewerEvents,
 ): TourViewer => {
-  // Doors are placed by position from the start edge, so the page stays left to right. Each
-  // name picks its own direction.
-  container.dir = 'ltr';
-  container.classList.toggle('uplink-reduce-motion', setup.options.reduceMotion);
+  prepare(container, setup.options);
   let isLowMemory = setup.options.lowMemory;
   // The plugin has no current room before the first one loads or after new nodes are set, so the
   // room last reached, and the one asked for (by the app or a door), are kept here.
@@ -142,6 +173,7 @@ export const mountTourViewer = (
     onFailure(error);
   });
   return {
+    setGyroscope: gyroscopeFor(viewer, () => requestedSceneId !== currentSceneId, events),
     goToScene: (sceneId) => {
       requestedSceneId = sceneId;
       tour.setCurrentNode(sceneId).catch(onFailure);
@@ -149,7 +181,7 @@ export const mountTourViewer = (
     switchToLowMemory: () => {
       if (isLowMemory) return;
       // Mid-change, the room asked for is the one to open, not the one being left.
-      tour.setNodes(toNodes(setup.tour, true, hotspotElement), requestedSceneId);
+      tour.setNodes(toNodes(setup.tour, true, hotspotElement, setup.files), requestedSceneId);
       isLowMemory = true;
     },
     destroy: () => {

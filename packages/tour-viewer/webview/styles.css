@@ -36,6 +36,23 @@ body,
   animation: uplink-pulse 1.8s ease-out infinite;
 }
 
+.uplink-door-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* A chevron pointing up: walk forward through the door. */
+.uplink-door-arrow {
+  box-sizing: border-box;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 6px;
+  border-block-start: 4px solid var(--uplink-text);
+  border-inline-start: 4px solid var(--uplink-text);
+  transform: rotate(45deg);
+}
+
 .uplink-door-name {
   max-inline-size: 160px;
   padding: 4px 10px;

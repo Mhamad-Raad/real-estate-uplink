@@ -4,6 +4,7 @@ import '@photo-sphere-viewer/virtual-tour-plugin/index.css';
 import './styles.css';
 import type { TourCommand } from '@uplink/contracts';
 import { applyBrandColors } from '../src/colors.ts';
+import { createLocalFiles } from '../src/local-files.ts';
 import {
   describeError,
   isAbortError,
@@ -11,13 +12,31 @@ import {
   mountTourViewer,
   webglSupport,
   type TourViewer,
+  type TourViewerEvents,
 } from '../src/viewer.ts';
 import { listen, post } from './bridge.ts';
 
 type LoadCommand = Extract<TourCommand, { type: 'load' }>;
 
+/** What the viewer reports, passed on to the app as it is. */
+const viewerEvents: TourViewerEvents = {
+  onSceneChanged: (sceneId) => {
+    post({ type: 'sceneChanged', sceneId });
+  },
+  onHotspotTapped: (sceneId, hotspotId) => {
+    post({ type: 'hotspotTapped', sceneId, hotspotId });
+  },
+  onError: (code, detail) => {
+    post({ type: 'error', code, detail });
+  },
+  onGyroscope: (state) => {
+    post({ type: 'gyroscope', state });
+  },
+};
+
 const start = (container: HTMLElement) => {
   let viewer: TourViewer | undefined;
+  const files = createLocalFiles();
 
   const load = (command: LoadCommand) => {
     // Screen readers read the door names in the tour's language.
@@ -29,17 +48,7 @@ const start = (container: HTMLElement) => {
       return;
     }
     viewer?.destroy();
-    viewer = mountTourViewer(container, command, {
-      onSceneChanged: (sceneId) => {
-        post({ type: 'sceneChanged', sceneId });
-      },
-      onHotspotTapped: (sceneId, hotspotId) => {
-        post({ type: 'hotspotTapped', sceneId, hotspotId });
-      },
-      onError: (code, detail) => {
-        post({ type: 'error', code, detail });
-      },
-    });
+    viewer = mountTourViewer(container, { ...command, files }, viewerEvents);
   };
 
   const handle = (command: TourCommand) => {
@@ -52,6 +61,14 @@ const start = (container: HTMLElement) => {
         break;
       case 'memoryWarning':
         viewer?.switchToLowMemory();
+        break;
+      case 'localFile':
+        if (!files.add(command.url, command.data))
+          post({ type: 'error', code: 'message', detail: 'Too many local files.' });
+        break;
+      case 'gyroscope':
+        if (viewer) viewer.setGyroscope(command.isOn);
+        else post({ type: 'gyroscope', state: 'off' });
         break;
     }
   };

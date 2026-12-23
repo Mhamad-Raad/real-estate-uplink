@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { doorElement, hotspotElement } from '../src/elements.ts';
+import { createLocalFiles } from '../src/local-files.ts';
 import { panoramaFor, toNodes } from '../src/nodes.ts';
 import { sampleTour } from './sample-tour.ts';
 
@@ -39,7 +40,42 @@ describe('panoramaFor', () => {
   });
 });
 
+describe('local files', () => {
+  const JPEG = 'data:image/jpeg;base64,/9j/';
+
+  it('draws a file the app gave instead of asking the network', () => {
+    if (!hall) throw new Error('The sample has a hall.');
+    const files = createLocalFiles();
+    files.add(hall.tiles.baseUrl, JPEG);
+    files.add('https://media.example.com/hall/tiles/1/3_1.jpg', `${JPEG}AA==`);
+    const panorama = panoramaFor(hall.tiles, false, files);
+    expect(panorama.baseUrl).toBe(JPEG);
+    expect(panorama.tileUrl(3, 1, 1)).toBe(`${JPEG}AA==`);
+    expect(panorama.tileUrl(0, 0, 1)).toBe('https://media.example.com/hall/tiles/1/0_0.jpg');
+  });
+
+  it('keeps every other URL as it is', () => {
+    const nodes = toNodes(sampleTour, false, hotspotElement, createLocalFiles());
+    expect(nodes[0]?.panorama).toMatchObject({ baseUrl: hall?.tiles.baseUrl });
+  });
+
+  it('holds a bounded number of files', () => {
+    const files = createLocalFiles();
+    const added = Array.from({ length: 300 }, (_, index) =>
+      files.add(`https://media.example.com/${String(index)}.jpg`, JPEG),
+    );
+    expect(added.filter(Boolean)).toHaveLength(256);
+    expect(files.add('https://media.example.com/0.jpg', JPEG)).toBe(true);
+  });
+});
+
 describe('elements', () => {
+  it('draws an arrow inside the door ring', () => {
+    expect(
+      doorElement('Kitchen').querySelector('.uplink-door-ring .uplink-door-arrow'),
+    ).not.toBeNull();
+  });
+
   it('shows a room name as text, never as markup', () => {
     const door = doorElement('<img src=x onerror=alert(1)>');
     expect(door.querySelector('img')).toBeNull();

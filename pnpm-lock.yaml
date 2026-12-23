@@ -623,6 +623,9 @@ importers:
       '@photo-sphere-viewer/equirectangular-tiles-adapter':
         specifier: 5.15.1
         version: 5.15.1(@photo-sphere-viewer/core@5.15.1)
+      '@photo-sphere-viewer/gyroscope-plugin':
+        specifier: 5.15.1
+        version: 5.15.1(@photo-sphere-viewer/core@5.15.1)
       '@photo-sphere-viewer/markers-plugin':
         specifier: 5.15.1
         version: 5.15.1(@photo-sphere-viewer/core@5.15.1)
@@ -2137,6 +2140,11 @@ packages:
 
   '@photo-sphere-viewer/equirectangular-tiles-adapter@5.15.1':
     resolution: {integrity: sha512-j3m38OjTKvUASU5V3gH8yAp9TAVqX5/LwVuxkWGI16q3eODHH/WyPVSEUN/GJX9m9y80/FweVoM8SduM9atR6Q==}
+    peerDependencies:
+      '@photo-sphere-viewer/core': 5.15.1
+
+  '@photo-sphere-viewer/gyroscope-plugin@5.15.1':
+    resolution: {integrity: sha512-iE+pXa+18cFO8pT4puI+fAH06FF7woEh50+56PiOKJ0pKLvnAOHD27fPpiIBlZ1CNq9otCOd/T2GhATE2QdMkA==}
     peerDependencies:
       '@photo-sphere-viewer/core': 5.15.1
 
@@ -8555,6 +8563,10 @@ snapshots:
       three: 0.185.1
 
   '@photo-sphere-viewer/equirectangular-tiles-adapter@5.15.1(@photo-sphere-viewer/core@5.15.1)':
+    dependencies:
+      '@photo-sphere-viewer/core': 5.15.1
+
+  '@photo-sphere-viewer/gyroscope-plugin@5.15.1(@photo-sphere-viewer/core@5.15.1)':
     dependencies:
       '@photo-sphere-viewer/core': 5.15.1
 

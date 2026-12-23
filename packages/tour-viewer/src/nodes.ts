@@ -2,15 +2,18 @@ import type { EquirectangularMultiTilesPanorama } from '@photo-sphere-viewer/equ
 import type { MarkerConfig } from '@photo-sphere-viewer/markers-plugin';
 import type { VirtualTourNode } from '@photo-sphere-viewer/virtual-tour-plugin';
 import type { SceneTiles, Tour, TourHotspot } from '@uplink/contracts';
+import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { tileUrl, usableLevels } from './tiles.ts';
 
+/** A scene's images, each taken from the files the app gave when it has one. */
 export const panoramaFor = (
   tiles: SceneTiles,
   lowMemory: boolean,
+  { resolve }: Pick<LocalFiles, 'resolve'> = NO_LOCAL_FILES,
 ): EquirectangularMultiTilesPanorama => ({
-  baseUrl: tiles.baseUrl,
+  baseUrl: resolve(tiles.baseUrl),
   levels: usableLevels(tiles.levels, lowMemory),
-  tileUrl: (col, row, level) => tileUrl(tiles, level, col, row),
+  tileUrl: (col, row, level) => resolve(tileUrl(tiles, level, col, row)),
 });
 
 export type HotspotElement = (hotspot: TourHotspot) => HTMLElement;
@@ -20,11 +23,12 @@ export const toNodes = (
   tour: Tour,
   lowMemory: boolean,
   hotspotElement: HotspotElement,
+  files: Pick<LocalFiles, 'resolve'> = NO_LOCAL_FILES,
 ): VirtualTourNode[] =>
   tour.scenes.map((scene) => ({
     id: scene.id,
     name: scene.name,
-    panorama: panoramaFor(scene.tiles, lowMemory),
+    panorama: panoramaFor(scene.tiles, lowMemory, files),
     links: scene.links.map(({ to, yaw, pitch }) => ({ nodeId: to, position: { yaw, pitch } })),
     markers: scene.hotspots.map((hotspot): MarkerConfig => ({
       id: hotspot.id,
