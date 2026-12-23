@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  LOCAL_FILE_MAX_LENGTH,
   MAX_BRIDGE_MESSAGE_LENGTH,
   encodeTourMessage,
   parseTourCommand,
@@ -11,6 +12,7 @@ import { largestTour } from './largest-tour.ts';
 import { sampleTour } from './sample-tour.ts';
 
 const options = { lowMemory: false, reduceMotion: false } as const;
+const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRg==';
 const locale = 'ckb';
 
 describe('tour commands', () => {
@@ -19,6 +21,8 @@ describe('tour commands', () => {
     { type: 'load', tour: sampleTour(), sceneId: 'garden', locale: 'en', options },
     { type: 'goToScene', sceneId: 'kitchen' },
     { type: 'memoryWarning' },
+    { type: 'localFile', url: 'https://media.example.com/a/base.jpg', data: JPEG },
+    { type: 'gyroscope', isOn: true },
   ];
 
   it.each(commands)('survive the trip: $type', (command) => {
@@ -65,6 +69,40 @@ describe('tour commands', () => {
   });
 });
 
+describe('local files', () => {
+  const localFile = (url: string, data: string) =>
+    parseTourCommand(JSON.stringify({ type: 'localFile', url, data }));
+  const url = 'https://samples.uplink.invalid/tours/UPL-0001/hall/base.jpg';
+
+  it('accept a base64 JPEG for an https media URL', () => {
+    expect(localFile(url, JPEG).ok).toBe(true);
+  });
+
+  it.each([
+    ['another type', 'data:image/svg+xml;base64,PHN2Zz4='],
+    ['HTML', 'data:text/html;base64,PHNjcmlwdD4='],
+    ['plain text', 'data:image/jpeg,<script>'],
+    ['a parameter', 'data:image/jpeg;charset=utf-8;base64,/9j/'],
+    ['a quote', `data:image/jpeg;base64,/9j/'+alert(1)+'`],
+    ['broken padding', 'data:image/jpeg;base64,/9j/4A='],
+    ['a link instead of data', 'https://media.example.com/a.jpg'],
+  ])('reject %s', (_name, data) => {
+    expect(localFile(url, data).ok).toBe(false);
+  });
+
+  it('reject a file that is too large', () => {
+    const data = `data:image/jpeg;base64,${'A'.repeat(LOCAL_FILE_MAX_LENGTH)}`;
+    expect(localFile(url, data).ok).toBe(false);
+  });
+
+  it.each(['http://media.example.com/a.jpg', 'file:///etc/hosts', 'javascript:alert(1)'])(
+    'reject the URL %s',
+    (bad) => {
+      expect(localFile(bad, JPEG).ok).toBe(false);
+    },
+  );
+});
+
 describe('tour events', () => {
   const events: TourEvent[] = [
     { type: 'ready' },
@@ -73,6 +111,7 @@ describe('tour events', () => {
     { type: 'error', code: 'noWebgl' },
     { type: 'error', code: 'contextLost' },
     { type: 'error', code: 'panorama', detail: 'Tile 3_4 failed' },
+    { type: 'gyroscope', state: 'denied' },
   ];
 
   it.each(events)('survive the trip: $type', (event) => {

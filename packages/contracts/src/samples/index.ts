@@ -16,10 +16,17 @@ import { daysBefore, sampleId } from './random.ts';
 import { SLEMANI_LISTINGS } from './slemani-listings.ts';
 
 export {
+  SAMPLE_DOORS,
   SAMPLE_MEDIA_ORIGIN,
+  SAMPLE_OVEN,
   SAMPLE_PHOTO_FILES,
+  SAMPLE_TOUR_FILES,
+  SAMPLE_TOUR_LEVEL,
+  SAMPLE_TOUR_ROOMS,
   type SamplePhotoFile,
+  type SampleTourRoom,
   samplePhotoFile,
+  sampleTourFile,
 } from './media.ts';
 export { sampleAreaId } from './areas.ts';
 export { sampleCode, sampleListingId } from './listing-rows.ts';

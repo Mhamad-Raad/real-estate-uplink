@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { localeSchema } from '../shared/text.ts';
-import { sceneIdSchema, TOUR_LIMITS, tourItemIdSchema, tourSchema } from './tour.ts';
+import {
+  mediaUrlSchema,
+  sceneIdSchema,
+  TOUR_LIMITS,
+  tourItemIdSchema,
+  tourSchema,
+} from './tour.ts';
 
 // Room for a key with its quotes, colon and comma, or for the brackets around an object.
 const KEY = 24;
@@ -34,6 +40,26 @@ export const viewerOptionsSchema = z.object({
   reduceMotion: z.boolean(),
 });
 
+/** The longest image the app may hand the page itself, as a data URL (about 380 KB of JPEG). */
+export const LOCAL_FILE_MAX_LENGTH = 512_000;
+
+/**
+ * A JPEG as a base64 data URL. Nothing else: no other type, no parameters, no character outside
+ * base64, so the page can only ever draw it as a picture.
+ */
+export const localFileDataSchema = z
+  .string()
+  .max(LOCAL_FILE_MAX_LENGTH)
+  .regex(
+    /^data:image\/jpeg;base64,(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/,
+    {
+      error: 'A local file is a base64 JPEG data URL.',
+    },
+  );
+
+/** What the page says about following the phone's movement. */
+export const gyroscopeStateSchema = z.enum(['on', 'off', 'denied', 'unavailable']);
+
 /** From the app to the viewer. */
 export const tourCommandSchema = z.discriminatedUnion('type', [
   z
@@ -51,6 +77,12 @@ export const tourCommandSchema = z.discriminatedUnion('type', [
     ),
   z.object({ type: z.literal('goToScene'), sceneId: sceneIdSchema }),
   z.object({ type: z.literal('memoryWarning') }),
+  /**
+   * A file the app already has, such as a bundled sample room, for one media URL. Sent before the
+   * `load` that uses it; the page then draws it instead of asking the network for that URL.
+   */
+  z.object({ type: z.literal('localFile'), url: mediaUrlSchema, data: localFileDataSchema }),
+  z.object({ type: z.literal('gyroscope'), isOn: z.boolean() }),
 ]);
 
 /**
@@ -74,6 +106,7 @@ export const tourEventSchema = z.discriminatedUnion('type', [
     sceneId: sceneIdSchema,
     hotspotId: tourItemIdSchema,
   }),
+  z.object({ type: z.literal('gyroscope'), state: gyroscopeStateSchema }),
   z.object({
     type: z.literal('error'),
     code: tourErrorCodeSchema,
@@ -86,6 +119,7 @@ export type TourCommand = z.infer<typeof tourCommandSchema>;
 export type TourEvent = z.infer<typeof tourEventSchema>;
 export type TourErrorCode = z.infer<typeof tourErrorCodeSchema>;
 export type ViewerLocale = z.infer<typeof viewerLocaleSchema>;
+export type GyroscopeState = z.infer<typeof gyroscopeStateSchema>;
 
 export type BridgeResult<T> =
   { readonly ok: true; readonly message: T } | { readonly ok: false; readonly reason: string };

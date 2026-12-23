@@ -24,7 +24,10 @@ import {
   createSamples,
   sampleAreaId,
   samplePhotoFile,
+  sampleTourFile,
   SAMPLE_EPOCH,
+  SAMPLE_MEDIA_ORIGIN,
+  SAMPLE_TOUR_FILES,
 } from '../src/samples/index.ts';
 
 const samples = createSamples();
@@ -101,6 +104,39 @@ describe('samples', () => {
       photos.flatMap(({ variants }) => variants),
     );
     expect(urls.every(({ url }) => samplePhotoFile(url) !== undefined)).toBe(true);
+  });
+
+  it('uses only sample tour files that ship with the app', () => {
+    const files = samples.tours.flatMap(({ scenes }) =>
+      scenes.flatMap(({ tiles }) => {
+        const [level] = tiles.levels;
+        const tileUrls: string[] = [];
+        for (let col = 0; col < (level?.cols ?? 0); col++) {
+          for (let row = 0; row < (level?.rows ?? 0); row++) {
+            tileUrls.push(`${tiles.tilesUrl}/0/${String(col)}_${String(row)}.jpg`);
+          }
+        }
+        return [tiles.baseUrl, ...tileUrls];
+      }),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((url) => sampleTourFile(url) === undefined)).toEqual([]);
+    expect(new Set(files.map(sampleTourFile))).toEqual(new Set(SAMPLE_TOUR_FILES));
+  });
+
+  it('finds no sample tour file outside the sample rooms', () => {
+    const tours = `${SAMPLE_MEDIA_ORIGIN}/tours`;
+    for (const url of [
+      'https://media.example.com/tours/UPL-0001/hall/base.jpg',
+      `${tours}/UPL-0001/attic/base.jpg`,
+      `${tours}/UPL-0001/hall/tiles/0/9_9.jpg`,
+      `${tours}/UPL-0001/hall/../kitchen/base.jpg`,
+      `${tours}/../photos/house-1.jpg`,
+      `${tours}/UPL-0001/hall/base.jpg?x=1`,
+    ]) {
+      expect(sampleTourFile(url), url).toBeUndefined();
+    }
+    expect(sampleTourFile(`${tours}/UPL-0001/hall/tiles/0/3_1.jpg`)).toBe('hall/tiles/0/3_1.jpg');
   });
 
   it('builds the same data every time', () => {
