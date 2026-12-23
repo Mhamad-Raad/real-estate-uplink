@@ -98,7 +98,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | --- | --- |
 | Framework | Next.js 16 App Router, React 19, TypeScript strict |
 | Styling | Tailwind (preset from `design-tokens`), shadcn/ui restyled; logical CSS only |
-| Data | `packages/api-client` (TanStack Query) in client components; server components call the API with the session cookie |
+| Data | `packages/api-client` (TanStack Query) in client components; server components render the shell only (see API access) |
 | Forms | React Hook Form + Zod resolvers from `contracts` |
 | Tables | TanStack Table (server-side paging, sorting, filters) |
 | Ordering | dnd-kit (featured order, tour rooms, photo order) |
@@ -106,7 +106,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
 | Tour editor | `packages/tour-viewer` in editor mode |
 | Charts | small, for the overview only (follow `dataviz` guidance) |
-| API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
+| API access | the browser calls the API straight, with credentials: dashboard on `admin.<domain>`, API on `api.<domain>` (same site, so the `SameSite=Lax`, `HttpOnly`, `Secure` cookie is sent). The cookie belongs to the API host only, so staff data is fetched in client components; server components never call staff routes |
 | Tests | Vitest + Testing Library; Playwright for flows |
 | Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
 
@@ -276,13 +276,24 @@ farms; bedrooms and bathrooms are optional for farms.
 - Argon2id passwords (Better Auth), TOTP for Owner/Admin, session expiry 7 days idle / 30 days max,
   lockout and slow-down after failed logins.
   - Better Auth runs as a library behind our own `/v1/staff/auth` routes; its own routes are never
-    mounted. Lockout: 5 wrong passwords per email or 20 wrong secrets per address in 15 minutes; 5 wrong
-    codes end a two-factor sign-in. Same answer for an unknown email.
-  - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted. Reset and invite
-    links last 1 hour and 3 days, work once, and a reset ends every session.
+    mounted. Each attempt counts before the password or code is checked (one statement per limit),
+    so parallel guesses never pass a limit. Limits: 5 wrong passwords per email and 20 wrong secrets
+    per address in 15 minutes, everywhere a password is typed (sign-in, password change, two-factor);
+    5 wrong codes end a two-factor sign-in; 10 wrong codes per member in 15 minutes. Same answer for
+    an unknown email.
+  - Slow-down: each pause in a day lasts twice the one before (15 min, 30 min, 1 h … at most a day).
+    For codes the third pause in a day holds until a password reset (only someone with the password
+    gets that far); for passwords it never does, so a stranger cannot lock the owner out. A pause
+    emails the member and the owners. A password reset lifts the member's pauses.
+  - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted, with keys derived
+    from `AUTH_SECRET`. An authenticator code works once (90 s). Reset and invite links last 1 hour
+    and 3 days and work once; a reset, a password change or turning a member off ends every other
+    link and waiting sign-in, and a reset ends every session.
+  - Recovery: new backup codes need the password and a code; a new phone gets a new secret that
+    replaces the old one only once its first code is confirmed.
   - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
-    checks); cookies are httpOnly, SameSite Lax, Secure in production. The dashboard and API must
-    share a site (for example `admin.` and `api.` under one domain) for Lax cookies to be sent.
+    checks). Cookies are httpOnly, SameSite Lax, Secure in production, set by the API host only.
+    CORS allows credentials only for the dashboard origin on staff routes.
 - RBAC in use cases; audit log on every staff write.
 - Separate public/staff presenters + automated tests for private fields.
 - Zod validation on every input; body size limits; strict content types.

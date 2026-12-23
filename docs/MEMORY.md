@@ -21,9 +21,11 @@ Facts only. No secrets, keys, passwords or personal data.
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Staff sign-in (#56)
-  is on `feat/i2-auth`, not merged: password, TOTP, lockout, reset email, staff-only `/v1/docs`; the
-  first owner comes from `pnpm --filter @uplink/api bootstrap-owner`. In progress: areas, settings and the
-  app config (#59, #60)
+  is on `feat/i2-auth`, not merged, after one strict review round: password, TOTP with recovery,
+  growing pauses, reset email, staff-only `/v1/docs`; the first owner comes from
+  `pnpm --filter @uplink/api bootstrap-owner`. No HTTP adapter for `StaffAuthApi` yet (dashboard login
+  task). In progress: areas, settings and the app config (#59, #60)
+- **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -260,7 +262,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the codes on the way in and the gateway hashes what the user typed before checking.
 - 2026-12-23: the worker loads the same env, so it needs `AUTH_SECRET` too.
 - 2026-12-23: auth integration tests give each browser its own `X-Test-Ip`, or the per-address lockout leaks
-  between tests (`tests/support/staff-browser.ts`).
+  between tests (`tests/support/staff-browser.ts`). Each auth test file has its own members (an email
+  prefix, `tests/support/staff-auth-app.ts`); only `staff-auth-owner.test.ts` makes owners, because the
+  files share one database and the first-owner script refuses once one exists.
+- 2026-12-23: an authenticator code works once, so tests that sign in again step a fake `Date` by 30 s
+  for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
+- 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
+  verification row, whose value is the staff id. Decode it before using it.
+- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose, and a formatted
+  snapshot breaks the drift check's match with drizzle-kit's output.
 
 ## Parallel screen work (Iteration 1)
 
