@@ -85,7 +85,28 @@ export const staffTwoFactors = pgTable(
     verified: boolean().notNull().default(false),
     failedVerificationCount: integer().notNull().default(0),
     lockedUntil: at(),
+    // A new app secret waiting for its first code; the current one keeps working until then.
+    pendingSecret: text(),
+    pendingSecretExpiresAt: at(),
   },
   // One setup per staff member: a second row would leave the sign-in check unsure which to use.
   (t) => [uniqueIndex().on(t.staffId)],
+);
+
+/**
+ * Sign-in pauses after too many wrong passwords or codes, one row per limit and subject (a hash:
+ * subjects are emails, staff ids and addresses). Each pause in a day lasts longer; the last kind
+ * holds until a password reset.
+ */
+export const staffSignInLocks = pgTable(
+  'staff_sign_in_locks',
+  {
+    key: text().primaryKey(),
+    locks: integer().notNull(),
+    firstLockedAt: at().notNull(),
+    lockedUntil: at().notNull(),
+    untilReset: boolean().notNull().default(false),
+    expiresAt: at().notNull(),
+  },
+  (t) => [index().on(t.expiresAt)],
 );
