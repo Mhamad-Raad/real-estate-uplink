@@ -38,6 +38,15 @@ it('walks through the three pages, then finishes', async () => {
   expect(hasSeenIntro()).toBe(true);
 });
 
+it("tells screen readers the owner's number stays hidden, though the picture is hidden", async () => {
+  await renderOnboarding(<IntroScreen />);
+  await fireEvent.press(screen.getByText('Next'));
+  await fireEvent.press(screen.getByText('Next'));
+  expect(
+    screen.getByLabelText(/We handle the rest\. The owner's number is never shown\./),
+  ).toBeTruthy();
+});
+
 it('can be skipped from any page', async () => {
   await renderOnboarding(<IntroScreen />);
   await fireEvent.press(screen.getByText('Skip'));

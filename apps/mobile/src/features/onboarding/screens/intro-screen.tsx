@@ -3,6 +3,7 @@ import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AccessibilityInfo,
+  BackHandler,
   I18nManager,
   Pressable,
   ScrollView,
@@ -33,6 +34,8 @@ export const IntroScreen = () => {
   const [page, setPage] = useState(0);
   const current = INTRO_PAGES[page] ?? INTRO_PAGES[0];
   const title = t(`intro.${current.key}.title`);
+  const body = t(`intro.${current.key}.body`);
+  const spokenBody = 'spoken' in current ? `${body} ${t(current.spoken)}` : body;
 
   const turn = (step: 1 | -1) => {
     setPage((shown) => Math.min(LAST, Math.max(0, shown + step)));
@@ -46,6 +49,17 @@ export const IntroScreen = () => {
     scroll.current?.scrollTo({ y: 0, animated: false });
     AccessibilityInfo.announceForAccessibility(title);
   }, [page, title]);
+  // Android's back button turns back a page before it leaves the intro.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (page === 0) return false;
+      turn(-1);
+      return true;
+    });
+    return () => {
+      subscription.remove();
+    };
+  }, [page]);
   const swipe = usePanGesture({
     // Up and down belong to the page, which scrolls when the text is large.
     activeOffsetX: [-16, 16],
@@ -92,7 +106,9 @@ export const IntroScreen = () => {
               <AppText variant="title1" accessibilityRole="header">
                 {title}
               </AppText>
-              <AppText tone="text2">{t(`intro.${current.key}.body`)}</AppText>
+              <AppText tone="text2" accessibilityLabel={spokenBody}>
+                {body}
+              </AppText>
             </View>
           </Animated.View>
         </ScrollView>

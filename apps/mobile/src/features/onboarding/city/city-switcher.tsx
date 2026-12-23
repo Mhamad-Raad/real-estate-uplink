@@ -22,13 +22,18 @@ export const CitySwitcher = () => {
   const { data, isPending } = useAppConfig();
   const city = data?.cities.find(({ id }) => id === cityId);
   const name = city === undefined ? undefined : cityName(city, locale);
+  // A name only written in Kurdish is read alone, in a Kurdish voice; the hint says what it does.
+  const spokenLabel =
+    name === undefined
+      ? { accessibilityLabel: t('cityPicker.change') }
+      : name.language === locale
+        ? { accessibilityLabel: t('cityPicker.current', { city: name.text }) }
+        : { accessibilityLabel: name.text, accessibilityLanguage: name.language };
   return (
     <Pressable
       testID="city-switcher"
       accessibilityRole="button"
-      accessibilityLabel={
-        name === undefined ? t('cityPicker.change') : t('cityPicker.current', { city: name.text })
-      }
+      {...spokenLabel}
       accessibilityHint={t('cityPicker.change')}
       hitSlop={space[2]}
       onPress={() => {

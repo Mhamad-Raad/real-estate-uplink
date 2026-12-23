@@ -15,7 +15,7 @@ import { DoorMarker } from './door-marker';
 /** Example amounts for the picture only, in cents. */
 const OFFICIAL = { amount: 18_500_000, currency: 'USD' } as const;
 const OURS = { amount: 17_600_000, currency: 'USD' } as const;
-const SAVED = { amount: 900_000, currency: 'USD' } as const;
+const SAVED = { amount: OFFICIAL.amount - OURS.amount, currency: 'USD' } as const;
 
 /** A house photo with the 360° badge and a door to the kitchen. */
 export const ToursPicture = () => {
@@ -53,7 +53,7 @@ export const PricePicture = () => {
         </View>
         <View style={styles.priceRow}>
           <AppText variant="caption">{t('price.throughUs')}</AppText>
-          <PriceText tone="text">{formatMoney(OURS, locale)}</PriceText>
+          <PriceText>{formatMoney(OURS, locale)}</PriceText>
         </View>
         <SavingsChip amount={SAVED} />
       </Glass>

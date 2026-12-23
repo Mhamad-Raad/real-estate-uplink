@@ -35,7 +35,11 @@ export const LanguageList = ({ selected }: LanguageListProps) => {
             key={locale}
             testID={`language-${locale}`}
             accessibilityRole="radio"
-            accessibilityState={{ checked: isSelected, busy: changingTo === locale }}
+            accessibilityState={{
+              checked: isSelected,
+              busy: changingTo === locale,
+              disabled: isBusy,
+            }}
             accessibilityLanguage={locale}
             disabled={isBusy}
             onPress={() => void choose(locale)}
