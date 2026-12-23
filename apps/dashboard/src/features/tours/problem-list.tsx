@@ -24,7 +24,7 @@ export const ProblemList = ({
     }
   };
   return (
-    <section role="alert" className="flex flex-col gap-2 rounded-input bg-danger/12 p-4">
+    <section role="status" className="flex flex-col gap-2 rounded-input bg-danger/12 p-4">
       <h2 className="text-body-strong text-danger">{t('dashboardTours.problems.title')}</h2>
       <ul className="list-disc ps-5 text-body text-text">
         {problems.map((problem) => (

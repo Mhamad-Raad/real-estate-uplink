@@ -1,13 +1,6 @@
 import { homeSectionWriteSchema, MAX_SECTION_ITEMS, savedFilterSchema } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  addHouse,
-  moveItem,
-  newSection,
-  sectionProblems,
-  withFilter,
-  withType,
-} from './section-draft';
+import { addHouse, newSection, sectionProblems, withFilter, withType } from './section-draft';
 
 const titled = { ...newSection(), title: { ckb: 'نوێترین' } };
 
@@ -43,15 +36,6 @@ describe('addHouse', () => {
   });
 });
 
-describe('moveItem', () => {
-  it('moves and ignores moves off the ends', () => {
-    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
-    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
-    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
-    expect(moveItem(['a', 'b'], 1, 2)).toEqual(['a', 'b']);
-  });
-});
-
 describe('withFilter', () => {
   it('sets and clears a condition, and the result still parses', () => {
     const rent = withFilter({ sort: 'newest' }, 'deal', 'rent');
@@ -59,6 +43,19 @@ describe('withFilter', () => {
     const cleared = withFilter(rent, 'deal', undefined);
     expect(JSON.parse(JSON.stringify(cleared))).toEqual({ sort: 'newest' });
     expect(savedFilterSchema.safeParse(cleared).success).toBe(true);
+  });
+
+  it('takes out hidden conditions that no longer fit, and keeps the ones that do', () => {
+    const plan = {
+      sort: 'newest',
+      deal: 'sale',
+      payment: 'installments',
+      monthlyMaxUsdCents: 50_000,
+    } as const;
+    const rent = withFilter(plan, 'deal', 'rent');
+    expect(JSON.parse(JSON.stringify(rent))).toEqual({ sort: 'newest', deal: 'rent' });
+    expect(savedFilterSchema.safeParse(rent).success).toBe(true);
+    expect(withFilter(plan, 'hasTour', true)).toMatchObject(plan);
   });
 });
 
@@ -70,11 +67,7 @@ describe('sectionProblems', () => {
 
   it('reports a filter that cannot be, like a rent period on a sale', () => {
     const search = withType(titled, 'saved_filter');
-    const filter = withFilter(
-      withFilter(search.filter ?? { sort: 'newest' }, 'deal', 'sale'),
-      'rentPeriod',
-      'monthly',
-    );
+    const filter = { sort: 'newest', deal: 'sale', rentPeriod: 'monthly' } as const;
     expect(sectionProblems({ ...search, filter })).toEqual(['invalid']);
   });
 

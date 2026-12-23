@@ -62,11 +62,13 @@ const Problems = ({ problems }: { readonly problems: readonly AreaProblem[] }) =
   const { t } = useTranslation();
   if (problems.length === 0) return null;
   return (
-    <ul role="alert" className="flex list-disc flex-col gap-1 ps-5 text-body text-danger">
-      {problems.map((problem) => (
-        <li key={problem}>{t(`dashboardAreas.problems.${problem}`, LIMIT)}</li>
-      ))}
-    </ul>
+    <div role="status">
+      <ul className="flex list-disc flex-col gap-1 ps-5 text-body text-danger">
+        {problems.map((problem) => (
+          <li key={problem}>{t(`dashboardAreas.problems.${problem}`, LIMIT)}</li>
+        ))}
+      </ul>
+    </div>
   );
 };
 

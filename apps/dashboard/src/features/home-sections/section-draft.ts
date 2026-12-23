@@ -1,4 +1,5 @@
 import {
+  filterProblems,
   homeSectionWriteSchema,
   type HomeSectionType,
   type HomeSectionWrite,
@@ -35,7 +36,8 @@ export const writableSection = (section: StaffHomeSection): HomeSectionWrite => 
 
 /**
  * Changing what a section shows keeps only what the new kind uses: houses for hand-picked, a
- * filter for a saved search. The houses picked so far stay if it goes back to hand-picked.
+ * filter for a saved search. Switching away from hand-picked clears its houses, so a saved search
+ * never sends a hidden list.
  */
 export const withType = (section: HomeSectionWrite, type: HomeSectionType): HomeSectionWrite => ({
   ...section,
@@ -55,22 +57,34 @@ export const addHouse = (
   return { ...section, itemIds: [...section.itemIds, id] };
 };
 
-export const moveItem = <T>(items: readonly T[], from: number, to: number): T[] => {
-  const moved = items[from];
-  if (moved === undefined || to < 0 || to >= items.length || from === to) return [...items];
-  const rest = items.filter((_, index) => index !== from);
-  return [...rest.slice(0, to), moved, ...rest.slice(to)];
+/** Conditions that only fit with another one, and that this form does not show. */
+const DEPENDENT_KEYS = [
+  'payment',
+  'downPaymentMaxUsdCents',
+  'monthlyMaxUsdCents',
+  'rentPeriod',
+] as const satisfies readonly (keyof SavedFilter)[];
+
+/** Takes out hidden conditions that no longer fit; a payment plan's amounts go with the plan. */
+const withoutMisfits = (filter: SavedFilter): SavedFilter => {
+  const misfits = new Set(filterProblems(filter).map(({ path }) => path[0]));
+  const dropped = DEPENDENT_KEYS.filter((dependent) => misfits.has(dependent));
+  if (dropped.length === 0) return filter;
+  return withoutMisfits(
+    dropped.reduce<SavedFilter>((kept, gone) => ({ ...kept, [gone]: undefined }), filter),
+  );
 };
 
 /**
  * Sets one filter value; `undefined` takes the condition out (it is not sent), so a search never
- * keeps an empty one.
+ * keeps an empty one. A condition the form cannot show is taken out once it no longer fits (a
+ * payment plan after switching to rent), or the search could never be saved again.
  */
 export const withFilter = <Key extends keyof SavedFilter>(
   filter: SavedFilter,
   key: Key,
   value: SavedFilter[Key],
-): SavedFilter => ({ ...filter, [key]: value });
+): SavedFilter => withoutMisfits({ ...filter, [key]: value });
 
 export type SectionProblem = 'missingTitle' | 'noItems' | 'invalid';
 

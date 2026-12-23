@@ -74,8 +74,8 @@ export const MemberRow = (props: MemberRowProps) => {
       <TableCell dir="auto" className="text-body-strong">
         {member.name}
       </TableCell>
-      <TableCell dir="ltr" className="text-start">
-        {member.email}
+      <TableCell>
+        <span dir="ltr">{member.email}</span>
       </TableCell>
       <TableCell>
         <RoleCell {...props} {...writes} />

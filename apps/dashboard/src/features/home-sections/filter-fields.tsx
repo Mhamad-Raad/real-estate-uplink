@@ -54,7 +54,8 @@ const NumberField = ({
         inputMode="numeric"
         value={value === undefined ? '' : String(value)}
         onChange={(event) => {
-          onChange(wholeNumber(event.target.value));
+          const digits = toLatinDigits(event.target.value).replace(/\D/g, '').slice(0, 13);
+          onChange(digits === '' ? undefined : wholeNumber(digits));
         }}
       />
     )}
