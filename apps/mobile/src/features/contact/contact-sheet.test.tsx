@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { createTranslator } from '@uplink/i18n/messages';
@@ -52,7 +52,7 @@ const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en') =>
 const ready = (name: string) => screen.findByRole('button', { name, busy: false });
 
 const send = async () => {
-  await fireEvent.press(screen.getByRole('button', { name: 'Call me back' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Send' }));
 };
 
 const fill = async (name: string, phone: string) => {
@@ -129,11 +129,62 @@ describe('ContactSheet', () => {
     expect(keys[0]).toBe(keys[1]);
   });
 
-  it('has no call-back form without a house, and never shows an owner', async () => {
+  it('records a tap as a lead without contact details, once for a double tap', async () => {
+    let opened: () => void = () => undefined;
+    jest.spyOn(Linking, 'openURL').mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          opened = resolve;
+        }),
+    );
+    const api = createSampleApi();
+    const createLead = jest.spyOn(api.public, 'createLead');
+    await show(api);
+    const call = await ready('Call us');
+    await fireEvent.press(call);
+    await fireEvent.press(call);
+    await act(() => {
+      opened();
+    });
+    expect(createLead).toHaveBeenCalledTimes(1);
+    expect(createLead.mock.calls[0]?.[0]).toEqual({
+      channel: 'call',
+      listingCode: 'UPL-0001',
+      locale: 'en',
+    });
+  });
+
+  it('records nothing when the dialer does not open', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no dialer'));
+    const api = createSampleApi();
+    const createLead = jest.spyOn(api.public, 'createLead');
+    await show(api);
+    await fireEvent.press(await ready('Call us'));
+    await screen.findByTestId('contact-problem');
+    expect(createLead).not.toHaveBeenCalled();
+  });
+
+  it('does not send a number we cannot call', async () => {
+    const api = createSampleApi();
+    const createLead = jest.spyOn(api.public, 'createLead');
+    await show(api);
+    await fill('Sara', '0750');
+    await send();
+    expect(createLead).not.toHaveBeenCalled();
+    expect(screen.queryByText('We will call you')).toBeNull();
+  });
+
+  it('has no call-back form without a house, records no tap and shows no owner', async () => {
     delete mockParams.code;
-    const { toJSON } = await show(createSampleApi());
-    expect(await ready('Call us')).toBeTruthy();
+    jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const api = createSampleApi();
+    const createLead = jest.spyOn(api.public, 'createLead');
+    const { toJSON } = await show(api);
+    await fireEvent.press(await ready('Call us'));
+    expect(createLead).not.toHaveBeenCalled();
     expect(screen.queryByTestId('callback-form')).toBeNull();
-    expect(JSON.stringify(toJSON())).not.toMatch(/owner name|ownerName/i);
+    const staff = await api.staff.listListings({}, { limit: 50 });
+    const page = JSON.stringify(toJSON());
+    for (const { owner } of staff.items) expect(page).not.toContain(owner.name);
   });
 });

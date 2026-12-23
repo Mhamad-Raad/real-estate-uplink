@@ -20,9 +20,11 @@ const TIMES = preferredTimeSchema.options;
 
 const TimeChips = ({
   value,
+  isLocked,
   onChange,
 }: {
   readonly value: PreferredTime;
+  readonly isLocked: boolean;
   readonly onChange: (time: PreferredTime) => void;
 }) => {
   const { t } = useTranslation();
@@ -31,7 +33,11 @@ const TimeChips = ({
       <AppText variant="caption" tone="text3">
         {t('contact.callBack.time')}
       </AppText>
-      <View style={styles.chips}>
+      <View
+        pointerEvents={isLocked ? 'none' : 'auto'}
+        accessibilityState={{ disabled: isLocked }}
+        style={[styles.chips, isLocked && styles.locked]}
+      >
         {TIMES.map((time) => (
           <Chip
             key={time}
@@ -81,8 +87,9 @@ const ContactFields = ({ values, problems, isLocked, onChange }: FieldsProps) =>
         <PhoneField
           value={values.phone}
           onChangeText={(phone) => {
-            if (!isLocked) onChange({ phone });
+            onChange({ phone });
           }}
+          isEditable={!isLocked}
         />
         {problems?.phone === 'missing' && (
           <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
@@ -103,8 +110,9 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
   const [values, setValues] = useState<CallbackValues>({ name: '', phone: '', time: 'any' });
   const [isChecked, setIsChecked] = useState(false);
   const lead = useCreateLead();
-  const key = useSendKey(JSON.stringify(values));
   const { request, problems } = checkCallback(values, code, locale);
+  // Keyed on what is sent, so 0750 123 4567 and 07501234567 are the same send.
+  const key = useSendKey(JSON.stringify(request ?? values));
 
   if (lead.isSuccess && lead.variables.request.channel === 'callback') {
     const { phone } = lead.variables.request;
@@ -143,8 +151,9 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
       />
       <TimeChips
         value={values.time}
+        isLocked={lead.isPending}
         onChange={(time) => {
-          if (!lead.isPending) change({ time });
+          change({ time });
         }}
       />
       {lead.isError && (
@@ -166,4 +175,5 @@ const styles = StyleSheet.create({
   form: { gap: space[5] },
   field: { gap: space[2] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  locked: { opacity: 0.5 },
 });
