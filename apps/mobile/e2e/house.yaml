@@ -1,0 +1,74 @@
+# The house page, the contact sheet and saved houses, in Kurdish. Opens houses by link, so it does
+# not depend on how Home lists them.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- openLink: 'uplinkrealestate://house/UPL-0002'
+- extendedWaitUntil:
+    visible: { id: house-page }
+    timeout: 10000
+- assertVisible: 'نموونە'
+- assertVisible: { id: walk-inside }
+- assertVisible: { id: contact-bar }
+- takeScreenshot: ckb-house
+- tapOn: { id: listing-code }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: 'کۆدەکە کۆپی کرا'
+- tapOn: { id: house-save }
+- assertVisible: 'لە هەڵگیراوەکان لایببە'
+# Full-screen photos and back.
+- tapOn: { id: photo-gallery }
+- extendedWaitUntil:
+    visible: { id: photo-viewer }
+    timeout: 5000
+- takeScreenshot: ckb-photos
+- tapOn: { id: photo-viewer-close }
+- scrollUntilVisible:
+    element: 'خانووی هاوشێوە'
+    timeout: 60000
+- takeScreenshot: ckb-house-end
+# The call-back request from the contact sheet.
+- tapOn: { id: contact-bar-more }
+- extendedWaitUntil:
+    visible: { id: callback-form }
+    timeout: 5000
+- tapOn: { id: callback-name }
+- inputText: 'Sara'
+- tapOn: '0750 000 0000'
+- inputText: '07501234567'
+- tapOn: { id: callback-time-evening }
+- hideKeyboard
+- scrollUntilVisible:
+    element: 'پەیوەندیم پێوە بکەنەوە'
+    timeout: 20000
+- tapOn:
+    text: 'پەیوەندیم پێوە بکەنەوە'
+    index: 1
+- extendedWaitUntil:
+    visible: 'پەیوەندیت پێوە دەکەین'
+    timeout: 5000
+- takeScreenshot: ckb-callback-sent
+- tapOn: 'باشە'
+# The saved tab lists the house and removes it.
+- tapOn: { id: top-bar-back }
+- tapOn: 'هەڵگیراوەکان'
+- extendedWaitUntil:
+    visible: 'لە هەڵگیراوەکان لایببە'
+    timeout: 5000
+- takeScreenshot: ckb-saved
+- tapOn: 'لە هەڵگیراوەکان لایببە'
+- assertVisible: 'هێشتا هیچ خانوویەکت هەڵنەگرتووە'
+- takeScreenshot: ckb-saved-empty
+# A code that does not exist.
+- openLink: 'uplinkrealestate://house/UPL-9999'
+- extendedWaitUntil:
+    visible: 'ئەم خانووەمان نەدۆزییەوە'
+    timeout: 10000
+- takeScreenshot: ckb-house-not-found
