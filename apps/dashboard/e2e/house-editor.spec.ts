@@ -1,0 +1,117 @@
+import { expect, type Page, test } from '@playwright/test';
+import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+
+const CODE = 'UPL-0001';
+/** Codes are shown wrapped in direction marks, so they never flip in Kurdish or Arabic. */
+const SHOWN_CODE = `\u2066${CODE}\u2069`;
+
+/** Each tab and what shows once its house has loaded (the skeleton is gone). */
+const LOADED = [
+  ['', 'About the house'],
+  ['/prices', 'Price and payment'],
+  ['/location', 'Where the house is'],
+  ['/photos', 'Photos'],
+  ['/tour', '360° tour'],
+  ['/translations', 'Kurdish'],
+  ['/history', 'House history'],
+] as const;
+
+const saveButton = (page: Page) => page.getByRole('button', { name: 'Save changes' });
+
+test.beforeEach(async ({ context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+});
+
+for (const theme of THEMES) {
+  for (const [tab, heading] of LOADED) {
+    test(`the ${tab || '/details'} tab is accessible once loaded, ${theme}`, async ({
+      page,
+      context,
+    }) => {
+      await setPreferenceCookies(context, { locale: 'en', theme });
+      await page.goto(`/houses/${CODE}${tab}`);
+      await expect(page.getByRole('heading', { level: 2, name: heading }).first()).toBeVisible();
+      await expectAccessible(page);
+    });
+  }
+}
+
+test('the editor reads right to left in Arabic and passes the scan', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'ar' });
+  await page.goto(`/houses/${CODE}/translations`);
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const english = page.getByRole('region', { name: 'الإنجليزية' }).getByRole('textbox').first();
+  await expect(english).toHaveAttribute('dir', 'ltr');
+  await expectAccessible(page);
+});
+
+test('a price above the official price is refused on its field', async ({ page }) => {
+  await page.goto(`/houses/${CODE}/prices`);
+  const ours = page.getByRole('textbox', { name: 'Price through us' });
+  await ours.fill('999999999');
+  await saveButton(page).click();
+  await expect(page.getByText('Our price cannot be above the official price.')).toBeVisible();
+  await expect(ours).toHaveAttribute('aria-invalid', 'true');
+  await expectAccessible(page);
+
+  await ours.fill('1000');
+  await saveButton(page).click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(ours).toHaveValue('1000');
+});
+
+test('a status change asks first, then lists what blocks publishing', async ({ page }) => {
+  await page.goto('/houses/UPL-0010');
+  await page.getByRole('button', { name: 'Change status' }).click();
+  await page.getByRole('menuitem', { name: 'Make it In review' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Change the status to In review?');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Change' }).click();
+  await expect(page.getByText('Not ready to publish yet:')).toBeVisible();
+  await expect(page.getByText('Add the owner agreement')).toBeVisible();
+});
+
+test('photos move with the keyboard and the order saves', async ({ page }) => {
+  await page.goto(`/houses/${CODE}/photos`);
+  const second = page.getByRole('button', { name: 'Move photo 2' });
+  const secondPhoto = await page
+    .getByRole('img', { name: `Photo 2 of ${SHOWN_CODE}` })
+    .getAttribute('src');
+  await second.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('img', { name: `Photo 1 of ${SHOWN_CODE}` })).toHaveAttribute(
+    'src',
+    secondPhoto ?? '',
+  );
+  await page.getByRole('button', { name: 'Save order' }).click();
+  await expect(page.getByText('Photo order saved')).toBeVisible();
+});
+
+test('the location takes typed positions and the privacy choice', async ({ page }) => {
+  await page.goto(`/houses/${CODE}/location`);
+  await expect(
+    page
+      .getByRole('region', { name: 'Map of the house location' })
+      .or(page.getByText('The map did not load. You can still type the position.')),
+  ).toBeVisible();
+  await page.getByRole('textbox', { name: 'Latitude' }).fill('35.5601');
+  const approximate = page.getByRole('button', { name: 'Approximate area' });
+  await approximate.click();
+  await expect(approximate).toHaveAttribute('aria-pressed', 'true');
+  await saveButton(page).click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'House sections' })
+    .getByRole('link', { name: 'History' })
+    .click();
+  await expect(page.getByRole('heading', { level: 2, name: 'House history' })).toBeVisible();
+});
+
+test('an unknown code says so', async ({ page }) => {
+  await page.goto('/houses/UPL-9999');
+  await expect(page.getByText('We could not find this house')).toBeVisible();
+  await expectAccessible(page);
+});

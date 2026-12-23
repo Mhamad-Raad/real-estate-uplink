@@ -29,11 +29,13 @@ test('shows field errors, tries left and the lock', async ({ page, context }) =>
   await expect(page.getByText('Enter a valid email.')).toBeVisible();
   await expect(page.getByText('Enter your password.')).toBeVisible();
   await page.getByLabel('Email').fill(EMAIL);
-  await page.getByLabel('Password').fill('wrong');
+  // A wrong try clears the password, so each try types it again.
   for (const left of ['4 tries left', '3 tries left', '2 tries left', '1 try left']) {
+    await page.getByLabel('Password').fill('wrong');
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByRole('alert').filter({ hasText: left })).toBeVisible();
   }
+  await page.getByLabel('Password').fill('wrong');
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page.getByText('Too many wrong tries. Try again in 15 minutes.')).toBeVisible();
 });
