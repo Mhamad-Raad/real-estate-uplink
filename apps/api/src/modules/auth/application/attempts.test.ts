@@ -35,4 +35,19 @@ describe('takeAttempt', () => {
     expect(failed.paused.map((paused) => paused.pause.untilReset)).toEqual([false]);
     await expect(takeAttempt(store, clock, [use])).rejects.toThrow(RateLimitedError);
   });
+
+  it('gives the other limits their try back when one is over', async () => {
+    const clock = fixedClock();
+    const store = inMemoryAttempts(clock);
+    const other = { limit: { ...limit, name: 'test.other', limit: 10 }, subject: 'address' };
+    for (let tried = 0; tried < 3; tried += 1) {
+      await (
+        await takeAttempt(store, clock, [{ ...use, limit: { ...limit, pause: 'none' } }])
+      ).failed();
+    }
+    await expect(
+      takeAttempt(store, clock, [{ ...use, limit: { ...limit, pause: 'none' } }, other]),
+    ).rejects.toThrow(RateLimitedError);
+    expect((await store.hit(other.limit, 'address')).hits).toBe(1);
+  });
 });

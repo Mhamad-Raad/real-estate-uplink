@@ -60,6 +60,9 @@ export const takeAttempt = async (
   const now = clock.now();
   const over = taken.filter((use) => use.hits > use.limit.limit);
   if (over.length > 0) {
+    // Refused before any check, so the limits that still had room keep their tries.
+    const counted = taken.filter((use) => use.hits <= use.limit.limit);
+    await Promise.all(counted.map((use) => store.refund(use.limit, use.subject, use.windowStart)));
     const ends = over.map((use) => windowOf(now, use.limit.windowSeconds).end);
     throw new RateLimitedError(Math.max(...ends.map((end) => secondsUntil(end, now))));
   }
