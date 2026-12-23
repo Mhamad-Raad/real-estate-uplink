@@ -181,6 +181,15 @@ const updateStaff = (store: SampleStore, id: string, request: UpdateStaffRequest
   return saved;
 };
 
+/** Sends nothing: the samples have no inboxes. Refuses whom the API refuses. */
+const sendPasswordLink = (store: SampleStore, id: string): void => {
+  const member = store.state.team.find((candidate) => candidate.id === id);
+  if (!member) throw notFound('The team member');
+  if (!member.isActive) {
+    throw sampleError('STAFF_CHANGE_NOT_ALLOWED', 'A turned-off member gets no link.');
+  }
+};
+
 type AdminMethods =
   | 'listHomeSections'
   | 'saveHomeSection'
@@ -190,6 +199,7 @@ type AdminMethods =
   | 'listTeam'
   | 'inviteStaff'
   | 'updateStaff'
+  | 'sendPasswordLink'
   | 'getSettings'
   | 'updateSettings';
 
@@ -208,5 +218,9 @@ export const sampleAdminApi = (store: SampleStore): Pick<StaffApi, AdminMethods>
   inviteStaff: (request, options) => answer(store, options, () => inviteStaff(store, request)),
   updateStaff: (id, request, options) =>
     answer(store, options, () => updateStaff(store, id, request)),
+  sendPasswordLink: (id, options) =>
+    answer(store, options, () => {
+      sendPasswordLink(store, id);
+    }),
   ...sampleSettingsApi(store),
 });

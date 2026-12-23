@@ -141,6 +141,8 @@ export type StaffApi = {
   listTeam(options?: CallOptions): Promise<StaffMember[]>;
   inviteStaff(request: InviteStaffRequest, options?: CallOptions): Promise<StaffMember>;
   updateStaff(id: string, request: UpdateStaffRequest, options?: CallOptions): Promise<StaffMember>;
+  /** Owner only: emails the member a link to set a new password (outside their reset cap). */
+  sendPasswordLink(id: string, options?: CallOptions): Promise<void>;
   getSettings(options?: CallOptions): Promise<StaffSettings>;
   updateSettings(request: UpdateSettingsRequest, options?: CallOptions): Promise<StaffSettings>;
   listActivity(
