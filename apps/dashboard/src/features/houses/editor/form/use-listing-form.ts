@@ -80,6 +80,20 @@ const listingResolver =
 const sameValues = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
+ * This tab's fields on top of a newer house, which carries the other tabs' changes. Undefined when
+ * this tab's part changed there too (a real conflict) or the result breaks a rule.
+ */
+const writeOnto = <Values extends FieldValues>(
+  { from, fresh }: { readonly from: StaffListing; readonly fresh: StaffListing | undefined },
+  slice: FormSlice<Values>,
+  values: Values,
+): ListingWrite | undefined => {
+  if (!fresh || !sameValues(slice.toValues(from), slice.toValues(fresh))) return undefined;
+  const result = listingWriteSchema.safeParse(slice.toWrite(values, writeOf(fresh)));
+  return result.success ? result.data : undefined;
+};
+
+/**
  * The house the fields were read from; its version is what a save sends. A newer house from
  * elsewhere is taken when nothing is being edited, or when this tab's part did not change (another
  * tab's save). If someone changed this tab's part, saving would overwrite it, so the tab warns.
@@ -124,6 +138,8 @@ const useBaseHouse = <Values extends FieldValues>(
  * One tab's form. It checks the whole house with the contract schema, the same one the API uses,
  * and shows each broken rule on its own field in the screen's language. A save sends the version
  * the fields were read from; when someone saved first, the tab says so instead of overwriting.
+ * If this tab's part is the same in their version (another tab's save, or a save that crossed a
+ * refetch), it saves this tab's fields once more onto their house instead.
  */
 export const useListingForm = <Values extends FieldValues>(
   listing: StaffListing,
@@ -143,14 +159,11 @@ export const useListingForm = <Values extends FieldValues>(
     reset: form.reset,
   });
 
-  const reload = async () => {
-    const fresh = await onReload();
-    if (fresh !== undefined) startFrom(fresh);
-  };
+  const reload = () =>
+    onReload().then((fresh) => {
+      if (fresh !== undefined) startFrom(fresh);
+    });
 
-  // Sends the save from the house the fields were read from. When someone saved first but this tab's
-  // part is the same in their version (another tab, or a save that crossed a refetch), it saves
-  // once more on their version; otherwise the conflict box asks for a reload.
   const send = (write: ListingWrite, from: StaffListing, isRetry: boolean) => {
     save.mutate(
       { version: from.version, listing: write },
@@ -164,11 +177,11 @@ export const useListingForm = <Values extends FieldValues>(
           setTrouble(next);
           if (next !== 'conflict' || isRetry) return;
           void onReload().then((fresh) => {
-            if (fresh && sameValues(slice.toValues(from), slice.toValues(fresh))) {
-              setBase(fresh);
-              setTrouble(null);
-              send(write, fresh, true);
-            }
+            const rebuilt = writeOnto({ from, fresh }, slice, form.getValues());
+            if (fresh === undefined || rebuilt === undefined) return;
+            setBase(fresh);
+            setTrouble(null);
+            send(rebuilt, fresh, true);
           });
         },
       },

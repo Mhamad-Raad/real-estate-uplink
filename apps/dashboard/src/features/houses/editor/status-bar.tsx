@@ -93,6 +93,7 @@ const LoadedStatus = ({ id }: { readonly id: string }) => {
   return (
     <StatusControls
       listing={house.data}
+      isReading={house.isFetching}
       onConflict={() => {
         void house.refetch();
       }}
@@ -102,9 +103,12 @@ const LoadedStatus = ({ id }: { readonly id: string }) => {
 
 const StatusControls = ({
   listing,
+  isReading,
   onConflict,
 }: {
   readonly listing: StaffListing;
+  /** The house is being read again: a change now would send the old version. */
+  readonly isReading: boolean;
   readonly onConflict: () => void;
 }) => {
   const { t } = useTranslation();
@@ -170,7 +174,7 @@ const StatusControls = ({
           >
             {t('actions.cancel')}
           </Button>
-          <Button isLoading={isPending} onClick={confirm}>
+          <Button isLoading={isPending || isReading} onClick={confirm}>
             {t('dashboardHouses.statusBar.confirm')}
           </Button>
         </div>

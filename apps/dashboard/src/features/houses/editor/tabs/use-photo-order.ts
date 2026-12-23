@@ -25,9 +25,11 @@ const useOrderedHouse = (listing: StaffListing) => {
     if (sameOrder(order, base.photos)) {
       setBase(listing);
       setOrder(listing.photos);
+      if (trouble === 'conflict') setTrouble(null);
     } else if (sameOrder(base.photos, listing.photos) || sameOrder(order, listing.photos)) {
       // Their order is the same as before, or the same as ours (our own save landing first).
       setBase(listing);
+      if (trouble === 'conflict') setTrouble(null);
     } else if (trouble !== 'conflict') {
       setTrouble('conflict');
     }

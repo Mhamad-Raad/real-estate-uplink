@@ -144,6 +144,20 @@ describe('house editor tab', () => {
     expect(screen.queryByText(CONFLICT)).toBeNull();
   });
 
+  it('saves this tab once more onto a newer house, keeping its other changes', async () => {
+    const api = sampleApi();
+    show(api, 'prices');
+    const ours = await screen.findByRole('textbox', { name: 'Price through us' });
+    await saveElsewhere(api, () => ({ title: { ckb: 'ناوی کەسێکی تر' } }));
+    fireEvent.change(ours, { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(async () => {
+      expect((await houseOf(api, 'UPL-0001')).price.ours).toBe(100_000);
+    });
+    expect((await houseOf(api, 'UPL-0001')).title.ckb).toBe('ناوی کەسێکی تر');
+    expect(screen.queryByText(CONFLICT)).toBeNull();
+  });
+
   it('says an emptied price is needed', async () => {
     show(sampleApi(), 'prices');
     const ours = await screen.findByRole('textbox', { name: 'Price through us' });
@@ -190,7 +204,11 @@ describe('house editor tab', () => {
     await api.staff.saveListing(house.id, { version: house.version, listing: writeOf(house) });
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
     expect(await screen.findByText(/Their changes are loaded now/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }));
+    const change = screen.getByRole('button', { name: 'Change' });
+    await waitFor(() => {
+      expect(change.getAttribute('aria-disabled')).toBeNull();
+    });
+    fireEvent.click(change);
     await waitFor(async () => {
       expect((await houseOf(api, 'UPL-0010')).status).toBe('in_review');
     });
