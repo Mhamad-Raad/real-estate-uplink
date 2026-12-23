@@ -1,0 +1,73 @@
+'use client';
+
+import { useReorderHomeSections, useSaveHomeSection } from '@uplink/api-client';
+import type { StaffHomeSection } from '@uplink/contracts';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { writeErrorOf } from '@/lib/write-error';
+import { toast } from '@/ui';
+import { moveItem, writableSection } from './section-draft';
+
+/** Toasts a failed write in the words for its kind. */
+export const useWriteFailure = () => {
+  const { t } = useTranslation();
+  return (error: unknown) => {
+    toast.error(
+      t(
+        writeErrorOf(error) === 'conflict'
+          ? 'dashboardHomeSections.conflict'
+          : 'dashboardHomeSections.failed',
+      ),
+    );
+  };
+};
+
+/**
+ * Moving and switching sections. The new order shows at once and goes back if the save fails;
+ * one write at a time, since each needs what the last one returned.
+ */
+export const useSectionWrites = (sections: readonly StaffHomeSection[]) => {
+  const { t } = useTranslation();
+  const onFailure = useWriteFailure();
+  const reorder = useReorderHomeSections();
+  const save = useSaveHomeSection();
+  const [order, setOrder] = useState<readonly string[]>();
+  const byId = new Map(sections.map((section) => [section.id, section]));
+  const shown = (order ?? sections.map(({ id }) => id)).flatMap((id) => byId.get(id) ?? []);
+  const move = (from: number, to: number) => {
+    const ids = moveItem(
+      shown.map(({ id }) => id),
+      from,
+      to,
+    );
+    setOrder(ids);
+    reorder.mutate(
+      { ids },
+      {
+        onSuccess: () => toast.success(t('dashboardHomeSections.reordered')),
+        onError: onFailure,
+        onSettled: () => {
+          setOrder(undefined);
+        },
+      },
+    );
+  };
+  const toggle = (section: StaffHomeSection, title: string, isActive: boolean) => {
+    save.mutate(
+      {
+        id: section.id,
+        request: { version: section.version, section: { ...writableSection(section), isActive } },
+      },
+      {
+        onSuccess: () =>
+          toast.success(
+            t(isActive ? 'dashboardHomeSections.shownNow' : 'dashboardHomeSections.hiddenNow', {
+              title,
+            }),
+          ),
+        onError: onFailure,
+      },
+    );
+  };
+  return { shown, move, toggle, isBusy: reorder.isPending || save.isPending };
+};

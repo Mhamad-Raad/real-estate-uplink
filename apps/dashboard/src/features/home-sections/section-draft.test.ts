@@ -1,0 +1,85 @@
+import { homeSectionWriteSchema, MAX_SECTION_ITEMS, savedFilterSchema } from '@uplink/contracts';
+import { describe, expect, it } from 'vitest';
+import {
+  addHouse,
+  moveItem,
+  newSection,
+  sectionProblems,
+  withFilter,
+  withType,
+} from './section-draft';
+
+const titled = { ...newSection(), title: { ckb: 'نوێترین' } };
+
+describe('withType', () => {
+  it('gives a saved search a filter and takes it away again', () => {
+    const search = withType(titled, 'saved_filter');
+    expect(search.filter).toEqual({ sort: 'newest' });
+    expect(sectionProblems(search)).toEqual([]);
+    expect(withType(search, 'hot').filter).toBeNull();
+  });
+
+  it('keeps hand-picked houses only for hand-picked', () => {
+    const manual = { ...withType(titled, 'manual'), itemIds: ['a'] };
+    expect(withType(manual, 'latest').itemIds).toEqual([]);
+    expect(withType(manual, 'manual').itemIds).toEqual(['a']);
+  });
+});
+
+describe('addHouse', () => {
+  it('adds at the end, once', () => {
+    const one = addHouse(withType(titled, 'manual'), 'a');
+    if (typeof one === 'string') throw new Error(one);
+    expect(one.itemIds).toEqual(['a']);
+    expect(addHouse(one, 'a')).toBe('alreadyIn');
+  });
+
+  it('stops at the limit', () => {
+    const full = {
+      ...withType(titled, 'manual'),
+      itemIds: Array.from({ length: MAX_SECTION_ITEMS }, (_, index) => `h${String(index)}`),
+    };
+    expect(addHouse(full, 'new')).toBe('full');
+  });
+});
+
+describe('moveItem', () => {
+  it('moves and ignores moves off the ends', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+    expect(moveItem(['a', 'b'], 0, -1)).toEqual(['a', 'b']);
+    expect(moveItem(['a', 'b'], 1, 2)).toEqual(['a', 'b']);
+  });
+});
+
+describe('withFilter', () => {
+  it('sets and clears a condition, and the result still parses', () => {
+    const rent = withFilter({ sort: 'newest' }, 'deal', 'rent');
+    expect(rent.deal).toBe('rent');
+    const cleared = withFilter(rent, 'deal', undefined);
+    expect(JSON.parse(JSON.stringify(cleared))).toEqual({ sort: 'newest' });
+    expect(savedFilterSchema.safeParse(cleared).success).toBe(true);
+  });
+});
+
+describe('sectionProblems', () => {
+  it('asks for a Kurdish title and a house for hand-picked sections', () => {
+    expect(sectionProblems(newSection())).toEqual(['missingTitle']);
+    expect(sectionProblems(withType(titled, 'manual'))).toEqual(['noItems']);
+  });
+
+  it('reports a filter that cannot be, like a rent period on a sale', () => {
+    const search = withType(titled, 'saved_filter');
+    const filter = withFilter(
+      withFilter(search.filter ?? { sort: 'newest' }, 'deal', 'sale'),
+      'rentPeriod',
+      'monthly',
+    );
+    expect(sectionProblems({ ...search, filter })).toEqual(['invalid']);
+  });
+
+  it('passes a section the contract accepts', () => {
+    expect(homeSectionWriteSchema.safeParse(titled).success).toBe(true);
+    expect(sectionProblems(titled)).toEqual([]);
+  });
+});

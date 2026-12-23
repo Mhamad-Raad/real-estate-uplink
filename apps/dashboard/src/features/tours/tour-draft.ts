@@ -7,9 +7,7 @@ import {
   tourWriteSchema,
 } from '@uplink/contracts';
 import type { EditorItem } from '@uplink/tour-viewer';
-
-/** Text in three languages; an empty Arabic or English field means "not written yet". */
-type Texts = StaffTourScene['name'];
+import { withText } from '@/lib/i18n-text';
 
 export type DraftAction =
   | { readonly type: 'reset'; readonly tour: TourWrite }
@@ -42,19 +40,6 @@ export type DraftAction =
       readonly text: string;
     }
   | { readonly type: 'removeHotspot'; readonly sceneId: string; readonly hotspotId: string };
-
-const written = (text: string | undefined) =>
-  text !== undefined && text.trim() !== '' ? text : undefined;
-
-const withText = (texts: Texts, locale: Locale, text: string): Texts => {
-  const ar = written(locale === 'ar' ? text : texts.ar);
-  const en = written(locale === 'en' ? text : texts.en);
-  return {
-    ckb: locale === 'ckb' ? text : texts.ckb,
-    ...(ar !== undefined && { ar }),
-    ...(en !== undefined && { en }),
-  };
-};
 
 const updateScene = (
   tour: TourWrite,
