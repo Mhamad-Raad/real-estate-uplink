@@ -20,7 +20,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
   the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
   `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
-  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
+  there: staff sign-in (`feat/i2-auth`: password, TOTP, lockout, reset email, staff-only `/v1/docs`),
+  then areas and settings. The first owner comes from `pnpm --filter @uplink/api bootstrap-owner`
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -219,6 +220,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
+- 2026-12-23: staff auth calls Better Auth through `auth.api.*` with `returnHeaders: true`, never its handler.
+  Its built-in origin check only runs on real requests, so `requireOrigin` in `app.ts` is the CSRF guard.
+- 2026-12-23: reset and invite links are our own `reset-password:<token>` verification rows; Better Auth's
+  `resetPassword` spends them. It also makes the password account when there is none, which is how invites work.
+- 2026-12-23: Better Auth's backup code check compares stored codes as strings, so our storage hook hashes
+  the codes on the way in and the gateway hashes what the user typed before checking.
+- 2026-12-23: the worker loads the same env, so it needs `AUTH_SECRET` too.
+- 2026-12-23: auth integration tests give each browser its own `X-Test-Ip`, or the per-address lockout leaks
+  between tests (`tests/support/staff-browser.ts`).
 
 ## Parallel screen work (Iteration 1)
 

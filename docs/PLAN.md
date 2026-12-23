@@ -275,6 +275,14 @@ farms; bedrooms and bathrooms are optional for farms.
 - Location: approximate only, asked once with a reason, never sent to us and never stored on the server.
 - Argon2id passwords (Better Auth), TOTP for Owner/Admin, session expiry 7 days idle / 30 days max,
   lockout and slow-down after failed logins.
+  - Better Auth runs as a library behind our own `/v1/staff/auth` routes; its own routes are never
+    mounted. Lockout: 5 wrong passwords per email or 20 wrong secrets per address in 15 minutes; 5 wrong
+    codes end a two-factor sign-in. Same answer for an unknown email.
+  - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted. Reset and invite
+    links last 1 hour and 3 days, work once, and a reset ends every session.
+  - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
+    checks); cookies are httpOnly, SameSite Lax, Secure in production. The dashboard and API must
+    share a site (for example `admin.` and `api.` under one domain) for Lax cookies to be sent.
 - RBAC in use cases; audit log on every staff write.
 - Separate public/staff presenters + automated tests for private fields.
 - Zod validation on every input; body size limits; strict content types.
