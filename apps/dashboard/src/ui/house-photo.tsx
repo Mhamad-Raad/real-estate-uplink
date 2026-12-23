@@ -9,21 +9,32 @@ type HousePhotoProps = {
   /** How wide it shows, for the browser to pick a size, such as "96px" or "(min-width: 1024px) 25vw, 50vw". */
   readonly sizes: string;
   readonly className?: string;
+  /** Load at once, for photos in view when the page opens (Next warns when they wait). */
+  readonly isEager?: boolean;
 };
 
 /** A house photo that fills its box, cropped to it. The box sets the size. */
-export const HousePhoto = ({ photo, alt, sizes, className }: HousePhotoProps) => {
+export const HousePhoto = ({ photo, alt, sizes, className, isEager = false }: HousePhotoProps) => {
   const source = photoSource(photo);
+  const loading = isEager ? 'eager' : 'lazy';
   return (
     <span className={cn('relative block overflow-hidden bg-surface-2', className)}>
       {source.kind === 'bundled' ? (
-        <Image src={source.image} alt={alt} fill sizes={sizes} className="object-cover" />
+        <Image
+          src={source.image}
+          alt={alt}
+          fill
+          sizes={sizes}
+          loading={loading}
+          className="object-cover"
+        />
       ) : (
         <Image
           src={source.url}
           alt={alt}
           fill
           sizes={sizes}
+          loading={loading}
           // Remote media has no image host in the config yet (Iteration 3).
           unoptimized
           className="object-cover"

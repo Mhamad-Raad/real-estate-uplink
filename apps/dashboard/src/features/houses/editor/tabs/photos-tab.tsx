@@ -29,6 +29,9 @@ import type { Reload, SaveTrouble } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
 import { useReduceMotion } from '../use-reduce-motion';
 
+/** About one row on a wide screen is in view when the tab opens. */
+const EAGER_PHOTOS = 5;
+
 type PhotoCardProps = {
   readonly photo: Photo;
   readonly place: number;
@@ -65,6 +68,7 @@ const PhotoCard = ({ photo, place, code }: PhotoCardProps) => {
         alt={t('dashboardHouses.photos.photoAlt', { number, code: isolateLtr(code) })}
         sizes="(min-width: 1024px) 20vw, (min-width: 640px) 33vw, 50vw"
         className="aspect-4/5 w-full"
+        isEager={place <= EAGER_PHOTOS}
       />
       <div className="flex items-center justify-between gap-2 p-2">
         <span className="text-caption text-text-3">{number}</span>

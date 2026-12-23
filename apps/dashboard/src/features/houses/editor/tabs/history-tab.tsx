@@ -1,7 +1,7 @@
 'use client';
 
 import { useActivity } from '@uplink/api-client';
-import type { ActivityEntry, StaffListing } from '@uplink/contracts';
+import type { ActivityEntry, Currency, StaffListing } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/ui';
@@ -9,10 +9,18 @@ import { FormSection } from '../form-section';
 import { useUiLocale } from '../use-ui-locale';
 import { changeText } from './history-change';
 
-const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
+const Entry = ({
+  entry,
+  currency,
+}: {
+  readonly entry: ActivityEntry;
+  readonly currency: Currency;
+}) => {
   const { t } = useTranslation();
   const locale = useUiLocale();
-  const changes = entry.changes.flatMap((change) => changeText(change, t, locale) ?? []);
+  const changes = entry.changes.flatMap(
+    (change) => changeText(change, { t, locale, currency }) ?? [],
+  );
   const isPrice = entry.action === 'change_price';
   return (
     <li className="flex flex-col gap-1 border-b border-line py-3 last:border-b-0">
@@ -75,7 +83,7 @@ export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
     <FormSection title={t('dashboardHouses.history.heading')} isWide>
       <ol>
         {entries.map((entry) => (
-          <Entry key={entry.id} entry={entry} />
+          <Entry key={entry.id} entry={entry} currency={listing.price.currency} />
         ))}
       </ol>
       {history.hasNextPage && (

@@ -43,7 +43,10 @@ const listingResolver =
     t: TFunction,
   ): Resolver<Values, unknown, ListingWrite> =>
   (values, _context, options) => {
-    const result = listingWriteSchema.safeParse(slice.toWrite(values, writeOf(listing)));
+    // The input in each issue tells an empty field from one that is not a number.
+    const result = listingWriteSchema.safeParse(slice.toWrite(values, writeOf(listing)), {
+      reportInput: true,
+    });
     if (result.success) return { values: result.data, errors: {} };
     const errors: Record<string, FieldError> = {};
     for (const issue of result.error.issues) {
