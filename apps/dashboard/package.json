@@ -10,7 +10,8 @@
     "lint": "eslint --max-warnings 0 .",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test && playwright test --config playwright.store.config.ts"
+    "e2e": "playwright test && playwright test --config playwright.store.config.ts",
+    "perf": "playwright test --config playwright.perf.config.ts"
   },
   "dependencies": {
     "@uplink/api-client": "workspace:*",
