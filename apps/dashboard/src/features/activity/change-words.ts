@@ -1,3 +1,5 @@
+import { currencySchema, type Money } from '@uplink/contracts';
+
 const KNOWN_FIELDS = [
   'status',
   'assignedTo',
@@ -18,21 +20,39 @@ export type KnownField = (typeof KNOWN_FIELDS)[number];
 export const isKnownField = (field: string): field is KnownField =>
   KNOWN_FIELDS.some((known) => known === field);
 
+/** Fields whose values mean nothing to a reader (ids, whole payment plans): only "changed" shows. */
+export const isChangeOnly = (field: string) => field === 'listingId' || field === 'terms';
+
 export type ChangeValue = string | number | boolean | null;
 
-type ValueWords = {
+/** Money as the log stores it: "<amount in the smallest unit> <currency>", such as "12000000 USD". */
+export const moneyOf = (value: ChangeValue): Money | undefined => {
+  if (typeof value !== 'string') return undefined;
+  const [amount, code] = value.split(' ');
+  const currency = currencySchema.safeParse(code);
+  if (amount === undefined || !/^\d+$/.test(amount) || !currency.success) return undefined;
+  return { amount: Number(amount), currency: currency.data };
+};
+
+export type ValueWords = {
   readonly nothing: string;
   readonly yes: string;
   readonly no: string;
   readonly number: (value: number) => string;
+  readonly money: (money: Money) => string;
+  /** The word for a stored code in this field (a status, a role), when there is one. */
+  readonly code: (field: string, value: string) => string | undefined;
   /** A team member's name for an id, when the field holds one. */
   readonly memberName: (id: string) => string | undefined;
 };
 
-/** One value of a change, as people read it: names for people, yes or no, Latin digits. */
+/** One value of a change, as people read it: names, words for codes, money, Latin digits. */
 export const valueText = (field: string, value: ChangeValue, words: ValueWords): string => {
   if (value === null || value === '') return words.nothing;
   if (typeof value === 'boolean') return value ? words.yes : words.no;
   if (typeof value === 'number') return words.number(value);
-  return field === 'assignedTo' ? (words.memberName(value) ?? value) : value;
+  const money = moneyOf(value);
+  if (money) return words.money(money);
+  if (field === 'assignedTo') return words.memberName(value) ?? value;
+  return words.code(field, value) ?? value;
 };

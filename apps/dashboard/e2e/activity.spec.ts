@@ -40,6 +40,7 @@ test('activity: shows changes in words and filters by record and person', async 
   const log = page.getByRole('region', { name: LOG });
   await expect(log.getByText(/changed the price of the house/).first()).toBeVisible();
   await expect(log.getByText(/^Price through us: from /).first()).toBeVisible();
+  await expect(log.getByText(/^Price through us: from .*\$.* to .*\$/).first()).toBeVisible();
   await pick(page, 'Record', 'Settings');
   await expect(log.getByText(/the settings/).first()).toBeVisible();
   await expect(log.getByText(/the house/)).toHaveCount(0);

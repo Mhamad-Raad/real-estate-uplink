@@ -7,13 +7,14 @@ import {
   type ActivityEntry,
   type ActivityQuery,
 } from '@uplink/contracts';
-import { formatDateTime, formatNumber, isolate } from '@uplink/i18n';
+import { formatDateTime, isolate } from '@uplink/i18n';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMembers } from '@/lib/directory';
 import { useLocale } from '@/lib/use-locale';
 import { Button, EmptyState, ErrorState, Field, LoadingRows, Select } from '@/ui';
-import { isKnownField, valueText } from './change-words';
+import { isChangeOnly, isKnownField, valueText } from './change-words';
+import { useValueWords } from './use-value-words';
 
 const ALL = 'all';
 
@@ -80,14 +81,10 @@ const Filters = ({
 const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { nameOf } = useMembers();
-  const words = {
-    nothing: t('dashboardActivity.nothing'),
-    yes: t('dashboardActivity.yes'),
-    no: t('dashboardActivity.no'),
-    number: formatNumber,
-    memberName: (id: string) => nameOf(id),
-  };
+  const words = useValueWords(entry.entity);
+  const fieldName = (field: string) =>
+    isKnownField(field) ? t(`dashboardActivity.fields.${field}`) : field;
+
   return (
     <li className="flex flex-col gap-1 rounded-input border border-line bg-surface p-3">
       <p className="text-body">
@@ -101,13 +98,13 @@ const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
         <ul className="flex flex-col gap-0.5 text-caption text-text-2">
           {entry.changes.map((change) => (
             <li key={change.field}>
-              {t('dashboardActivity.change', {
-                field: isKnownField(change.field)
-                  ? t(`dashboardActivity.fields.${change.field}`)
-                  : change.field,
-                before: isolate(valueText(change.field, change.before, words)),
-                after: isolate(valueText(change.field, change.after, words)),
-              })}
+              {isChangeOnly(change.field)
+                ? t('dashboardActivity.changedOnly', { field: fieldName(change.field) })
+                : t('dashboardActivity.change', {
+                    field: fieldName(change.field),
+                    before: isolate(valueText(change.field, change.before, words)),
+                    after: isolate(valueText(change.field, change.after, words)),
+                  })}
             </li>
           ))}
         </ul>
