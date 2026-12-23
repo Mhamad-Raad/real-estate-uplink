@@ -35,7 +35,7 @@ describe('loadEnv', () => {
       LOG_LEVEL: 'info',
       DATABASE_POOL_MAX: 10,
       CORS_ORIGINS: [],
-      TRUST_PROXY: false,
+      TRUST_PROXY: 0,
       API_ORIGIN: 'http://127.0.0.1:4000',
       DASHBOARD_ORIGIN: 'http://localhost:3000',
       SMTP_URL: 'smtp://127.0.0.1:51025',
@@ -68,7 +68,8 @@ describe('loadEnv', () => {
       CORS_ORIGINS: 'https://admin.example.com, http://localhost:3000',
     });
     expect(env.PORT).toBe(8080);
-    expect(env.TRUST_PROXY).toBe(true);
+    expect(env.TRUST_PROXY).toBe(1);
+    expect(loadEnv({ ...valid, TRUST_PROXY: '2' }).TRUST_PROXY).toBe(2);
     expect(env.CORS_ORIGINS).toEqual(['https://admin.example.com', 'http://localhost:3000']);
   });
 
@@ -125,9 +126,17 @@ describe('loadEnv', () => {
   it('wants the proxy setting spelled out in production', () => {
     const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production' };
     expect(problemsOf(production)).toEqual([
-      'TRUST_PROXY: must be set in production (true behind Caddy)',
+      'TRUST_PROXY: must be set in production (1 behind Caddy)',
     ]);
-    expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(0);
+  });
+
+  it('wants a random auth secret, not a long phrase', () => {
+    const secretProblem = (AUTH_SECRET: string) =>
+      problemsOf({ ...valid, AUTH_SECRET }).some((problem) => problem.startsWith('AUTH_SECRET'));
+    expect(secretProblem('a'.repeat(64))).toBe(true);
+    expect(secretProblem('abababababababababababababababab')).toBe(true);
+    expect(secretProblem('Q2hH7vW9pL0sXk3mN8rT1bYc4dF6gJzE+aU5iO/wRqs=')).toBe(false);
   });
 });
 

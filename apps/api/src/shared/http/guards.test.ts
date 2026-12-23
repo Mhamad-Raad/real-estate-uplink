@@ -5,9 +5,7 @@ import { requestContext } from './request-context.ts';
 import { createRouter } from './router.ts';
 
 const app = createRouter();
-app.use(
-  requestContext({ logger: memoryLogger().logger, trustProxy: false, socketAddress: () => '' }),
-);
+app.use(requestContext({ logger: memoryLogger().logger, proxyHops: 0, socketAddress: () => '' }));
 app.use('*', requireOrigin(['https://admin.example.com']));
 app.post('/write', (c) => c.json({ ok: true }));
 app.get('/read', (c) => c.json({ ok: true }));

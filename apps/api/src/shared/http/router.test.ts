@@ -13,9 +13,7 @@ const route = createRoute({
 });
 
 const app = createRouter();
-app.use(
-  requestContext({ logger: memoryLogger().logger, trustProxy: false, socketAddress: () => '' }),
-);
+app.use(requestContext({ logger: memoryLogger().logger, proxyHops: 0, socketAddress: () => '' }));
 app.openapi(route, (c) => c.json({ name: c.req.valid('json').name }, 200));
 
 describe('jsonBody', () => {

@@ -23,7 +23,7 @@ const appFor = (address: () => string | undefined) => {
   app.use(
     requestContext({
       logger: memoryLogger().logger,
-      trustProxy: false,
+      proxyHops: 0,
       socketAddress: address,
     }),
   );

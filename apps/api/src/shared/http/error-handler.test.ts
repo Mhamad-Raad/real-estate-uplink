@@ -27,9 +27,7 @@ class DatabaseError extends Error {
 const throwing = (error: unknown) => {
   const log = memoryLogger();
   const app = createRouter();
-  app.use(
-    requestContext({ logger: log.logger, trustProxy: false, socketAddress: () => undefined }),
-  );
+  app.use(requestContext({ logger: log.logger, proxyHops: 0, socketAddress: () => undefined }));
   app.onError(handleError);
   app.notFound(handleNotFound);
   app.get('/boom', () => {

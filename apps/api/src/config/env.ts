@@ -1,6 +1,26 @@
 import { z } from 'zod';
 
-const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
+// How many proxies of ours stand in front of the API: 0 (none), 1 (Caddy), 2 (Cloudflare and
+// Caddy, if Caddy does not already set the address from CF-Connecting-IP). `true` means 1.
+const proxyHops = z
+  .string()
+  .regex(/^(true|false|[0-3])$/, 'must be true, false or 0 to 3')
+  .transform((value) => (value === 'true' ? 1 : value === 'false' ? 0 : Number(value)));
+
+/**
+ * A rough check that the secret is random and not a phrase: its Shannon entropy over all its
+ * characters must reach 128 bits (`openssl rand -base64 48` gives about 280).
+ */
+const hasEntropy = (value: string) => {
+  const counts = new Map<string, number>();
+  for (const char of value) counts.set(char, (counts.get(char) ?? 0) + 1);
+  let bitsPerChar = 0;
+  for (const count of counts.values()) {
+    const share = count / value.length;
+    bitsPerChar -= share * Math.log2(share);
+  }
+  return bitsPerChar * value.length >= 128;
+};
 
 const origin = z
   .url({ protocol: /^https?$/ })
@@ -19,12 +39,19 @@ const envShape = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   CORS_ORIGINS: origins.default([]),
-  // Behind our proxy (Caddy) the client address comes from X-Forwarded-For. Production must say
-  // which it is: guessing wrong either puts every client in one rate limit bucket or lets
-  // clients fake their address.
-  TRUST_PROXY: flag.optional(),
-  // Signs session cookies and encrypts two-factor secrets. Changing it signs everyone out.
-  AUTH_SECRET: z.string().min(32),
+  // Behind our proxies the client address comes from X-Forwarded-For, as many entries from the
+  // end as there are proxies. Production must say how many: guessing wrong either puts every
+  // client in one rate limit bucket or lets clients fake their address.
+  TRUST_PROXY: proxyHops.optional(),
+  // The keys for staff sign-in are derived from it: session cookies, the encrypted app secrets
+  // and the backup code hashes. Changing it signs everyone out, and every member must set up
+  // two-factor again and gets new backup codes. Make it with `openssl rand -base64 48`.
+  AUTH_SECRET: z
+    .string()
+    .refine(
+      (value) => value.length >= 32 && hasEntropy(value),
+      'must be at least 32 random characters (openssl rand -base64 48), not a phrase',
+    ),
   // Where the API itself is reached; the auth library needs to know its own address.
   API_ORIGIN: origin.optional(),
   // The staff dashboard: the only page allowed to make cookie-based staff writes, and where the
@@ -72,13 +99,13 @@ export const envSchema = envShape
       context.addIssue({
         code: 'custom',
         path: ['TRUST_PROXY'],
-        message: 'must be set in production (true behind Caddy)',
+        message: 'must be set in production (1 behind Caddy)',
       });
     }
   })
   .transform((env) => ({
     ...env,
-    TRUST_PROXY: env.TRUST_PROXY ?? false,
+    TRUST_PROXY: env.TRUST_PROXY ?? 0,
     API_ORIGIN: env.API_ORIGIN ?? `http://${env.HOST}:${String(env.PORT)}`,
     DASHBOARD_ORIGIN: env.DASHBOARD_ORIGIN ?? LOCAL_DEFAULTS.DASHBOARD_ORIGIN,
     SMTP_URL: env.SMTP_URL ?? LOCAL_DEFAULTS.SMTP_URL,

@@ -19,3 +19,17 @@ export const rateLimit =
 
 /** The client's address as the subject. */
 export const byClientIp = (c: Context<AppEnv>) => c.var.clientIp;
+
+const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The same limit for writes only: reads (a session check on every page) are not counted. */
+export const rateLimitWrites =
+  (
+    limiter: RateLimiter,
+    rule: RateLimitRule,
+    subjectOf: (c: Context<AppEnv>) => string | null,
+  ): MiddlewareHandler<AppEnv> =>
+  async (c, next) => {
+    if (!READS.has(c.req.method)) await limiter(rule, subjectOf(c) ?? 'unknown');
+    await next();
+  };

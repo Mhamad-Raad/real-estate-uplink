@@ -15,16 +15,33 @@ export const limitBody = (): MiddlewareHandler<AppEnv> =>
       c.json(errorBody('PAYLOAD_TOO_LARGE', 'The request body is too large', c.var.requestId), 413),
   });
 
-/** Browsers may call the API only from our own web origins; the mobile app needs no CORS. */
-export const allowOrigins = (origins: readonly string[]): MiddlewareHandler<AppEnv> =>
+const corsFor = (origins: readonly string[], credentials: boolean) =>
   cors({
     origin: (origin) => (origins.includes(origin) ? origin : null),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
     exposeHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replayed'],
-    credentials: true,
+    credentials,
     maxAge: 600,
   });
+
+/** Routes that read the staff session cookie. */
+export const isStaffPath = (path: string) =>
+  path.startsWith('/v1/staff/') || path === '/v1/docs' || path.startsWith('/v1/docs/');
+
+/**
+ * Browsers may call the API only from our own web origins; the mobile app needs no CORS. Only
+ * the dashboard may send cookies, and only to staff routes: public routes never read them, so
+ * they answer without credentials.
+ */
+export const allowOrigins = (origins: {
+  readonly public: readonly string[];
+  readonly dashboard: string;
+}): MiddlewareHandler<AppEnv> => {
+  const publicCors = corsFor(origins.public, false);
+  const staffCors = corsFor([origins.dashboard], true);
+  return async (c, next) => (isStaffPath(c.req.path) ? staffCors(c, next) : publicCors(c, next));
+};
 
 export const securityHeaders = (): MiddlewareHandler<AppEnv> =>
   secureHeaders({ crossOriginResourcePolicy: 'same-site' });

@@ -3,13 +3,13 @@ import { createApp } from '../../src/app.ts';
 import { createCheckReadiness } from '../../src/modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from '../../src/modules/health/infrastructure/database-probe.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
-import { inMemoryAuth } from '../support/in-memory-auth.ts';
+import { inMemoryAuth } from '../support/in-memory-auth-app.ts';
 import { memoryLogger } from '../support/logger.ts';
 
 const env = {
   NODE_ENV: 'test' as const,
   CORS_ORIGINS: [],
-  TRUST_PROXY: false,
+  TRUST_PROXY: 0,
   DASHBOARD_ORIGIN: 'http://localhost:3000',
 };
 
