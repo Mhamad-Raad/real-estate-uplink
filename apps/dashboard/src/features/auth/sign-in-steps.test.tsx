@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { CodeStep } from './code-form';
 import { PasswordStep } from './password-form';
@@ -79,12 +79,19 @@ describe('password step', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it('says so when the call fails', async () => {
-    show(<PasswordStep />, port({ signInWithPassword: () => Promise.reject(new Error('down')) }));
+  it('says so when the call fails, and reports the error', async () => {
+    const report = vi.fn();
+    vi.stubGlobal('reportError', report);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    const down = new Error('down');
+    show(<PasswordStep />, port({ signInWithPassword: () => Promise.reject(down) }));
     type('Email', 'team.sample@example.com');
     type('Password', 'secret');
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(await screen.findByText('Could not sign you in. Please try again.')).toBeTruthy();
+    expect(report).toHaveBeenCalledWith(down);
   });
 });
 
