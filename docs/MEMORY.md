@@ -127,9 +127,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (port 8790 or `TEST_TOUR_PORT`; app reads `EXPO_PUBLIC_TOUR_SPIKE_URL`); on Android also
   `adb reverse tcp:8790 tcp:8790`. A real iPhone needs them on https first. Recovery test on Android:
   `adb shell su 0 kill` the app's `sandboxed_process` (record ends `u0a<id>i<n>`).
-- 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
-  after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
-  Iteration 1.
+- 2026-12-21: open for later: measure the 830 KB page string's cold-start cost on the mid-range Android;
+  after a reload the room opens at its start direction.
+- 2026-12-23: tour screen checks for the real-phone run: the iOS motion prompt when the gyroscope is
+  first turned on (it names the media host), gyroscope feel on both, and door taps on the sample rooms.
+  The circular reveal from Walk inside waits for the house page.
+- 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
+  `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
+  in `packages/tour-viewer/.sample-tour/`.
+- 2026-12-23: a Jest test that renders `OfflineBanner` must mock `expo-network`'s `useNetworkState`
+  (`src/features/tour/screens/tour-screen.test.tsx`).
+- 2026-12-23: owner to review the Kurdish and Arabic tour words (`packages/i18n/src/messages/*/tour.ts`).
 - 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
   (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
 - 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
@@ -254,7 +262,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Words in contracts follow PLAN: deal `sale`/`rent`, payment `cash`/`installments`, rent period
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
-  (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+  (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
+  (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
+  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 

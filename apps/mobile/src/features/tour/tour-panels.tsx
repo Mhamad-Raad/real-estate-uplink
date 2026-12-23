@@ -47,7 +47,12 @@ export const TourPanel = ({ title, isOpen, onClose, testID, children }: PanelPro
               <AppText variant="title2" accessibilityRole="header" style={styles.title}>
                 {title}
               </AppText>
-              <IconButton icon="close" label={t('actions.close')} onPress={onClose} />
+              <IconButton
+                icon="close"
+                label={t('actions.close')}
+                onPress={onClose}
+                testID={`${testID}-close`}
+              />
             </View>
             {children}
           </View>

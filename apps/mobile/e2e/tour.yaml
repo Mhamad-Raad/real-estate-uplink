@@ -1,0 +1,34 @@
+# Opens a sample house's 360° tour in Kurdish: the bundled sample rooms load with no server, the
+# room list jumps to another room, and the info panel opens. Works in any build.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000
+- openLink: uplinkrealestate://house/UPL-0001/tour
+# The room name shows once the viewer has the first room.
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'هۆڵ' }
+    timeout: 30000
+- takeScreenshot: ckb-tour-hall
+- tapOn: { id: tour-rooms }
+- assertVisible: 'ژوورێک هەڵبژێرە'
+- assertVisible: 'لێرەیت'
+- takeScreenshot: ckb-tour-rooms
+- tapOn: { id: tour-room-kitchen }
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'چێشتخانە' }
+    timeout: 15000
+- takeScreenshot: ckb-tour-kitchen
+- tapOn: { id: tour-info }
+- assertVisible: 'دەربارەی ئەم گەشتە'
+- assertVisible: 'گەشتی نموونەیە. ژوورەکان ڕاستەقینە نین.'
+- takeScreenshot: ckb-tour-info
+- tapOn: { id: tour-info-panel-close }
+- tapOn: { id: tour-close }
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 10000
