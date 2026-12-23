@@ -2,12 +2,11 @@
 # Pins are drawn by the map, so the flow checks the map and its count, not single pins.
 appId: com.uplinkstudio.realestate
 ---
-- launchApp:
-    clearState: true
+# A fresh install with location refused, so the city step needs a tap.
+- runFlow: parts/fresh-launch-no-location.yaml
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: { id: 'home-city' }
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
+- assertVisible: { id: 'city-switcher' }
 - takeScreenshot: ckb-home
 # A quick chip opens the results with its filter as a removable chip.
 - tapOn: { id: 'home-quick-rent' }
