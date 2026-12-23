@@ -76,4 +76,37 @@ describe('SearchSheet', () => {
     await renderScreen(<SearchSheet />, { api });
     expect(await screen.findByText('Try again')).toBeTruthy();
   });
+
+  it('applies the search from the keyboard key too, with the text tidied', async () => {
+    await renderScreen(<SearchSheet />);
+    const field = await screen.findByTestId('search-text');
+    await fireEvent.changeText(field, '  sarchnar  ');
+    await fireEvent(field, 'submitEditing');
+    expect(useFilterStore.getState().filters.q).toBe('sarchnar');
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/results');
+  });
+
+  it('shows the price only once the deal says which track prices are on', async () => {
+    await renderScreen(<SearchSheet />);
+    await screen.findByText('Payment');
+    expect(screen.queryByLabelText(/^Price, From/)).toBeNull();
+    await fireEvent.press(screen.getByText('Buy'));
+    expect(screen.getByLabelText(/^Price, From/)).toBeTruthy();
+    await fireEvent.press(screen.getByText('Rent'));
+    expect(screen.queryByLabelText(/^Rent amount, From/)).toBeNull();
+    await fireEvent.press(screen.getByText('Monthly'));
+    expect(screen.getByLabelText(/^Rent amount, From/)).toBeTruthy();
+  });
+
+  it('offers a retry when the areas cannot load', async () => {
+    const api = sampleApiForTests();
+    const listAreas = jest
+      .fn((cityId: string) => api.public.listAreas(cityId))
+      .mockRejectedValueOnce(new Error('The connection dropped.'));
+    await renderScreen(<SearchSheet />, {
+      api: { ...api, public: { ...api.public, listAreas } },
+    });
+    await fireEvent.press(await screen.findByText('Try again'));
+    expect(await screen.findByText('Bakhtiari')).toBeTruthy();
+  });
 });

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { UplinkApiError } from '@uplink/api-client';
 import { sampleAreaId } from '@uplink/contracts/samples';
 import { useFilterStore } from '../filter-store';
 import { EMPTY_FILTERS } from '../filters';
@@ -98,5 +99,64 @@ describe('ResultsScreen', () => {
     await renderScreen(<ResultsScreen />);
     await fireEvent.press(await screen.findByTestId('results-filters'));
     expect(mockRouter.push).toHaveBeenCalledWith('/search');
+  });
+
+  it('loads the next page at the end of the list, and retries a page that failed', async () => {
+    const api = sampleApiForTests();
+    const all = await api.public.listMapPins({ cityId: slemani });
+    let failNext = true;
+    const searchListings: typeof api.public.searchListings = (filters, page, options) => {
+      if (page.cursor !== undefined && failNext) {
+        failNext = false;
+        return Promise.reject(new Error('The connection dropped.'));
+      }
+      return api.public.searchListings(filters, { ...page, limit: 2 }, options);
+    };
+    await renderScreen(<ResultsScreen />, {
+      api: { ...api, public: { ...api.public, searchListings } },
+    });
+    expect(await screen.findAllByLabelText(/Save this house/)).toHaveLength(2);
+    await fireEvent(screen.getByTestId('results-list'), 'endReached');
+    await fireEvent.press(await screen.findByText('Try again'));
+    await waitFor(() => {
+      expect(screen.getAllByLabelText(/Save this house/)).toHaveLength(Math.min(4, all.length));
+    });
+  });
+
+  it('says so when a tapped house is no longer listed', async () => {
+    const api = sampleApiForTests();
+    const [first] = await api.public.listMapPins({ cityId: slemani });
+    if (!first) throw new Error('The samples have houses in Slemani.');
+    const getListing = (code: string) =>
+      code === first.code
+        ? Promise.reject(new UplinkApiError('NOT_FOUND', 'Gone.'))
+        : api.public.getListing(code);
+    useFilterStore.setState({ view: 'map' });
+    await renderScreen(<ResultsScreen />, {
+      api: { ...api, public: { ...api.public, getListing } },
+    });
+    await fireEvent.press(await screen.findByTestId(`pin-${first.id}`));
+    expect(await screen.findByText('This house is no longer listed.')).toBeTruthy();
+  });
+
+  it('closes a card for good when the filters change', async () => {
+    const api = sampleApiForTests();
+    const [first] = await api.public.listMapPins({ cityId: slemani });
+    if (!first) throw new Error('The samples have houses in Slemani.');
+    useFilterStore.setState({ view: 'map' });
+    await renderScreen(<ResultsScreen />, { api });
+    await fireEvent.press(await screen.findByTestId(`pin-${first.id}`));
+    await screen.findByTestId('pin-sheet');
+    await act(() => {
+      useFilterStore.setState({ filters: { ...EMPTY_FILTERS, sort: 'hot' } });
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('pin-sheet')).toBeNull();
+    });
+    await act(() => {
+      useFilterStore.setState({ filters: EMPTY_FILTERS });
+    });
+    await screen.findByTestId(`pin-${first.id}`);
+    expect(screen.queryByTestId('pin-sheet')).toBeNull();
   });
 });

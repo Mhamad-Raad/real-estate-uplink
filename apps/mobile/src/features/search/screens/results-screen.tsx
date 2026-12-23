@@ -13,13 +13,65 @@ import { ResultsMap } from '../components/results-map';
 import { ViewToggle } from '../components/view-toggle';
 import { useCurrentCity } from '../current-city';
 import { useFilterStore } from '../filter-store';
-import { clearFilters, toQuery } from '../filters';
+import { clearFilters, toQuery, type SearchFilters } from '../filters';
 
-const ResultsBody = ({ city }: { readonly city: City }) => {
+type ResultsTopProps = {
+  readonly cityId: string;
+  readonly count: number | undefined;
+  readonly filters: SearchFilters;
+  readonly onChange: (filters: SearchFilters) => void;
+};
+
+/** Back, the title with the count, and the filter bar. */
+const ResultsTop = ({ cityId, count, filters, onChange }: ResultsTopProps) => {
   const { t } = useTranslation();
   const router = useRouter();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.top, { paddingTop: insets.top + space[2] }]}>
+      <View style={styles.titleRow}>
+        <IconButton
+          icon="back"
+          label={t('actions.back')}
+          onPress={() => {
+            // Opened from a link there is nothing to go back to, so Home is the way out.
+            if (router.canGoBack()) router.back();
+            else router.replace('/');
+          }}
+          testID="results-back"
+        />
+        <View style={styles.title}>
+          <AppText variant="title2" accessibilityRole="header" numberOfLines={1}>
+            {t('search.results')}
+          </AppText>
+          <AppText
+            variant="caption"
+            tone="text3"
+            accessibilityLiveRegion="polite"
+            testID="results-count"
+          >
+            {count === undefined ? ' ' : t('units.houses', { count })}
+          </AppText>
+        </View>
+      </View>
+      <FilterBar
+        cityId={cityId}
+        filters={filters}
+        onChange={onChange}
+        onOpenFilters={() => {
+          router.push('/search');
+        }}
+      />
+      <View style={styles.banner}>
+        <OfflineBanner />
+      </View>
+    </View>
+  );
+};
+
+const ResultsBody = ({ city }: { readonly city: City }) => {
+  const styles = useStyles();
   const { filters, setFilters, view, setView } = useFilterStore();
   const query = toQuery(city.id, filters);
   const count = useMapPins(query).data?.length;
@@ -28,42 +80,7 @@ const ResultsBody = ({ city }: { readonly city: City }) => {
   };
   return (
     <View style={styles.screen}>
-      <View style={[styles.top, { paddingTop: insets.top + space[2] }]}>
-        <View style={styles.titleRow}>
-          <IconButton
-            icon="back"
-            label={t('actions.back')}
-            onPress={() => {
-              router.back();
-            }}
-            testID="results-back"
-          />
-          <View style={styles.title}>
-            <AppText variant="title2" accessibilityRole="header" numberOfLines={1}>
-              {t('search.results')}
-            </AppText>
-            <AppText
-              variant="caption"
-              tone="text3"
-              accessibilityLiveRegion="polite"
-              testID="results-count"
-            >
-              {count === undefined ? ' ' : t('units.houses', { count })}
-            </AppText>
-          </View>
-        </View>
-        <FilterBar
-          cityId={city.id}
-          filters={filters}
-          onChange={setFilters}
-          onOpenFilters={() => {
-            router.push('/search');
-          }}
-        />
-        <View style={styles.banner}>
-          <OfflineBanner />
-        </View>
-      </View>
+      <ResultsTop cityId={city.id} count={count} filters={filters} onChange={setFilters} />
       {view === 'list' ? (
         <ResultsList query={query} onClearFilters={clear} />
       ) : (

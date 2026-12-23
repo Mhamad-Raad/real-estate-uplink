@@ -23,7 +23,7 @@ export const ChoiceChips = <Value,>({
   <View accessibilityLabel={label} style={styles.row}>
     {choices.map((choice, index) => (
       <Chip
-        key={choice.label}
+        key={`${String(index)}-${String(choice.value)}`}
         label={choice.label}
         isActive={isSelected(choice.value)}
         onPress={() => {

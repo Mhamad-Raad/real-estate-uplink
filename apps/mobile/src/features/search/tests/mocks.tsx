@@ -7,6 +7,7 @@ export const mockRouterCalls = () => ({
   back: jest.fn(),
   replace: jest.fn(),
   dismissTo: jest.fn(),
+  canGoBack: jest.fn(() => true),
 });
 
 /** Gestures are native; the slider only needs its parts to exist. */

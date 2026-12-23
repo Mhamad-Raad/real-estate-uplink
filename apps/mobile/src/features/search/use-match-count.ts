@@ -10,5 +10,7 @@ const SETTLE_MS = 250;
  */
 export const useMatchCount = (cityId: string, filters: SearchFilters): number | undefined => {
   const settled = useDebounced(filters, SETTLE_MS);
-  return useMapPins(toQuery(cityId, settled)).data?.length;
+  const count = useMapPins(toQuery(cityId, settled)).data?.length;
+  // Until the latest change has settled, the count belongs to older filters.
+  return settled === filters ? count : undefined;
 };

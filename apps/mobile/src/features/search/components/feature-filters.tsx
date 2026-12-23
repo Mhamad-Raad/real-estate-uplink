@@ -1,4 +1,4 @@
-import { featureCodeSchema, listingSortSchema } from '@uplink/contracts';
+import { featureCodeSchema } from '@uplink/contracts';
 import { minTouchTarget, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Switch } from 'react-native';
@@ -40,7 +40,7 @@ const TourSwitch = ({ filters, onChange }: FilterProps) => {
   );
 };
 
-/** Features, the 360° switch and the order of the results. */
+/** Features and the 360° switch. */
 export const FeatureFilters = ({ filters, onChange }: FilterProps) => {
   const { t } = useTranslation();
   return (
@@ -59,20 +59,6 @@ export const FeatureFilters = ({ filters, onChange }: FilterProps) => {
         />
       </FilterSection>
       <TourSwitch filters={filters} onChange={onChange} />
-      <FilterSection title={t('search.sort')}>
-        <ChoiceChips
-          label={t('search.sort')}
-          choices={listingSortSchema.options.map((sort) => ({
-            value: sort,
-            label: t(`search.sortBy.${sort}`),
-          }))}
-          isSelected={(sort) => sort === filters.sort}
-          onPress={(sort) => {
-            onChange({ ...filters, sort });
-          }}
-          testID="filter-sort"
-        />
-      </FilterSection>
     </>
   );
 };

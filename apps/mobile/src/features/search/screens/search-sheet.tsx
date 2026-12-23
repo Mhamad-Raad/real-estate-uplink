@@ -14,7 +14,9 @@ import { FeatureFilters } from '../components/feature-filters';
 import { PriceFilter } from '../components/price-filter';
 import { useCurrentCity } from '../current-city';
 import { useFilterStore } from '../filter-store';
-import { clearFilters, setFilter, type SearchFilters } from '../filters';
+import type { FilterProps } from '../components/filter-props';
+import { SortFilter } from '../components/sort-filter';
+import { clearFilters, committed, setFilter, type SearchFilters } from '../filters';
 import { useMatchCount } from '../use-match-count';
 
 const isIos = Platform.OS === 'ios';
@@ -26,70 +28,101 @@ const showLabel = (count: number | undefined, t: ReturnType<typeof useTranslatio
   return t('search.showCount', { houses: t('units.houses', { count }) });
 };
 
-const ShowButton = ({ cityId, draft }: { cityId: string; draft: SearchFilters }) => {
-  const { t } = useTranslation();
+/** Puts the draft in place and shows the results. */
+const useShowResults = () => {
   const router = useRouter();
   const setFilters = useFilterStore((state) => state.setFilters);
+  return (draft: SearchFilters) => {
+    setFilters(committed(draft));
+    // From Results the sheet just closes; from Home it opens Results in its place.
+    router.dismissTo('/results');
+  };
+};
+
+const ShowButton = ({ cityId, draft }: { cityId: string; draft: SearchFilters }) => {
+  const { t } = useTranslation();
+  const show = useShowResults();
   const count = useMatchCount(cityId, draft);
   return (
     <Button
       label={showLabel(count, t)}
       onPress={() => {
-        setFilters(draft);
-        // From Results the sheet just closes; from Home it opens Results in its place.
-        router.dismissTo('/results');
+        show(draft);
       }}
     />
   );
 };
 
-const SheetBody = ({ cityId }: { cityId: string }) => {
+const SheetHeader = ({ onClear }: { readonly onClear: () => void }) => {
   const { t } = useTranslation();
   const styles = useStyles();
-  const insets = useSafeAreaInsets();
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const [draft, setDraft] = useState(() => useFilterStore.getState().filters);
-  const props = { filters: draft, onChange: setDraft };
   return (
-    <View style={styles.sheet}>
+    <>
       {/* Only iOS draws a grabber itself. */}
       {!isIos && <View style={styles.grabber} />}
       <View style={styles.header}>
         <AppText variant="title2" accessibilityRole="header" style={styles.title}>
           {t('search.title')}
         </AppText>
-        <Button
-          variant="ghost"
-          label={t('search.clearAll')}
-          onPress={() => {
-            setDraft(clearFilters(draft));
-          }}
-        />
+        <Button variant="ghost" label={t('search.clearAll')} onPress={onClear} />
       </View>
+    </>
+  );
+};
+
+const SearchText = ({ filters, onChange, onSubmit }: FilterProps & { onSubmit: () => void }) => {
+  const { t } = useTranslation();
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  return (
+    <TextField
+      label={t('search.textLabel')}
+      placeholder={t('search.placeholder')}
+      value={filters.q ?? ''}
+      maxLength={SEARCH_TEXT_LENGTH}
+      autoFocus={focus === 'text'}
+      returnKeyType="search"
+      onChangeText={(text) => {
+        onChange(setFilter(filters, 'q', text === '' ? undefined : text));
+      }}
+      onSubmitEditing={onSubmit}
+      testID="search-text"
+    />
+  );
+};
+
+const SheetBody = ({ cityId }: { cityId: string }) => {
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const show = useShowResults();
+  const [draft, setDraft] = useState(() => useFilterStore.getState().filters);
+  const props = { filters: draft, onChange: setDraft };
+  return (
+    <View style={styles.sheet}>
+      <SheetHeader
+        onClear={() => {
+          setDraft(clearFilters(draft));
+        }}
+      />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={styles.content}
         testID="search-sheet"
       >
         <OfflineBanner />
-        <TextField
-          label={t('search.textLabel')}
-          placeholder={t('search.placeholder')}
-          value={draft.q ?? ''}
-          maxLength={SEARCH_TEXT_LENGTH}
-          autoFocus={focus === 'text'}
-          returnKeyType="search"
-          onChangeText={(text) => {
-            setDraft(setFilter(draft, 'q', text === '' ? undefined : text));
+        <SearchText
+          {...props}
+          onSubmit={() => {
+            show(draft);
           }}
-          testID="search-text"
         />
         <DealFilters {...props} />
         <AreaFilter cityId={cityId} {...props} />
         <PriceFilter {...props} />
         <FactsFilters {...props} />
         <FeatureFilters {...props} />
+        <SortFilter {...props} />
       </ScrollView>
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space[3] }]}>
         <ShowButton cityId={cityId} draft={draft} />

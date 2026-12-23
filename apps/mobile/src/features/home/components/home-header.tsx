@@ -23,6 +23,35 @@ const QUICK_WORDS = {
   tour: 'search.tourChip',
 } as const satisfies Record<QuickFilter, string>;
 
+/** Shortcuts that set one filter and open Results. */
+const QuickChips = ({ onQuickFilter }: { readonly onQuickFilter: () => void }) => {
+  const { t } = useTranslation();
+  const filters = useFilterStore((state) => state.filters);
+  const setFilters = useFilterStore((state) => state.setFilters);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      accessibilityLabel={t('home.quick')}
+      contentContainerStyle={styles.chips}
+      style={styles.chipScroll}
+    >
+      {QUICK_FILTERS.map((quick) => (
+        <Chip
+          key={quick}
+          label={t(QUICK_WORDS[quick])}
+          isActive={isQuickOn(filters, quick)}
+          onPress={() => {
+            setFilters(applyQuick(filters, quick));
+            onQuickFilter();
+          }}
+          testID={`home-quick-${quick}`}
+        />
+      ))}
+    </ScrollView>
+  );
+};
+
 /** The city as the large title, the search field and the quick chips. */
 export const HomeHeader = ({
   cityName,
@@ -31,7 +60,6 @@ export const HomeHeader = ({
   onQuickFilter,
 }: HomeHeaderProps) => {
   const { t } = useTranslation();
-  const { filters, setFilters } = useFilterStore();
   return (
     <View style={styles.header}>
       <Pressable
@@ -41,9 +69,7 @@ export const HomeHeader = ({
         style={styles.city}
         testID="home-city"
       >
-        <AppText variant="title1" accessibilityRole="header">
-          {cityName}
-        </AppText>
+        <AppText variant="title1">{cityName}</AppText>
       </Pressable>
       <Pressable
         accessibilityRole="search"
@@ -58,26 +84,7 @@ export const HomeHeader = ({
           </AppText>
         </Glass>
       </Pressable>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        accessibilityLabel={t('home.quick')}
-        contentContainerStyle={styles.chips}
-        style={styles.chipScroll}
-      >
-        {QUICK_FILTERS.map((quick) => (
-          <Chip
-            key={quick}
-            label={t(QUICK_WORDS[quick])}
-            isActive={isQuickOn(filters, quick)}
-            onPress={() => {
-              setFilters(applyQuick(filters, quick));
-              onQuickFilter();
-            }}
-            testID={`home-quick-${quick}`}
-          />
-        ))}
-      </ScrollView>
+      <QuickChips onQuickFilter={onQuickFilter} />
       <OfflineBanner />
     </View>
   );

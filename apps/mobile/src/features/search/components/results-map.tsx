@@ -22,9 +22,15 @@ export const ResultsMap = ({ city, query, onClearFilters }: ResultsMapProps) => 
   const insets = useSafeAreaInsets();
   const pins = useMapPins(query);
   const [selectedId, setSelectedId] = useState<string>();
+  // New filters close the card for good, even if the old filters come back later.
+  const search = JSON.stringify(query);
+  const [selectedFor, setSelectedFor] = useState(search);
+  if (selectedFor !== search) {
+    setSelectedFor(search);
+    setSelectedId(undefined);
+  }
   const drawn = useMemo(() => toPricePins(pins.data ?? []), [pins.data]);
   const mapCity = useMemo(() => toMapCity(city), [city]);
-  // A pin that the new filters dropped closes its card.
   const selected = pins.data?.find(({ id }) => id === selectedId);
   const bottom = { bottom: insets.bottom + VIEW_TOGGLE_SPACE };
   return (
