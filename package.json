@@ -8,7 +8,12 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "db:down": "docker compose -f infra/docker/compose.local.yml down",
+    "db:migrate": "pnpm --filter @uplink/db migrate",
+    "db:seed": "pnpm --filter @uplink/db seed",
+    "db:up": "docker compose -f infra/docker/compose.local.yml up -d --wait",
     "dev": "turbo run dev",
+    "dev:api": "pnpm db:up && pnpm db:migrate && pnpm --filter @uplink/api dev",
     "dev:dashboard": "pnpm --filter @uplink/dashboard dev",
     "dev:mobile": "pnpm --filter @uplink/mobile dev",
     "e2e": "turbo run e2e",

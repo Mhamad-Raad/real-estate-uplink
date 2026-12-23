@@ -34,6 +34,12 @@ const FINAL: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   'LISTING_PRICE_INVALID',
   'LISTING_STATUS_INVALID',
   'UPDATE_REQUIRED',
+  'BAD_REQUEST',
+  'METHOD_NOT_ALLOWED',
+  'PAYLOAD_TOO_LARGE',
+  'UNSUPPORTED_MEDIA_TYPE',
+  'IDEMPOTENCY_KEY_REQUIRED',
+  'IDEMPOTENCY_KEY_REUSED',
 ]);
 
 export const isRetryable = (error: unknown) => !isUplinkApiError(error) || !FINAL.has(error.code);
