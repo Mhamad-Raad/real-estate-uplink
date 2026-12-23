@@ -24,6 +24,10 @@ import {
   requireOrigin,
   securityHeaders,
 } from './shared/http/guards.ts';
+import {
+  requireClientAddress,
+  warnOnceWithoutClientAddress,
+} from './shared/http/client-address.ts';
 import { byClientIp, rateLimitWrites } from './shared/http/rate-limit.ts';
 import { requestContext } from './shared/http/request-context.ts';
 import { createRouter, createStaffRouter } from './shared/http/router.ts';
@@ -50,6 +54,8 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use('/v1/*', limitBody());
   app.use('/v1/*', requireJson());
   app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));
+  if (env.NODE_ENV === 'production') app.use('/v1/staff/*', warnOnceWithoutClientAddress(logger));
+  app.use('/v1/staff/auth/*', requireClientAddress());
   app.use('/v1/staff/auth/*', rateLimitWrites(limiter, STAFF_AUTH_PER_IP, byClientIp));
   app.onError(handleError);
   app.notFound(handleNotFound);

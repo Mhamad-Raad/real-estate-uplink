@@ -185,3 +185,41 @@ describe('request bodies', () => {
     expect((await app.request('/v1/docs')).status).toBe(200);
   });
 });
+
+describe('client address', () => {
+  const production = {
+    NODE_ENV: 'production' as const,
+    CORS_ORIGINS: [],
+    TRUST_PROXY: 1,
+    DASHBOARD_ORIGIN: 'https://admin.example.com',
+  };
+  const signIn = (app: ReturnType<typeof build>['app'], headers: Record<string, string> = {}) =>
+    app.request('/v1/staff/auth/sign-in', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://admin.example.com',
+        ...headers,
+      },
+      body: JSON.stringify({ email: 'a@example.com', password: 'secret-password' }),
+    });
+
+  it('refuses a sign-in write when the proxy sent no address, and warns once', async () => {
+    const { app, lines } = build({ env: production });
+    for (const attempt of [1, 2]) {
+      const res = await signIn(app);
+      expect(res.status, `attempt ${String(attempt)}`).toBe(503);
+      expect(apiErrorSchema.parse(await res.json()).error.code).toBe('CLIENT_ADDRESS_UNKNOWN');
+    }
+    const warnings = lines.filter((line) => line.message.startsWith('staff request without'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.level).toBe('warn');
+  });
+
+  it('lets the write through once the proxy names the client', async () => {
+    const { app, lines } = build({ env: production });
+    const res = await signIn(app, { 'X-Forwarded-For': '198.51.100.4' });
+    expect(res.status).not.toBe(503);
+    expect(lines.some((line) => line.message.startsWith('staff request without'))).toBe(false);
+  });
+});
