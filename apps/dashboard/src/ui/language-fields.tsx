@@ -2,7 +2,8 @@
 
 import type { I18nText, Locale } from '@uplink/contracts';
 import { directionOf, LOCALE_NAMES, LOCALES } from '@uplink/i18n';
-import { Field, Input } from '@/ui';
+import { Field } from './field';
+import { Input } from './input';
 
 type LanguageFieldsProps = {
   readonly legend: string;

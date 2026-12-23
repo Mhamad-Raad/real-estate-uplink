@@ -6,8 +6,7 @@ import { Trash2 } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/use-locale';
-import { Button, cn } from '@/ui';
-import { LanguageFields } from './language-fields';
+import { Button, cn, LanguageFields } from '@/ui';
 import type { DraftAction } from './tour-draft';
 
 type RoomPanelProps = {

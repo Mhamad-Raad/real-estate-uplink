@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codeOf } from './convert-form';
+import { codeOf } from './listing-code';
 
 describe('codeOf', () => {
   it('reads a house code however it is typed', () => {
