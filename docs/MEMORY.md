@@ -13,6 +13,8 @@ Facts only. No secrets, keys, passwords or personal data.
   checks and the look approval moved to the end of Iteration 1
 - **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
   people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
+- **Done for #49:** the dashboard speed check in CI (job "Dashboard speed"); the owner still has to add it
+  to the required checks on `main` after its first run
 - **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
@@ -169,6 +171,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
   (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-23: `pnpm perf:dashboard` builds the dashboard without the kit and measures sign-in, overview and
+  houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
+  2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
+  load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
