@@ -1,5 +1,5 @@
 import { areaSchema, staffAreaSchema } from '@uplink/contracts';
-import { areas, auditLog, submissions } from '@uplink/db';
+import { areas, auditLog, listings, submissions } from '@uplink/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -101,6 +101,28 @@ describe('staff area routes on PostgreSQL', () => {
     const res = await send('PUT', `/v1/staff/areas/${created.id}`, 'owner', { version: 1, area });
     expect(res.status).toBe(422);
     expect((await errorOf(res)).details).toEqual({ rule: 'kind_locked' });
+  });
+
+  it('keeps a neighbourhood that a house uses in its city', async () => {
+    const town = { ...newNeighbourhood(), kind: 'city' as const, parentId: GOVERNORATE_ID };
+    const otherCity = await create({ ...town, name: { ckb: 'چەمچەماڵ' } });
+    const used = await create({ ...newNeighbourhood(), name: { ckb: 'گەڕەکی نوێ' } });
+    await db.insert(listings).values({
+      code: 'UPL-9001',
+      propertyType: 'house',
+      deal: 'sale',
+      currency: 'USD',
+      titleI18n: { ckb: 'خانووی نموونە' },
+      areaId: used.id,
+      createdBy: OWNER.id,
+      isSample: true,
+    });
+    const area = { ...newNeighbourhood(), name: used.name, parentId: otherCity.id };
+    const res = await send('PUT', `/v1/staff/areas/${used.id}`, 'owner', { version: 1, area });
+    expect(res.status).toBe(422);
+    expect((await errorOf(res)).details).toEqual({ rule: 'parent_locked' });
+    const [stored] = await db.select().from(areas).where(eq(areas.id, used.id));
+    expect(stored?.parentId).toBe(CITY_ID);
   });
 
   it('archives a neighbourhood but not a city on offer', async () => {

@@ -48,13 +48,14 @@ export type UpdateFacts = {
 };
 
 /**
- * An area with areas inside, or that houses or submissions use, keeps its kind; a city on offer
- * stays ready to offer.
+ * An area with areas inside, or that houses or submissions use, keeps its kind and its parent:
+ * changing either would move those houses to another place. A city on offer stays ready.
  */
 export const ensureUpdateAllowed = (facts: UpdateFacts) => {
   const { current, next, isOffered } = facts;
-  if ((facts.hasChildren || facts.isInUse) && next.kind !== current.kind) {
-    throw new AreaRuleError('kind_locked');
+  if (facts.hasChildren || facts.isInUse) {
+    if (next.kind !== current.kind) throw new AreaRuleError('kind_locked');
+    if (next.parentId !== current.parentId) throw new AreaRuleError('parent_locked');
   }
   if (isOffered && !isReadyToOffer({ ...next, archivedAt: null })) {
     throw new AreaRuleError('offered_city');

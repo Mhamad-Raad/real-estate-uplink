@@ -134,6 +134,27 @@ describe('changing an area', () => {
     expect(saved.kind).toBe('neighborhood');
   });
 
+  it('keeps a used neighbourhood in its city, but moves an unused one', async () => {
+    const { useCases, inUse } = inMemoryUseCases();
+    const other = await useCases.areas.createArea(owner, {
+      ...newNeighbourhood(),
+      kind: 'city',
+      parentId: GOVERNORATE_ID,
+    });
+    const moved = { ...newNeighbourhood(), parentId: other.id };
+    inUse.add(NEIGHBOURHOOD_ID);
+    await expect(
+      useCases.areas.updateArea(owner, { id: NEIGHBOURHOOD_ID, version: 1, fields: moved }),
+    ).rejects.toThrow(new AreaRuleError('parent_locked'));
+    inUse.clear();
+    const saved = await useCases.areas.updateArea(owner, {
+      id: NEIGHBOURHOOD_ID,
+      version: 1,
+      fields: moved,
+    });
+    expect(saved.parentId).toBe(other.id);
+  });
+
   it('keeps a city on offer ready', async () => {
     const { useCases } = inMemoryUseCases();
     const [city] = await useCases.areas.listStaffAreas(owner, { cityId: CITY_ID });

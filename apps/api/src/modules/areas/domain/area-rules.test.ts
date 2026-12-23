@@ -164,6 +164,23 @@ describe('ensureUpdateAllowed', () => {
     ).toBe('none');
   });
 
+  it('keeps the parent of an area with areas inside or in use', () => {
+    const OTHER_GOVERNORATE = '00000000-0000-7000-8000-0000000000b1';
+    const next = { ...city(), parentId: OTHER_GOVERNORATE };
+    for (const used of [{ hasChildren: true }, { isInUse: true }]) {
+      expect(
+        ruleOf(() => {
+          ensureUpdateAllowed({ ...facts, ...used, next });
+        }),
+      ).toBe('parent_locked');
+    }
+    expect(
+      ruleOf(() => {
+        ensureUpdateAllowed({ ...facts, next });
+      }),
+    ).toBe('none');
+  });
+
   it('keeps a city on offer ready: a city, with its centre and map view', () => {
     const offered = { ...facts, isOffered: true };
     for (const next of [

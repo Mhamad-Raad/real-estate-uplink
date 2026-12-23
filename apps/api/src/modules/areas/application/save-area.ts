@@ -45,6 +45,10 @@ export const createCreateArea =
     });
   };
 
+/** A change of kind or parent, which would move what sits in the area. */
+const isMove = (current: Area, next: AreaFields) =>
+  next.kind !== current.kind || next.parentId !== current.parentId;
+
 export type UpdateAreaInput = {
   readonly id: string;
   readonly version: number;
@@ -64,7 +68,7 @@ export const createUpdateArea =
         current,
         next: fields,
         hasChildren: await areas.hasChildren(id, { activeOnly: false }),
-        isInUse: fields.kind !== current.kind && (await usage.isInUse(id)),
+        isInUse: isMove(current, fields) && (await usage.isInUse(id)),
         isOffered: await offeredCities.isOffered(id, { lock: true }),
       });
       const updated = await areas.update(id, version, withSearchText(fields));

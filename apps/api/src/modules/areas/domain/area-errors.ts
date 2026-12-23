@@ -8,6 +8,7 @@ export type AreaRule =
   | 'map_view_city_only'
   | 'center_outside_map'
   | 'kind_locked'
+  | 'parent_locked'
   | 'has_active_children'
   | 'offered_city';
 
