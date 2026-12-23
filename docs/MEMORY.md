@@ -25,7 +25,8 @@ Facts only. No secrets, keys, passwords or personal data.
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
   `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
   `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
-  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68)
+  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
+  production settings rows need a one-time bootstrap (#76)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -151,7 +152,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
 - 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
   city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
-  seed; production needs them written once. The 503 is logged once per process, as a warning.
+  seed; production needs them written once (#76). The 503 is logged once per process, as a warning.
+- 2026-12-23: the API has separate create and update routes for areas; the api-client port still has one
+  `saveArea(id | null, …)` and `saveAreaRequestSchema`. The real HTTP adapter task should split the port
+  into create and update and drop `saveAreaRequestSchema`.
 - 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
   `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
 - 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
