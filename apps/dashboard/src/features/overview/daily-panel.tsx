@@ -18,7 +18,7 @@ import {
 } from '@/ui';
 import { DailyChart, type Series } from './daily-chart';
 import { dayToDate } from './overview-numbers';
-import { useLocale } from './use-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 
 const SERIES: readonly Series[] = ['leads', 'views'];
 
@@ -28,7 +28,7 @@ const daysOf = (overview: Overview, series: Series) =>
 /** The last 14 days of leads or views, as a chart or, for anyone who prefers it, as a table. */
 export const DailyPanel = ({ overview }: { readonly overview: Overview | undefined }) => {
   const { t } = useTranslation();
-  const locale = useLocale();
+  const locale = useUiLocale();
   const headingId = useId();
   const [series, setSeries] = useState<Series>('leads');
   const [isTable, setIsTable] = useState(false);

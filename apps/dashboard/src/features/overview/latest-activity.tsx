@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonStyles, cn, ErrorState, focusRing, Skeleton } from '@/ui';
-import { useLocale } from './use-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 
 const SHOWN = 6;
 
@@ -38,7 +38,7 @@ const EntryLabel = ({ entry }: { readonly entry: ActivityEntry }) => {
 
 const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
   const { t } = useTranslation();
-  const locale = useLocale();
+  const locale = useUiLocale();
   return (
     <li className="flex flex-col gap-1 py-3">
       <span className="text-body-strong">

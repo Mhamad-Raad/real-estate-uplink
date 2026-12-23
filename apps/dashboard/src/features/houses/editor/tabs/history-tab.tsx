@@ -6,7 +6,7 @@ import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { Button, EmptyState, ErrorState, Skeleton } from '@/ui';
 import { FormSection } from '../form-section';
-import { useUiLocale } from '../use-ui-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 import { changeText } from './history-change';
 
 const Entry = ({

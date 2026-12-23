@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/ui';
 import { ChartColumn } from './chart-column';
 import { type DayCount, dayToDate, isAllZero, valueScale } from './overview-numbers';
-import { useLocale } from './use-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 
 export type Series = 'leads' | 'views';
 
@@ -60,7 +60,7 @@ export const DailyChart = ({
   readonly days: readonly DayCount[];
 }) => {
   const { t } = useTranslation();
-  const locale = useLocale();
+  const locale = useUiLocale();
   const [active, setActive] = useState<number>();
   const [focusable, setFocusable] = useState(days.length - 1);
   const { top, ticks } = valueScale(Math.max(0, ...days.map(({ count }) => count)));

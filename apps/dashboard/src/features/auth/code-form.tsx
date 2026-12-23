@@ -68,7 +68,8 @@ const CodeEntry = ({ challengeId }: { readonly challengeId: string }) => {
       setProblem(result);
       resetField('code');
       if (!endsTheCodeStep(result)) setFocus('code');
-    } catch {
+    } catch (error) {
+      reportError(error);
       setProblem({ kind: 'failed' });
     }
   });

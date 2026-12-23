@@ -19,7 +19,7 @@ import { ListingFormFrame } from '../form/editor-form';
 import { SelectField, SwitchField, TextField } from '../form/fields';
 import { type Reload, useListingForm } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
-import { useUiLocale } from '../use-ui-locale';
+import { useUiLocale } from '@/lib/use-ui-locale';
 import { type DetailsValues, detailsSlice, type FactField, factFieldsFor } from './details-values';
 
 type Form = ReturnType<typeof useListingForm<DetailsValues>>['form'];

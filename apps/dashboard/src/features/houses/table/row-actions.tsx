@@ -22,7 +22,8 @@ export const RowActions = ({ code }: { readonly code: string }) => {
     try {
       await navigator.clipboard.writeText(code);
       toast.success(t('dashboardHousesTable.actions.copied', { code: shownCode }));
-    } catch {
+    } catch (error) {
+      reportError(error);
       toast.error(t('dashboardHousesTable.actions.copyFailed'));
     }
   };

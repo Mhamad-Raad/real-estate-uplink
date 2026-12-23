@@ -38,7 +38,8 @@ export const PasswordStep = () => {
       setProblem(result);
       resetField('password');
       setFocus('password');
-    } catch {
+    } catch (error) {
+      reportError(error);
       setProblem({ kind: 'failed' });
     }
   });
