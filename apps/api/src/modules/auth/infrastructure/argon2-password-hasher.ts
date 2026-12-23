@@ -1,40 +1,15 @@
 import { argon2, randomBytes, timingSafeEqual, type Argon2Parameters } from 'node:crypto';
 import { promisify } from 'node:util';
+import { createConcurrencyLimit } from './concurrency-limit.ts';
 
 const deriveNow = promisify(argon2);
 
 // Each hash takes 19 MiB and a libuv thread. Too many sign-ins at once would fill the thread
 // pool (4 threads unless UV_THREADPOOL_SIZE says more) and stall file and DNS work, so at most
-// this many run together; the rest wait their turn.
-const MAX_AT_ONCE = 2;
-let running = 0;
-const waiting: (() => void)[] = [];
+// two run together; the rest wait their turn.
+const atMostTwo = createConcurrencyLimit(2);
 
-// A finished hash hands its slot straight to the next one waiting.
-const acquire = async () => {
-  if (running < MAX_AT_ONCE) {
-    running += 1;
-    return;
-  }
-  await new Promise<void>((resolve) => {
-    waiting.push(resolve);
-  });
-};
-
-const release = () => {
-  const next = waiting.shift();
-  if (next === undefined) running -= 1;
-  else next();
-};
-
-const derive = async (...args: Parameters<typeof deriveNow>) => {
-  await acquire();
-  try {
-    return await deriveNow(...args);
-  } finally {
-    release();
-  }
-};
+const derive = (...args: Parameters<typeof deriveNow>) => atMostTwo(() => deriveNow(...args));
 
 // OWASP's Argon2id settings: 19 MiB, 2 passes, 1 lane. About 30 ms here.
 const MEMORY_KIB = 19_456;
