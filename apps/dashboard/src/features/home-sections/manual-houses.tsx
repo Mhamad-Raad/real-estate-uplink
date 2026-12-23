@@ -34,13 +34,22 @@ const HouseItem = ({
   const { t } = useTranslation();
   const locale = useLocale();
   const house = useStaffListing(id);
-  if (!house.data) return <Skeleton className="h-12" />;
-  const code = isolateLtr(house.data.code);
+  if (house.isPending) {
+    return (
+      <li>
+        <Skeleton className="h-12" />
+      </li>
+    );
+  }
+  // A house that cannot be read (removed, or the network failed) can still be taken out.
+  const code = house.data
+    ? isolateLtr(house.data.code)
+    : t('dashboardHomeSections.unreadableHouse');
   return (
     <li className="flex items-center gap-1 rounded-input border border-line bg-surface p-1">
       <span className="min-w-0 flex-1 truncate px-2 text-body">
         <span className="font-mono text-text-3">{code}</span>{' '}
-        <span dir="auto">{pickText(house.data.title, locale)}</span>
+        {house.data && <span dir="auto">{pickText(house.data.title, locale)}</span>}
       </span>
       <Button
         variant="ghost"

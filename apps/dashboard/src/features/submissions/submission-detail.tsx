@@ -97,7 +97,7 @@ const Loaded = ({
   const { t } = useTranslation();
   const locale = useLocale();
   const canEdit = useCan('handleInbox');
-  const { active, nameOf } = useMembers();
+  const { choicesFor, nameOf } = useMembers();
   const { send, isPending } = useUpdate(submission, refetch);
   return (
     <div className="flex flex-col gap-6">
@@ -131,7 +131,7 @@ const Loaded = ({
           <AssigneeSelect
             label={t('dashboardSubmissions.assignee')}
             nobody={t('dashboardSubmissions.nobody')}
-            members={active}
+            members={choicesFor(submission.assignedTo)}
             value={submission.assignedTo}
             onChange={(assignedTo) => {
               send(submissionUpdate(submission, { assignedTo }));

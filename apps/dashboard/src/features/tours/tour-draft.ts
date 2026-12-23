@@ -11,6 +11,8 @@ import { withText } from '@/lib/i18n-text';
 
 export type DraftAction =
   | { readonly type: 'reset'; readonly tour: TourWrite }
+  /** A save came back: take what was stored, unless the draft changed while it ran. */
+  | { readonly type: 'saved'; readonly sent: TourWrite; readonly stored: TourWrite }
   | {
       readonly type: 'rename';
       readonly sceneId: string;
@@ -91,6 +93,8 @@ export const draftReducer = (tour: TourWrite, action: DraftAction): TourWrite =>
   switch (action.type) {
     case 'reset':
       return action.tour;
+    case 'saved':
+      return isSameTour(tour, action.sent) ? action.stored : tour;
     case 'rename':
       return updateScene(tour, action.sceneId, (scene) => ({
         ...scene,

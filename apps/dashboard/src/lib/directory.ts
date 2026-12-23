@@ -15,6 +15,9 @@ export const useMembers = () => {
       all: members,
       active: members.filter(({ isActive }) => isActive),
       nameOf: (id: string | null) => (id === null ? undefined : byId.get(id)?.name),
+      /** Who work can go to: active members, plus the current assignee even when switched off. */
+      choicesFor: (current: string | null) =>
+        members.filter(({ id, isActive }) => isActive || id === current),
     };
   }, [team.data]);
 };

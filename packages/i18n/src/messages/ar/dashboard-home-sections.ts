@@ -41,6 +41,7 @@ export const dashboardHomeSections = {
     houseCode: 'رمز البيت المراد إضافته',
     houseCodeHint: 'مثل UPL-0012.',
     addHouse: 'إضافة البيت',
+    unreadableHouse: 'بيت ما قدرنا نحمّله',
     noHouses: 'لا بيوت بعد.',
     removeHouse: 'حذف {{code}}',
     houseUp: 'نقل {{code}} للأعلى',

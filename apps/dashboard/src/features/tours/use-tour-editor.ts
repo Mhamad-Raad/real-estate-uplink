@@ -1,7 +1,7 @@
 'use client';
 
 import { isUplinkApiError, useChangeTourStatus, useSaveTour } from '@uplink/api-client';
-import type { StaffTour } from '@uplink/contracts';
+import type { StaffTour, TourWrite } from '@uplink/contracts';
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from '@/ui';
@@ -47,30 +47,53 @@ const useStatusChange = (
 
 type Reload = () => Promise<StaffTour | null | undefined>;
 
+/**
+ * The tour the draft started from. A newer one from the server replaces it while nothing is
+ * changed; with changes, it is a conflict, so a save never overwrites someone else's work.
+ */
+const useBase = (
+  saved: StaffTour,
+  draft: TourWrite,
+  isSaving: boolean,
+  reset: (tour: StaffTour) => void,
+) => {
+  const [base, setBase] = useState(saved);
+  const isNewer = !isSaving && saved.version !== base.version;
+  if (isNewer && isSameTour(draft, base)) {
+    setBase(saved);
+    reset(saved);
+  }
+  return { base, setBase, isStale: isNewer && !isSameTour(draft, base) };
+};
+
 /** The tour being edited, its problems, and saving and publishing with the version read. */
 export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reload) => {
   const { t } = useTranslation();
   const [draft, dispatch] = useReducer(draftReducer, saved, writableParts);
-  const [hasConflict, setHasConflict] = useState(false);
+  const [hasSaveConflict, setHasSaveConflict] = useState(false);
   const save = useSaveTour(listingId);
-  const isDirty = !isSameTour(draft, saved);
+  const { base, setBase, isStale } = useBase(saved, draft, save.isPending, (tour) => {
+    dispatch({ type: 'reset', tour: writableParts(tour) });
+  });
+  const isDirty = !isSameTour(draft, base);
   const problems = useMemo(() => draftProblems(draft), [draft]);
 
   useLeaveWarning(isDirty);
 
   const onFailure = (error: unknown) => {
-    if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') setHasConflict(true);
+    if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') setHasSaveConflict(true);
     else toast.error(t('dashboardTours.failed'));
   };
 
   const onSave = () => {
     if (problems.length > 0 || !isDirty) return;
     save.mutate(
-      { version: saved.version, tour: draft },
+      { version: base.version, tour: draft },
       {
         onSuccess: (stored) => {
-          // The server keeps text trimmed; the draft takes what was stored.
-          dispatch({ type: 'reset', tour: writableParts(stored) });
+          // The server keeps text trimmed; the draft takes what was stored unless typing went on.
+          setBase(stored);
+          dispatch({ type: 'saved', sent: draft, stored: writableParts(stored) });
           toast.success(t('dashboardTours.saved'));
         },
         onError: onFailure,
@@ -78,13 +101,14 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     );
   };
 
-  const status = useStatusChange(listingId, saved, onFailure);
+  const status = useStatusChange(listingId, base, onFailure);
 
   const onReload = async () => {
     const fresh = await reload();
     if (!fresh) return;
+    setBase(fresh);
     dispatch({ type: 'reset', tour: writableParts(fresh) });
-    setHasConflict(false);
+    setHasSaveConflict(false);
   };
 
   return {
@@ -92,7 +116,7 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     dispatch,
     problems,
     isDirty,
-    hasConflict,
+    hasConflict: hasSaveConflict || isStale,
     isSaving: save.isPending,
     isChangingStatus: status.isPending,
     onSave,

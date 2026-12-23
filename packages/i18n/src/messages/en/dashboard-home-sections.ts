@@ -42,6 +42,7 @@ export const dashboardHomeSections = {
     houseCode: 'House code to add',
     houseCodeHint: 'Like UPL-0012.',
     addHouse: 'Add the house',
+    unreadableHouse: 'A house that could not be loaded',
     noHouses: 'No houses yet.',
     removeHouse: 'Remove {{code}}',
     houseUp: 'Move {{code}} up',

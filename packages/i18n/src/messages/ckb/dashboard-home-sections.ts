@@ -39,6 +39,7 @@ export const dashboardHomeSections = {
     houseCode: 'کۆدی ئەو خانووەی زیاد دەکرێت',
     houseCodeHint: 'وەک UPL-0012.',
     addHouse: 'زیادکردنی خانووەکە',
+    unreadableHouse: 'خانوویەک کە نەتوانرا باربکرێت',
     noHouses: 'هێشتا هیچ خانوویەک نییە.',
     removeHouse: 'لابردنی {{code}}',
     houseUp: 'بردنی {{code}} بۆ سەرەوە',

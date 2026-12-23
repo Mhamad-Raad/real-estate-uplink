@@ -136,7 +136,7 @@ type EditProps = {
 
 const Edit = ({ lead, isSaving, onSend }: EditProps) => {
   const { t } = useTranslation();
-  const { active } = useMembers();
+  const { choicesFor } = useMembers();
   // One change at a time: each one needs the version the last one returned.
   return (
     <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-6">
@@ -159,13 +159,14 @@ const Edit = ({ lead, isSaving, onSend }: EditProps) => {
       <AssigneeSelect
         label={t('dashboardLeads.assignee')}
         nobody={t('dashboardLeads.nobody')}
-        members={active}
+        members={choicesFor(lead.assignedTo)}
         value={lead.assignedTo}
         onChange={(assignedTo) => {
           onSend(leadUpdate(lead, { assignedTo }));
         }}
       />
-      <Notes key={lead.version} lead={lead} isSaving={isSaving} onSend={onSend} />
+      {/* Not keyed by version: a status or assignee change must not wipe notes being typed. */}
+      <Notes lead={lead} isSaving={isSaving} onSend={onSend} />
     </fieldset>
   );
 };

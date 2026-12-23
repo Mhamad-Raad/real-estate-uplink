@@ -69,4 +69,63 @@ describe('useTourEditor', () => {
     expect(result.current.hasConflict).toBe(false);
     expect(result.current.isDirty).toBe(false);
   });
+
+  it('never saves over a newer tour that arrives while there are changes', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result, rerender } = renderHook(
+      ({ tour }) => useTourEditor(listingId, tour, () => Promise.resolve(tour)),
+      {
+        wrapper,
+        initialProps: { tour: first },
+      },
+    );
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    const newer = await api.staff.changeTourStatus(listingId, {
+      version: first.version,
+      status: 'draft',
+    });
+    rerender({ tour: newer });
+    expect(result.current.hasConflict).toBe(true);
+    expect(result.current.isDirty).toBe(true);
+  });
+
+  it('takes a newer tour quietly when nothing is changed', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result, rerender } = renderHook(
+      ({ tour }) => useTourEditor(listingId, tour, () => Promise.resolve(tour)),
+      {
+        wrapper,
+        initialProps: { tour: first },
+      },
+    );
+    const newer = await api.staff.changeTourStatus(listingId, {
+      version: first.version,
+      status: 'draft',
+    });
+    rerender({ tour: newer });
+    expect(result.current.hasConflict).toBe(false);
+    expect(result.current.isDirty).toBe(false);
+  });
+
+  it('keeps what was typed while a save was running', async () => {
+    const { listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    act(() => {
+      result.current.onSave();
+    });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby two' });
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby two');
+    expect(result.current.isDirty).toBe(true);
+    expect(result.current.hasConflict).toBe(false);
+  });
 });

@@ -8,7 +8,7 @@ import {
 } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Field, Textarea } from '@/ui';
+import { Button, Field, Input } from '@/ui';
 import { ConvertForm } from './convert-form';
 import { nextStatuses, submissionUpdate } from './submission-status';
 
@@ -19,7 +19,7 @@ type NextStepsProps = {
 };
 
 const STEP_WORD = {
-  new: 'toContacted',
+  new: 'toContacted', // never a next step; present so every status has a word
   contacted: 'toContacted',
   visit_planned: 'toVisit',
   converted: 'toConverted',
@@ -48,7 +48,8 @@ const RejectForm = ({ submission, isSaving, onSend }: NextStepsProps) => {
         {...(error === undefined ? { hint: t('dashboardSubmissions.rejectHint') } : { error })}
       >
         {(control) => (
-          <Textarea
+          // One line: the contract keeps the reason to a single line.
+          <Input
             {...control}
             dir="auto"
             maxLength={SUBMISSION_LIMITS.rejectReason}
