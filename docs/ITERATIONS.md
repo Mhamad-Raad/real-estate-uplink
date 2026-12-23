@@ -120,11 +120,11 @@ Estimates are working days for one developer with coding agents.
 
 - [ ] `apps/api` skeleton: Hono, composition roots (HTTP + worker), env schema, error mapper,
       request id, Pino, health/readiness endpoints, OpenAPI at `/v1/docs` (staff only in production).
-- [ ] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
+- [x] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
       factories; PostGIS + pg_trgm extensions.
 - [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
-- [ ] Permission policy `can()` + tests for the role matrix.
-- [ ] Audit log, rate limiting (Postgres store), idempotency keys.
+- [x] Permission policy `can()` + tests for the role matrix.
+- [x] Audit log, rate limiting (Postgres store), idempotency keys.
 - [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
 - [ ] Exchange-rate setting with "last updated".

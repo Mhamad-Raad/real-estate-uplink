@@ -17,6 +17,10 @@ Facts only. No secrets, keys, passwords or personal data.
   from `@uplink/api-client` (see "Parallel screen work" below)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
+  the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
+  `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
+  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -102,6 +106,62 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `mobile-dev-inc/maestro` releases. Run flows on a release build, which has no developer menu.
 - 2026-12-20: ESLint replaces rule options instead of merging them. A config that sets
   `no-restricted-syntax` must repeat the shared entries in `packages/config/eslint/restricted-syntax.js`.
+- 2026-12-22: drizzle-kit puts quotes around `geography(Point, 4326)` as if it were a type name. Run
+  `pnpm --filter @uplink/db generate`, never bare `drizzle-kit generate`: it unquotes them after.
+- 2026-12-22: PostGIS is not a trusted extension: the first migration needs a superuser (fine in Docker).
+  On the VPS, run migrations as the database owner with superuser, or create the extension once by hand.
+- 2026-12-22: the official PostGIS image is amd64 only. Compose and the test helper ask for
+  `linux/amd64`; Apple silicon runs it emulated. Keep its tag and digest the same in
+  `infra/docker/compose.local.yml` and `packages/db/src/testing.ts` (a test checks).
+- 2026-12-22: local services listen on 127.0.0.1 with uncommon ports (Postgres 55432, S3 59000, console
+  59001, SMTP 51025, mail web 58025), because this Mac already runs Postgres on 5432. The API defaults
+  to port 4000. To run a second copy, set `COMPOSE_PROJECT_NAME` and the `UPLINK_*_PORT` variables.
+- 2026-12-22: Testcontainers only looks at `/var/run/docker.sock`. Without `DOCKER_HOST`, the db test
+  helper asks the Docker CLI for its current context (Colima here) and sets it. Integration tests need
+  Docker running; `pnpm --filter @uplink/api test:unit` runs without it.
+- 2026-12-22: Hono 5: `c.req.json()` is `unknown`, adapters are separate packages, a thrown non-Error goes
+  to `onError`. A middleware that answers must go through `c` (`c.body`, `c.json`), or headers set
+  earlier (request id, security headers) are lost.
+- 2026-12-23: a contracts enum change needs a database migration: run `pnpm --filter @uplink/db generate`.
+  CI (`check:schema`) fails until the migration is committed. `pnpm db:migrate` and `pnpm db:seed` use
+  `DATABASE_MIGRATION_URL` (the owner); the seed refuses NODE_ENV=production and any database not on this
+  computer unless `SEED_SAMPLES=yes`.
+- 2026-12-23: the API logs in as a member of the database's app role (`<database>_app`, so `uplink_app` for
+  `uplink`), which owns nothing; only it and the owner may connect. Migrations must always run as the same
+  owner, or the default grants in migration 0003 miss the new tables. Local Docker creates the
+  `uplink_api` login only on a fresh volume (`infra/docker/postgres/roles.sql`): after pulling this
+  change, reset with `pnpm db:down -v` then `pnpm db:up`.
+- 2026-12-23: staging and production API logins: after the first migration of that database, as the owner
+  run `CREATE ROLE uplink_api_<env> LOGIN PASSWORD '<from the server env file>' IN ROLE <database>_app;`
+  (for example `uplink_api_staging` in `uplink_staging_app`). Logins are shared by every database on the
+  server too, so each environment gets its own login and its own password, and is a member of its own app
+  role only. The password goes into that server's `DATABASE_URL`, never into the repo.
+  The owner needs `CREATEROLE` for migration 0003 to create the app role (PostgreSQL 16+ then gives it the
+  admin option it needs for `IN ROLE`); otherwise a superuser creates `<database>_app NOLOGIN` first.
+- 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
+  applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
+  so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.
+- 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
+  request's transaction on purpose, so a request that is undone still counts.
+- 2026-12-23: inside `idempotent()` the route runs in a transaction. To catch an expected error such as a
+  unique key (23505) and go on, wrap that write in its own `transactions.run(...)` (a savepoint), or the
+  failed statement aborts the whole transaction.
+- 2026-12-23: adapters take `executor` from `createDrizzleTransactions(db)`, never the database itself, so
+  they write on the open transaction. A new adapter that takes `db` directly would commit outside it.
+- 2026-12-23: sample media keys start with `samples/`; the media URL presenter must serve them from
+  `SAMPLE_MEDIA_ORIGIN` (contracts samples), never from R2.
+- 2026-12-22: Drizzle's migrator runs all pending migrations in one transaction, so
+  `CREATE INDEX CONCURRENTLY` (large tables, Iteration 7) needs its own path outside it. Migrations wait at
+  most 5 s for a table lock (`lock_timeout`), then fail instead of stalling the API.
+- 2026-12-22: Drizzle's `snake_case` setting splits digits (`title_i18n` → `title_i_18n`). Columns with a
+  digit in the name get it written out (`localized('title_i18n')`, `integer('size_m2')`).
+- 2026-12-22: a failed Drizzle query's message and stack contain its parameters. Log errors only through
+  `describeError()` (`apps/api/src/shared/kernel/describe-error.ts`), never `error.message` of a query.
+- 2026-12-22: list use cases take `viewScope(actor)` and pass it to the repository; photographers get only
+  houses with their `photographer_id`.
+- 2026-12-22: the migrate script takes a Postgres session lock, so two containers starting together do
+  not both migrate. Drizzle tracks migrations by the time in `meta/_journal.json`: never edit a migration
+  that has run anywhere; add a new one.
 - 2026-12-21: a dashboard preference save that never answers leaves its loader running and blocks other
   choices until a reload (a server function call cannot be cancelled). Accepted for now.
 - 2026-12-21: axe flags `aria-hidden-focus` behind an open Radix menu although focus is trapped in it. Only
@@ -256,6 +316,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The GitHub repo is public. Commits use the owner's GitHub no-reply email.
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
+- API: one module per feature in `apps/api/src/modules/<name>/{domain,application,infrastructure,interface}`.
+  Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`
+  and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
+  first and record staff writes through the audit trail, with an adapter bound to the same transaction.
+- API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
+  integration tests in `apps/api/tests/integration` against the Testcontainers database.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
   bounds live in `src/features/map/cities.ts` until the API sends the city list.
 - Screens get data only from the hooks in `@uplink/api-client` (`useHome`, `useSearchListings`,
