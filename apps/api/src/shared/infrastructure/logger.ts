@@ -2,7 +2,9 @@ import { pino, type DestinationStream, type LevelWithSilent } from 'pino';
 import type { Logger } from '../kernel/logger.ts';
 
 // Names of fields that can hold personal data or secrets. Redacted wherever they appear, so a
-// careless log call still writes nothing private.
+// careless log call still writes nothing private. Redaction matches exact names, so log fields are
+// always camelCase (`ownerPhone`, never `owner_phone`): log objects we build ourselves, never
+// database rows or request bodies.
 const PRIVATE_FIELDS = [
   'authorization',
   'cookie',

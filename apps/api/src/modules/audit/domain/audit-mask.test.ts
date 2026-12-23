@@ -18,6 +18,13 @@ describe('maskPrivateFields', () => {
     'rejectReason',
     'banReason',
     'apiKey',
+    'privateKey',
+    'whatsapp',
+    'identifier',
+    'contactPhone',
+    'billingEmail',
+    'fullName',
+    'displayName',
   ])('hides %s', (field) => {
     expect(maskPrivateFields({ [field]: 'value' })).toEqual({ [field]: PRIVATE_VALUE });
   });
@@ -52,5 +59,21 @@ describe('maskPrivateFields', () => {
       phone: null,
       publishedAt: at,
     });
+  });
+
+  it('keeps translated names, which are not about a person', () => {
+    expect(
+      maskPrivateFields({ nameI18n: { ckb: 'سلێمانی' }, name_i18n: { ckb: 'هەولێر' } }),
+    ).toEqual({
+      nameI18n: { ckb: 'سلێمانی' },
+      name_i18n: { ckb: 'هەولێر' },
+    });
+  });
+
+  it('hides fields only private in some entities there, and nowhere else', () => {
+    expect(maskPrivateFields({ value: '123456' }, 'staffVerification')).toEqual({
+      value: PRIVATE_VALUE,
+    });
+    expect(maskPrivateFields({ value: 1320 }, 'setting')).toEqual({ value: 1320 });
   });
 });

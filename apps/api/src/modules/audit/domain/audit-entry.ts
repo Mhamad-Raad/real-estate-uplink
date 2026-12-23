@@ -30,8 +30,8 @@ const ACTION = /^[a-z][a-zA-Z]*(\.[a-z][a-zA-Z]*)+$/;
 const ENTITY = /^[a-z][a-zA-Z]*$/;
 const MAX_ID_LENGTH = 128;
 
-const maskSnapshot = (snapshot: AuditSnapshot | null): AuditSnapshot | null =>
-  snapshot === null ? null : maskPrivateFields(snapshot);
+const maskSnapshot = (snapshot: AuditSnapshot | null, entity: string): AuditSnapshot | null =>
+  snapshot === null ? null : maskPrivateFields(snapshot, entity);
 
 /** Checks an entry before it is written, and masks personal fields. It needs a before or after. */
 export const createAuditEntry = (entry: AuditEntry): AuditEntry => {
@@ -41,5 +41,9 @@ export const createAuditEntry = (entry: AuditEntry): AuditEntry => {
     throw new InvalidAuditEntryError('entityId');
   }
   if (entry.before === null && entry.after === null) throw new InvalidAuditEntryError('change');
-  return { ...entry, before: maskSnapshot(entry.before), after: maskSnapshot(entry.after) };
+  return {
+    ...entry,
+    before: maskSnapshot(entry.before, entry.entity),
+    after: maskSnapshot(entry.after, entry.entity),
+  };
 };
