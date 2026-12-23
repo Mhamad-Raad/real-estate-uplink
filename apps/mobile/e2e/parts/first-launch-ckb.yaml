@@ -1,0 +1,15 @@
+# After tapping کوردی on a fresh install: skips the intro and picks Slemani, then waits for Home.
+appId: com.uplinkstudio.realestate
+---
+# Kurdish restarts the app into right-to-left, then the intro opens.
+- extendedWaitUntil:
+    visible: 'تێپەڕاندن'
+    timeout: 20000
+- tapOn: 'تێپەڕاندن'
+- extendedWaitUntil:
+    visible: 'سلێمانی'
+    timeout: 10000
+- tapOn: 'سلێمانی'
+- extendedWaitUntil:
+    visible: 'سەرەکی'
+    timeout: 20000

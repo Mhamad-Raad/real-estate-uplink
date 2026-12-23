@@ -21,6 +21,7 @@ import type {
   Page,
   PageRequest,
   ReorderHomeSectionsRequest,
+  ReorderListingPhotosRequest,
   SaveAreaRequest,
   SaveHomeSectionRequest,
   SaveListingRequest,
@@ -90,6 +91,12 @@ export type StaffApi = {
   changeListingStatus(
     id: string,
     request: ChangeListingStatusRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  /** The first photo is the cover. */
+  reorderListingPhotos(
+    id: string,
+    request: ReorderListingPhotosRequest,
     options?: CallOptions,
   ): Promise<StaffListing>;
   /** Null when the house has no tour yet. */
