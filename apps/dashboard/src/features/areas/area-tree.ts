@@ -86,6 +86,7 @@ export const newArea = (kind: AreaKind, parentId: string | null): AreaWrite => (
   name: { ckb: '' },
   aliases: [],
   centroid: null,
+  mapView: null,
 });
 
 export const writableArea = (area: StaffArea): AreaWrite => ({
@@ -94,4 +95,5 @@ export const writableArea = (area: StaffArea): AreaWrite => ({
   name: area.name,
   aliases: area.aliases,
   centroid: area.centroid,
+  mapView: area.mapView,
 });

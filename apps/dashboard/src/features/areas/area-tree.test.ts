@@ -3,7 +3,7 @@ import { MAX_AREA_ALIASES } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { aliasesOf, areaProblems, areaTree, newArea, parentChoices } from './area-tree';
 
-const sampleAreas = () => createSampleApi().staff.listAreas();
+const sampleAreas = () => createSampleApi().staff.listAreas({});
 
 describe('areaTree', () => {
   it('puts cities in governorates and neighbourhoods in cities, sorted by name', async () => {
