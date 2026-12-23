@@ -9,6 +9,15 @@ import { AppText, Glass, Icon, IconButton, Skeleton } from '@/ui';
 import type { GyroscopeMode } from './tour-state';
 import { useFade } from './use-fade';
 
+/** Android reads the room name's live region; iOS needs the new room said out loud. */
+const useAnnounced = (roomName: string | null) => {
+  useEffect(() => {
+    if (Platform.OS === 'ios' && roomName !== null) {
+      AccessibilityInfo.announceForAccessibility(roomName);
+    }
+  }, [roomName]);
+};
+
 type TopBarProps = {
   /** The room on screen, or null while it opens. */
   readonly roomName: string | null;
@@ -22,12 +31,7 @@ export const TourTopBar = ({ roomName, sceneId, onClose, onInfo }: TopBarProps) 
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const fade = useFade();
-  useEffect(() => {
-    // Android reads the live region below; iOS needs the room said out loud.
-    if (Platform.OS === 'ios' && roomName !== null) {
-      AccessibilityInfo.announceForAccessibility(roomName);
-    }
-  }, [roomName]);
+  useAnnounced(roomName);
   return (
     <Glass level="clear" hasText style={[styles.top, { paddingTop: insets.top }]}>
       <View style={styles.row}>
