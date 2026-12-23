@@ -126,7 +126,8 @@ const Loaded = ({
         })}
       </p>
       {canEdit ? (
-        <>
+        // One change at a time: each one needs the version the last one returned.
+        <fieldset disabled={isPending} className="flex min-w-0 flex-col gap-6">
           <AssigneeSelect
             label={t('dashboardSubmissions.assignee')}
             nobody={t('dashboardSubmissions.nobody')}
@@ -137,7 +138,7 @@ const Loaded = ({
             }}
           />
           <NextSteps submission={submission} isSaving={isPending} onSend={send} />
-        </>
+        </fieldset>
       ) : (
         <>
           <Fact label={t('dashboardSubmissions.assignee')}>
