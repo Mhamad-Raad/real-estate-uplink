@@ -1,7 +1,44 @@
 import type { dashboardTeam as source } from '../ckb/dashboard-team.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
 
-export const dashboardTeam = { dashboardTeam: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'ar'
->;
+export const dashboardTeam = {
+  dashboardTeam: {
+    roles: {
+      owner: 'المالك',
+      admin: 'مدير',
+      agent: 'وكيل',
+      photographer: 'مصوّر',
+      viewer: 'مشاهد',
+    },
+    actAs: 'العمل بدور (تجريبي)',
+    table: 'أعضاء الفريق',
+    name: 'الاسم',
+    email: 'البريد الإلكتروني',
+    role: 'الدور',
+    roleOf: 'دور {{name}}',
+    active: 'نشط',
+    activeOf: '{{name}} يقدر يسجّل الدخول',
+    twoStep: 'الدخول بخطوتين',
+    twoStepOn: 'مفعّل',
+    twoStepOff: 'غير مفعّل',
+    twoStepNeeded: 'المالك والمدير لازم يفعّلون الدخول بخطوتين قبل دخولهم القادم.',
+    lastActive: 'آخر نشاط',
+    never: 'أبداً',
+    inactive: 'ما يقدر يسجّل الدخول',
+    invite: 'دعوة شخص',
+    inviteTitle: 'دعوة عضو للفريق',
+    inviteHint: 'يوصله بريد فيه رابط لتعيين كلمة المرور.',
+    sendInvite: 'إرسال الدعوة',
+    invited: 'تم إرسال الدعوة إلى {{email}}',
+    nameNeeded: 'اكتب اسمه.',
+    emailNeeded: 'اكتب بريداً كاملاً، مثل name@example.com.',
+    emailTaken: 'شخص في الفريق عنده هذا البريد.',
+    lastOwner: 'الفريق يحتاج مالكاً نشطاً واحداً على الأقل.',
+    saved: 'تم تحديث عضو الفريق',
+    conflict: 'شخص آخر غيّر هذا العضو قبلك. صار يعرض نسخته الآن؛ حاول مرة ثانية.',
+    failed: 'ما نجحت العملية. تأكد من الاتصال وحاول مرة ثانية.',
+    emptyTitle: 'لا أعضاء بعد',
+    emptyBody: 'ادعُ الأشخاص اللي يشتغلون معك.',
+    readOnly: 'المالك فقط يقدر يغيّر الفريق.',
+  },
+} as const satisfies LocaleMessages<typeof source, 'ar'>;

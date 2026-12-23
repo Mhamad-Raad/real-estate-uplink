@@ -11,6 +11,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./tests/setup.ts'],
+    // React Query is bundled, so its React import goes through `dedupe` too.
     server: { deps: { inline: ['@tanstack/react-query'] } },
   },
 });
