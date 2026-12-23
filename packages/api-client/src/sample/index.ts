@@ -5,6 +5,7 @@ import { samplePublicApi } from './public-api.ts';
 import { sampleAdminApi } from './staff-admin.ts';
 import { sampleInboxApi } from './staff-inbox.ts';
 import { sampleListingsApi } from './staff-listings.ts';
+import { sampleToursApi } from './staff-tours.ts';
 import { createStore } from './store.ts';
 
 export type SampleApiOptions = {
@@ -36,7 +37,12 @@ export const createSampleApi = ({
   const store = createStore(createSamples(now()), runtime, now);
   return {
     public: samplePublicApi(store),
-    staff: { ...sampleListingsApi(store), ...sampleInboxApi(store), ...sampleAdminApi(store) },
+    staff: {
+      ...sampleListingsApi(store),
+      ...sampleToursApi(store),
+      ...sampleInboxApi(store),
+      ...sampleAdminApi(store),
+    },
     controls: {
       setLatency: (ms) => {
         runtime.latencyMs = Math.max(0, ms);

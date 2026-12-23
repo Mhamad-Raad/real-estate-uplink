@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
-const Page = () => redirect('/houses');
+const Page = () => redirect('/overview');
 
 export default Page;
