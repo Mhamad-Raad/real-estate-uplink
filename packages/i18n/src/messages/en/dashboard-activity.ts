@@ -1,7 +1,64 @@
 import type { dashboardActivity as source } from '../ckb/dashboard-activity.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
 
-export const dashboardActivity = { dashboardActivity: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'en'
->;
+export const dashboardActivity = {
+  dashboardActivity: {
+    list: 'Everything the team changed',
+    entityFilter: 'Record',
+    allEntities: 'Every record',
+    actorFilter: 'Who',
+    everyone: 'Everyone',
+    entities: {
+      listing: 'Houses',
+      tour: 'Tours',
+      submission: 'Submissions',
+      lead: 'Leads',
+      home_section: 'Home sections',
+      area: 'Areas',
+      staff: 'Team',
+      settings: 'Settings',
+    },
+    entity: {
+      listing: 'the house',
+      tour: 'the tour of',
+      submission: 'the submission',
+      lead: 'the lead on',
+      home_section: 'the home section',
+      area: 'the area',
+      staff: 'the team member',
+      settings: 'the settings',
+    },
+    actions: {
+      create: '{{actor}} added {{entity}} {{label}}',
+      update: '{{actor}} changed {{entity}} {{label}}',
+      delete: '{{actor}} deleted {{entity}} {{label}}',
+      change_status: '{{actor}} changed the status of {{entity}} {{label}}',
+      change_price: '{{actor}} changed the price of {{entity}} {{label}}',
+      assign: '{{actor}} assigned {{entity}} {{label}}',
+      publish: '{{actor}} published {{entity}} {{label}}',
+      sign_in: '{{actor}} signed in',
+    },
+    fields: {
+      status: 'Status',
+      assignedTo: 'Assigned to',
+      notes: 'Notes',
+      listingId: 'House',
+      role: 'Role',
+      isActive: 'Can sign in',
+      sortOrder: 'Place',
+      usdToIqd: 'Dinars for one US dollar',
+      ours: 'Price through us',
+      official: 'Official price',
+      terms: 'Payment terms',
+    },
+    change: '{{field}}: from {{before}} to {{after}}',
+    nothing: 'nothing',
+    yes: 'yes',
+    no: 'no',
+    emptyTitle: 'Nothing here yet',
+    emptyBody: 'Every change the team makes shows up here.',
+    noMatchTitle: 'Nothing matches',
+    noMatchBody: 'Try another record or person.',
+    more: 'Show more',
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

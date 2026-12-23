@@ -5,13 +5,14 @@ import { pickText } from '@uplink/contracts';
 import { useMemo } from 'react';
 import { useLocale } from './use-locale';
 
-/** Team members by id, and the ones work can go to (active only). Names are people's own. */
+/** Team members by id, all of them, and the ones work can go to (active only). Names are people's own. */
 export const useMembers = () => {
   const team = useTeam();
   return useMemo(() => {
     const members = team.data ?? [];
     const byId = new Map(members.map((member) => [member.id, member]));
     return {
+      all: members,
       active: members.filter(({ isActive }) => isActive),
       nameOf: (id: string | null) => (id === null ? undefined : byId.get(id)?.name),
     };
