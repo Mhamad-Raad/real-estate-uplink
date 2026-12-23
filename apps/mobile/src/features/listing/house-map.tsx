@@ -11,7 +11,8 @@ import { createMapStyle } from '@/features/map';
 import { circlePolygon } from './circle-polygon';
 
 const HEIGHT = 200;
-const ZOOM = { exact: 15, approximate: 14.4 } as const;
+/** At about 36° north, 13.7 shows the whole 600 m circle inside the 200 pt frame. */
+const ZOOM = { exact: 15, approximate: 13.7 } as const;
 const COPYRIGHT = 'https://www.openstreetmap.org/copyright';
 
 const placeShape = (location: PublicLocation): GeoJSON.Feature => ({
@@ -31,7 +32,7 @@ const Attribution = () => {
     <Pressable
       accessibilityRole="link"
       accessibilityHint={t('map.attributionHint')}
-      hitSlop={space[3]}
+      hitSlop={space[4]}
       onPress={() => {
         Linking.openURL(COPYRIGHT).catch(() => {
           toast({ text: t('states.errorTitle'), tone: 'error' });

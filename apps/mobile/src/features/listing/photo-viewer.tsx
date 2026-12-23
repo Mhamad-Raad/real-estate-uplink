@@ -1,6 +1,7 @@
 import type { Photo } from '@uplink/contracts';
 import { screenPadding, space } from '@uplink/design-tokens';
 import { Image } from 'expo-image';
+import { StatusBar } from 'expo-status-bar';
 import { useTranslation } from 'react-i18next';
 import { FlatList, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -82,6 +83,8 @@ export const PhotoViewer = ({
       onRequestClose={props.onClose}
     >
       <AlwaysDark>
+        {/* The photos are always dark, so the status bar is light in both modes. */}
+        <StatusBar style="light" />
         <ViewerContent {...props} />
       </AlwaysDark>
     </Modal>

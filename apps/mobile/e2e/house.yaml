@@ -46,11 +46,9 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: callback-time-evening }
 - hideKeyboard
 - scrollUntilVisible:
-    element: 'پەیوەندیم پێوە بکەنەوە'
+    element: 'بنێرە'
     timeout: 20000
-- tapOn:
-    text: 'پەیوەندیم پێوە بکەنەوە'
-    index: 1
+- tapOn: 'بنێرە'
 - extendedWaitUntil:
     visible: 'پەیوەندیت پێوە دەکەین'
     timeout: 5000

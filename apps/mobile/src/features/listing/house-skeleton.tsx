@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { View, useWindowDimensions } from 'react-native';
 import { createStyles } from '@/lib/theme';
 import { Skeleton } from '@/ui';
+import { heroHeight } from './hero-size';
 
 /** The house page's shape while it loads: hero, title, price card and facts. */
 export const HouseSkeleton = () => {
@@ -17,7 +18,7 @@ export const HouseSkeleton = () => {
       style={styles.page}
       testID="house-loading"
     >
-      <Skeleton height={Math.min(Math.round(width * 0.95), 560)} corner={0} />
+      <Skeleton height={heroHeight(width)} corner={0} />
       <View style={styles.body}>
         <Skeleton width="75%" height={28} />
         <Skeleton width="45%" height={16} />

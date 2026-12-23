@@ -16,13 +16,11 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 import { photoSource } from '@/lib/photo-source';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { AppText, Glass, StatusBadge } from '@/ui';
+import { heroHeight } from './hero-size';
 import { PhotoCounter } from './photo-counter';
 import { PhotoViewer } from './photo-viewer';
 import { useVisibleIndex, VIEWABILITY } from './use-visible-index';
 import { WalkInsideButton } from './walk-inside-button';
-
-const HERO_RATIO = 0.95;
-const MAX_HERO = 560;
 
 const SampleBadge = () => {
   const { t } = useTranslation();
@@ -108,7 +106,7 @@ export const PhotoGallery = ({
   onWalkInside,
 }: PhotoGalleryProps) => {
   const { width } = useWindowDimensions();
-  const height = Math.min(Math.round(width * HERO_RATIO), MAX_HERO);
+  const height = heroHeight(width);
   const { index, onViewableItemsChanged } = useVisibleIndex();
   const [openAt, setOpenAt] = useState<number | null>(null);
   const stretch = useStretch(scrollY, height);
