@@ -1,4 +1,5 @@
 import { directionOf } from '@uplink/i18n';
+import { messages } from '@uplink/i18n/messages';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { fontVariables } from '@/lib/fonts';
@@ -26,7 +27,7 @@ const RootLayout = async ({ children }: { readonly children: ReactNode }) => {
   return (
     <html lang={locale} dir={dir} data-theme={theme} className={fontVariables}>
       <body>
-        <TranslatorProvider locale={locale}>
+        <TranslatorProvider locale={locale} words={messages[locale]}>
           <PreferencesProvider>
             <SampleApiProvider>
               <StaffRoleProvider>{children}</StaffRoleProvider>

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, useEffect } from 'react';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { messages } from '@uplink/i18n/messages';
 import { CodeStep } from './code-form';
 import { PasswordStep } from './password-form';
 import { SignInProvider, useSignIn } from './sign-in-context';
@@ -26,7 +27,7 @@ const Seed = ({ challengeId, children }: { challengeId: string; children: ReactN
 
 const show = (ui: ReactNode, signIn: SignInPort) =>
   render(
-    <TranslatorProvider locale="en">
+    <TranslatorProvider locale="en" words={messages.en}>
       <SignInProvider port={signIn}>{ui}</SignInProvider>
     </TranslatorProvider>,
   );
