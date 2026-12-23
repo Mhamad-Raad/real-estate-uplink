@@ -87,11 +87,20 @@ const sameValues = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.string
 const useBaseHouse = <Values extends FieldValues>(
   listing: StaffListing,
   slice: FormSlice<Values>,
-  { isDirty, reset }: { readonly isDirty: boolean; readonly reset: UseFormReset<Values> },
+  {
+    isDirty,
+    isSaving,
+    reset,
+  }: {
+    readonly isDirty: boolean;
+    readonly isSaving: boolean;
+    readonly reset: UseFormReset<Values>;
+  },
 ) => {
   const [base, setBase] = useState(listing);
   const [trouble, setTrouble] = useState<SaveTrouble>(null);
-  if (listing.version !== base.version) {
+  // While a save runs, its own result reaches the cache before the save settles; wait for it.
+  if (listing.version !== base.version && !isSaving) {
     if (!isDirty || sameValues(slice.toValues(base), slice.toValues(listing))) {
       setBase(listing);
       if (trouble === 'conflict') setTrouble(null);
@@ -103,7 +112,12 @@ const useBaseHouse = <Values extends FieldValues>(
   useEffect(() => {
     if (!isDirty) reset(toValues(base));
   }, [base, isDirty, reset, toValues]);
-  return { base, setBase, trouble, setTrouble };
+  const startFrom = (house: StaffListing) => {
+    setBase(house);
+    setTrouble(null);
+    reset(toValues(house));
+  };
+  return { base, setBase, trouble, setTrouble, startFrom };
 };
 
 /**
@@ -123,27 +137,23 @@ export const useListingForm = <Values extends FieldValues>(
     defaultValues: slice.toValues(listing),
     mode: 'onTouched',
   });
-  const { reset } = form;
-  const { base, setBase, trouble, setTrouble } = useBaseHouse(listing, slice, {
+  const { base, setBase, trouble, setTrouble, startFrom } = useBaseHouse(listing, slice, {
     isDirty: form.formState.isDirty,
-    reset,
+    isSaving: save.isPending,
+    reset: form.reset,
   });
-
-  const startFrom = (house: StaffListing) => {
-    setBase(house);
-    setTrouble(null);
-    reset(slice.toValues(house));
-  };
 
   const reload = async () => {
     const fresh = await onReload();
     if (fresh !== undefined) startFrom(fresh);
   };
 
-  const submit = form.handleSubmit((write) => {
-    setTrouble(null);
+  // Sends the save from the house the fields were read from. When someone saved first but this tab's
+  // part is the same in their version (another tab, or a save that crossed a refetch), it saves
+  // once more on their version; otherwise the conflict box asks for a reload.
+  const send = (write: ListingWrite, from: StaffListing, isRetry: boolean) => {
     save.mutate(
-      { version: base.version, listing: write },
+      { version: from.version, listing: write },
       {
         onSuccess: (saved) => {
           startFrom(saved);
@@ -152,11 +162,22 @@ export const useListingForm = <Values extends FieldValues>(
         onError: (error) => {
           const next = saveTroubleOf(error);
           setTrouble(next);
-          // Read the newer house: when only other tabs changed, the tab takes it and can save.
-          if (next === 'conflict') void onReload();
+          if (next !== 'conflict' || isRetry) return;
+          void onReload().then((fresh) => {
+            if (fresh && sameValues(slice.toValues(from), slice.toValues(fresh))) {
+              setBase(fresh);
+              setTrouble(null);
+              send(write, fresh, true);
+            }
+          });
         },
       },
     );
+  };
+
+  const submit = form.handleSubmit((write) => {
+    setTrouble(null);
+    send(write, base, false);
   });
 
   return { form, submit, reload, isSaving: save.isPending, trouble };
