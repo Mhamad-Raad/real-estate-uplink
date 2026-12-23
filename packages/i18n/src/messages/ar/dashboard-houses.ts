@@ -200,6 +200,7 @@ export const dashboardHouses = {
       emptyBody: 'كل تغيير يُسجَّل هنا.',
       by: 'بواسطة {{name}}',
       change: 'من {{before}} إلى {{after}}',
+      noValue: 'لا شيء',
       more: 'عرض المزيد',
       actions: {
         create: 'أُنشئ',

@@ -13,7 +13,7 @@ describe('history change words', () => {
     ).toBe('Our price: from $233,000 to $228,000');
     expect(
       plain(changeText({ field: 'official', before: '150000000 IQD', after: null }, context)),
-    ).toBe('Official price: from 150,000,000 IQD to —');
+    ).toBe('Official price: from 150,000,000 IQD to nothing');
   });
 
   it('puts statuses in words and names other changes without values', () => {

@@ -202,6 +202,7 @@ export const dashboardHouses = {
       emptyBody: 'Every change is recorded here.',
       by: 'by {{name}}',
       change: 'from {{before}} to {{after}}',
+      noValue: 'nothing',
       more: 'Show more',
       actions: {
         create: 'Created',

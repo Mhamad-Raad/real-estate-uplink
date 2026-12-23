@@ -30,9 +30,10 @@ type Context = { readonly t: TFunction; readonly locale: Locale; readonly curren
 const valueText = (field: string, value: Value, { t, locale, currency }: Context): string => {
   if (field === 'status') {
     const status = listingStatusSchema.safeParse(value);
-    return status.success ? t(`dashboardHouses.status.${status.data}`) : String(value ?? '—');
+    if (status.success) return t(`dashboardHouses.status.${status.data}`);
   }
-  return moneyText(value, locale, currency) ?? String(value ?? '—');
+  if (value === null) return t('dashboardHouses.history.noValue');
+  return moneyText(value, locale, currency) ?? String(value);
 };
 
 /** One logged change in words, or undefined when it has nothing to show beside its title. */

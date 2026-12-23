@@ -200,6 +200,7 @@ export const dashboardHouses = {
       emptyBody: 'هەموو گۆڕانکارییەک لێرە تۆمار دەکرێت.',
       by: 'لەلایەن {{name}}',
       change: 'لە {{before}} بۆ {{after}}',
+      noValue: 'هیچ',
       more: 'زیاتر پیشان بدە',
       actions: {
         create: 'دروستکرا',
