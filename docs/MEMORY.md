@@ -44,21 +44,26 @@ Facts only. No secrets, keys, passwords or personal data.
   2. A domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS. Use A records
      only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
      Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
-     client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that turns compression off
-     for the API name (compressed answers that mix secrets with what a client sent can leak them: BREACH).
-  3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups with a bucket
-     lock rule of at least 30 days (so nobody, not even a stolen key, can delete backups younger than the
-     retention), and an R2 API token limited to that bucket (account id, key id, secret).
+     client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that
+     turns compression off for the API name (compressed answers that mix secrets with what a client sent
+     can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
+     Cloudflare's client certificate (needs Caddy `client_auth` with Cloudflare's origin-pull CA).
+  3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups and an R2 API
+     token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
   4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
      without it no backup can be restored.
   These go in `infra/staging/.env` on the server only. Then:
   - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
     Not ufw: Docker writes its own iptables rules and published ports skip ufw;
   - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
-  - `docker compose -f infra/staging/compose.yml exec -u postgres postgres pgbackrest --stanza=uplink
-    stanza-create` once;
-  - after the first migration, `sh infra/staging/create-api-login.sh` (asks for the password in
-    `DATABASE_URL` of `.env.api`);
+  - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
+    1. `c up -d --build --wait postgres`
+    2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
+    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
+    4. `c run --rm migrate`
+    5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
+       (the same one goes in `DATABASE_URL` of `.env.api`)
+    6. `c up -d --wait`
   - the deploy workflow with the API and dashboard images (not written yet);
   - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
@@ -366,9 +371,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
   with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>` with the label
   `uplink.restore-test=1`; it goes at the end, on failure and on Ctrl-C, and a run first removes any
-  left over. One run at a time. While it counts rows it holds share locks, so every write waits (up to
+  left over (stopped ones, or running ones older than 10 minutes). One run at a time. While it counts rows it holds share locks, so every write waits (up to
   a few seconds on a small database): never run it against production as it is.
-- 2026-12-24: on a server the restore test needs Node 24 and the repo's dependencies: from the checkout,
+- 2026-12-24: on a server the restore test needs Node 24 and the repo's dependencies. Check out the tag
+  that is deployed first (`git checkout v0.N.0`), or it compares with another set of migrations. Then
   `corepack enable && pnpm install --frozen-lockfile --filter @uplink/db...`, then
   `UPLINK_COMPOSE_FILE=infra/staging/compose.yml RESTORE_TEST_MAX_AGE_HOURS=26 pnpm db:restore-test`
   (fails when the newest backup is over 26 hours old).
