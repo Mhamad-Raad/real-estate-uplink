@@ -22,8 +22,8 @@ const AccountLabel = () => {
   return (
     <MenuLabel>
       <span className="block text-body-strong text-text">{staff.name}</span>
-      <span dir="ltr" className="block">
-        {staff.email}
+      <span className="block">
+        <bdi dir="ltr">{staff.email}</bdi>
       </span>
     </MenuLabel>
   );
