@@ -312,6 +312,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   own browsers. The integration browser keeps it after sign-out on purpose. A reset, a password change
   and a new phone return a fresh one; routes must send the cookies the use case returns.
 - 2026-12-24: rate-limit subjects for an address always go through `addressSubject` (IPv6 by /64).
+- 2026-12-24: every `/v1/staff/*` route outside `/v1/staff/auth` and `/v1/staff/team` gets its actor from
+  `requireStaff` with the auth module's `createResolveActor`; those two check the session themselves.
+  The staff auth migration is `0005_staff_auth` (main's 0004 is the area archive).
 - 2026-12-24: `POST /v1/staff/team/{id}/password-link` (owner's "send a set-password link") is in the API
   and `StaffApi.sendPasswordLink`; its dashboard button waits for the team screen (#77) or the HTTP
   adapter task.

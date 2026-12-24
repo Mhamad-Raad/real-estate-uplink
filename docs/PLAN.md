@@ -282,7 +282,9 @@ farms; bedrooms and bathrooms are optional for farms.
     try back, and a check that could not run (server busy, database down) costs none. All limits
     are per 15 minutes, and every one also counts 20 wrong secrets per address (an IPv6 client
     counts per /64; an IPv4-mapped address as its IPv4), except from a known device of the member.
-    Same answer for an unknown email and for a turned-off member. At most 2 password hashes run at
+    Same answer for an unknown email and for a turned-off member. A rough cap of 300 sign-in writes a
+    minute per address stops floods; a browser with a rightly signed device cookie skips it (checked
+    by signature only), and its per-device limits still apply. At most 2 password hashes run at
     once and 50 wait; past that the API answers `SERVER_BUSY` (503, Retry-After).
   - Sign-in passwords: a full sign-in sets a known-device cookie (signed with its own key from
     `AUTH_SECRET`, httpOnly, SameSite Strict, Secure in production, path `/v1/staff/auth`, 90 days)
@@ -317,10 +319,13 @@ farms; bedrooms and bathrooms are optional for farms.
   - Reset emails: the same answer always, whether sent or not. Per email 3 an hour, then nothing is
     sent (silently, with an audit entry); no new link while one sent in the last 15 minutes still
     works; at most 5 a day per member. Only the per-address limit (10 an hour) answers 429. A request
-    from a known device of the member skips those three and counts per device instead (3 an hour,
-    growing), so a stranger cannot keep the member from a link. A failed send gives the 15-minute
+    from a known device of the member skips those three and the per-address limit, and counts per
+    device instead (3 an hour, growing) and against a daily cap of its own (5 per member across their
+    devices, which strangers cannot fill), so a stranger cannot keep the member from a link. Its counts
+    stay only once the email is sent. A failed send gives the 15-minute
     mark and the day's count back. An owner can also send a member a set-password link from the team
-    page, outside the cap (10 an hour per owner, audited). Failed sends are logged with the SMTP
+    page, outside the cap (10 an hour per owner, never to themselves, audited also when the send
+    fails). Failed sends are logged with the SMTP
     codes only, never the server's reply (it repeats the address).
   - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
     checks). Cookies are httpOnly, SameSite Lax, Secure in production, set by the API host only.
