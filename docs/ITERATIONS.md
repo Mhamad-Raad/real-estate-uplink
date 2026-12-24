@@ -141,9 +141,10 @@ Estimates are working days for one developer with coding agents.
 - [x] Listings domain: entity, value objects, status machine, price rules, publish requirements.
 - [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
       Domain and application only, on in-memory adapters; the Drizzle adapters and staff routes come next.
-- [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
+- [x] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
-- [ ] Owner agreement document upload (private).
+      API and worker; the dashboard upload comes with the dashboard task.
+- [x] Owner agreement document upload (private).
 - [ ] Dashboard: Houses table and editor on real data; photo upload and ordering.
 - [ ] Public endpoints: list (one city, filters, sort, cursor), map pins (bbox), detail, similar; normalized text
       search; approximate location handling.

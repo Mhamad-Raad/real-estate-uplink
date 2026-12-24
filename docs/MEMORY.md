@@ -41,6 +41,13 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
   change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
   Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
+- **Media uploads and worker jobs (#92, #93) on `feat/i3-media-uploads`:** API and worker side of photos,
+  rooms and the private owner agreement (`apps/api/src/modules/media`); migration `0006_media_uploads`
+  (renumber if listings persistence merges first). It assumes the `media` → `listings.version` trigger and
+  the agreement `ON DELETE RESTRICT` from `feat/i3-listings-persistence`. Open: `.env.example` needs the
+  seven storage names (`S3_*`, `MEDIA_*`); R2 needs a CORS rule on the private bucket that lets the
+  dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload (Uppy)
+  and the api-client calls are not done
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
@@ -142,6 +149,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-24: in `next dev` the tour editor's first room can stay on its loader: the strict-mode remount
   aborts the first panorama request and the new viewer does not ask again. Opening another room loads
   it; production builds are fine (#89).
+- 2026-12-24: sharp's `withExif` ignores `Orientation`; a test image turned by the camera needs
+  `.withMetadata({ orientation })` (`apps/api/tests/support/test-images.ts`).
+- 2026-12-24: pg-boss refuses to send to a queue that does not exist, so the API and the worker both run
+  `ensureMediaQueues` at start. Media tests that read a queue (`boss.fetch`) must settle every job they
+  take, or the next test gets it (`tests/integration/media-uploads.test.ts`).
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
