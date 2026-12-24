@@ -177,6 +177,9 @@ describe('two-factor setup', () => {
     expect(
       await screen.findByRole('img', { name: 'QR code for your authenticator app' }),
     ).toBeTruthy();
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Scan this QR code with your authenticator app.' }),
+    );
     expect(screen.getByRole('heading', { name: 'Your backup codes' })).toBeTruthy();
     expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
     type('Six-digit code', '000000');
@@ -188,6 +191,22 @@ describe('two-factor setup', () => {
       expect(push).toHaveBeenCalledWith('/overview');
     });
     expect((await auth.getSession())?.staff.hasTotp).toBe(true);
+  });
+
+  it('sends the member back to sign-in when the session ended meanwhile', async () => {
+    const auth = createSampleStaffAuth();
+    await signedInAt(auth, setupEmail);
+    show(<TwoFactorSetup />, auth);
+    type('Password', password);
+    press('Start');
+    await screen.findByRole('img', { name: 'QR code for your authenticator app' });
+    vi.spyOn(auth, 'confirmTwoFactor').mockRejectedValue(
+      new UplinkApiError('UNAUTHENTICATED', 'Sign in'),
+    );
+    type('Six-digit code', code);
+    press('Turn on');
+    expect(await screen.findByRole('link', { name: 'Back to email and password' })).toBeTruthy();
+    expect(screen.queryByLabelText('Six-digit code')).toBeNull();
   });
 });
 

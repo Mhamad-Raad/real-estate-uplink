@@ -3,7 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TwoFactorSetupResponse } from '@uplink/contracts';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useStaffAuth } from '@/lib/staff-auth';
@@ -96,12 +96,22 @@ const ConfirmPassword = ({
   );
 };
 
+/**
+ * Focus moves to the first heading, not the code field below, so a screen reader starts at the QR
+ * code and the backup codes instead of skipping past them.
+ */
 const ScanAndConfirm = ({ setup }: { readonly setup: TwoFactorSetupResponse }) => {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
+  }, []);
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
-        <p className="text-body">{t('dashboardAuth.setup.scan')}</p>
+        <h2 ref={heading} tabIndex={-1} className="text-title-3 outline-none">
+          {t('dashboardAuth.setup.scan')}
+        </h2>
         <QrCode value={setup.totpUri} label={t('dashboardAuth.setup.qr')} />
         <p className="text-caption text-text-3">{t('dashboardAuth.setup.manualKey')}</p>
         <code
@@ -145,11 +155,20 @@ const FirstCode = () => {
       setIsLeaving(true);
       router.push('/overview');
     } catch (error) {
-      setProblem(noticeProblem(error));
+      const found = noticeProblem(error);
+      setProblem(found);
       resetField('code');
-      setFocus('code');
+      if (!endsTheStep(found)) setFocus('code');
     }
   });
+  if (problem !== undefined && endsTheStep(problem)) {
+    return (
+      <div className="flex flex-col gap-5">
+        <FormAlert message={describeProblem(problem, errorWords, 'tryAgain')} />
+        <BackToSignIn />
+      </div>
+    );
+  }
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       <p className="text-body">{t('dashboardAuth.setup.confirmIntro')}</p>
@@ -157,6 +176,7 @@ const FirstCode = () => {
       <CodeField
         field={register('code')}
         error={fieldErrorKey(formState.errors.code?.message, 'codeInvalid')}
+        autoFocus={false}
       />
       <Button type="submit" isLoading={formState.isSubmitting || isLeaving}>
         {t('dashboardAuth.setup.confirm')}

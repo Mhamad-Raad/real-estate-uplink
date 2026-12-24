@@ -6,13 +6,15 @@ import { Field, Input } from '@/ui';
 import { useFieldError } from './field-error';
 import { CODE_LENGTH, cleanCode, type FieldErrorKey } from './sign-in-forms';
 
-/** The six-digit code from the authenticator app. */
+/** The six-digit code from the authenticator app. Focused first unless the step says otherwise. */
 export const CodeField = ({
   field,
   error,
+  autoFocus = true,
 }: {
   readonly field: UseFormRegisterReturn<'code'>;
   readonly error: FieldErrorKey | undefined;
+  readonly autoFocus?: boolean;
 }) => {
   const { t } = useTranslation();
   const fieldError = useFieldError();
@@ -35,7 +37,7 @@ export const CodeField = ({
           autoComplete="one-time-code"
           // Room for pasted spaces and dashes, which the field drops.
           maxLength={CODE_LENGTH * 3}
-          autoFocus
+          autoFocus={autoFocus}
           className="text-center font-mono text-title-2 tracking-[0.3em]"
         />
       )}
