@@ -7,7 +7,7 @@ import { resolveClientIp } from './client-ip.ts';
 
 export type RequestContextOptions = {
   readonly logger: Logger;
-  readonly trustProxy: boolean;
+  readonly proxyHops: number;
   /** Reads the address of the connection; the runtime adapter supplies it. */
   readonly socketAddress: (c: Context) => string | undefined;
 };
@@ -20,7 +20,7 @@ const ids = requestId({ headerName: 'X-Request-Id', limitLength: 64 });
  */
 export const requestContext = ({
   logger,
-  trustProxy,
+  proxyHops,
   socketAddress,
 }: RequestContextOptions): MiddlewareHandler<AppEnv> => {
   const track = async (c: Context<AppEnv>, next: Next): Promise<void> => {
@@ -29,7 +29,7 @@ export const requestContext = ({
     c.set('logger', requestLogger);
     c.set(
       'clientIp',
-      resolveClientIp({ trustProxy }, c.req.header('X-Forwarded-For'), socketAddress(c)),
+      resolveClientIp({ proxyHops }, c.req.header('X-Forwarded-For'), socketAddress(c)),
     );
     await next();
     requestLogger.info(

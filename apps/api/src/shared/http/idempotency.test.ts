@@ -22,9 +22,7 @@ const setup = (status: 201 | 409 | 500 = 201) => {
   let now = new Date('2026-12-22T10:00:00Z');
   let runs = 0;
   const app = createRouter();
-  app.use(
-    requestContext({ logger: memoryLogger().logger, trustProxy: false, socketAddress: () => '' }),
-  );
+  app.use(requestContext({ logger: memoryLogger().logger, proxyHops: 0, socketAddress: () => '' }));
   app.onError(handleError);
   app.use(
     '/v1/public/*',

@@ -36,9 +36,7 @@ const route = createRoute({
 // Each request writes a row; `fail` then breaks, as a use case would after its first write, and
 // `taken_over` runs so long that a retry claims its key (done here from another connection).
 const app = createRouter();
-app.use(
-  requestContext({ logger: memoryLogger().logger, trustProxy: false, socketAddress: () => '' }),
-);
+app.use(requestContext({ logger: memoryLogger().logger, proxyHops: 0, socketAddress: () => '' }));
 app.onError(handleError);
 app.use(
   '/v1/public/*',

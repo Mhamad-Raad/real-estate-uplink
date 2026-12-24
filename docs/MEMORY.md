@@ -38,6 +38,15 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
   change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
   Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
+  `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is on `feat/i2-auth`, not
+  merged: password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
+  `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
+  `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
+  (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
+  bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  rule errors in words (#77)
+- **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
@@ -315,6 +324,37 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-23: staff auth calls Better Auth through `auth.api.*` with `returnHeaders: true`, never its handler.
+  Its built-in origin check only runs on real requests, so `requireOrigin` in `app.ts` is the CSRF guard.
+- 2026-12-23: reset and invite links are our own `reset-password:<token>` verification rows; Better Auth's
+  `resetPassword` spends them. It also makes the password account when there is none, which is how invites work.
+- 2026-12-23: Better Auth's backup code check compares stored codes as strings, so our storage hook hashes
+  the codes on the way in and the gateway hashes what the user typed before checking.
+- 2026-12-23: the worker loads the same env, so it needs `AUTH_SECRET` too.
+- 2026-12-23: auth integration tests give each browser its own `X-Test-Ip`, or the per-address lockout leaks
+  between tests (`tests/support/staff-browser.ts`). Each auth test file has its own members (an email
+  prefix, `tests/support/staff-auth-app.ts`); only `staff-auth-owner.test.ts` makes owners, because the
+  files share one database and the first-owner script refuses once one exists.
+- 2026-12-23: an authenticator code works once, so tests that sign in again step a fake `Date` by 30 s
+  for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
+- 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
+  verification row, whose value is the staff id. Decode it before using it.
+- 2026-12-23: a full staff sign-in sets `uplink.known_device` (path `/v1/staff/auth`); wrong passwords from
+  it count apart from the email's and the address's limits, so a stranger cannot pause the member's
+  own browsers. The integration browser keeps it after sign-out on purpose. A reset, a password change
+  and a new phone return a fresh one; routes must send the cookies the use case returns.
+- 2026-12-24: rate-limit subjects for an address always go through `addressSubject` (IPv6 by /64).
+- 2026-12-24: every `/v1/staff/*` route outside `/v1/staff/auth` and `/v1/staff/team` gets its actor from
+  `requireStaff` with the auth module's `createResolveActor`; those two check the session themselves.
+  The staff auth migration is `0005_staff_auth` (main's 0004 is the area archive).
+- 2026-12-24: `POST /v1/staff/team/{id}/password-link` (owner's "send a set-password link") is in the API
+  and `StaffApi.sendPasswordLink`; its dashboard button waits for the team screen (#77) or the HTTP
+  adapter task.
+- 2026-12-23: production needs Caddy to overwrite `X-Forwarded-For` with the client address (behind
+  Cloudflare: `trusted_proxies` with its ranges, client from `CF-Connecting-IP`) and `TRUST_PROXY=1`;
+  otherwise every sign-in write answers `CLIENT_ADDRESS_UNKNOWN`.
+- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose (drizzle-kit writes
+  it), and formatting it rewrites old snapshots, which must never change.
 - 2026-12-24: on Android a tab screen already ends above the tab bar, but a screen pushed over the tabs
   runs under the gesture bar: pad its scroll content with the bottom inset (`FormScroll isOverTabs`).
   Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.

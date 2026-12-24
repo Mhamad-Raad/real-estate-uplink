@@ -4,8 +4,9 @@ import { createSamples } from '@uplink/contracts/samples';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createApp, createUseCases } from '../../src/app.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
-import { TEST_LIMITS } from '../support/in-memory-app.ts';
+import { TEST_ADDRESSES, TEST_LIMITS } from '../support/in-memory-app.ts';
 import { memoryLogger } from '../support/logger.ts';
+import { inMemoryAuth } from '../support/in-memory-auth-app.ts';
 
 const urls = await createScratchDatabase(inject('ownerUrl'), 'seeded_app_config');
 const samples = createSamples();
@@ -26,11 +27,12 @@ const { db, close } = connectDatabase(
 afterAll(close);
 
 const app = createApp({
-  env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], TRUST_PROXY: false },
+  env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], ...TEST_ADDRESSES },
   logger: memoryLogger().logger,
   socketAddress: () => '203.0.113.7',
   checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
   useCases: createUseCases(db, { now: () => new Date() }),
+  auth: inMemoryAuth().useCases,
   rateLimiter: () => Promise.resolve(),
   resolveActor: () => Promise.resolve(null),
 });

@@ -29,6 +29,22 @@ const byCode = (code: ApiErrorCode): SendError => {
     case 'LISTING_STATUS_INVALID':
     case 'UPDATE_REQUIRED':
     case 'INTERNAL':
+    case 'SERVER_BUSY':
+      return 'generic';
+    // Staff sign-in answers; the public send never gets them.
+    case 'INVALID_CREDENTIALS':
+    case 'STAFF_DISABLED':
+    case 'TWO_FACTOR_INVALID':
+    case 'TWO_FACTOR_SETUP_REQUIRED':
+    case 'TWO_FACTOR_ALREADY_ENABLED':
+    case 'TWO_FACTOR_NOT_ENABLED':
+    case 'TWO_FACTOR_CHALLENGE_EXPIRED':
+    case 'RESET_TOKEN_INVALID':
+    case 'STAFF_EMAIL_TAKEN':
+    case 'STAFF_CHANGE_NOT_ALLOWED':
+    case 'ORIGIN_NOT_ALLOWED':
+    case 'SIGN_IN_LOCKED':
+    case 'CLIENT_ADDRESS_UNKNOWN':
       return 'generic';
     default:
       return assertNever(code);

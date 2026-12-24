@@ -19,7 +19,7 @@ describe('a failed query in the logs', () => {
   it('shows the SQL and the constraint, never the values sent', async () => {
     const log = memoryLogger();
     const app = createRouter();
-    app.use(requestContext({ logger: log.logger, trustProxy: false, socketAddress: () => '' }));
+    app.use(requestContext({ logger: log.logger, proxyHops: 0, socketAddress: () => '' }));
     app.onError(handleError);
     app.post('/staff', async (c) => {
       await db.insert(staff).values({ name: 'Private Person', email: EMAIL });

@@ -23,7 +23,7 @@ const appFor = (address: () => string | undefined) => {
   app.use(
     requestContext({
       logger: memoryLogger().logger,
-      trustProxy: false,
+      proxyHops: 0,
       socketAddress: address,
     }),
   );
@@ -52,6 +52,18 @@ describe('rate limit middleware', () => {
     await app.request('/v1/public/callbacks', { method: 'POST' });
     address = '203.0.113.8';
     expect((await app.request('/v1/public/callbacks', { method: 'POST' })).status).toBe(201);
+  });
+
+  it('counts one IPv6 /64 as one client, and a mapped IPv4 address as that address', async () => {
+    let address = '2001:db8:1:2::10';
+    const app = appFor(() => address);
+    await app.request('/v1/public/callbacks', { method: 'POST' });
+    address = '2001:db8:1:2:ffff::99';
+    expect((await app.request('/v1/public/callbacks', { method: 'POST' })).status).toBe(429);
+    address = '203.0.113.9';
+    await app.request('/v1/public/callbacks', { method: 'POST' });
+    address = '::ffff:203.0.113.9';
+    expect((await app.request('/v1/public/callbacks', { method: 'POST' })).status).toBe(429);
   });
 
   it('puts clients with no known address in one shared bucket', async () => {

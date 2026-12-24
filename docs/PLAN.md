@@ -98,7 +98,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | --- | --- |
 | Framework | Next.js 16 App Router, React 19, TypeScript strict |
 | Styling | Tailwind (preset from `design-tokens`), shadcn/ui restyled; logical CSS only |
-| Data | `packages/api-client` (TanStack Query) in client components; server components call the API with the session cookie |
+| Data | `packages/api-client` (TanStack Query) in client components; server components render the shell only (see API access) |
 | Forms | React Hook Form + Zod resolvers from `contracts` |
 | Tables | TanStack Table (server-side paging, sorting, filters) |
 | Ordering | dnd-kit (featured order, tour rooms, photo order) |
@@ -106,7 +106,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
 | Tour editor | `packages/tour-viewer` in editor mode |
 | Charts | small, for the overview only (follow `dataviz` guidance) |
-| API access | same origin: Next rewrites `/api/*` to the API, so the session cookie is first-party, `SameSite=Lax`, `HttpOnly`, `Secure` |
+| API access | the browser calls the API straight, with credentials: dashboard on `admin.<domain>`, API on `api.<domain>` (same site, so the `SameSite=Lax`, `HttpOnly`, `Secure` cookie is sent). The cookie belongs to the API host only, so staff data is fetched in client components; server components never call staff routes |
 | Tests | Vitest + Testing Library; Playwright for flows |
 | Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
 
@@ -288,6 +288,60 @@ farms; bedrooms and bathrooms are optional for farms.
 - Location: approximate only, asked once with a reason, never sent to us and never stored on the server.
 - Argon2id passwords (Better Auth), TOTP for Owner/Admin, session expiry 7 days idle / 30 days max,
   lockout and slow-down after failed logins.
+  - Better Auth runs as a library behind our own `/v1/staff/auth` routes; its own routes are never
+    mounted. Each attempt counts before the password or code is checked (one statement per limit),
+    so parallel guesses never pass a limit; a check refused by one limit gives the others their
+    try back, and a check that could not run (server busy, database down) costs none. All limits
+    are per 15 minutes, and every one also counts 20 wrong secrets per address (an IPv6 client
+    counts per /64; an IPv4-mapped address as its IPv4), except from a known device of the member.
+    Same answer for an unknown email and for a turned-off member. A rough cap of 300 sign-in writes a
+    minute per address stops floods; a browser with a rightly signed device cookie skips it (checked
+    by signature only), and its per-device limits still apply. At most 2 password hashes run at
+    once and 50 wait; past that the API answers `SERVER_BUSY` (503, Retry-After).
+  - Sign-in passwords: a full sign-in sets a known-device cookie (signed with its own key from
+    `AUTH_SECRET`, httpOnly, SameSite Strict, Secure in production, path `/v1/staff/auth`, 90 days)
+    holding the member, a random device id and the member's device epoch. From a known device, 5
+    wrong passwords per email and device; from anywhere else, 5 wrong passwords per email. A
+    stranger therefore fills only the email's limit, which pauses for a fixed 15 minutes; the
+    member's own browsers keep working. A password reset, a password change, a new phone or turning
+    the member off raises the epoch, which forgets every device; the browser that made the change
+    (or used the reset link) is remembered again with the new epoch.
+  - The password typed again while signed in (password change, two-factor, new backup codes, new
+    phone): 5 wrong per member. Codes: 5 wrong end a two-factor sign-in (and its stored row); 10
+    wrong per member at sign-in; 10 wrong per member while signed in (setup, new phone, new backup
+    codes).
+  - Slow-down: except the per-email pause, each pause in a day lasts twice the one before (15 min,
+    30 min, 1 h … at most a day). For sign-in codes the third pause in a day holds until a password
+    reset (only someone with the password gets that far). A pause emails the member and the owners,
+    at most once a day. A password reset lifts the member's pauses.
+  - Sign-in writes with no client address are refused (`CLIENT_ADDRESS_UNKNOWN`, 503), never pooled;
+    production logs one warning. Caddy is the one proxy the API trusts (`TRUST_PROXY=1`): it
+    overwrites `X-Forwarded-For` with the client address. With Cloudflare in front, Caddy lists
+    Cloudflare's ranges in `trusted_proxies` and reads the client from `CF-Connecting-IP`.
+  - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted, with keys derived
+    from `AUTH_SECRET`. An authenticator code works once (90 s). Reset and invite links last 1 hour
+    and 3 days and work once; a reset, a password change or turning a member off ends every other
+    link and waiting sign-in, a reset ends every session, and a password change or a new phone ends
+    every other session.
+  - Recovery: new backup codes need the password, then a code; a new phone needs the password and a
+    current code (from the app or a backup code) and gets a new secret that replaces the old one
+    only once its first code is confirmed. A password change, new backup codes, a new phone and
+    turning two-factor off email the member and the owners, and so does resetting a password the
+    member had (not an invite's first password).
+  - Reset emails: the same answer always, whether sent or not. Per email 3 an hour, then nothing is
+    sent (silently, with an audit entry); no new link while one sent in the last 15 minutes still
+    works; at most 5 a day per member. Only the per-address limit (10 an hour) answers 429. A request
+    from a known device of the member skips those three and the per-address limit, and counts per
+    device instead (3 an hour, growing) and against a daily cap of its own (5 per member across their
+    devices, which strangers cannot fill), so a stranger cannot keep the member from a link. Its counts
+    stay only once the email is sent. A failed send gives the 15-minute
+    mark and the day's count back. An owner can also send a member a set-password link from the team
+    page, outside the cap (10 an hour per owner, never to themselves, audited also when the send
+    fails). Failed sends are logged with the SMTP
+    codes only, never the server's reply (it repeats the address).
+  - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
+    checks). Cookies are httpOnly, SameSite Lax, Secure in production, set by the API host only.
+    CORS allows credentials only for the dashboard origin on staff routes.
 - RBAC in use cases; audit log on every staff write.
 - Separate public/staff presenters + automated tests for private fields.
 - Zod validation on every input; body size limits; strict content types.
