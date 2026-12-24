@@ -1,0 +1,126 @@
+# List your house in Kurdish: each step checked, the area picker, sending, and the reference.
+# Then the privacy, terms and about pages from Settings.
+appId: com.uplinkstudio.realestate
+---
+- launchApp:
+    clearState: true
+- tapOn: 'کوردی'
+- runFlow: parts/first-launch-ckb.yaml
+- tapOn: 'خانووەکەت دابنێ'
+- assertVisible: 'هەنگاوی 1 لە 4'
+# Nothing filled in: the step says what is missing and stays.
+- tapOn: 'دواتر'
+- assertVisible: 'ناوت بنووسە.'
+- takeScreenshot: ckb-submit-owner-errors
+- tapOn: { id: submit-name }
+- inputText: 'Hama Karim'
+- tapOn: { id: submit-phone }
+- inputText: '07501234567'
+# The iOS number pad has no return key; people close it by tapping outside the field.
+- tapOn: 'هەنگاوی 1 لە 4'
+- tapOn: 'دواتر'
+- extendedWaitUntil:
+    visible: 'سلێمانی'
+    timeout: 5000
+- tapOn: 'سلێمانی'
+- tapOn: { id: submit-area }
+- tapOn: { id: area-search }
+- inputText: 'sarch'
+- tapOn: 'سەرچنار'
+- tapOn: { id: submit-type-house }
+- tapOn: { id: submit-deal-sale }
+- takeScreenshot: ckb-submit-house
+- scrollUntilVisible:
+    element: 'دواتر'
+- tapOn: 'دواتر'
+- tapOn: { id: submit-price }
+- inputText: '120000'
+- tapOn: 'هەنگاوی 3 لە 4'
+- assertVisible: '.*120,000.*'
+- takeScreenshot: ckb-submit-price
+- scrollUntilVisible:
+    element: 'دواتر'
+- tapOn: 'دواتر'
+- tapOn: { id: submit-consent }
+- scrollUntilVisible:
+    element: 'بینێرە'
+- tapOn: 'بینێرە'
+- extendedWaitUntil:
+    visible: 'خانووەکەتمان پێگەیشت'
+    timeout: 10000
+- assertVisible: { id: submission-reference, text: '.*SUB-\d{4}.*' }
+- tapOn: 'کۆپی بکە'
+- assertVisible: 'ژمارەکە کۆپی کرا'
+- takeScreenshot: ckb-submission-sent
+- scrollUntilVisible:
+    element: 'سەرەکی'
+# On Android the page runs under the gesture bar, where the button already counts as visible but a tap
+# goes to the system. One more scroll brings it up to its place above the bar.
+- scroll
+- takeScreenshot: ckb-submission-sent-end
+- tapOn: 'سەرەکی'
+- waitForAnimationToEnd
+# iOS keeps the tab bar small after the form scrolled down; a tap on it opens it again. The small
+# bar shows only the house symbol, which iOS names after its symbol.
+- runFlow:
+    when:
+      notVisible: 'ڕێکخستن'
+    commands:
+      - tapOn: { id: house }
+# The legal pages, read in Kurdish.
+- tapOn: 'ڕێکخستن'
+- scrollUntilVisible:
+    element: { id: settings-privacy }
+- tapOn: { id: settings-privacy }
+- scrollUntilVisible:
+    element: '.*tiles\.openfreemap\.org.*'
+- takeScreenshot: ckb-privacy
+- tapOn: { id: top-bar-back }
+- tapOn: { id: settings-terms }
+- assertVisible: 'نرخەکان'
+- tapOn: { id: top-bar-back }
+- tapOn: { id: settings-about }
+- assertVisible: 'بە ناو هەموو خانوویەکدا بگەڕێ'
+- takeScreenshot: ckb-about
+- tapOn: { id: top-bar-back }
+# Back to the top, so the language list sits below the section heading, not under the status bar.
+- scrollUntilVisible:
+    element: 'زمان'
+    direction: UP
+- runFlow:
+    when:
+      notVisible: 'ڕێکخستن'
+    commands:
+      - tapOn: { id: 'gearshape.*' }
+# The same screens in Arabic and English.
+- tapOn: 'عربي'
+- extendedWaitUntil:
+    visible: 'الإعدادات'
+    timeout: 5000
+- tapOn: 'اعرض بيتك'
+- assertVisible: 'الخطوة 1 من 4'
+- takeScreenshot: ar-submit-owner
+- tapOn: 'الإعدادات'
+- scrollUntilVisible:
+    element: { id: settings-privacy }
+- tapOn: { id: settings-privacy }
+- assertVisible: 'رقم التثبيت'
+- takeScreenshot: ar-privacy
+- tapOn: { id: top-bar-back }
+- scrollUntilVisible:
+    element: 'اللغة'
+    direction: UP
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'List your house'
+    timeout: 20000
+- tapOn: 'List your house'
+- assertVisible: 'Step 1 of 4'
+- takeScreenshot: en-submit-owner
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element: { id: settings-privacy }
+- tapOn: { id: settings-privacy }
+- assertVisible: 'The install number'
+- takeScreenshot: en-privacy
+- tapOn: { id: top-bar-back }

@@ -7,7 +7,7 @@ import { AppText } from './app-text';
 import { Icon } from './icon';
 
 /** True only when the phone is sure. An unknown state is not shown as offline. */
-const useIsOffline = () => {
+export const useIsOffline = () => {
   const { isConnected, isInternetReachable } = useNetworkState();
   return isConnected === false || isInternetReachable === false;
 };

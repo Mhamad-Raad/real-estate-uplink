@@ -12,10 +12,10 @@ appId: com.uplinkstudio.realestate
 # The app's own dark mode, so the run does not depend on the phone's setting.
 - tapOn: 'تاریک'
 - tapOn: 'Kit'
-- scrollUntilVisible:
-    element: 'Map spike'
-    direction: DOWN
-    timeout: 120000
+- runFlow:
+    file: parts/kit-scroll-to.yaml
+    env:
+      TARGET: 'Map spike'
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }
@@ -52,10 +52,10 @@ appId: com.uplinkstudio.realestate
 - tapOn: 'ڕێکخستن'
 - tapOn: 'ڕووناک'
 - tapOn: 'Kit'
-- scrollUntilVisible:
-    element: 'Map spike'
-    direction: DOWN
-    timeout: 120000
+- runFlow:
+    file: parts/kit-scroll-to.yaml
+    env:
+      TARGET: 'Map spike'
 - tapOn: 'Map spike'
 - extendedWaitUntil:
     visible: { id: 'map-frame-rate' }
