@@ -1,9 +1,9 @@
 import { z } from 'zod';
 
-// How many proxies of ours write X-Forwarded-For in front of the API: 0 (none), 1 (ours: Caddy
-// for api.<domain>, the dashboard for the staff routes; each writes the one entry instead of
-// adding to it), 2 (Cloudflare and Caddy, if Caddy does not already set the address from
-// CF-Connecting-IP). `true` means 1.
+// How many proxies of ours stand in front of the API: 0 (none), 1 (Caddy), 2 (Cloudflare and
+// Caddy, if Caddy does not already set the address from CF-Connecting-IP). `true` means 1. The
+// dashboard, which passes the staff routes on, is not counted: it forwards X-Forwarded-For as
+// Caddy wrote it, so both ways in carry the same chain.
 const proxyHops = z
   .string()
   .regex(/^(true|false|[0-3])$/, 'must be true, false or 0 to 3')
