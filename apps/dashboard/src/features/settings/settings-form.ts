@@ -81,6 +81,7 @@ export const checkSettings = (form: SettingsForm, settings: StaffSettings): Chec
       minSupportedVersion: { ...settings.minSupportedVersion, ios, android },
       usdToIqd,
       featureFlags: settings.featureFlags,
+      cityIds: settings.cityIds,
     },
   };
 };

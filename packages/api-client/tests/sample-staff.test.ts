@@ -3,9 +3,10 @@ import {
   overviewSchema,
   staffListingSchema,
   type ListingWrite,
+  type StaffArea,
   type StaffListing,
 } from '@uplink/contracts';
-import { sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { sampleAreaId, sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { isUplinkApiError } from '../src/index.ts';
 import { createSampleApi } from '../src/sample/index.ts';
@@ -20,6 +21,15 @@ const codeOf = async (promise: Promise<unknown>) => {
     return isUplinkApiError(error) ? error.code : 'other';
   }
 };
+
+const writeOfArea = ({ parentId, kind, name, aliases, centroid, mapView }: StaffArea) => ({
+  parentId,
+  kind,
+  name,
+  aliases,
+  centroid,
+  mapView,
+});
 
 const writeOf = (listing: StaffListing): ListingWrite => ({
   propertyType: listing.propertyType,
@@ -147,6 +157,20 @@ describe('sample staff listings', () => {
     const sold = await api.staff.changeListingStatus(listing.id, { version: 1, status: 'sold' });
     expect(sold.closedAt).toBe(SAMPLE_EPOCH.toISOString());
     expect(await codeOf(api.public.getListing('UPL-0001'))).toBe('resolved');
+  });
+
+  it('keeps a house in an area archived later, but puts no house there anew', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const area = (await api.staff.listAreas({})).find(({ id }) => id === listing.areaId);
+    if (area?.kind !== 'neighborhood') throw new Error('Sample house 1 is in a neighbourhood.');
+    await api.staff.setAreaArchived(area.id, { version: area.version, archived: true });
+    const kept = await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: writeOf(listing),
+    });
+    expect(kept.areaId).toBe(area.id);
+    expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
   });
 
   it('creates a draft with the next code', async () => {
@@ -316,7 +340,7 @@ describe('sample staff records', () => {
 
   it('keeps areas in their place', async () => {
     const api = fresh();
-    const city = (await api.staff.listAreas()).find(({ kind }) => kind === 'city');
+    const city = (await api.staff.listAreas({})).find(({ kind }) => kind === 'city');
     if (!city) throw new Error('The samples have cities.');
     const area = {
       parentId: city.id,
@@ -324,6 +348,7 @@ describe('sample staff records', () => {
       name: { ckb: 'گەڕەکی نوێ' },
       aliases: [],
       centroid: null,
+      mapView: null,
     } satisfies AreaWrite;
     expect((await api.staff.saveArea(null, { area })).version).toBe(1);
     const wrong: AreaWrite = { ...area, kind: 'city' };
@@ -333,11 +358,33 @@ describe('sample staff records', () => {
       area: { ...area, parentId: city.id },
     });
     expect(await codeOf(own)).toBe('VALIDATION_FAILED');
+    const zoom = { zoom: 12, bounds: { west: 45, south: 35, east: 46, north: 36 } };
+    const mapped = api.staff.saveArea(null, { area: { ...area, mapView: zoom } });
+    expect(await codeOf(mapped)).toBe('VALIDATION_FAILED');
+  });
+
+  it('archives an area only once nothing active is inside it', async () => {
+    const api = fresh();
+    const areas = await api.staff.listAreas({ cityId: sampleAreaId('erbil') });
+    const city = areas.find(({ kind }) => kind === 'city');
+    const ankawa = areas.find(({ id }) => id === sampleAreaId('ankawa'));
+    if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
+    expect(areas.every(({ kind }) => kind !== 'governorate')).toBe(true);
+    const busy = api.staff.setAreaArchived(city.id, { version: city.version, archived: true });
+    expect(await codeOf(busy)).toBe('VALIDATION_FAILED');
+    const archived = await api.staff.setAreaArchived(ankawa.id, { version: 1, archived: true });
+    expect(archived.archivedAt).toBe(SAMPLE_EPOCH.toISOString());
+    const shown = await api.public.listAreas(city.id);
+    expect(shown.some(({ id }) => id === ankawa.id)).toBe(false);
+    const back = await api.staff.setAreaArchived(ankawa.id, { version: 2, archived: false });
+    expect(back.archivedAt).toBeNull();
+    const stale = api.staff.setAreaArchived(ankawa.id, { version: 2, archived: true });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
   });
 
   it('puts houses in a city, never straight in a governorate', async () => {
     const api = fresh();
-    const governorate = (await api.staff.listAreas()).find(({ kind }) => kind === 'governorate');
+    const governorate = (await api.staff.listAreas({})).find(({ kind }) => kind === 'governorate');
     const listing = await api.staff.getListing(sampleListingId(1));
     if (!governorate) throw new Error('The samples have governorates.');
     const request = {
@@ -365,14 +412,68 @@ describe('sample staff records', () => {
     expect(await codeOf(api.staff.sendPasswordLink('nobody'))).toBe('NOT_FOUND');
   });
 
+  it('keeps a city on offer ready, and an archived area may stay in its archived parent', async () => {
+    const api = fresh();
+    const areas = await api.staff.listAreas({ cityId: sampleAreaId('erbil') });
+    const city = areas.find(({ kind }) => kind === 'city');
+    const ankawa = areas.find(({ id }) => id === sampleAreaId('ankawa'));
+    if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
+    const { version } = city;
+    const cityWrite = writeOfArea(city);
+    const unmapped = api.staff.saveArea(city.id, {
+      version,
+      area: { ...cityWrite, mapView: null },
+    });
+    expect(await codeOf(unmapped)).toBe('VALIDATION_FAILED');
+    const town = await api.staff.saveArea(null, {
+      area: { ...cityWrite, name: { ckb: 'شارۆچکە' } },
+    });
+    const { id: townId } = town;
+    const inTown = await api.staff.saveArea(null, {
+      area: { ...writeOfArea(ankawa), parentId: townId },
+    });
+    await api.staff.setAreaArchived(inTown.id, { version: 1, archived: true });
+    await api.staff.setAreaArchived(townId, { version: 1, archived: true });
+    const renamed = await api.staff.saveArea(inTown.id, {
+      version: 2,
+      area: { ...writeOfArea(inTown), name: { ckb: 'ناوی نوێ' } },
+    });
+    expect(renamed.version).toBe(3);
+  });
+
+  it('changes nothing when an area is already archived or back, and checks the version first', async () => {
+    const api = fresh();
+    const id = sampleAreaId('ankawa');
+    const same = await api.staff.setAreaArchived(id, { version: 1, archived: false });
+    expect(same.version).toBe(1);
+    expect((await api.staff.listActivity({ entity: 'area' }, {})).items).toEqual([]);
+    const city = sampleAreaId('erbil');
+    const stale = api.staff.setAreaArchived(city, { version: 9, archived: true });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+  });
+
+  it('saves settings that did not change as they are', async () => {
+    const api = fresh();
+    const settings = await api.staff.getSettings();
+    const { contact, minSupportedVersion, featureFlags, cityIds, usdToIqd, version } = settings;
+    const request = { contact, minSupportedVersion, featureFlags, cityIds, usdToIqd, version };
+    const logged = (await api.staff.listActivity({ entity: 'settings' }, {})).items.length;
+    expect(await api.staff.updateSettings(request)).toEqual(settings);
+    expect((await api.staff.listActivity({ entity: 'settings' }, {})).items).toHaveLength(logged);
+    const neighbourhood = sampleAreaId('ankawa');
+    const notReady = api.staff.updateSettings({ ...request, cityIds: [...cityIds, neighbourhood] });
+    expect(await codeOf(notReady)).toBe('VALIDATION_FAILED');
+  });
+
   it('moves US prices when the exchange rate changes', async () => {
     const api = fresh();
     const settings = await api.staff.getSettings();
-    const { contact, minSupportedVersion, featureFlags } = settings;
+    const { contact, minSupportedVersion, featureFlags, cityIds } = settings;
     await api.staff.updateSettings({
       contact,
       minSupportedVersion,
       featureFlags,
+      cityIds,
       usdToIqd: 1_000,
       version: 1,
     });

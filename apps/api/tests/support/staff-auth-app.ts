@@ -2,11 +2,13 @@ import { apiErrorSchema, type StaffRole } from '@uplink/contracts';
 import { auditLog, staff } from '@uplink/db';
 import { inArray } from 'drizzle-orm';
 import { afterAll, expect, inject } from 'vitest';
-import { createApp } from '../../src/app.ts';
+import { createApp, createUseCases } from '../../src/app.ts';
+import { createResolveActor } from '../../src/modules/auth/interface/http/session-middleware.ts';
 import { createBackground } from '../../src/shared/infrastructure/background.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import { wireAuth } from '../../src/wiring.ts';
+import { TEST_LIMITS } from './in-memory-app.ts';
 import { memoryMailer } from './in-memory-auth.ts';
 import { memoryLogger } from './logger.ts';
 import { DASHBOARD, nextCode, staffBrowser, tokenIn } from './staff-browser.ts';
@@ -44,12 +46,14 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     clock: systemClock,
   });
   const app = createApp({
-    env: { ...env, NODE_ENV: nodeEnv },
+    env: { ...env, ...TEST_LIMITS, NODE_ENV: nodeEnv },
     logger: log.logger,
     socketAddress: (c) => c.req.header('X-Test-Ip') ?? '203.0.113.1',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
+    useCases: createUseCases(db, systemClock),
     auth: auth.useCases,
-    limiter: auth.limiter,
+    rateLimiter: auth.limiter,
+    resolveActor: createResolveActor(auth.useCases),
   });
   /** Every token, code and password a test used, to check none reached a log or the audit. */
   const secrets: string[] = [];

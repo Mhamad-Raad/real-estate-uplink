@@ -125,9 +125,9 @@ Estimates are working days for one developer with coding agents.
 - [x] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
 - [x] Permission policy `can()` + tests for the role matrix.
 - [x] Audit log, rate limiting (Postgres store), idempotency keys.
-- [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
+- [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
-- [ ] Exchange-rate setting with "last updated".
+- [x] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
 - [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
       pgBackRest to R2; one restore test.

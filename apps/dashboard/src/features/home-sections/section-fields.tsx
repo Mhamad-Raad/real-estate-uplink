@@ -26,7 +26,7 @@ type SectionFieldsProps = {
 /** What a section shows, how, where, and how many. */
 export const SectionFields = ({ draft, onChange }: SectionFieldsProps) => {
   const { t } = useTranslation();
-  const cities = useCities();
+  const cities = useCities({ shown: draft.cityId });
   const maxChoices: readonly number[] = MAX_ITEMS_CHOICES.some((count) => count === draft.maxItems)
     ? MAX_ITEMS_CHOICES
     : [...MAX_ITEMS_CHOICES, draft.maxItems].toSorted((a, b) => a - b);

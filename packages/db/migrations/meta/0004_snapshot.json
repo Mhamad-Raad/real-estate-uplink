@@ -1,5 +1,5 @@
 {
-  "id": "f8d2371b-d51f-40b1-9372-70bc36cdfea8",
+  "id": "91d7b553-8605-412d-9a48-50154e9d4a41",
   "prevId": "cdfcc1e6-2f6e-44ab-b4c9-e2fc471f35b5",
   "version": "7",
   "dialect": "postgresql",
@@ -63,6 +63,12 @@
         "map_view": {
           "name": "map_view",
           "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archived_at": {
+          "name": "archived_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -2060,14 +2066,6 @@
           "notNull": true,
           "default": "'viewer'"
         },
-        "locale": {
-          "name": "locale",
-          "type": "locale",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'ckb'"
-        },
         "banned": {
           "name": "banned",
           "type": "boolean",
@@ -2093,13 +2091,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
-        },
-        "device_epoch": {
-          "name": "device_epoch",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "is_sample": {
           "name": "is_sample",
@@ -2362,21 +2353,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "staff_sessions_expires_at_index": {
-          "name": "staff_sessions_expires_at_index",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -2417,72 +2393,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.staff_sign_in_locks": {
-      "name": "staff_sign_in_locks",
-      "schema": "",
-      "columns": {
-        "key": {
-          "name": "key",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "locks": {
-          "name": "locks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "first_locked_at": {
-          "name": "first_locked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "locked_until": {
-          "name": "locked_until",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "until_reset": {
-          "name": "until_reset",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "staff_sign_in_locks_expires_at_index": {
-          "name": "staff_sign_in_locks_expires_at_index",
-          "columns": [
-            {
-              "expression": "expires_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2535,18 +2445,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "pending_secret": {
-          "name": "pending_secret",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "pending_secret_expires_at": {
-          "name": "pending_secret_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -2560,7 +2458,7 @@
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2637,21 +2535,6 @@
           "columns": [
             {
               "expression": "identifier",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "staff_verifications_expires_at_index": {
-          "name": "staff_verifications_expires_at_index",
-          "columns": [
-            {
-              "expression": "expires_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

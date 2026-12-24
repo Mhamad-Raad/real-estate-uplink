@@ -152,6 +152,20 @@ describe('two-factor for an agent', () => {
   });
 });
 
+describe('the other staff routes', () => {
+  it('need a signed-in member, found from the session cookie', async () => {
+    const browser = staffBrowser(t.app);
+    for (const path of ['/v1/staff/areas', '/v1/staff/settings']) {
+      expect((await browser.get(path)).status, path).toBe(401);
+    }
+    const member = await t.addMember('reader', 'agent', PASSWORD);
+    const { browser: signedIn } = await t.signIn(member.email, PASSWORD);
+    const res = await signedIn.get('/v1/staff/areas');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('private, no-store');
+  });
+});
+
 describe('browsers on other sites', () => {
   it('cannot write with the cookie, from another origin or when the browser says cross-site', async () => {
     const body = JSON.stringify({ email: t.emailOf('x'), password: PASSWORD });

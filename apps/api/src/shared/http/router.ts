@@ -17,3 +17,15 @@ export const jsonBody = <T extends z.ZodType>(schema: T) => ({
   required: true,
   content: { 'application/json': { schema } },
 });
+
+/** A JSON answer of a route, for the API document. */
+export const jsonContent = <T extends z.ZodType>(schema: T, description: string) => ({
+  description,
+  content: { 'application/json': { schema } },
+});
+
+/**
+ * An error answer of a route, for the API document. Errors use the one API error format; its open
+ * `details` cannot be drawn there.
+ */
+export const errorContent = (description: string) => ({ description });

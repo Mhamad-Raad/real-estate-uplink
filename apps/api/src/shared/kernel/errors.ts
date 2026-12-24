@@ -20,6 +20,11 @@ export abstract class DomainError extends Error {
   abstract readonly code: ApiErrorCode;
   abstract readonly kind: ErrorKind;
   readonly details: ErrorDetails | undefined;
+  /**
+   * A state that lasts, such as missing set-up: logged once per process as a warning, not on
+   * every request.
+   */
+  readonly logOnce: boolean = false;
 
   constructor(message: string, details?: ErrorDetails) {
     super(message);

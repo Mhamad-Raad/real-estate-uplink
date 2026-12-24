@@ -1,9 +1,10 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { createApp } from './app.ts';
+import { createApp, createUseCases } from './app.ts';
 import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { createCheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from './modules/health/infrastructure/database-probe.ts';
+import { createResolveActor } from './modules/auth/interface/http/session-middleware.ts';
 import { createBackground } from './shared/infrastructure/background.ts';
 import { connectDatabase } from './shared/infrastructure/database.ts';
 import { createLogger } from './shared/infrastructure/logger.ts';
@@ -25,8 +26,10 @@ const start = (env: Env) => {
     logger,
     socketAddress: (c) => getConnInfo(c).remote.address,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], READINESS_TIMEOUT_MS),
+    useCases: createUseCases(database.db, systemClock),
     auth: auth.useCases,
-    limiter: auth.limiter,
+    rateLimiter: auth.limiter,
+    resolveActor: createResolveActor(auth.useCases),
   });
   const server = serve({ fetch: app.fetch, port: env.PORT, hostname: env.HOST }, (info) => {
     logger.info({ port: info.port }, 'api listening');

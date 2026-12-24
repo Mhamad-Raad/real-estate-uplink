@@ -60,8 +60,21 @@ const describeKind = (kind: ErrorKind) => {
   }
 };
 
+const loggedOnce = new Set<string>();
+
+const logDomainError = (c: Context<AppEnv>, error: DomainError) => {
+  if (!error.logOnce) {
+    // A busy server is load, not a fault: it pages no one.
+    const level = error instanceof ServerBusyError ? 'warn' : describeKind(error.kind);
+    c.var.logger[level]({ code: error.code }, error.message);
+  } else if (!loggedOnce.has(error.name)) {
+    loggedOnce.add(error.name);
+    c.var.logger.warn({ code: error.code }, error.message);
+  }
+};
+
 const fromDomainError = (c: Context<AppEnv>, error: DomainError) => {
-  c.var.logger[describeKind(error.kind)]({ code: error.code }, error.message);
+  logDomainError(c, error);
   if (error instanceof RateLimitedError || error instanceof ServerBusyError) {
     c.header('Retry-After', String(error.retryAfterSeconds));
   }

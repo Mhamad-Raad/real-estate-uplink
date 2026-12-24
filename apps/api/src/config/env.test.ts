@@ -40,6 +40,19 @@ describe('loadEnv', () => {
       DASHBOARD_ORIGIN: 'http://localhost:3000',
       SMTP_URL: 'smtp://127.0.0.1:51025',
       MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
+      RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+    });
+  });
+
+  it('refuses a rate limit that is not a whole number above zero', () => {
+    for (const value of ['0', '-5', '1.5', 'many']) {
+      expect(problemsOf({ ...valid, RATE_LIMIT_APP_CONFIG_PER_MINUTE: value })).toEqual([
+        expect.stringContaining('RATE_LIMIT_APP_CONFIG_PER_MINUTE'),
+      ]);
+    }
+    expect(loadEnv({ ...valid, RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: '90' })).toMatchObject({
+      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 90,
     });
   });
 

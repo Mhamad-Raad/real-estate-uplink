@@ -93,7 +93,7 @@ const nextCode = (listings: readonly StaffListing[]) => {
 
 const createListing = (store: SampleStore, write: ListingWrite): StaffListing => {
   const fields = parseInput(listingWriteSchema, write);
-  checkPlace(store, fields.areaId);
+  checkPlace(store, fields.areaId, { keep: null, onOffer: false });
   const at = store.now().toISOString();
   const listing = stamped(store, {
     ...fields,
@@ -161,7 +161,7 @@ const saveListing = (store: SampleStore, id: string, request: SaveListingRequest
   const { version, listing: fields } = parseInput(saveListingRequestSchema, request);
   const current = findListing(store, id);
   checkVersion(current, version);
-  checkPlace(store, fields.areaId);
+  checkPlace(store, fields.areaId, { keep: current.areaId, onOffer: false });
   const saved = stamped(store, { ...fields, ...systemFields(current), version: version + 1 });
   const changes = priceChanges(current.price, saved.price);
   record(store, {

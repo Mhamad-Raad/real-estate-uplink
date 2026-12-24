@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
+import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
@@ -16,12 +17,16 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
       CORS_ORIGINS: ['https://admin.example.com'],
       TRUST_PROXY: 0,
       DASHBOARD_ORIGIN: 'https://admin.example.com',
+      RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
     },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve(READY),
+    useCases: inMemoryUseCases().useCases,
     auth: auth.useCases,
-    limiter: auth.limiter,
+    rateLimiter: auth.limiter,
+    resolveActor: () => Promise.resolve(null),
     ...overrides,
   });
   return { app, lines: log.lines };
@@ -136,6 +141,23 @@ describe('API docs', () => {
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/ready']));
   });
 
+  it('lists the areas and settings routes with their refusals', async () => {
+    const res = await build().app.request('/v1/docs');
+    const doc = (await res.json()) as {
+      paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
+    };
+    const statuses = (path: string, method: string) =>
+      Object.keys(doc.paths[path]?.[method]?.responses ?? {});
+    expect(statuses('/v1/public/app-config', 'get')).toEqual(['200', '429', '503']);
+    expect(statuses('/v1/public/areas', 'get')).toEqual(expect.arrayContaining(['400', '404']));
+    expect(statuses('/v1/staff/areas/{id}', 'put')).toEqual(
+      expect.arrayContaining(['400', '401', '403', '404', '409', '422']),
+    );
+    expect(statuses('/v1/staff/settings', 'put')).toEqual(
+      expect.arrayContaining(['400', '409', '422']),
+    );
+  });
+
   it('needs a staff session in production', async () => {
     const { app } = build({
       env: {
@@ -143,6 +165,8 @@ describe('API docs', () => {
         CORS_ORIGINS: [],
         TRUST_PROXY: 1,
         DASHBOARD_ORIGIN: 'https://admin.example.com',
+        RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+        RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
       },
     });
     const res = await app.request('/v1/docs');
@@ -192,6 +216,8 @@ describe('client address', () => {
     CORS_ORIGINS: [],
     TRUST_PROXY: 1,
     DASHBOARD_ORIGIN: 'https://admin.example.com',
+    RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+    RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
   };
   const signIn = (app: ReturnType<typeof build>['app'], headers: Record<string, string> = {}) =>
     app.request('/v1/staff/auth/sign-in', {

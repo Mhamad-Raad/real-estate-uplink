@@ -177,10 +177,10 @@ apps/api/src/
 | `events` | id, type (`view`/`tour_open`/`save`/`share`/`call_tap`/`whatsapp_tap`), listing_id, install_id, created_at; unique per (type, listing, install, hour); partition by month when large |
 | `listing_scores` | listing_id, hot_score, computed_at (job every 15 min, last 14 days, time-decayed) |
 | `home_sections` | id, type (`manual`/`hot`/`latest`/`saved_filter`), title_i18n, filter (jsonb), item_ids (manual), sort_order, is_active, max_items |
-| `areas` | id, parent_id, kind (`governorate`/`city`/`neighborhood`), name_i18n, aliases (text[]), search_text, boundary (geography Polygon, optional), centroid |
+| `areas` | id, parent_id, kind (`governorate`/`city`/`neighborhood`), name_i18n, aliases (text[]), search_text, boundary (geography Polygon, optional), centroid, map_view (cities only: zoom and bounds, holding the centroid), archived_at (archived areas stay on their houses, hidden from customers and pickers), version, timestamps |
 | `staff`, sessions, accounts | from Better Auth + role column |
 | `audit_log` | actor_id, action, entity, entity_id, before (jsonb), after (jsonb), ip, at |
-| `settings` | key, value (jsonb): contact numbers, `minSupportedVersion` per platform, `usdToIqd` + updated_at, feature flags |
+| `settings` | key, value (jsonb), version, updated_at, updated_by: one row per group (`contact`, `minSupportedVersion` per platform, `exchangeRate` with `usdToIqd`, `featureFlags`, `cities` = the ids of the cities on offer, in order). A row's updated_at and updated_by are its group's last change, so the rate's "last updated" is its row's |
 
 Indexes: GIST on `listings.location` and `listings.public_location`; partial indexes on `status = 'published'`; composite for common
 filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
@@ -211,6 +211,7 @@ listing's own currency.
 | Upload media, build tours | ✓ | ✓ | ✓ | ✓ | – |
 | Submissions and leads | ✓ | ✓ | ✓ | – | – |
 | Home sections, featured | ✓ | ✓ | – | – | – |
+| Read areas, settings | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Areas, settings | ✓ | ✓ | – | – | – |
 | Team and roles | ✓ | – | – | – | – |
 
