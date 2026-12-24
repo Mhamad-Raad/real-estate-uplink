@@ -131,12 +131,10 @@ export const envSchema = envShape
         context.addIssue({ code: 'custom', path: [name], message: 'must be set in production' });
       }
     }
-    if (env.NODE_ENV === 'production' && env.DASHBOARD_ORIGIN?.startsWith('https://') === false) {
-      context.addIssue({
-        code: 'custom',
-        path: ['DASHBOARD_ORIGIN'],
-        message: 'must use https in production',
-      });
+    for (const name of ['DASHBOARD_ORIGIN', 'MEDIA_PUBLIC_ORIGIN'] as const) {
+      if (env.NODE_ENV === 'production' && env[name]?.startsWith('https://') === false) {
+        context.addIssue({ code: 'custom', path: [name], message: 'must use https in production' });
+      }
     }
     if (env.NODE_ENV === 'production' && env.TRUST_PROXY === undefined) {
       context.addIssue({

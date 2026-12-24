@@ -85,7 +85,11 @@ const complete = createRoute({
   tags,
   summary: 'Finish sending a file; the worker processes it next',
   request: { params: idParams, body: jsonBody(mediaActionRequestSchema) },
-  responses: { 200: jsonContent(staffMediaSchema, 'The file'), ...FAILURES },
+  responses: {
+    200: jsonContent(staffMediaSchema, 'The file'),
+    ...FAILURES,
+    409: errorContent('Changed by someone else'),
+  },
 });
 
 const retry = createRoute({
@@ -94,7 +98,11 @@ const retry = createRoute({
   tags,
   summary: 'Process a failed file again',
   request: { params: idParams, body: jsonBody(mediaActionRequestSchema) },
-  responses: { 200: jsonContent(staffMediaSchema, 'The file'), ...FAILURES },
+  responses: {
+    200: jsonContent(staffMediaSchema, 'The file'),
+    ...FAILURES,
+    409: errorContent('Changed by someone else'),
+  },
 });
 
 const remove = createRoute({

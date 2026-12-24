@@ -125,9 +125,10 @@ const resized = async (source: Raw, width: number): Promise<Raw> =>
 
 /** sharp (libvips) behind the image port. */
 export const createSharpImageProcessor = (): ImageProcessor => ({
-  inspect: (bytes, maxPixels) =>
+  // Only the header is read, so no pixel limit here: the domain refuses a large image by name.
+  inspect: (bytes) =>
     readable(async () => {
-      const { autoOrient } = await open(bytes, maxPixels).metadata();
+      const { autoOrient } = await sharp(bytes, { limitInputPixels: false }).metadata();
       return { width: autoOrient.width, height: autoOrient.height };
     }),
   photo: (bytes, widths, maxPixels) =>

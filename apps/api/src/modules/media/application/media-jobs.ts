@@ -39,7 +39,7 @@ const settle = async (
   current: Media,
   change: Parameters<MediaRepository['changeStatus']>[2],
 ) => {
-  const listing = await listings.lockForMedia(current.listingId);
+  const listing = await listings.lockForMedia(current.listingId, { deleted: true });
   if (listing === null) return null;
   const updated = await media.changeStatus(current.id, 'processing', change);
   if (updated === null) return null;
@@ -60,15 +60,17 @@ const finishReady = async (
 ) =>
   dependencies.transactions.run(async () => {
     const settled = await settle(dependencies, current, { status: 'ready', ...ready });
-    const { jobs, listings, audit } = dependencies;
+    const { jobs, listings, audit, media } = dependencies;
     if (settled === null) {
-      // Removed (or its house deleted) while the worker ran: clear what it wrote.
-      const written: StoredObjects = {
+      // Another run of the same job finished first (the queue delivers at least once): its files
+      // are these very files, under the same content-hashed keys, so they stay.
+      if ((await media.findById(current.id)) !== null) return;
+      // Removed while the worker ran: clear what it wrote.
+      await jobs.purge({
         privateKeys: ready.documentKey === null ? [] : [ready.documentKey],
         publicPrefixes: current.kind === 'document' ? [] : [publicPrefixOf(current.id)],
         uploads: [],
-      };
-      await jobs.purge(written);
+      });
       return;
     }
     // The upload still holds the camera's metadata (location included): it goes now.
@@ -158,7 +160,7 @@ export const createPruneAbandonedUploads =
     let removed = 0;
     for (const found of await media.findAbandoned(before, ABANDONED_BATCH)) {
       removed += await transactions.run(async () => {
-        if ((await listings.lockForMedia(found.listingId)) === null) return 0;
+        if ((await listings.lockForMedia(found.listingId, { deleted: true })) === null) return 0;
         const current = await media.findById(found.id);
         if (current?.status !== 'uploading') return 0;
         await media.remove(current.id);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LISTING_ID, MEDIA_AT, mediaOf } from '../../../../tests/support/media-fixtures.ts';
 import { inMemoryMedia } from '../../../../tests/support/media-use-cases.ts';
 import type { Media } from '../domain/media.ts';
+import { staffAs } from '../../../../tests/support/area-fixtures.ts';
 
 const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0];
 const PDF_HEAD = [...new TextEncoder().encode('%PDF-1.7')];
@@ -112,6 +113,43 @@ describe('processing a photo', () => {
         objects: { privateKeys: [], publicPrefixes: [`public/media/${photo.id}/`], uploads: [] },
       },
     ]);
+  });
+});
+
+describe('a file processed twice or on a deleted house', () => {
+  it('keeps the files of the run that finished first', async () => {
+    const env = inMemoryMedia();
+    const photo = queued(env, {}, bodyOf(JPEG_HEAD));
+    await env.worker.processMedia(photo.id);
+    const keys = [...env.files.publicObjects.keys()];
+    // The queue hands the same job out again while the first run is still busy.
+    env.store.addMedia({ ...photo, status: 'processing' });
+    env.files.afterPublicWrite = () => {
+      const done = env.store.file(photo.id);
+      if (done !== undefined) env.store.addMedia({ ...done, status: 'ready' });
+    };
+    env.store.state.jobs = [];
+    await env.worker.processMedia(photo.id);
+    expect(env.store.state.jobs).toEqual([]);
+    expect([...env.files.publicObjects.keys()]).toEqual(keys);
+  });
+
+  it('still settles and clears a file of a deleted house', async () => {
+    const env = inMemoryMedia();
+    env.store.addListing({ id: LISTING_ID, deleted: true });
+    const photo = queued(env, {}, bodyOf(JPEG_HEAD));
+    await env.worker.processMedia(photo.id);
+    expect(env.store.file(photo.id)?.status).toBe('ready');
+    const upload = mediaOf({ status: 'uploading', uploadId: 'upload-1' });
+    env.store.addMedia(upload);
+    env.time.now = new Date(MEDIA_AT.getTime() + 2 * 60 * 60_000);
+    expect(await env.worker.pruneAbandonedUploads()).toBe(1);
+  });
+
+  it('is not found for staff', async () => {
+    const env = inMemoryMedia();
+    env.store.addListing({ id: LISTING_ID, deleted: true });
+    await expect(env.useCases.listMedia(staffAs('owner'), LISTING_ID)).rejects.toThrow('listing');
   });
 });
 

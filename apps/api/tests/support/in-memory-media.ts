@@ -17,7 +17,10 @@ import type { Background } from '../../src/shared/kernel/background.ts';
 import type { Transactions } from '../../src/shared/kernel/transactions.ts';
 import { MEDIA_AT } from './media-fixtures.ts';
 
-export type StoredListing = MediaListing & { readonly version: number };
+export type StoredListing = MediaListing & {
+  readonly version: number;
+  readonly deleted: boolean;
+};
 export type SentJob =
   | { readonly name: 'process'; readonly mediaId: string }
   | { readonly name: 'purge'; readonly objects: StoredObjects };
@@ -87,6 +90,7 @@ export class InMemoryMediaStore {
       photographerId: null,
       ownerAgreementMediaId: null,
       version: 1,
+      deleted: false,
       ...listing,
     });
   }
@@ -105,6 +109,11 @@ export class InMemoryMediaStore {
     return this.state.media.get(id);
   }
 
+  #live(id: string, deletedToo: boolean) {
+    const listing = this.state.listings.get(id);
+    return listing === undefined || (listing.deleted && !deletedToo) ? null : listing;
+  }
+
   #write(listingId: string, step: string) {
     if (this.#depth === 0) throw new Error(`${step} outside a unit of work`);
     if (!this.locked.has(listingId)) throw new Error(`${step} before the house was locked`);
@@ -114,10 +123,10 @@ export class InMemoryMediaStore {
   }
 
   readonly listings: MediaListings = {
-    find: (id) => Promise.resolve(this.state.listings.get(id) ?? null),
-    lockForMedia: (id) => {
+    find: (id) => Promise.resolve(this.#live(id, false)),
+    lockForMedia: (id, options) => {
       if (this.#depth === 0) throw new Error('lock outside a unit of work');
-      const listing = this.state.listings.get(id) ?? null;
+      const listing = this.#live(id, options?.deleted ?? false);
       if (listing !== null) {
         this.locked.add(id);
         this.steps.push(`lock ${id}`);

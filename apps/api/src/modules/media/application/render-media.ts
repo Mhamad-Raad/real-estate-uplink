@@ -38,7 +38,7 @@ const renderPhoto = async (
   media: Media,
   raw: RawFile,
 ): Promise<ReadyChanges> => {
-  const size = await images.inspect(raw.bytes, MAX_PIXELS.photo);
+  const size = await images.inspect(raw.bytes);
   ensurePixelsAllowed('photo', size.width, size.height);
   const { outputs, placeholder } = await images.photo(
     raw.bytes,
@@ -65,7 +65,7 @@ const renderPanorama = async (
   media: Media,
   raw: RawFile,
 ): Promise<ReadyChanges> => {
-  const size = await images.inspect(raw.bytes, MAX_PIXELS.panorama);
+  const size = await images.inspect(raw.bytes);
   ensurePixelsAllowed('panorama', size.width, size.height);
   const plan = planPanorama(size.width, size.height);
   const folder = publicFolderOf(media.id, raw.sha256);

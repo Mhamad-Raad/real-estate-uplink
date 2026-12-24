@@ -5,6 +5,7 @@ import {
   staffMediaSchema,
 } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
+import { STAFF_ID } from '../../../../../tests/support/area-fixtures.ts';
 import { inMemoryApp } from '../../../../../tests/support/in-memory-app.ts';
 import { LISTING_ID, mediaOf } from '../../../../../tests/support/media-fixtures.ts';
 
@@ -160,8 +161,8 @@ describe('staff media routes', () => {
     });
     await send(app, 'DELETE', `/v1/staff/media/${mediaOf().id}`);
     expect(hits.map(({ rule, subject }) => [rule.name, subject])).toEqual([
-      ['staffMedia.member', expect.any(String)],
-      ['staffMedia.member', expect.any(String)],
+      ['staffMedia.member', STAFF_ID],
+      ['staffMedia.member', STAFF_ID],
     ]);
   });
 

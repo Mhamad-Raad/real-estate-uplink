@@ -26,8 +26,15 @@ export type MediaListing = {
 export type MediaListings = {
   /** The house without a lock, for reads; null when there is none or it was deleted. */
   readonly find: (listingId: string) => Promise<MediaListing | null>;
-  /** `SELECT … FOR NO KEY UPDATE` on the house until the unit of work ends; null when gone. */
-  readonly lockForMedia: (listingId: string) => Promise<MediaListing | null>;
+  /**
+   * `SELECT … FOR NO KEY UPDATE` on the house until the unit of work ends; null when there is
+   * none, or when it was deleted unless `deleted` asks for those too (the worker still settles and
+   * clears the files of a deleted house).
+   */
+  readonly lockForMedia: (
+    listingId: string,
+    options?: { readonly deleted: boolean },
+  ) => Promise<MediaListing | null>;
   /** The house version as it is now, after the trigger's bumps. */
   readonly versionOf: (listingId: string) => Promise<number>;
   /** Points the house at its new agreement (only ever a ready document of that house). */
@@ -157,8 +164,8 @@ export type PhotoOutput = EncodedFile & {
  * cannot read.
  */
 export type ImageProcessor = {
-  /** The size as shown, after the orientation tag is applied. */
-  readonly inspect: (bytes: Uint8Array, maxPixels: number) => Promise<ImageSize>;
+  /** The size as shown, after the orientation tag is applied. Reads the header only. */
+  readonly inspect: (bytes: Uint8Array) => Promise<ImageSize>;
   readonly photo: (
     bytes: Uint8Array,
     widths: readonly number[],

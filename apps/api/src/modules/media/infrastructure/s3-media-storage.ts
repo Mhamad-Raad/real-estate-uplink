@@ -31,6 +31,11 @@ export type S3Settings = {
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const DELETE_BATCH = 1000;
 
+// Some calls run while a use case holds its house lock, so none may hang: a part list or a join
+// of 10,000 parts answers well within this on R2.
+const CONNECT_TIMEOUT_MS = 5000;
+const REQUEST_TIMEOUT_MS = 60_000;
+
 /**
  * One client for R2 or MinIO. Path-style addressing works on both. Checksums only where the API
  * requires them: a browser sending a part through a signed link cannot add the SDK's own
@@ -44,6 +49,11 @@ export const createS3Client = (settings: S3Settings) =>
     credentials: { accessKeyId: settings.accessKeyId, secretAccessKey: settings.secretAccessKey },
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
+    requestHandler: {
+      connectionTimeout: CONNECT_TIMEOUT_MS,
+      requestTimeout: REQUEST_TIMEOUT_MS,
+      throwOnRequestTimeout: true,
+    },
   });
 
 const isMissing = (error: unknown) =>

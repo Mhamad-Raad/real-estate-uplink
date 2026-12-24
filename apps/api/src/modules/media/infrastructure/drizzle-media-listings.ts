@@ -25,8 +25,9 @@ export const createDrizzleMediaListings = (executor: () => Executor): MediaListi
     },
     // Not FOR UPDATE: the media trigger only bumps the version, which needs no key lock, and a
     // weaker lock does not hold up new foreign keys to the house.
-    lockForMedia: async (id) => {
-      const [row] = await select().where(live(id)).for('no key update');
+    lockForMedia: async (id, options) => {
+      const where = options?.deleted === true ? eq(listings.id, id) : live(id);
+      const [row] = await select().where(where).for('no key update');
       return row ?? null;
     },
     versionOf: async (id) => {

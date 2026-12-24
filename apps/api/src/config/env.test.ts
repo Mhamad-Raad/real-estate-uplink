@@ -175,6 +175,10 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...valid, ...PRODUCTION_BASE }).MEDIA_PUBLIC_ORIGIN).toBe(
       'https://media.example.com',
     );
+    const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
+    expect(problemsOf({ ...production, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
+      'MEDIA_PUBLIC_ORIGIN: must use https in production',
+    ]);
   });
 
   it('wants a random auth secret, not a long phrase', () => {
