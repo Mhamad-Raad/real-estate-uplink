@@ -1,7 +1,8 @@
+import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { createKnownDeviceCookies } from './known-device-cookie.ts';
 
-const secret = 'a-test-secret-with-enough-letters-0123456789';
+const secret = randomBytes(32).toString('base64url');
 const member = { id: '0194c5f1-7a3b-7c00-8000-000000000001', deviceEpoch: 3 };
 const header = (write: string) => ({ header: write.split(';', 1)[0] ?? null });
 
