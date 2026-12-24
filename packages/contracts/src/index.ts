@@ -11,6 +11,7 @@ export * from './listing/photo.ts';
 export * from './listing/present.ts';
 export * from './listing/price.ts';
 export * from './listing/status.ts';
+export * from './media.ts';
 export * from './settings.ts';
 export * from './shared/api-error.ts';
 export * from './shared/enums.ts';
