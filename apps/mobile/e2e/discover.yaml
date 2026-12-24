@@ -49,6 +49,12 @@ appId: com.uplinkstudio.realestate
 - tapOn: 'Home'
 - tapOn: { id: 'home-search' }
 - assertVisible: 'Search and filters'
+# Search from Home opens with the keyboard up, over the filters below.
+- hideKeyboard
+- scrollUntilVisible:
+    element: { id: 'filter-type-0' }
+    direction: DOWN
+    centerElement: true
 - tapOn: { id: 'filter-type-0' }
 - takeScreenshot: en-search-sheet
 - tapOn: 'Show.*'
