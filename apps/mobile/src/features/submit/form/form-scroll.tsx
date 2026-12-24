@@ -8,6 +8,11 @@ import { AppText } from '@/ui';
 type FormScrollProps = {
   readonly title: string;
   readonly scrollRef?: Ref<ComponentRef<typeof ScrollView>>;
+  /**
+   * On Android a tab screen already ends above the tab bar, but a screen pushed over the tabs reaches
+   * under the system navigation bar and must keep its last button clear of it.
+   */
+  readonly isOverTabs?: boolean;
   readonly children: ReactNode;
 };
 
@@ -15,10 +20,12 @@ type FormScrollProps = {
  * A screen with a large title, like `Screen`, that also keeps the focused field above the keyboard
  * and lets taps reach buttons while the keyboard is up.
  */
-export const FormScroll = ({ title, scrollRef, children }: FormScrollProps) => {
+export const FormScroll = ({ title, scrollRef, isOverTabs = false, children }: FormScrollProps) => {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const top = Platform.OS === 'ios' ? 0 : insets.top;
+  const isAndroid = Platform.OS === 'android';
+  const top = isAndroid ? insets.top : 0;
+  const bottom = isAndroid && isOverTabs ? insets.bottom : 0;
   return (
     <ScrollView
       ref={scrollRef}
@@ -26,7 +33,10 @@ export const FormScroll = ({ title, scrollRef, children }: FormScrollProps) => {
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.content, { paddingTop: top + space[6] }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: top + space[6], paddingBottom: bottom + space[10] },
+      ]}
     >
       <AppText variant="title1" accessibilityRole="header">
         {title}
@@ -38,5 +48,5 @@ export const FormScroll = ({ title, scrollRef, children }: FormScrollProps) => {
 
 const useStyles = createStyles(({ color }) => ({
   scroll: { flex: 1, backgroundColor: color.bg },
-  content: { paddingHorizontal: screenPadding, paddingBottom: space[10], gap: space[6] },
+  content: { paddingHorizontal: screenPadding, gap: space[6] },
 }));

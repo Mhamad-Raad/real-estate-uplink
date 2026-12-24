@@ -72,7 +72,7 @@ export const SubmissionSentScreen = () => {
     router.dismissTo('/');
   };
   return (
-    <FormScroll title={t('tabs.submit')}>
+    <FormScroll title={t('tabs.submit')} isOverTabs>
       {parsed.success ? (
         <>
           <SuccessState title={t('submit.sentTitle')} body={t('submit.sent.body')} />
