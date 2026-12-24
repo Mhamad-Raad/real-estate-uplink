@@ -10,7 +10,7 @@ import { MapAttribution } from './map-attribution';
 import { createMapStyle } from './map-style';
 import { MAX_ZOOM } from './pin-layers';
 import { PinsSource } from './pins-source';
-import type { MapPin } from './sample-pins';
+import type { PricePin } from './sample-pins';
 import { useMapActions, type CityMapHandle, type OpenedCluster } from './use-map-actions';
 import { useMapLoad } from './use-map-load';
 
@@ -18,7 +18,7 @@ const MIN_ZOOM = 9;
 
 type CityMapProps = {
   readonly city: City;
-  readonly pins: readonly MapPin[];
+  readonly pins: readonly PricePin[];
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
   readonly onClusterOpen?: (opened: OpenedCluster) => void;
