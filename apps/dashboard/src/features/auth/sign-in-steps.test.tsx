@@ -206,6 +206,7 @@ describe('password reset', () => {
       window.location.hash = '';
     });
     show(<NewPasswordStep />);
+    expect(window.location.hash).toBe('');
     type('New password', 'short');
     type('New password again', 'short');
     press('Save the password');
@@ -224,8 +225,11 @@ describe('password reset', () => {
     });
     show(<NewPasswordStep />);
     expect(await screen.findByText(/This link is wrong, used or expired/)).toBeTruthy();
+  });
+
+  it('asks for the link when the address has none', async () => {
     window.location.hash = '';
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    show(<NewPasswordStep />);
     expect(await screen.findByText('Open this page from the link in your email.')).toBeTruthy();
   });
 
