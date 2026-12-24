@@ -30,3 +30,7 @@ packages/tour-viewer/.test-tour/
 
 # Written by next dev; not part of the repo.
 apps/dashboard/AGENTS.md
+
+# Client tour exports and the private sample houses never enter the repo (docs/MEMORY.md)
+/output*/
+uplink-samples/

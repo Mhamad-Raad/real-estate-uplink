@@ -44,6 +44,9 @@ Facts only. No secrets, keys, passwords or personal data.
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
+- **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
+  change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
+  Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
@@ -75,6 +78,15 @@ Facts only. No secrets, keys, passwords or personal data.
     6. `c up -d --wait`
   - the deploy workflow with the API and dashboard images (not written yet);
   - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+- **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
+  and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
+  UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
+  `pnpm --filter @uplink/tour-viewer serve-test-tour` and `pnpm dev:dashboard`. Only those pass it on:
+  `pnpm dev` goes through turbo, whose strict env mode drops it. Only `next dev` reads them; builds
+  never do. Never commit them, upload them, or show them in PR screenshots or CI. The mobile app and
+  the database seed do not read them yet
+- **Owner to give:** the ckb, ar and en room names of the two private sample tours. Today they are English
+  only (house 1 from the tour's titles, house 2 picked by looking), repeated in the `ckb` field
 - **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
@@ -130,6 +142,12 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Things learned (gotchas)
 
+- 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
+  tile folders `l_<n>` count levels from the smallest; tiles after the first in a row or column start with
+  the overlap pixels. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+- 2026-12-24: in `next dev` the tour editor's first room can stay on its loader: the strict-mode remount
+  aborts the first panorama request and the new viewer does not ask again. Opening another room loads
+  it; production builds are fine (#89).
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
@@ -532,6 +550,23 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`
   and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
+- Listings ports (`modules/listings/application/ports.ts`) say what each Drizzle adapter must keep: the
+  update writes only over the version read and never the photos, tour or agreement; a trigger on `media`
+  (insert, update, delete) bumps `listings.version` of its house, and the tours module bumps it through the
+  guarded update; `owner_agreement_media_id` becomes `ON DELETE RESTRICT`; `photoIds` are ready photos
+  only. The use cases read the
+  house, then take `FOR SHARE` on its area row (`lockForListing`, #74) before they write the house. The
+  adapter task also adds `installment_months` to `listing_price_field`, `deal` (NOT NULL) and `rent_period`
+  (nullable) columns to `listing_prices`, and NOT NULL to `area_id`,
+  `location`, prices, `size_m2`, `furnished` and `description_i18n`. Derived columns come from
+  `listingRowOf`. A code number lost to an undone save leaves a gap, which is fine. Use case tests run on
+  `InMemoryListingStore` (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of
+  work throws and refuses a house written into an area it did not lock.
+- Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
+  `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
+  the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
+- The dashboard's publish problem words for `title`, `price` and `area_archived` (`dashboard-houses.ts`,
+  ckb and ar) are drafts for the owner to check.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
   integration tests in `apps/api/tests/integration` against the Testcontainers database.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and

@@ -83,6 +83,9 @@ export const dashboardHouses = {
     publishProblems: {
       photos: 'Add at least {{photos}} photos',
       owner_agreement: 'Add the owner agreement',
+      title: 'Write the Kurdish title',
+      price: 'Fix the prices',
+      area_archived: 'Pick an area that is still in use',
     },
     details: {
       heading: 'About the house',

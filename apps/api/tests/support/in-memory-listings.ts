@@ -1,0 +1,154 @@
+import type { AuditLogRepository } from '../../src/modules/audit/application/audit-log-repository.ts';
+import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
+import type { AuditEntry } from '../../src/modules/audit/domain/audit-entry.ts';
+import type { ListingWriteDependencies } from '../../src/modules/listings/application/listing-writes.ts';
+import type {
+  DerivedColumns,
+  ListingAreas,
+  ListingPriceHistory,
+  ListingRepository,
+  PriceHistoryEntry,
+} from '../../src/modules/listings/application/ports.ts';
+import type { Listing } from '../../src/modules/listings/domain/listing.ts';
+import type { PlaceArea } from '../../src/modules/listings/domain/listing-place.ts';
+import type { Transactions } from '../../src/shared/kernel/transactions.ts';
+
+type State = {
+  listings: Map<string, Listing>;
+  derived: Map<string, DerivedColumns>;
+  history: PriceHistoryEntry[];
+  audit: AuditEntry[];
+  lastCodeNumber: number;
+};
+
+const copy = (state: State): State => ({
+  listings: new Map(state.listings),
+  derived: new Map(state.derived),
+  history: [...state.history],
+  audit: [...state.audit],
+  lastCodeNumber: state.lastCodeNumber,
+});
+
+const idOf = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
+
+/**
+ * The listings ports kept in memory, with the rules the Postgres adapters must keep too: every
+ * write and lock happens inside a unit of work, which undoes all of them when it throws (code
+ * numbers included, unlike a real sequence, which tests do not rely on); an update writes only
+ * over the version read and keeps the stored photos, tour and agreement, which other modules own;
+ * a house is written into an area only while that area is locked; locks last until the unit of
+ * work ends. `steps` records the order of locks and writes.
+ */
+export class InMemoryListingStore {
+  state: State = {
+    listings: new Map(),
+    derived: new Map(),
+    history: [],
+    audit: [],
+    lastCodeNumber: 0,
+  };
+  readonly areas = new Map<string, PlaceArea>();
+  readonly steps: string[] = [];
+  /** Areas locked by the open unit of work. */
+  readonly locked = new Set<string>();
+  usdToIqd = 1500;
+  units = { started: 0, undone: 0 };
+  #depth = 0;
+
+  readonly transactions: Transactions = {
+    run: async (work) => {
+      const before = copy(this.state);
+      this.#depth += 1;
+      if (this.#depth === 1) this.units.started += 1;
+      try {
+        return await work();
+      } catch (error) {
+        this.state = before;
+        if (this.#depth === 1) this.units.undone += 1;
+        throw error;
+      } finally {
+        this.#depth -= 1;
+        if (this.#depth === 0) this.locked.clear();
+      }
+    },
+  };
+
+  #ensureLocked(areaId: string) {
+    if (!this.locked.has(areaId)) throw new Error(`area ${areaId} written into without its lock`);
+  }
+
+  #inUnit(step: string) {
+    if (this.#depth === 0) throw new Error(`${step} outside a unit of work`);
+    this.steps.push(step);
+  }
+
+  readonly listings: ListingRepository = {
+    nextIdentity: () => {
+      this.#inUnit('nextIdentity');
+      this.state.lastCodeNumber += 1;
+      const codeNumber = this.state.lastCodeNumber;
+      return Promise.resolve({ id: idOf(codeNumber), codeNumber });
+    },
+    findById: (id) => Promise.resolve(this.state.listings.get(id) ?? null),
+    insert: ({ listing, derived }) => {
+      this.#inUnit(`insert ${listing.id}`);
+      this.#ensureLocked(listing.areaId);
+      this.state.listings.set(listing.id, listing);
+      this.state.derived.set(listing.id, derived);
+      return Promise.resolve();
+    },
+    update: ({ listing, derived }, expectedVersion) => {
+      this.#inUnit(`update ${listing.id}`);
+      const stored = this.state.listings.get(listing.id);
+      if (stored?.version !== expectedVersion) return Promise.resolve(false);
+      if (listing.areaId !== stored.areaId) this.#ensureLocked(listing.areaId);
+      const { photoIds, tourId, ownerAgreementMediaId } = stored;
+      this.state.listings.set(listing.id, { ...listing, photoIds, tourId, ownerAgreementMediaId });
+      this.state.derived.set(listing.id, derived);
+      return Promise.resolve(true);
+    },
+  };
+
+  readonly listingAreas: ListingAreas = {
+    lockForListing: (areaId) => {
+      this.#inUnit(`lock area ${areaId}`);
+      this.locked.add(areaId);
+      return Promise.resolve(this.areas.get(areaId) ?? null);
+    },
+  };
+
+  readonly priceHistory: ListingPriceHistory = {
+    append: (entries) => {
+      this.#inUnit('price history');
+      this.state.history.push(...entries);
+      return Promise.resolve();
+    },
+  };
+
+  readonly auditLog: AuditLogRepository = {
+    append: (entry) => {
+      this.#inUnit(`audit ${entry.action}`);
+      this.state.audit.push(entry);
+      return Promise.resolve();
+    },
+  };
+
+  /** Adds a house as if it were already saved. */
+  seed(listing: Listing) {
+    this.state.listings.set(listing.id, listing);
+    return listing;
+  }
+
+  dependencies(now: () => Date): ListingWriteDependencies {
+    const clock = { now };
+    return {
+      listings: this.listings,
+      areas: this.listingAreas,
+      priceHistory: this.priceHistory,
+      exchangeRate: { usdToIqd: () => Promise.resolve(this.usdToIqd) },
+      audit: createAuditTrail(this.auditLog, clock),
+      transactions: this.transactions,
+      clock,
+    };
+  }
+}

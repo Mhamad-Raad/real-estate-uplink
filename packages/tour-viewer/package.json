@@ -13,10 +13,12 @@
   },
   "scripts": {
     "build": "vite build",
+    "cut-photos": "node scripts/cut-photos.ts",
+    "import-pano2vr": "node scripts/import-pano2vr.ts",
     "lint": "eslint --max-warnings 0 .",
+    "serve-test-tour": "node scripts/serve-test-tour.ts",
     "test": "vitest run",
     "test-tour": "node scripts/make-test-tour.ts",
-    "serve-test-tour": "node scripts/serve-test-tour.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "@uplink/design-tokens": "workspace:*"
   },
   "devDependencies": {
+    "@types/jsdom": "^30.0.0",
     "@types/node": "catalog:",
     "@uplink/config": "workspace:*",
     "eslint": "catalog:",
