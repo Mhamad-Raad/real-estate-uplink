@@ -129,7 +129,9 @@ export const checkPlace = (store: SampleStore, areaId: string, { keep, onOffer }
     throw sampleError('VALIDATION_FAILED', 'That area is archived.', { rule: 'area_archived' });
   }
   if (onOffer && !store.state.settings.cityIds.includes(cityId)) {
-    throw sampleError('VALIDATION_FAILED', 'That city is not on offer.');
+    throw sampleError('VALIDATION_FAILED', 'That city is not on offer.', {
+      rule: 'city_not_offered',
+    });
   }
 };
 
