@@ -1,25 +1,12 @@
 'use client';
 
-import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import {
-  rectSortingStrategy,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { DragDropProvider } from '@dnd-kit/react';
+import { isSortable, useSortable } from '@dnd-kit/react/sortable';
 import type { Photo, StaffListing } from '@uplink/contracts';
 import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { GripVertical } from 'lucide-react';
-import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { Badge, Button, buttonStyles, cn, EmptyState, HousePhoto } from '@/ui';
 import { SaveTroubleNote } from '../form/editor-form';
 import type { Reload, SaveTrouble } from '../form/use-listing-form';
@@ -32,30 +19,23 @@ const EAGER_PHOTOS = 5;
 
 type PhotoCardProps = {
   readonly photo: Photo;
-  readonly place: number;
+  readonly index: number;
   readonly code: string;
 };
 
-const PhotoCard = ({ photo, place, code }: PhotoCardProps) => {
+const PhotoCard = ({ photo, index, code }: PhotoCardProps) => {
   const { t } = useTranslation();
   const reduceMotion = useReduceMotion();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: photo.id });
+  const { ref, handleRef, isDragging } = useSortable({
+    id: photo.id,
+    index,
+    ...(reduceMotion && { transition: null }),
+  });
+  const place = index + 1;
   const number = formatNumber(place);
   return (
     <li
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Translate.toString(transform),
-        ...(!reduceMotion && transition !== undefined && { transition: transition }),
-      }}
+      ref={ref}
       className={cn(
         'relative flex flex-col overflow-hidden rounded-card border border-line bg-surface',
         isDragging && 'z-10 border-accent',
@@ -73,9 +53,7 @@ const PhotoCard = ({ photo, place, code }: PhotoCardProps) => {
         {place === 1 && <Badge tone="accent">{t('dashboardHouses.photos.cover')}</Badge>}
         <button
           type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
+          ref={handleRef}
           aria-label={t('dashboardHouses.photos.move', { number })}
           className={cn(buttonStyles({ variant: 'ghost', size: 'icon' }), 'cursor-grab touch-none')}
         >
@@ -87,22 +65,25 @@ const PhotoCard = ({ photo, place, code }: PhotoCardProps) => {
 };
 
 /** Words a screen reader hears while a photo is moved by keyboard or pointer. */
-const useAnnouncements = (order: readonly Photo[]) => {
+const useAnnouncements = () => {
   const { t } = useTranslation();
-  const placeOf = (id: string | number | undefined) =>
-    formatNumber(order.findIndex((photo) => photo.id === id) + 1);
-  return {
-    screenReaderInstructions: { draggable: t('dashboardHouses.photos.instructions') },
-    announcements: {
-      onDragStart: ({ active }) =>
-        t('dashboardHouses.photos.pickedUp', { from: placeOf(active.id) }),
-      onDragOver: ({ over }) =>
-        over ? t('dashboardHouses.photos.movedTo', { to: placeOf(over.id) }) : undefined,
-      onDragEnd: ({ over }) =>
-        over ? t('dashboardHouses.photos.dropped', { to: placeOf(over.id) }) : undefined,
-      onDragCancel: () => t('dashboardHouses.photos.cancelled'),
+  const place = (index: number) => formatNumber(index + 1);
+  return useDragAccessibility(t('dashboardHouses.photos.instructions'), {
+    dragstart: ({ operation: { source } }) =>
+      isSortable(source)
+        ? t('dashboardHouses.photos.pickedUp', { from: place(source.initialIndex) })
+        : undefined,
+    dragover: ({ operation: { source } }) =>
+      isSortable(source)
+        ? t('dashboardHouses.photos.movedTo', { to: place(source.index) })
+        : undefined,
+    dragend: ({ operation: { source }, canceled }) => {
+      if (canceled) return t('dashboardHouses.photos.cancelled');
+      return isSortable(source)
+        ? t('dashboardHouses.photos.dropped', { to: place(source.index) })
+        : undefined;
     },
-  } satisfies Parameters<typeof DndContext>[0]['accessibility'];
+  });
 };
 
 export const PhotosTab = ({
@@ -113,14 +94,9 @@ export const PhotosTab = ({
   readonly onReload: Reload;
 }) => {
   const { t } = useTranslation();
-  const dndId = useId();
   const photos = usePhotoOrder(listing, onReload);
   const { order } = photos;
-  const accessibility = useAnnouncements(order);
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const accessibility = useAnnouncements();
 
   if (listing.photos.length === 0) {
     return (
@@ -138,21 +114,20 @@ export const PhotosTab = ({
         hint={`${t('dashboardHouses.photos.hint')} ${listing.isSample ? t('dashboardHouses.photos.samples') : ''}`.trim()}
         isWide
       >
-        <DndContext
-          id={dndId}
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={photos.move}
-          accessibility={accessibility}
+        <DragDropProvider
+          plugins={(defaults) => [...defaults, accessibility]}
+          onDragEnd={({ operation: { source }, canceled }) => {
+            if (canceled || !isSortable(source)) return;
+            if (source.initialIndex !== source.index)
+              photos.move(source.initialIndex, source.index);
+          }}
         >
-          <SortableContext items={order.map(({ id }) => id)} strategy={rectSortingStrategy}>
-            <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-              {order.map((photo, index) => (
-                <PhotoCard key={photo.id} photo={photo} place={index + 1} code={listing.code} />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
+          <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {order.map((photo, index) => (
+              <PhotoCard key={photo.id} photo={photo} index={index} code={listing.code} />
+            ))}
+          </ol>
+        </DragDropProvider>
       </FormSection>
       <PhotoSaveBar
         trouble={photos.trouble}

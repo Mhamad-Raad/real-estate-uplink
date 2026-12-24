@@ -1,11 +1,16 @@
 import { sql } from 'drizzle-orm';
-import type { Bbox } from '@uplink/contracts';
+import type { MapView } from '@uplink/contracts';
 import { type AnyPgColumn, index, jsonb, pgTable, text, uuid } from 'drizzle-orm/pg-core';
-import { geographyPoint, geographyPolygon, id, localized, timestamps, version } from './columns.ts';
+import {
+  at,
+  geographyPoint,
+  geographyPolygon,
+  id,
+  localized,
+  timestamps,
+  version,
+} from './columns.ts';
 import { areaKind } from './enums.ts';
-
-/** Where the map opens for a city. */
-export type MapView = { readonly zoom: number; readonly bounds: Bbox };
 
 export const areas = pgTable(
   'areas',
@@ -23,6 +28,8 @@ export const areas = pgTable(
     centroid: geographyPoint(),
     // Cities only: where the map opens for this city.
     mapView: jsonb().$type<MapView>(),
+    // Archived areas stay on the houses that use them; customers and pickers no longer see them.
+    archivedAt: at(),
     version: version(),
     ...timestamps(),
   },

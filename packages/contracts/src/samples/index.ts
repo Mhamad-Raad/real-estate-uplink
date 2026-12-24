@@ -7,7 +7,7 @@ import type { ActivityEntry, StaffMember } from '../staff.ts';
 import type { StaffSubmission } from '../submission.ts';
 import type { StaffTour } from '../tour/staff-tour.ts';
 import { sampleActivity, sampleHomeSections } from './activity.ts';
-import { sampleAreaId, sampleAreas, sampleCities } from './areas.ts';
+import { SAMPLE_CITY_KEYS, sampleAreaId, sampleAreas, sampleCities } from './areas.ts';
 import { ERBIL_LISTINGS } from './erbil-listings.ts';
 import { listingFromRow, sampleListingId } from './listing-rows.ts';
 import { sampleTour } from './media.ts';
@@ -52,7 +52,9 @@ const sampleSettings = (now: Date, updatedBy: string): StaffSettings => ({
   minSupportedVersion: { ios: '0.1.0', android: '0.1.0' },
   usdToIqd: SAMPLE_USD_TO_IQD,
   usdToIqdUpdatedAt: daysBefore(now, 2),
+  usdToIqdUpdatedBy: updatedBy,
   featureFlags: {},
+  cityIds: SAMPLE_CITY_KEYS.map(sampleAreaId),
   version: 1,
   updatedAt: daysBefore(now, 2),
   updatedBy,

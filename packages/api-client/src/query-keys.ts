@@ -2,6 +2,7 @@ import type {
   ActivityQuery,
   ListingFiltersInput,
   Locale,
+  StaffAreaQuery,
   StaffLeadQuery,
   StaffListingQuery,
   StaffSubmissionQuery,
@@ -45,7 +46,8 @@ export const queryKeys = {
       query ? ([ROOT, 'staff', 'leads', query] as const) : ([ROOT, 'staff', 'leads'] as const),
     lead: (id: string) => [ROOT, 'staff', 'lead', id] as const,
     homeSections: () => [ROOT, 'staff', 'home-sections'] as const,
-    areas: () => [ROOT, 'staff', 'areas'] as const,
+    areas: (query?: StaffAreaQuery) =>
+      query ? ([ROOT, 'staff', 'areas', query] as const) : ([ROOT, 'staff', 'areas'] as const),
     team: () => [ROOT, 'staff', 'team'] as const,
     settings: () => [ROOT, 'staff', 'settings'] as const,
     activity: (query?: ActivityQuery) =>

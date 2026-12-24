@@ -4,6 +4,7 @@ import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { messages } from '@uplink/i18n/messages';
 import { HousesTable } from './houses-table';
 
 const url = vi.hoisted(() => ({ search: '' }));
@@ -17,7 +18,7 @@ vi.mock('next/navigation', () => ({
 const show = (api: SampleApi, search = '') => {
   url.search = search;
   return render(
-    <TranslatorProvider locale="en">
+    <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api} queryClient={createQueryClient()}>
         <HousesTable locale="en" />
       </UplinkApiProvider>

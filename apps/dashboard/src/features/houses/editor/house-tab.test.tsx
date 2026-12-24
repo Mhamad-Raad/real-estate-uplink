@@ -5,6 +5,7 @@ import type { ListingWrite, StaffListing } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { messages } from '@uplink/i18n/messages';
 import type * as Ui from '@/ui';
 import { toast } from '@/ui';
 import type { EditorTab } from '../editor-tabs';
@@ -39,7 +40,7 @@ const sampleApi = () => createSampleApi({ now: () => SAMPLE_EPOCH });
 const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001') => {
   const queryClient = createQueryClient();
   render(
-    <TranslatorProvider locale="en">
+    <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api} queryClient={queryClient}>
         <EditorStatus code={code} />
         <HouseTab code={code} tab={tab} />

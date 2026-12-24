@@ -1,4 +1,5 @@
 import { idempotencyKeys } from '@uplink/db';
+import { lt } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import {
@@ -82,8 +83,15 @@ describe('Postgres idempotency store', () => {
     expect(scopes.map((row) => row.scope).join()).not.toContain('install');
   });
 
+  // Other test files write keys to the same database with real dates, so prune only up to this
+  // file's fixed expiry and check only what is older than it.
   it('prunes expired answers', async () => {
-    await pruneIdempotencyKeys(db, new Date('2026-12-25T00:00:00Z'));
-    expect(await db.select().from(idempotencyKeys)).toEqual([]);
+    const cutoff = new Date(times.expiresAt.getTime() + 1);
+    await pruneIdempotencyKeys(db, cutoff);
+    const left = await db
+      .select({ expiresAt: idempotencyKeys.expiresAt })
+      .from(idempotencyKeys)
+      .where(lt(idempotencyKeys.expiresAt, cutoff));
+    expect(left).toEqual([]);
   });
 });

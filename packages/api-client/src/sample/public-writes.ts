@@ -69,7 +69,7 @@ const createSubmission = (
     submissionDetailsSchema,
     parseInput(createSubmissionRequestSchema, request),
   );
-  checkPlace(store, submission.areaId);
+  checkPlace(store, submission.areaId, { keep: null, onOffer: true });
   const at = store.now().toISOString();
   const reference = nextReference(state.submissions);
   state.submissions = [

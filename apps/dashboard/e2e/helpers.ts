@@ -41,3 +41,19 @@ export const expectAccessible = async (page: Page, { isMenuOpen = false } = {}) 
     ),
   ).toEqual([]);
 };
+
+type SampleSetup = NonNullable<Window['uplinkSampleSetup']>;
+
+/** Starts the page's sample API slow or failing (see `src/mocks/sample-api-provider.tsx`). */
+export const setUpSample = async (page: Page, setup: SampleSetup) => {
+  await page.addInitScript((value: SampleSetup) => {
+    window.uplinkSampleSetup = value;
+  }, setup);
+};
+
+/** Changes the sample API's failure switch on an open page, as when the network comes back. */
+export const setSampleFailure = async (page: Page, failure: SampleSetup['failure'] = null) => {
+  await page.evaluate((code) => {
+    window.uplinkSampleControls?.setFailure(code ?? null);
+  }, failure);
+};

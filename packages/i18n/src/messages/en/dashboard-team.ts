@@ -1,7 +1,44 @@
 import type { dashboardTeam as source } from '../ckb/dashboard-team.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
 
-export const dashboardTeam = { dashboardTeam: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'en'
->;
+export const dashboardTeam = {
+  dashboardTeam: {
+    roles: {
+      owner: 'Owner',
+      admin: 'Admin',
+      agent: 'Agent',
+      photographer: 'Photographer',
+      viewer: 'Viewer',
+    },
+    actAs: 'Act as (sample)',
+    table: 'Team members',
+    name: 'Name',
+    email: 'Email',
+    role: 'Role',
+    roleOf: 'Role of {{name}}',
+    active: 'Active',
+    activeOf: '{{name}} can sign in',
+    twoStep: 'Two-step sign-in',
+    twoStepOn: 'On',
+    twoStepOff: 'Not set up',
+    twoStepNeeded: 'Owners and admins must set up two-step sign-in before their next sign-in.',
+    lastActive: 'Last active',
+    never: 'Never',
+    inactive: 'Cannot sign in',
+    invite: 'Invite someone',
+    inviteTitle: 'Invite a team member',
+    inviteHint: 'They get an email with a link to set their password.',
+    sendInvite: 'Send the invite',
+    invited: 'Invite sent to {{email}}',
+    nameNeeded: 'Write their name.',
+    emailNeeded: 'Write a full email address, like name@example.com.',
+    emailTaken: 'Someone on the team already has this email.',
+    lastOwner: 'The team needs at least one active owner.',
+    saved: 'Team member updated',
+    conflict: 'Someone else changed this member first. It now shows their version; try again.',
+    failed: 'That did not work. Check your connection and try again.',
+    emptyTitle: 'No team members yet',
+    emptyBody: 'Invite the people who work with you.',
+    readOnly: 'Only the owner can change the team.',
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

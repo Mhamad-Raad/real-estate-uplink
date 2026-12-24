@@ -1,3 +1,4 @@
+import { areaSearchWords } from '@uplink/contracts';
 import type {
   StaffArea,
   StaffHomeSection,
@@ -6,8 +7,16 @@ import type {
   StaffSettings,
   StaffSubmission,
 } from '@uplink/contracts';
-import type { City } from '@uplink/contracts';
-import type { areas, homeSections, leads, settings, staff, submissions } from '../schema/index.ts';
+import { normalizeSearchText } from '@uplink/i18n';
+import type {
+  areas,
+  homeSections,
+  leads,
+  SettingKey,
+  settings,
+  staff,
+  submissions,
+} from '../schema/index.ts';
 
 type Insert<T extends { $inferInsert: unknown }> = T['$inferInsert'];
 
@@ -29,24 +38,23 @@ export const staffRow = (member: StaffMember): Insert<typeof staff> => ({
   updatedAt: new Date(member.createdAt),
 });
 
-export const areaRow = (area: StaffArea, cities: readonly City[]): Insert<typeof areas> => {
-  const city = cities.find(({ id }) => id === area.id);
-  return {
-    id: area.id,
-    parentId: area.parentId,
-    kind: area.kind,
-    nameI18n: area.name,
-    aliases: [...area.aliases],
-    centroid: area.centroid === null ? null : { lng: area.centroid.lng, lat: area.centroid.lat },
-    mapView: city === undefined ? null : { zoom: city.zoom, bounds: city.bounds },
-    version: area.version,
-    updatedAt: new Date(area.updatedAt),
-  };
-};
+export const areaRow = (area: StaffArea): Insert<typeof areas> => ({
+  id: area.id,
+  parentId: area.parentId,
+  kind: area.kind,
+  nameI18n: area.name,
+  aliases: [...area.aliases],
+  searchText: normalizeSearchText(areaSearchWords(area)),
+  centroid: area.centroid === null ? null : { lng: area.centroid.lng, lat: area.centroid.lat },
+  mapView: area.mapView,
+  archivedAt: area.archivedAt === null ? null : new Date(area.archivedAt),
+  version: area.version,
+  updatedAt: new Date(area.updatedAt),
+});
 
-/** One row per group of settings, so each group can change on its own. */
+/** One row per group of settings (`SETTING_KEYS`); a row's time and author are its last change. */
 export const settingsRows = (value: StaffSettings): Insert<typeof settings>[] => {
-  const row = (key: string, stored: unknown) => ({
+  const row = (key: SettingKey, stored: unknown) => ({
     key,
     value: stored,
     version: value.version,
@@ -56,8 +64,13 @@ export const settingsRows = (value: StaffSettings): Insert<typeof settings>[] =>
   return [
     row('contact', value.contact),
     row('minSupportedVersion', value.minSupportedVersion),
-    row('exchangeRate', { usdToIqd: value.usdToIqd, updatedAt: value.usdToIqdUpdatedAt }),
+    {
+      ...row('exchangeRate', { usdToIqd: value.usdToIqd }),
+      updatedAt: new Date(value.usdToIqdUpdatedAt),
+      updatedBy: value.usdToIqdUpdatedBy,
+    },
     row('featureFlags', value.featureFlags),
+    row('cities', value.cityIds),
   ];
 };
 

@@ -104,10 +104,10 @@ Estimates are working days for one developer with coding agents.
   - [x] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
-- [ ] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
+- [x] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
 - [ ] Real-phone checks moved from Iteration 0: spikes A–C on a real iOS 26 iPhone and a mid-range
       Android (glass fps, tour memory and room changes, map fps with 500 pins, Sorani labels), numbers in
@@ -125,9 +125,9 @@ Estimates are working days for one developer with coding agents.
 - [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
 - [x] Permission policy `can()` + tests for the role matrix.
 - [x] Audit log, rate limiting (Postgres store), idempotency keys.
-- [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
+- [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
-- [ ] Exchange-rate setting with "last updated".
+- [x] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
 - [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
       pgBackRest to R2; one restore test.
