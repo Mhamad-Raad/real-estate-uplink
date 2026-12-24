@@ -1,3 +1,4 @@
+export * from './auth.ts';
 export * from './area.ts';
 export * from './home.ts';
 export * from './lead.ts';

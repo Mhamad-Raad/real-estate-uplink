@@ -407,6 +407,9 @@ describe('sample staff records', () => {
     expect(entry?.changes).toEqual([{ field: 'isActive', before: true, after: false }]);
     const invite = { name: 'New Sample', email: 'Aram.Sample@example.com', role: 'agent' } as const;
     expect(await codeOf(api.staff.inviteStaff(invite))).toBe('VALIDATION_FAILED');
+    expect(await codeOf(api.staff.sendPasswordLink(agent.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
+    expect(await codeOf(api.staff.sendPasswordLink(owner.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
+    expect(await codeOf(api.staff.sendPasswordLink('nobody'))).toBe('NOT_FOUND');
   });
 
   it('keeps a city on offer ready, and an archived area may stay in its archived parent', async () => {
