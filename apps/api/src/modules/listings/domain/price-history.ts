@@ -1,6 +1,6 @@
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
-import type { ListingPrice } from './listing-price.ts';
-import type { Currency } from './vocabulary.ts';
+import { dealOf, type ListingPrice } from './listing-price.ts';
+import type { Currency, Deal, RentPeriod } from './vocabulary.ts';
 
 /** The fields of a price that the history keeps: the amounts, and the months of a plan. */
 export const PRICE_FIELDS = [
@@ -14,15 +14,24 @@ export const PRICE_FIELDS = [
 export type PriceField = (typeof PRICE_FIELDS)[number];
 
 /**
- * One changed field. Amounts are in `currency`; `months` is a count, and its row carries the
- * price's currency only because every row has one. Null means the field had no value under that
+ * What the amounts are counted in: the currency, the deal, and for a rent the period it is paid
+ * for. A monthly rent of 900 and a yearly one of 900 are different prices, as are a sale and a rent.
+ */
+export type PriceBasis = {
+  readonly currency: Currency;
+  readonly deal: Deal;
+  readonly rentPeriod: RentPeriod | null;
+};
+
+/**
+ * One changed field, on its basis. Amounts are in `currency`; `months` is a count, and its row
+ * carries the basis only because every row has one. Null means the field had no value under that
  * basis (a down payment before installments, say).
  */
-export type PriceChange = {
+export type PriceChange = PriceBasis & {
   readonly field: PriceField;
   readonly oldValue: number | null;
   readonly newValue: number | null;
-  readonly currency: Currency;
 };
 
 const valueOf = (price: ListingPrice, field: PriceField): number | null => {
@@ -45,12 +54,14 @@ const valueOf = (price: ListingPrice, field: PriceField): number | null => {
   }
 };
 
-/**
- * What the amounts are counted in: the currency, and for a rent the period it is paid for. A
- * monthly rent of 900 and a yearly one of 900 are different prices, as are a sale and a rent.
- */
-const basisOf = ({ currency, terms }: ListingPrice) =>
-  `${currency} ${terms.kind === 'rent' ? terms.period : 'sale'}`;
+const basisOf = ({ currency, terms }: ListingPrice): PriceBasis => ({
+  currency,
+  deal: dealOf(terms),
+  rentPeriod: terms.kind === 'rent' ? terms.period : null,
+});
+
+const isSameBasis = (a: PriceBasis, b: PriceBasis) =>
+  a.currency === b.currency && a.deal === b.deal && a.rentPeriod === b.rentPeriod;
 
 const valuesOf = (price: ListingPrice | null) =>
   PRICE_FIELDS.map((field) => ({ field, value: price === null ? null : valueOf(price, field) }));
@@ -59,12 +70,12 @@ const valuesOf = (price: ListingPrice | null) =>
 const changesIn = (
   before: ListingPrice | null,
   after: ListingPrice | null,
-  currency: Currency,
+  basis: PriceBasis,
 ): PriceChange[] => {
   const old = valuesOf(before);
   return valuesOf(after).flatMap(({ field, value }, index) => {
     const oldValue = old[index]?.value ?? null;
-    return oldValue === value ? [] : [{ field, oldValue, newValue: value, currency }];
+    return oldValue === value ? [] : [{ ...basis, field, oldValue, newValue: value }];
   });
 };
 
@@ -75,8 +86,9 @@ const changesIn = (
  * two kinds of amount.
  */
 export const priceChanges = (before: ListingPrice | null, after: ListingPrice): PriceChange[] => {
-  if (before === null || basisOf(before) === basisOf(after)) {
-    return changesIn(before, after, after.currency);
-  }
-  return [...changesIn(before, null, before.currency), ...changesIn(null, after, after.currency)];
+  const basis = basisOf(after);
+  if (before === null) return changesIn(null, after, basis);
+  const oldBasis = basisOf(before);
+  if (isSameBasis(oldBasis, basis)) return changesIn(before, after, basis);
+  return [...changesIn(before, null, oldBasis), ...changesIn(null, after, basis)];
 };

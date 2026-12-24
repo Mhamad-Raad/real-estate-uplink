@@ -432,10 +432,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
 - Listings ports (`modules/listings/application/ports.ts`) say what each Drizzle adapter must keep: the
-  update writes only over the version read and never the photos, tour or agreement; every media, tour or
-  agreement change bumps `listings.version`; `photoIds` are ready photos only. The use cases read the
+  update writes only over the version read and never the photos, tour or agreement; a trigger on `media`
+  (insert, update, delete) bumps `listings.version` of its house, and the tours module bumps it through the
+  guarded update; `owner_agreement_media_id` becomes `ON DELETE RESTRICT`; `photoIds` are ready photos
+  only. The use cases read the
   house, then take `FOR SHARE` on its area row (`lockForListing`, #74) before they write the house. The
-  adapter task also adds `installment_months` to `listing_price_field` and NOT NULL to `area_id`,
+  adapter task also adds `installment_months` to `listing_price_field`, `deal` (NOT NULL) and `rent_period`
+  (nullable) columns to `listing_prices`, and NOT NULL to `area_id`,
   `location`, prices, `size_m2`, `furnished` and `description_i18n`. Derived columns come from
   `listingRowOf`. A code number lost to an undone save leaves a gap, which is fine. Use case tests run on
   `InMemoryListingStore` (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of

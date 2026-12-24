@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cashPrice } from '../../../../tests/support/listing-fixtures.ts';
 import type { ListingPrice } from './listing-price.ts';
-import { priceChanges } from './price-history.ts';
+import { priceChanges, type PriceBasis, type PriceField } from './price-history.ts';
 
 const plan = {
   kind: 'installments',
@@ -17,17 +17,29 @@ const rent = (period: 'monthly' | 'yearly', deposit?: number): ListingPrice => (
   terms: { kind: 'rent', period, deposit },
 });
 
+const SALE_USD: PriceBasis = { currency: 'USD', deal: 'sale', rentPeriod: null };
+const SALE_IQD: PriceBasis = { currency: 'IQD', deal: 'sale', rentPeriod: null };
+const MONTHLY_USD: PriceBasis = { currency: 'USD', deal: 'rent', rentPeriod: 'monthly' };
+const YEARLY_USD: PriceBasis = { currency: 'USD', deal: 'rent', rentPeriod: 'yearly' };
+
+const row = (
+  field: PriceField,
+  oldValue: number | null,
+  newValue: number | null,
+  basis = SALE_USD,
+) => ({ ...basis, field, oldValue, newValue });
+
 describe('price history', () => {
   it('starts a new house with every value it has', () => {
     expect(priceChanges(null, cashPrice)).toEqual([
-      { field: 'official', oldValue: null, newValue: 15_000_000, currency: 'USD' },
-      { field: 'ours', oldValue: null, newValue: 14_500_000, currency: 'USD' },
+      row('official', null, 15_000_000),
+      row('ours', null, 14_500_000),
     ]);
   });
 
   it('keeps only the values that changed', () => {
     expect(priceChanges(cashPrice, { ...cashPrice, ours: 14_000_000 })).toEqual([
-      { field: 'ours', oldValue: 14_500_000, newValue: 14_000_000, currency: 'USD' },
+      row('ours', 14_500_000, 14_000_000),
     ]);
   });
 
@@ -39,48 +51,53 @@ describe('price history', () => {
 
   it('keeps a change of plan months', () => {
     const longer: ListingPrice = { ...cashPrice, terms: { ...plan, months: 150 } };
-    expect(priceChanges(installments, longer)).toEqual([
-      { field: 'months', oldValue: 120, newValue: 150, currency: 'USD' },
-    ]);
+    expect(priceChanges(installments, longer)).toEqual([row('months', 120, 150)]);
   });
 
   it('starts and ends plan values when the terms change', () => {
     expect(priceChanges(cashPrice, installments)).toEqual([
-      { field: 'downPayment', oldValue: null, newValue: 3_000_000, currency: 'USD' },
-      { field: 'monthlyPayment', oldValue: null, newValue: 100_000, currency: 'USD' },
-      { field: 'months', oldValue: null, newValue: 120, currency: 'USD' },
+      row('downPayment', null, 3_000_000),
+      row('monthlyPayment', null, 100_000),
+      row('months', null, 120),
     ]);
     expect(priceChanges(installments, cashPrice)).toEqual([
-      { field: 'downPayment', oldValue: 3_000_000, newValue: null, currency: 'USD' },
-      { field: 'monthlyPayment', oldValue: 100_000, newValue: null, currency: 'USD' },
-      { field: 'months', oldValue: 120, newValue: null, currency: 'USD' },
+      row('downPayment', 3_000_000, null),
+      row('monthlyPayment', 100_000, null),
+      row('months', 120, null),
     ]);
   });
 
   it('keeps a rent deposit', () => {
     expect(priceChanges(rent('monthly'), rent('monthly', 200_000))).toEqual([
-      { field: 'deposit', oldValue: null, newValue: 200_000, currency: 'USD' },
+      row('deposit', null, 200_000, MONTHLY_USD),
     ]);
   });
 
   it('ends the old amounts and starts new ones when the rent period changes', () => {
     expect(priceChanges(rent('monthly', 200_000), rent('yearly', 200_000))).toEqual([
-      { field: 'official', oldValue: 100_000, newValue: null, currency: 'USD' },
-      { field: 'ours', oldValue: 90_000, newValue: null, currency: 'USD' },
-      { field: 'deposit', oldValue: 200_000, newValue: null, currency: 'USD' },
-      { field: 'official', oldValue: null, newValue: 100_000, currency: 'USD' },
-      { field: 'ours', oldValue: null, newValue: 90_000, currency: 'USD' },
-      { field: 'deposit', oldValue: null, newValue: 200_000, currency: 'USD' },
+      row('official', 100_000, null, MONTHLY_USD),
+      row('ours', 90_000, null, MONTHLY_USD),
+      row('deposit', 200_000, null, MONTHLY_USD),
+      row('official', null, 100_000, YEARLY_USD),
+      row('ours', null, 90_000, YEARLY_USD),
+      row('deposit', null, 200_000, YEARLY_USD),
     ]);
   });
 
   it('ends the sale amounts and starts the rent ones when the deal changes', () => {
     const sale: ListingPrice = { ...rent('monthly'), terms: { kind: 'cash' } };
     expect(priceChanges(sale, rent('monthly'))).toEqual([
-      { field: 'official', oldValue: 100_000, newValue: null, currency: 'USD' },
-      { field: 'ours', oldValue: 90_000, newValue: null, currency: 'USD' },
-      { field: 'official', oldValue: null, newValue: 100_000, currency: 'USD' },
-      { field: 'ours', oldValue: null, newValue: 90_000, currency: 'USD' },
+      row('official', 100_000, null),
+      row('ours', 90_000, null),
+      row('official', null, 100_000, MONTHLY_USD),
+      row('ours', null, 90_000, MONTHLY_USD),
+    ]);
+  });
+
+  it('keeps the deal and rent period of each row', () => {
+    expect(priceChanges(null, rent('yearly'))).toEqual([
+      row('official', null, 100_000, YEARLY_USD),
+      row('ours', null, 90_000, YEARLY_USD),
     ]);
   });
 
@@ -92,10 +109,10 @@ describe('price history', () => {
       terms: { kind: 'cash' },
     };
     expect(priceChanges(cashPrice, dinars)).toEqual([
-      { field: 'official', oldValue: 15_000_000, newValue: null, currency: 'USD' },
-      { field: 'ours', oldValue: 14_500_000, newValue: null, currency: 'USD' },
-      { field: 'official', oldValue: null, newValue: 220_000_000, currency: 'IQD' },
-      { field: 'ours', oldValue: null, newValue: 210_000_000, currency: 'IQD' },
+      row('official', 15_000_000, null),
+      row('ours', 14_500_000, null),
+      row('official', null, 220_000_000, SALE_IQD),
+      row('ours', null, 210_000_000, SALE_IQD),
     ]);
   });
 });

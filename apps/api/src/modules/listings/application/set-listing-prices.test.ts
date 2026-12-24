@@ -33,6 +33,8 @@ describe('set listing prices', () => {
         oldValue: null,
         newValue: 3_000_000,
         currency: 'USD',
+        deal: 'sale',
+        rentPeriod: null,
         changedBy: 'agent-1',
         changedAt: NOW,
       },

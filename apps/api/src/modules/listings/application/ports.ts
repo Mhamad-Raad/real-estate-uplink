@@ -29,10 +29,15 @@ export type ListingRow = { readonly listing: Listing; readonly derived: DerivedC
  *   `description_i18n`, which a house always has; it holds only seed rows, so the adapter's task
  *   adds NOT NULL to them in a migration. Location and area are then publish requirements by
  *   construction.
- * - `version` guards everything publishing depends on. Every write by the media and tours
- *   modules that changes a house's photos, tour or owner agreement bumps `listings.version`
- *   through the same guarded update, as the sample's photo reorder does. So a publish that read
- *   five photos fails with a version conflict when one was removed meanwhile.
+ * - `version` guards everything publishing depends on. A database trigger on `media` (AFTER
+ *   INSERT, UPDATE or DELETE, for each row) bumps `listings.version` of the old and the new
+ *   `listing_id`, so every photo and agreement change counts: uploads, reorders, deletes,
+ *   cascaded clears and the worker's status changes alike. So a publish that read five photos
+ *   fails with a version conflict when one was removed meanwhile. The trigger locks the media row
+ *   and then the house; these use cases never lock media, so the two cannot deadlock. The tours
+ *   module bumps the version through the guarded update when it changes a house's tour.
+ * - In the same migration, `owner_agreement_media_id` changes from `ON DELETE SET NULL` to
+ *   `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
  * - `photoIds` holds only media with `kind = 'photo'` and `status = 'ready'`, in order, and
  *   `ownerAgreementMediaId` is set only once that document is `ready`.
  */
@@ -69,8 +74,10 @@ export type ListingAreas = {
  * One row of the price history (`listing_prices`). Fields map to its `field` column:
  * `official` → `official_price`, `ours` → `our_price`, `downPayment` → `down_payment`,
  * `monthlyPayment` → `monthly_payment`, `months` → `installment_months`, `deposit` → `deposit`.
- * The `listing_price_field` enum has no `installment_months` yet: the adapter's task adds it in a
- * migration.
+ * Each row also keeps its basis: `currency`, `deal` and `rentPeriod` (null for a sale). The
+ * adapter's task adds, in one migration, the `installment_months` value of the
+ * `listing_price_field` enum and the `deal` (`deal_type`, NOT NULL) and `rent_period`
+ * (`rent_period`, nullable) columns.
  */
 export type PriceHistoryEntry = PriceChange & {
   readonly listingId: string;
