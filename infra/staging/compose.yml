@@ -1,0 +1,149 @@
+# Staging on the VPS (not deployed yet). Run from the repo checkout on the server:
+#   docker compose -f infra/staging/compose.yml up -d --build --wait
+# Values come from two files next to this one, on the server only, never in the repo:
+#   .env      what this file reads: hosts, image tag, the database password (letters and digits
+#             only, as it goes into a URL: `openssl rand -hex 32`), the backup bucket
+#   .env.api  the API's own settings (names in apps/api/.env.example)
+# Only Caddy publishes ports. The API image comes from the deploy workflow; it holds the repo's
+# `apps/api` and `packages/db` under /app.
+name: uplink-staging
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      API_HOST: ${API_HOST:?set in infra/staging/.env}
+      DASHBOARD_HOST: ${DASHBOARD_HOST:?set in infra/staging/.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
+      dashboard:
+        condition: service_healthy
+    healthcheck:
+      # The admin endpoint listens inside the container only.
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  postgres:
+    # The same image as local development: PostGIS plus pgBackRest (infra/docker/postgres).
+    build: ../docker/postgres
+    image: uplink-postgres:staging
+    environment:
+      POSTGRES_USER: uplink
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/staging/.env}
+      POSTGRES_DB: uplink_staging
+      # Backups to R2: nightly full (backup.cron) and every WAL segment as it closes.
+      PGBACKREST_PG1_USER: uplink
+      PGBACKREST_REPO1_PATH: /staging
+      PGBACKREST_REPO1_S3_ENDPOINT: ${R2_ACCOUNT_ID:?set in infra/staging/.env}.r2.cloudflarestorage.com
+      PGBACKREST_REPO1_S3_REGION: auto
+      PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_BUCKET:?set in infra/staging/.env}
+      PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_KEY:?set in infra/staging/.env}
+      PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_KEY_SECRET:?set in infra/staging/.env}
+      PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?set in infra/staging/.env}
+    volumes:
+      - postgres:/var/lib/postgresql
+    networks: [data]
+    shm_size: 256mb
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U uplink -d uplink_staging']
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  # Runs the migrations once, as the owner, before the API starts (PLAN §11).
+  migrate:
+    image: ghcr.io/mhamad-raad/uplink-api:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
+    command: ['node', 'packages/db/src/migrate-cli.ts']
+    working_dir: /app
+    environment:
+      # The owner's login stays here: the API and the worker never get it.
+      DATABASE_MIGRATION_URL: postgres://uplink:${POSTGRES_PASSWORD:?set in infra/staging/.env}@postgres:5432/uplink_staging
+    networks: [data]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+
+  api:
+    image: ghcr.io/mhamad-raad/uplink-api:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
+    command: ['node', 'apps/api/src/main.ts']
+    working_dir: /app
+    env_file: .env.api
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: '4000'
+      # One proxy in front: Caddy, which writes X-Forwarded-For itself (see the Caddyfile).
+      TRUST_PROXY: '1'
+    networks: [edge, data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:4000/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  worker:
+    image: ghcr.io/mhamad-raad/uplink-api:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
+    command: ['node', 'apps/api/src/worker.ts']
+    working_dir: /app
+    env_file: .env.api
+    environment:
+      NODE_ENV: production
+    networks: [data]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  dashboard:
+    image: ghcr.io/mhamad-raad/uplink-dashboard:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
+    environment:
+      NODE_ENV: production
+      HOSTNAME: 0.0.0.0
+      PORT: '3000'
+    networks: [edge]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+networks:
+  # Caddy and the apps it serves.
+  edge:
+  # The database and what talks to it. Not internal: pgBackRest needs to reach R2.
+  data:
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres:
