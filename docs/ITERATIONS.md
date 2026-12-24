@@ -140,7 +140,8 @@ Estimates are working days for one developer with coding agents.
 
 - [x] Listings domain: entity, value objects, status machine, price rules, publish requirements.
 - [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
-      Domain and application only, on in-memory adapters; the Drizzle adapters and staff routes come next.
+      Postgres adapters (migration 0006) and staff routes under `/v1/staff/listings` are in too; the
+      dashboard still runs on sample data (next item).
 - [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
 - [ ] Owner agreement document upload (private).

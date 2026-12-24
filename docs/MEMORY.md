@@ -38,9 +38,10 @@ Facts only. No secrets, keys, passwords or personal data.
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
-- **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
-  change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
-  Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
+- **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
+  and staff routes under `/v1/staff/listings` are built (#94, API part). Next for listings: the dashboard
+  houses table and editor on the real API through the HTTP adapter (it must add the new port methods and
+  the create key), then photos with a public media origin
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
@@ -529,21 +530,20 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Contact phone, WhatsApp and email are the same as the Uplink website (`src/content/site.ts` in the
   `uplink-studio` repo). They go in the `settings` table, never in code or docs.
 - API: one module per feature in `apps/api/src/modules/<name>/{domain,application,infrastructure,interface}`.
-  Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`
-  and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
+  Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`,
+  `src/wiring.ts` and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
-- Listings ports (`modules/listings/application/ports.ts`) say what each Drizzle adapter must keep: the
-  update writes only over the version read and never the photos, tour or agreement; a trigger on `media`
-  (insert, update, delete) bumps `listings.version` of its house, and the tours module bumps it through the
-  guarded update; `owner_agreement_media_id` becomes `ON DELETE RESTRICT`; `photoIds` are ready photos
-  only. The use cases read the
-  house, then take `FOR SHARE` on its area row (`lockForListing`, #74) before they write the house. The
-  adapter task also adds `installment_months` to `listing_price_field`, `deal` (NOT NULL) and `rent_period`
-  (nullable) columns to `listing_prices`, and NOT NULL to `area_id`,
-  `location`, prices, `size_m2`, `furnished` and `description_i18n`. Derived columns come from
-  `listingRowOf`. A code number lost to an undone save leaves a gap, which is fine. Use case tests run on
-  `InMemoryListingStore` (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of
-  work throws and refuses a house written into an area it did not lock.
+- Listings: the update writes only over the version read and never the photos, tour or agreement; the
+  `media_bumps_listing_version` trigger bumps `listings.version` on every media insert, update or delete
+  (so seeded houses start above version 1); the tours module bumps it through the guarded update;
+  `photoIds` are ready photos only. Use cases read the house, then take `FOR SHARE` on its area row before
+  they write. Derived columns come from `listingRowOf`. A code number lost to an undone save leaves a gap,
+  which is fine. Use case tests run on `InMemoryListingStore`; Postgres tests use
+  `tests/support/listing-database.ts` (a scratch database per file, own rows per test). The owner and
+  notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
+  Photo URLs: `samples/` keys go to the sample host; other keys throw until the media task sets an origin.
+- `api-client` keeps one contract suite for any `StaffApi` (`tests/contract/staff-listings-contract.ts`);
+  the sample adapter runs it, and the HTTP adapter should too.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
