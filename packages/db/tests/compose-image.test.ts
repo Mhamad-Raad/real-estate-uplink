@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { POSTGIS_IMAGE } from '../src/testing.ts';
 
-const compose = readFileSync(
-  new URL('../../../infra/docker/compose.local.yml', import.meta.url),
+const dockerfile = readFileSync(
+  new URL('../../../infra/docker/postgres/Dockerfile', import.meta.url),
   'utf8',
 );
 
 describe('test database image', () => {
-  it('is the same PostGIS image as local development', () => {
-    expect(compose).toContain(`image: ${POSTGIS_IMAGE}\n`);
+  it('is the PostGIS image that the local and server image is built from', () => {
+    expect(dockerfile).toContain(`\nFROM ${POSTGIS_IMAGE}\n`);
   });
 });
