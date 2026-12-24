@@ -16,7 +16,7 @@ import {
   lineSchema,
   paragraphSchema,
 } from '../shared/text.ts';
-import { factProblems, factsSchema } from './facts.ts';
+import { factProblemCodes, factProblems, factsSchema } from './facts.ts';
 import { PHOTO_LIMITS, photoSchema } from './photo.ts';
 import { staffPriceSchema } from './price.ts';
 
@@ -64,6 +64,25 @@ type ListingWriteShape = {
 /** Rule codes for the house as a whole, beside the price and fact codes (in issue `params`). */
 export const listingProblemCodes = ['feature_twice'] as const;
 export type ListingProblemCode = (typeof listingProblemCodes)[number];
+
+/**
+ * Every rule the API names in `details.rule` when it refuses a house write with
+ * `VALIDATION_FAILED`: the fact rules, the house rules, and the area and Featured rules only the
+ * API can check.
+ */
+export const listingRuleCodes = [
+  ...factProblemCodes,
+  ...listingProblemCodes,
+  'fact_out_of_range',
+  'title_missing',
+  'area_missing',
+  'area_not_in_city',
+  'area_archived',
+  'featured_until_past',
+  'featured_rank',
+  'featured_not_on_market',
+] as const;
+export type ListingRuleCode = (typeof listingRuleCodes)[number];
 
 const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
   for (const { code, path, message } of factProblems(listing.propertyType, listing.facts)) {
