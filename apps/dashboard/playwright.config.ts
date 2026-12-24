@@ -28,6 +28,7 @@ export default defineConfig({
     // Always a fresh production server: a dev server left running may show private sample houses.
     reuseExistingServer: false,
     timeout: 240_000,
-    env: { NEXT_PUBLIC_SHOW_KIT: '1' },
+    // Sample data on purpose: a production server refuses to start without the API otherwise.
+    env: { NEXT_PUBLIC_SHOW_KIT: '1', DASHBOARD_SAMPLE_DATA: '1' },
   },
 });

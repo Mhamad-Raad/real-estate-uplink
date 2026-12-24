@@ -34,6 +34,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     // Empty, not unset, so a local env file cannot turn the kit on.
-    env: { NEXT_PUBLIC_SHOW_KIT: '' },
+    // Sample data on purpose: a production server refuses to start without the API otherwise.
+    env: { NEXT_PUBLIC_SHOW_KIT: '', DASHBOARD_SAMPLE_DATA: '1' },
   },
 });

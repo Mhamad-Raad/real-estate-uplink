@@ -23,3 +23,18 @@ export const apiPrivateOrigin = (): string | undefined => {
 };
 
 export const apiMode = (): ApiMode => (apiPrivateOrigin() === undefined ? 'sample' : 'api');
+
+const NO_API =
+  'API_PRIVATE_ORIGIN is not set. A production dashboard needs the API; set DASHBOARD_SAMPLE_DATA=1 to run on sample data on purpose';
+
+/**
+ * Checked once when the server starts (`instrumentation.ts`): a malformed API_PRIVATE_ORIGIN, or a
+ * production server that would quietly show sample data because it is missing, refuses to start.
+ * Sample data in production needs an explicit `DASHBOARD_SAMPLE_DATA=1` (the end-to-end and speed
+ * runs).
+ */
+export const assertApiConfig = () => {
+  if (apiPrivateOrigin() !== undefined) return;
+  const isProduction = process.env.NODE_ENV === 'production';
+  if (isProduction && process.env.DASHBOARD_SAMPLE_DATA !== '1') throw new Error(NO_API);
+};
