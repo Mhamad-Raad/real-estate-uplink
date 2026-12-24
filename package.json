@@ -8,10 +8,11 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "db:backup": "docker compose -f infra/docker/compose.local.yml exec -T -u postgres postgres pgbackrest --stanza=uplink --type=full backup",
     "db:down": "docker compose -f infra/docker/compose.local.yml down",
     "db:migrate": "pnpm --filter @uplink/db migrate",
     "db:seed": "pnpm --filter @uplink/db seed",
-    "db:up": "docker compose -f infra/docker/compose.local.yml up -d --wait",
+    "db:up": "docker compose -f infra/docker/compose.local.yml up -d --build --quiet-build --wait && docker compose -f infra/docker/compose.local.yml exec -T -u postgres postgres pgbackrest --stanza=uplink stanza-create",
     "dev": "turbo run dev",
     "dev:api": "pnpm db:up && pnpm db:migrate && pnpm --filter @uplink/api dev",
     "dev:dashboard": "pnpm --filter @uplink/dashboard dev",
