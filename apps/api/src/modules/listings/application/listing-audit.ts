@@ -17,6 +17,8 @@ const canonical = (value: unknown): unknown => {
 export const isSameValue = (a: unknown, b: unknown) =>
   JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
 
+type Snapshot = NonNullable<AuditChange['after']>;
+
 const instant = (at: Date | null) => (at === null ? null : at.toISOString());
 export const featuredSnapshot = (featured: FeaturedSlot | null) =>
   featured === null ? null : { until: featured.until.toISOString(), rank: featured.rank };
@@ -47,7 +49,6 @@ export const listingSnapshot = (listing: Listing): Snapshot => ({
   closedAt: instant(listing.closedAt),
 });
 
-type Snapshot = NonNullable<AuditChange['after']>;
 export type ListingDiff = { readonly before: Snapshot; readonly after: Snapshot };
 
 /** Only the fields that changed, before and after; null when nothing did. */

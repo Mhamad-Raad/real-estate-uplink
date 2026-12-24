@@ -17,23 +17,30 @@ export type ListingRepository = {
   readonly insert: (listing: Listing) => Promise<void>;
   /**
    * Writes `listing` only while the stored row still has `expectedVersion`, and answers whether it
-   * did. The use case then throws a version conflict, which undoes the unit of work.
+   * did; the use case then throws a version conflict, which undoes the unit of work. It writes
+   * what these use cases change (details, price, Featured place, status and its times, the
+   * stamp), never the photos, tour or agreement, which the media and tours modules own.
    */
   readonly update: (listing: Listing, expectedVersion: number) => Promise<boolean>;
 };
 
 /**
- * The areas houses are saved into (#74). `lockForListing` reads the area and holds a share lock
- * on its row (`FOR SHARE`) until the unit of work ends, so while a house is saved into it the
- * area cannot change its kind or parent, or be archived. It locks that one row only: the areas
- * module locks from an area up to its parent, so this order cannot deadlock with it. Null when
- * no such area exists.
+ * The areas houses are saved into (#74). `lockForListing` reads the area through a share lock on
+ * its row (`SELECT … FOR SHARE`, so it sees the latest committed row) and holds it until the
+ * unit of work ends. While a house is saved into it, the area cannot change its kind or parent,
+ * or be archived, and the areas module's "in use" check waits for the house. It locks that one
+ * row only and before the house is written; the areas module locks from an area up to its
+ * parent and never locks houses, so the two cannot deadlock. Null when no such area exists.
  */
 export type ListingAreas = {
   readonly lockForListing: (areaId: string) => Promise<PlaceArea | null>;
 };
 
-/** One row of the price history (`listing_prices`). */
+/**
+ * One row of the price history (`listing_prices`). Fields map to its `field` column:
+ * `official` → `official_price`, `ours` → `our_price`, `downPayment` → `down_payment`,
+ * `monthlyPayment` → `monthly_payment`, `deposit` → `deposit`.
+ */
 export type PriceHistoryEntry = PriceChange & {
   readonly listingId: string;
   readonly changedBy: string;
