@@ -153,7 +153,7 @@ export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => 
     exchangeRate: createSettingsExchangeRate(executor),
   };
   const photos = createDrizzleListingPhotos(executor);
-  const reads = { listings, search: createDrizzleListingSearch(executor), photos, priceHistory };
+  const reads = { listings, search: createDrizzleListingSearch(executor), priceHistory };
   return {
     listListings: createListStaffListings(reads),
     getListing: createGetStaffListing(reads),

@@ -107,15 +107,26 @@ describe('Drizzle listings', () => {
     expect(audit.map(({ action }) => action)).toEqual(['listing.create']);
   });
 
-  it('adds no house and spends no history when the audit entry of a new one fails', async () => {
+  it('leaves no house, price row or audit entry when a new house fails at the end', async () => {
     const word = uniqueWord();
+    const context = { ...as(AGENT), requestId: `request-${word}` };
+    // The entry is written, then the step fails: everything before it must be undone too.
     const create = createCreateListing({
       ...writes,
-      audit: { ...writes.audit, recordStaffWrite: failing },
+      audit: {
+        ...writes.audit,
+        recordStaffWrite: async (...args) => {
+          await writes.audit.recordStaffWrite(...args);
+          throw new Error('down');
+        },
+      },
     });
-    await expect(create(as(AGENT), houseIn(word))).rejects.toThrow('down');
+    const pricesBefore = await db.$count(listingPrices);
+    await expect(create(context, houseIn(word))).rejects.toThrow('down');
     const page = await useCases.listListings(as(AGENT), { q: word }, { after: null, limit: 10 });
     expect(page.items).toEqual([]);
+    expect(await db.$count(listingPrices)).toBe(pricesBefore);
+    expect(await db.$count(auditLog, eq(auditLog.requestId, context.requestId))).toBe(0);
   });
 
   it('keeps each price change on the basis it was made in, newest first', async () => {

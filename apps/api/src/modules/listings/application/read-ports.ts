@@ -55,17 +55,26 @@ export type ListingSlice = {
   readonly limit: number;
 };
 
+/** A house with its ready photos, read together. */
+export type PhotographedListing = {
+  readonly listing: Listing;
+  readonly photos: readonly ListingPhoto[];
+};
+
 export type ListingPage = {
-  readonly items: readonly Listing[];
+  readonly items: readonly PhotographedListing[];
   /** Null on the last page. */
   readonly next: ListingPosition | null;
 };
 
 /**
- * Lists houses for staff, newest change first unless asked otherwise. Deleted houses never show,
- * and a scope for one photographer shows only the houses assigned to them.
+ * Reads houses for staff with their photos in the same query. Lists are newest change first unless
+ * asked otherwise; deleted houses never show, and a scope for one photographer shows only the
+ * houses assigned to them.
  */
 export type StaffListingSearch = {
+  /** One house that is not deleted, or null. Permissions are the use case's. */
+  readonly find: (id: string) => Promise<PhotographedListing | null>;
   readonly list: (
     filter: StaffListingFilter,
     order: StaffListingOrder,

@@ -25,6 +25,7 @@ const world = () => {
   const calls: Parameters<StaffListingSearch['list']>[] = [];
   const reads = store.readDependencies();
   const search: StaffListingSearch = {
+    ...reads.search,
     list: (...args) => {
       calls.push(args);
       return reads.search.list(...args);

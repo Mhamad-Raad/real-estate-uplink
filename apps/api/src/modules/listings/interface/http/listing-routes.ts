@@ -1,4 +1,4 @@
-import { PAGE_LIMIT, staffListingRequestOf, type StaffListingSort } from '@uplink/contracts';
+import { PAGE_LIMIT, staffListingRequestOf } from '@uplink/contracts';
 import type { Context, MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../../../../shared/http/app-env.ts';
 import type { MediaUrl } from '../../../../shared/http/media-url.ts';
@@ -21,7 +21,7 @@ import type {
 import type { createSetListingPrices } from '../../application/set-listing-prices.ts';
 import type { createUpdateListing } from '../../application/update-listing.ts';
 import type { Listing } from '../../domain/listing.ts';
-import { decodeCursor, encodeCursor } from './listing-cursor.ts';
+import { decodeCursor, encodeCursor, houseListOf, priceListOf } from './listing-cursor.ts';
 import { presentPriceChange, presentStaffListing } from './listing-presenters.ts';
 import { listingReadSpecs, listingWriteSpecs } from './listing-route-specs.ts';
 
@@ -58,24 +58,22 @@ export class IfMatchMismatchError extends DomainError {
 const ETAG = /^(?:W\/)?"(\d{1,10})"$/;
 const etagOf = (version: number) => `"${String(version)}"`;
 
-/**
- * The write's target: the house in the path, at the version in the body, which an If-Match
- * header, when sent, must name too.
- */
+/** Whether an If-Match header, when sent, names `version`; `*` names any. */
+const matches = (ifMatch: string | undefined, version: number) => {
+  if (ifMatch === undefined) return true;
+  const value = ifMatch.trim();
+  return value === '*' || Number(ETAG.exec(value)?.[1]) === version;
+};
+
+/** The write's target: the house in the path, at the version in the body. */
 const targetOf = <Body extends { readonly version: number }>(
   ifMatch: string | undefined,
   body: Body,
   id: string,
 ) => {
-  if (ifMatch !== undefined && Number(ETAG.exec(ifMatch.trim())?.[1]) !== body.version) {
-    throw new IfMatchMismatchError();
-  }
+  if (!matches(ifMatch, body.version)) throw new IfMatchMismatchError();
   return { ...body, id };
 };
-
-const DEFAULT_SORT: StaffListingSort = { by: 'updated', order: 'desc' };
-const listOf = ({ by, order }: StaffListingSort) => `listings:${by}:${order}`;
-const PRICES = 'prices';
 
 const answerWith =
   (mediaUrl: MediaUrl) => (c: Context<AppEnv>, view: ListingView, status: 200 | 201) => {
@@ -88,7 +86,7 @@ const readRoutes = (useCases: ListingUseCases, mediaUrl: MediaUrl) => {
   return createRouter()
     .openapi(specs.list, async (c) => {
       const { query, page } = staffListingRequestOf(c.req.valid('query'));
-      const list = listOf(query.sort ?? DEFAULT_SORT);
+      const list = houseListOf(query);
       const after = decodeCursor(list, page.cursor);
       const slice = { after, limit: page.limit ?? PAGE_LIMIT.default };
       const found = await useCases.listListings(staffContextOf(c), query, slice);
@@ -102,10 +100,11 @@ const readRoutes = (useCases: ListingUseCases, mediaUrl: MediaUrl) => {
     })
     .openapi(specs.priceHistory, async (c) => {
       const { cursor, limit } = c.req.valid('query');
-      const slice = { after: decodeCursor(PRICES, cursor), limit: limit ?? PAGE_LIMIT.default };
       const id = c.req.valid('param').id;
+      const list = priceListOf(id);
+      const slice = { after: decodeCursor(list, cursor), limit: limit ?? PAGE_LIMIT.default };
       const page = await useCases.listPriceHistory(staffContextOf(c), id, slice);
-      const nextCursor = page.next === null ? null : encodeCursor(PRICES, page.next);
+      const nextCursor = page.next === null ? null : encodeCursor(list, page.next);
       return c.json({ items: page.items.map(presentPriceChange), nextCursor }, 200);
     });
 };

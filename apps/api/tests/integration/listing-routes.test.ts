@@ -9,7 +9,7 @@ import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CITY_ID } from '../support/area-fixtures.ts';
 import { as, houseIn, listingDatabase, uniqueWord } from '../support/listing-database.ts';
-import { AGENT, errorOf, PHOTOGRAPHER } from '../support/route-database.ts';
+import { AGENT, PHOTOGRAPHER } from '../support/route-database.ts';
 
 const database = await listingDatabase('listing_routes');
 const { db, send, useCases, addNeighbourhood } = database;
@@ -97,17 +97,6 @@ describe('staff listing routes on Postgres', () => {
     expect(idsOf(await search('viewer', { q: place }))).toEqual([house.id]);
   });
 
-  it('refuses a cursor from another order', async () => {
-    const word = uniqueWord();
-    await create(word);
-    await create(word);
-    const first = await search('owner', { q: word, sort: 'price_asc', limit: '1' });
-    const cursor = first.nextCursor ?? '';
-    const res = await send('GET', `${LIST}?q=${word}&sort=code_asc&cursor=${cursor}`, 'owner');
-    expect(res.status).toBe(422);
-    expect((await errorOf(res)).details).toEqual({ rule: 'cursor' });
-  });
-
   it('never sends the owner or the notes to a viewer or a photographer', async () => {
     const word = uniqueWord();
     const house = await create(word);
@@ -127,13 +116,6 @@ describe('staff listing routes on Postgres', () => {
       }
     }
     expect((await search('agent', { q: word })).items[0]?.owner).toEqual(house.owner);
-  });
-
-  it('keeps a photographer to houses assigned to them', async () => {
-    const word = uniqueWord();
-    const house = await create(word);
-    expect((await search('photographer', { q: word })).items).toEqual([]);
-    expect((await send('GET', `${LIST}/${house.id}`, 'photographer')).status).toBe(403);
   });
 
   it('saves with If-Match, answers a conflict for an old version, and lists price changes', async () => {

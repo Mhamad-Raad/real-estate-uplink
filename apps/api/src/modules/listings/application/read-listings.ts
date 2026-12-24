@@ -9,6 +9,7 @@ import type { ListingRepository } from './ports.ts';
 import type {
   ListingPhoto,
   ListingPhotos,
+  PhotographedListing,
   ListingPosition,
   ListingSlice,
   PriceHistoryPage,
@@ -35,24 +36,25 @@ export type ListingViewPage = {
 export type ListingReadDependencies = {
   readonly listings: ListingRepository;
   readonly search: StaffListingSearch;
-  readonly photos: ListingPhotos;
   readonly priceHistory: PriceHistoryReader;
 };
 
 const NEWEST_CHANGE_FIRST: StaffListingOrder = { by: 'updated', order: 'desc' };
 
-/** The views of houses the actor has already been allowed to read or write. */
+const viewOf = (context: StaffContext, { listing, photos }: PhotographedListing): ListingView => ({
+  listing,
+  photos,
+  showsPrivate: can(context.actor, 'listing.viewPrivate', { assigneeId: listing.photographerId }),
+});
+
+/** The views of houses the actor has already been allowed to write, as answers to the write. */
 export const createListingViews =
   (photos: ListingPhotos) =>
   async (context: StaffContext, listings: readonly Listing[]): Promise<ListingView[]> => {
     const byListing = await photos.readyPhotos(listings.map(({ id }) => id));
-    return listings.map((listing) => ({
-      listing,
-      photos: byListing.get(listing.id) ?? [],
-      showsPrivate: can(context.actor, 'listing.viewPrivate', {
-        assigneeId: listing.photographerId,
-      }),
-    }));
+    return listings.map((listing) =>
+      viewOf(context, { listing, photos: byListing.get(listing.id) ?? [] }),
+    );
   };
 
 /** The words a search looks for, in the one normalised form of search text. */
@@ -60,9 +62,9 @@ const wordsOf = (q: string | undefined) =>
   q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
 
 /** The Houses table: every role sees it, photographers only the houses assigned to them. */
-export const createListStaffListings = (deps: ListingReadDependencies) => {
-  const views = createListingViews(deps.photos);
-  return async (
+export const createListStaffListings =
+  (deps: ListingReadDependencies) =>
+  async (
     context: StaffContext,
     query: StaffListingQuery,
     slice: ListingSlice,
@@ -71,31 +73,24 @@ export const createListStaffListings = (deps: ListingReadDependencies) => {
     const { q, sort, ...filters } = query;
     const filter = { ...filters, words: wordsOf(q) };
     const page = await deps.search.list(filter, sort ?? NEWEST_CHANGE_FIRST, scope, slice);
-    return { items: await views(context, page.items), next: page.next };
+    return { items: page.items.map((item) => viewOf(context, item)), next: page.next };
   };
-};
 
-/** A house the actor may see, or `NotFoundError`. */
-const readable = async (deps: ListingReadDependencies, context: StaffContext, id: string) => {
-  const listing = await deps.listings.findById(id);
-  if (listing === null) throw new NotFoundError('listing');
-  ensureMay(context, 'dashboard.view', listing);
-  return listing;
-};
-
-export const createGetStaffListing = (deps: ListingReadDependencies) => {
-  const views = createListingViews(deps.photos);
-  return async (context: StaffContext, id: string): Promise<ListingView> => {
-    const [view] = await views(context, [await readable(deps, context, id)]);
-    if (view === undefined) throw new NotFoundError('listing');
-    return view;
+export const createGetStaffListing =
+  (deps: ListingReadDependencies) =>
+  async (context: StaffContext, id: string): Promise<ListingView> => {
+    const found = await deps.search.find(id);
+    if (found === null) throw new NotFoundError('listing');
+    ensureMay(context, 'dashboard.view', found.listing);
+    return viewOf(context, found);
   };
-};
 
 /** Every price change of a house, newest first, for anyone who may see the house. */
 export const createListPriceHistory =
   (deps: ListingReadDependencies) =>
   async (context: StaffContext, id: string, slice: ListingSlice): Promise<PriceHistoryPage> => {
-    await readable(deps, context, id);
+    const listing = await deps.listings.findById(id);
+    if (listing === null) throw new NotFoundError('listing');
+    ensureMay(context, 'dashboard.view', listing);
     return deps.priceHistory.list(id, slice);
   };

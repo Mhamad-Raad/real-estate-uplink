@@ -45,7 +45,7 @@ const listingUseCases = (store: InMemoryListingStore, now: () => Date): ListingU
   return {
     listListings: createListStaffListings(reads),
     getListing: createGetStaffListing(reads),
-    listingViews: createListingViews(reads.photos),
+    listingViews: createListingViews(store.photos),
     listPriceHistory: createListPriceHistory(reads),
     createListing: createCreateListing(writes),
     updateListing: createUpdateListing(writes),

@@ -2,7 +2,10 @@ import { createScratchDatabase, seedSamples } from '@uplink/db/testing';
 import { createDatabase } from '@uplink/db';
 import { pageSchema, staffListingSchema } from '@uplink/contracts';
 import { createSamples, samplePhotoFile } from '@uplink/contracts/samples';
+import { listings } from '@uplink/db';
+import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
+import { hasWord } from '../../src/modules/listings/infrastructure/listing-search-filters.ts';
 import { createApp, createUseCases } from '../../src/app.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { TEST_ADDRESSES, TEST_LIMITS } from '../support/in-memory-app.ts';
@@ -11,7 +14,7 @@ import { inMemoryAuth } from '../support/in-memory-auth-app.ts';
 
 const OWNER_ID = '00000000-0000-7000-8000-0000000002f1';
 
-const urls = await createScratchDatabase(inject('ownerUrl'), 'seeded_app_config');
+const urls = await createScratchDatabase(inject('ownerUrl'), 'seeded_database');
 const samples = createSamples();
 const owner = createDatabase({
   url: urls.ownerUrl,
@@ -68,5 +71,20 @@ describe('a seeded database', () => {
         sample,
       );
     }
+  });
+
+  it('lets the staff word search use the trigram and area indexes', async () => {
+    const plan = await db.transaction(async (tx) => {
+      // Sample data is small enough that a scan (or the staff list indexes) wins; this asks
+      // whether the word condition itself can be served by indexes, as it is on many houses.
+      await tx.execute(sql`set local enable_seqscan = off`);
+      const query = tx.select({ id: listings.id }).from(listings).where(hasWord(tx, 'sarchnar'));
+      const result = await tx.execute<{ 'QUERY PLAN': string }>(sql`explain ${query}`);
+      return result.rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain('listings_search_text_trgm_idx');
+    expect(plan).toContain('listings_area_id_index');
+    expect(plan).toContain('areas_search_text_trgm_idx');
+    expect(plan).not.toMatch(/Seq Scan on listings/);
   });
 });

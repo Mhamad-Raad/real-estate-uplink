@@ -1,27 +1,27 @@
-import { areas, listings, tours } from '@uplink/db';
-import { and, eq, isNull, like, or, sql, type SQL } from 'drizzle-orm';
-import { alias } from 'drizzle-orm/pg-core';
+import { listings, tours } from '@uplink/db';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
-import type { ViewScope } from '../../../shared/kernel/permissions/index.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type {
   ListingPosition,
-  StaffListingFilter,
   StaffListingOrder,
   StaffListingSearch,
 } from '../application/read-ports.ts';
+import { whereOf } from './listing-search-filters.ts';
 import {
   agreement,
   agreementOfListing,
   listingSelection,
-  listingsOf,
+  photographedListingsOf,
   tourOfListing,
 } from './listing-reads.ts';
 import { atMicros, microsOf } from './micros.ts';
 
-const parent = alias(areas, 'parent_area');
-
 const codeNumber = sql`substring(${listings.code} from 5)::int`;
+
+// Positions come from cursors, so they are compared as bigint: a key past int range finds no
+// rows instead of failing the cast.
+const asBigint = (key: number) => sql`${key}::bigint`;
 
 /** What each order sorts on, as a column (for the index) and as the whole number of a position. */
 const sortOf = (by: StaffListingOrder['by']) => {
@@ -36,61 +36,14 @@ const sortOf = (by: StaffListingOrder['by']) => {
       return {
         column: sql`${listings.priceUsdCents}`,
         key: sql<string>`${listings.priceUsdCents}::text`,
-        at: (key: number) => sql`${key}::bigint`,
+        at: asBigint,
       };
     case 'code':
-      return {
-        column: codeNumber,
-        key: sql<string>`${codeNumber}::text`,
-        at: (key: number) => sql`${key}::int`,
-      };
+      return { column: codeNumber, key: sql<string>`${codeNumber}::text`, at: asBigint };
     default:
       return assertNever(by);
   }
 };
-
-/** `word` anywhere in a text, as a LIKE pattern, so the trigram indexes can serve it. */
-const containing = (word: string) => `%${word.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
-
-/** A word is found in the house's own text, its area's, or, for a neighbourhood, its city's. */
-const hasWord = (word: string) => {
-  const pattern = containing(word);
-  return or(
-    like(listings.searchText, pattern),
-    like(areas.searchText, pattern),
-    and(eq(areas.kind, 'neighborhood'), like(parent.searchText, pattern)),
-  );
-};
-
-const inCity = (cityId: string) =>
-  or(
-    and(eq(areas.id, cityId), eq(areas.kind, 'city')),
-    and(eq(areas.parentId, cityId), eq(areas.kind, 'neighborhood')),
-  );
-
-const inScope = (scope: ViewScope) => {
-  switch (scope.kind) {
-    case 'all':
-      return undefined;
-    case 'assignedTo':
-      return eq(listings.photographerId, scope.staffId);
-    default:
-      return assertNever(scope);
-  }
-};
-
-const whereOf = (filter: StaffListingFilter, scope: ViewScope): SQL | undefined =>
-  and(
-    isNull(listings.deletedAt),
-    inScope(scope),
-    filter.status === undefined ? undefined : eq(listings.status, filter.status),
-    filter.deal === undefined ? undefined : eq(listings.deal, filter.deal),
-    filter.propertyType === undefined ? undefined : eq(listings.propertyType, filter.propertyType),
-    filter.areaId === undefined ? undefined : eq(listings.areaId, filter.areaId),
-    filter.code === undefined ? undefined : eq(listings.code, filter.code),
-    filter.cityId === undefined ? undefined : inCity(filter.cityId),
-    ...filter.words.map(hasWord),
-  );
 
 /** Rows after `after` in this order: the next page of a keyset. */
 const afterOf = (order: StaffListingOrder, after: ListingPosition | null) => {
@@ -102,8 +55,19 @@ const afterOf = (order: StaffListingOrder, after: ListingPosition | null) => {
     : sql`(${column}, ${listings.id}) < ${position}`;
 };
 
-/** The Houses table on Postgres: one query for the page, one for its photos. */
+/** Staff reads on Postgres: one query for the houses, one for their photos. */
 export const createDrizzleListingSearch = (executor: () => Executor): StaffListingSearch => ({
+  find: async (id) => {
+    const db = executor();
+    const selected = await db
+      .select(listingSelection)
+      .from(listings)
+      .leftJoin(tours, tourOfListing)
+      .leftJoin(agreement, agreementOfListing)
+      .where(and(eq(listings.id, id), isNull(listings.deletedAt)));
+    const [found] = await photographedListingsOf(db, selected);
+    return found ?? null;
+  },
   list: async (filter, order, scope, { after, limit }) => {
     const db = executor();
     const { column, key } = sortOf(order.by);
@@ -111,17 +75,15 @@ export const createDrizzleListingSearch = (executor: () => Executor): StaffListi
     const selected = await db
       .select({ ...listingSelection, key })
       .from(listings)
-      .innerJoin(areas, eq(areas.id, listings.areaId))
-      .leftJoin(parent, eq(parent.id, areas.parentId))
       .leftJoin(tours, tourOfListing)
       .leftJoin(agreement, agreementOfListing)
-      .where(and(whereOf(filter, scope), afterOf(order, after)))
+      .where(and(whereOf(db, filter, scope), afterOf(order, after)))
       .orderBy(sql`${column} ${direction}`, sql`${listings.id} ${direction}`)
       .limit(limit + 1);
     const page = selected.slice(0, limit);
     const last = page.at(-1);
     return {
-      items: await listingsOf(db, page),
+      items: await photographedListingsOf(db, page),
       next:
         selected.length > limit && last !== undefined
           ? { key: Number(last.key), id: last.row.id }
