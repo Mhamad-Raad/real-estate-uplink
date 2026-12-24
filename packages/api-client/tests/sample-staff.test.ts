@@ -350,16 +350,16 @@ describe('sample staff records', () => {
       centroid: null,
       mapView: null,
     } satisfies AreaWrite;
-    expect((await api.staff.saveArea(null, { area })).version).toBe(1);
+    expect((await api.staff.createArea({ area })).version).toBe(1);
     const wrong: AreaWrite = { ...area, kind: 'city' };
-    expect(await codeOf(api.staff.saveArea(null, { area: wrong }))).toBe('VALIDATION_FAILED');
-    const own = api.staff.saveArea(city.id, {
+    expect(await codeOf(api.staff.createArea({ area: wrong }))).toBe('VALIDATION_FAILED');
+    const own = api.staff.updateArea(city.id, {
       version: city.version,
       area: { ...area, parentId: city.id },
     });
     expect(await codeOf(own)).toBe('VALIDATION_FAILED');
     const zoom = { zoom: 12, bounds: { west: 45, south: 35, east: 46, north: 36 } };
-    const mapped = api.staff.saveArea(null, { area: { ...area, mapView: zoom } });
+    const mapped = api.staff.createArea({ area: { ...area, mapView: zoom } });
     expect(await codeOf(mapped)).toBe('VALIDATION_FAILED');
   });
 
@@ -420,21 +420,21 @@ describe('sample staff records', () => {
     if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
     const { version } = city;
     const cityWrite = writeOfArea(city);
-    const unmapped = api.staff.saveArea(city.id, {
+    const unmapped = api.staff.updateArea(city.id, {
       version,
       area: { ...cityWrite, mapView: null },
     });
     expect(await codeOf(unmapped)).toBe('VALIDATION_FAILED');
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { ...cityWrite, name: { ckb: 'شارۆچکە' } },
     });
     const { id: townId } = town;
-    const inTown = await api.staff.saveArea(null, {
+    const inTown = await api.staff.createArea({
       area: { ...writeOfArea(ankawa), parentId: townId },
     });
     await api.staff.setAreaArchived(inTown.id, { version: 1, archived: true });
     await api.staff.setAreaArchived(townId, { version: 1, archived: true });
-    const renamed = await api.staff.saveArea(inTown.id, {
+    const renamed = await api.staff.updateArea(inTown.id, {
       version: 2,
       area: { ...writeOfArea(inTown), name: { ckb: 'ناوی نوێ' } },
     });

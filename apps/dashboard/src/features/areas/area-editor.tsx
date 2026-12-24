@@ -1,6 +1,6 @@
 'use client';
 
-import { useSaveArea, useStaffAreas } from '@uplink/api-client';
+import { useCreateArea, useStaffAreas, useUpdateArea } from '@uplink/api-client';
 import {
   AREA_NAME_LENGTH,
   type AreaWrite,
@@ -78,7 +78,9 @@ const Problems = ({ problems }: { readonly problems: readonly AreaProblem[] }) =
 /** Adds an area, or edits one, with the version read. Closes once it is saved. */
 export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
   const { t } = useTranslation();
-  const save = useSaveArea();
+  const create = useCreateArea();
+  const update = useUpdateArea();
+  const isSaving = create.isPending || update.isPending;
   const areasQuery = useStaffAreas();
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
@@ -95,26 +97,28 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
           setShowProblems(true);
           return;
         }
-        save.mutate(
-          {
-            id: area?.id ?? null,
-            request: { ...(area && { version: area.version }), area: written },
+        const handlers = {
+          onSuccess: () => {
+            toast.success(t('dashboardAreas.saved'));
+            onDone();
           },
-          {
-            onSuccess: () => {
-              toast.success(t('dashboardAreas.saved'));
-              onDone();
-            },
-            onError: (error) => {
-              const isConflict = writeErrorOf(error) === 'conflict';
-              toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
-              // Read the areas again and close, so the next try starts from the newest version.
-              if (!isConflict) return;
-              void areasQuery.refetch();
-              onDone();
-            },
+          onError: (error: unknown) => {
+            const isConflict = writeErrorOf(error) === 'conflict';
+            toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
+            // Read the areas again and close, so the next try starts from the newest version.
+            if (!isConflict) return;
+            void areasQuery.refetch();
+            onDone();
           },
-        );
+        };
+        if (area) {
+          update.mutate(
+            { id: area.id, request: { version: area.version, area: written } },
+            handlers,
+          );
+        } else {
+          create.mutate({ area: written }, handlers);
+        }
       }}
     >
       <LanguageFields
@@ -127,7 +131,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
             ? t('dashboardAreas.problems.missingName')
             : undefined
         }
-        disabled={save.isPending}
+        disabled={isSaving}
         onChange={(locale, text) => {
           setDraft({ ...draft, name: withText(draft.name, locale, text) });
         }}
@@ -147,7 +151,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
             dir="auto"
             rows={4}
             value={aliases}
-            disabled={save.isPending}
+            disabled={isSaving}
             onChange={(event) => {
               setAliases(event.target.value);
             }}
@@ -156,7 +160,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
       </Field>
       {/* The missing name is said at its field. */}
       {showProblems && <Problems problems={problems.filter((item) => item !== 'missingName')} />}
-      <Button type="submit" isLoading={save.isPending} className="self-start">
+      <Button type="submit" isLoading={isSaving} className="self-start">
         {t('dashboardAreas.save')}
       </Button>
     </form>

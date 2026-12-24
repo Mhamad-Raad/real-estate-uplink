@@ -35,21 +35,21 @@ describe('sample area rules', () => {
   it('keeps an area with areas inside in its parent, but moves an unused one', async () => {
     const api = fresh();
     const { erbil } = await erbilAreas(api);
-    const region = await api.staff.saveArea(null, {
+    const region = await api.staff.createArea({
       area: { ...writeOfArea(erbil), kind: 'governorate', parentId: null, mapView: null },
     });
-    const moveErbil = api.staff.saveArea(erbil.id, {
+    const moveErbil = api.staff.updateArea(erbil.id, {
       version: erbil.version,
       area: { ...writeOfArea(erbil), parentId: region.id },
     });
     expect(await errorOf(moveErbil)).toBe('VALIDATION_FAILED: An area in use keeps its parent.');
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { ...writeOfArea(erbil), name: { ckb: 'شارۆچکە' }, parentId: region.id },
     });
-    const unused = await api.staff.saveArea(null, {
+    const unused = await api.staff.createArea({
       area: { ...writeOfArea(erbil), kind: 'neighborhood', parentId: erbil.id, mapView: null },
     });
-    const moved = await api.staff.saveArea(unused.id, {
+    const moved = await api.staff.updateArea(unused.id, {
       version: unused.version,
       area: { ...writeOfArea(unused), parentId: town.id },
     });
@@ -59,7 +59,7 @@ describe('sample area rules', () => {
   it('refuses a parent that is not there', async () => {
     const api = fresh();
     const { erbil } = await erbilAreas(api);
-    const missing = api.staff.saveArea(null, {
+    const missing = api.staff.createArea({
       area: {
         ...writeOfArea(erbil),
         kind: 'neighborhood',
@@ -73,7 +73,7 @@ describe('sample area rules', () => {
   it('lists public areas only for a city on offer', async () => {
     const api = fresh();
     const { erbil } = await erbilAreas(api);
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { ...writeOfArea(erbil), name: { ckb: 'شارۆچکە' } },
     });
     expect(await errorOf(api.public.listAreas(town.id))).toBe('NOT_FOUND: The city was not found.');
@@ -83,7 +83,7 @@ describe('sample area rules', () => {
   it('takes an owner submission only in an active area of a city on offer', async () => {
     const api = fresh();
     const { erbil } = await erbilAreas(api);
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { ...writeOfArea(erbil), name: { ckb: 'شارۆچکە' } },
     });
     const ankawa = sampleAreaId('ankawa');

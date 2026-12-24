@@ -9,7 +9,7 @@ const withArchivedTown = async () => {
   const area = (await api.staff.listAreas({})).find(({ id }) => id === sampleAreaId('erbil'));
   if (!area) throw new Error('The samples have Erbil.');
   const { parentId, kind, name, aliases, centroid, mapView } = area;
-  const town = await api.staff.saveArea(null, {
+  const town = await api.staff.createArea({
     area: { parentId, kind, name: { ...name, en: 'Old Town' }, aliases, centroid, mapView },
   });
   await api.staff.setAreaArchived(town.id, { version: 1, archived: true });

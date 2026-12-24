@@ -52,7 +52,9 @@ const updateSettings = (store: SampleStore, request: UpdateSettingsRequest): Sta
     return current;
   }
   if (!same(fields.cityIds, cityIds) && !fields.cityIds.every(isReadyCity(store))) {
-    throw sampleError('VALIDATION_FAILED', 'Only active cities with a map view can be offered.');
+    throw sampleError('VALIDATION_FAILED', 'Only active cities with a map view can be offered.', {
+      rule: 'city_not_ready',
+    });
   }
   const at = store.now().toISOString();
   const rateChanged = fields.usdToIqd !== current.usdToIqd;

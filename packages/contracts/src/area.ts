@@ -44,12 +44,6 @@ export const staffAreaSchema = z.strictObject({
   updatedAt: instantSchema,
 });
 
-/** A new area has no version yet. */
-export const saveAreaRequestSchema = z.strictObject({
-  version: versionSchema.optional(),
-  area: areaWriteSchema,
-});
-
 /** `POST /v1/staff/areas`. */
 export const createAreaRequestSchema = z.strictObject({ area: areaWriteSchema });
 
@@ -88,7 +82,6 @@ export const citySchema = z.strictObject({
 export type Area = z.infer<typeof areaSchema>;
 export type StaffArea = z.infer<typeof staffAreaSchema>;
 export type AreaWrite = z.infer<typeof areaWriteSchema>;
-export type SaveAreaRequest = z.infer<typeof saveAreaRequestSchema>;
 export type CreateAreaRequest = z.infer<typeof createAreaRequestSchema>;
 export type UpdateAreaRequest = z.infer<typeof updateAreaRequestSchema>;
 export type ArchiveAreaRequest = z.infer<typeof archiveAreaRequestSchema>;
