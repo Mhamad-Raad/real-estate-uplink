@@ -50,7 +50,12 @@ import {
 import { createListingUseCases } from './wiring.ts';
 import type { Clock } from './shared/kernel/clock.ts';
 import { createPostgresIdempotencyStore } from './shared/infrastructure/postgres-idempotency-store.ts';
-import { idempotent, type IdempotencyOptions } from './shared/http/idempotency.ts';
+import {
+  idempotent,
+  type IdempotencyOptions,
+  type IdempotentAnswers,
+} from './shared/http/idempotency.ts';
+import { createListingAnswers } from './modules/listings/interface/http/listing-answer.ts';
 import { createMediaUrl } from './shared/http/media-url.ts';
 import type { Logger } from './shared/kernel/logger.ts';
 import type { RateLimiter, RateLimitRule } from './shared/kernel/rate-limit.ts';
@@ -165,12 +170,17 @@ const STAFF_LISTING_WRITES = { name: 'staffListings.write', limit: 120, windowSe
 const byStaffMember = (c: Context<AppEnv>) => c.get('actor')?.id ?? null;
 
 /** House writes count against the member's limit first: a write that is undone still counts. */
-const listingGuards = (idempotency: StaffIdempotency, rateLimiter: RateLimiter) => ({
+const listingGuards = (
+  idempotency: StaffIdempotency,
+  rateLimiter: RateLimiter,
+  answers: IdempotentAnswers,
+) => ({
   writes: [rateLimit(rateLimiter, STAFF_LISTING_WRITES, byStaffMember)],
   create: [
     idempotent({
       ...idempotency,
       scopeOf: (c) => `staff-listings:${byStaffMember(c) ?? 'unknown'}`,
+      answers,
     }),
   ],
 });
@@ -243,10 +253,12 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));
+  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger);
+  const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
   const listingRoutes = createStaffListingRoutes(
     useCases.listings,
-    listingGuards(useCases.idempotency, rateLimiter),
-    createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger),
+    listingGuards(useCases.idempotency, rateLimiter, answers),
+    mediaUrl,
   );
   app.route('/', listingRoutes);
 

@@ -22,6 +22,13 @@ const ACTORS = new Map<string, Actor>(
   [OWNER, VIEWER, ADMIN, AGENT, PHOTOGRAPHER].map((actor) => [actor.role, actor]),
 );
 
+/** The role's member, or with `id`, another member in that role (a role changed since). */
+const actorOf = (role: string | undefined, id: string | undefined): Actor | null => {
+  const actor = ACTORS.get(role ?? '');
+  if (actor === undefined) return null;
+  return id === undefined ? actor : { ...actor, id };
+};
+
 const areaRow = (area: Area) => ({
   id: area.id,
   parentId: area.parentId,
@@ -57,7 +64,8 @@ const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
 
 /**
  * A database of the file's own, with the fixtures, and the app on it as the API runs it. The
- * header `X-Test-Staff: <role>` signs in as that role's member.
+ * header `X-Test-Staff: <role>` signs in as that role's member; `X-Test-Staff-Id` gives the
+ * member another id, as when someone's role changed.
  */
 export const routeDatabase = async (name: string) => {
   const urls = await createScratchDatabase(inject('ownerUrl'), name);
@@ -75,7 +83,8 @@ export const routeDatabase = async (name: string) => {
     useCases: createUseCases(db, { now: () => new Date() }),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
-    resolveActor: (c) => Promise.resolve(ACTORS.get(c.req.header('X-Test-Staff') ?? '') ?? null),
+    resolveActor: (c) =>
+      Promise.resolve(actorOf(c.req.header('X-Test-Staff'), c.req.header('X-Test-Staff-Id'))),
   });
   const send = async (
     method: string,

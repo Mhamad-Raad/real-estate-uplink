@@ -16,12 +16,12 @@ import type {
   createListingViews,
   createListPriceHistory,
   createListStaffListings,
-  ListingView,
 } from '../../application/read-listings.ts';
 import type { createSetListingPrices } from '../../application/set-listing-prices.ts';
 import type { createUpdateListing } from '../../application/update-listing.ts';
 import type { Listing } from '../../domain/listing.ts';
 import { decodeCursor, encodeCursor, houseListOf, priceListOf } from './listing-cursor.ts';
+import { answerWith } from './listing-answer.ts';
 import { presentPriceChange, presentStaffListing } from './listing-presenters.ts';
 import { listingReadSpecs, listingWriteSpecs } from './listing-route-specs.ts';
 
@@ -56,7 +56,6 @@ export class IfMatchMismatchError extends DomainError {
 }
 
 const ETAG = /^(?:W\/)?"(\d{1,10})"$/;
-const etagOf = (version: number) => `"${String(version)}"`;
 
 /** Whether an If-Match header, when sent, names `version`; `*` names any. */
 const matches = (ifMatch: string | undefined, version: number) => {
@@ -74,12 +73,6 @@ const targetOf = <Body extends { readonly version: number }>(
   if (!matches(ifMatch, body.version)) throw new IfMatchMismatchError();
   return { ...body, id };
 };
-
-const answerWith =
-  (mediaUrl: MediaUrl) => (c: Context<AppEnv>, view: ListingView, status: 200 | 201) => {
-    c.header('ETag', etagOf(view.listing.version));
-    return c.json(presentStaffListing(view, mediaUrl), status);
-  };
 
 const readRoutes = (useCases: ListingUseCases, mediaUrl: MediaUrl) => {
   const specs = listingReadSpecs;

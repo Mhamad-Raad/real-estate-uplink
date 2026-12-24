@@ -4,7 +4,7 @@ import {
   staffListingSchema,
   type StaffListing,
 } from '@uplink/contracts';
-import { listings } from '@uplink/db';
+import { idempotencyKeys, listings } from '@uplink/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { CITY_ID } from '../support/area-fixtures.ts';
@@ -48,6 +48,32 @@ describe('staff listing routes on Postgres', () => {
     const again = await create(word, key);
     expect(again.id).toBe(first.id);
     expect(idsOf(await search('owner', { q: word }))).toEqual([first.id]);
+  });
+
+  it('keeps only the id of a new house, and replays it as the sender sees it now', async () => {
+    const key = `key-${uniqueWord()}`;
+    const body = { listing: houseIn(uniqueWord()) };
+    const headers = { 'Idempotency-Key': key, 'X-Test-Staff-Id': AGENT.id };
+    const first = await send('POST', LIST, 'agent', body, headers);
+    const created = staffListingSchema.parse(await first.json());
+    expect(created.owner).toBeDefined();
+    const [kept] = await db
+      .select({ body: idempotencyKeys.responseBody, status: idempotencyKeys.responseStatus })
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.key, key));
+    expect(kept).toEqual({ status: 201, body: { listingId: created.id } });
+    const again = await send('POST', LIST, 'agent', body, headers);
+    expect(again.status).toBe(201);
+    expect(staffListingSchema.parse(await again.json()).owner).toEqual(created.owner);
+    // The same member, since moved to Viewer, retries: the replay no longer holds the owner.
+    const demoted = await send('POST', LIST, 'viewer', body, headers);
+    expect(demoted.status).toBe(201);
+    expect(demoted.headers.get('Idempotent-Replayed')).toBe('true');
+    expect(demoted.headers.get('ETag')).toBe('"1"');
+    const text = await demoted.text();
+    expect(text).toContain(created.id);
+    expect(text).not.toContain(created.owner?.phone ?? 'missing');
+    expect(staffListingSchema.parse(JSON.parse(text)).owner).toBeUndefined();
   });
 
   it('finds houses by word, area name, city and code, and pages by price', async () => {
