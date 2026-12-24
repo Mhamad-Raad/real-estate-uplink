@@ -36,6 +36,7 @@ export abstract class DomainError extends Error {
 export class UnauthenticatedError extends DomainError {
   readonly code = 'UNAUTHENTICATED';
   readonly kind = 'unauthenticated';
+
   constructor() {
     super('Sign in first');
   }
@@ -65,6 +66,18 @@ export class VersionConflictError extends DomainError {
 
   constructor(entity: string) {
     super(`${entity} was changed by someone else`, { entity });
+  }
+}
+
+/** Too much work is waiting already (password hashing); asking again shortly is right. */
+export class ServerBusyError extends DomainError {
+  readonly code = 'SERVER_BUSY';
+  readonly kind = 'unavailable';
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('The server is busy', { retryAfterSeconds });
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 }
 
