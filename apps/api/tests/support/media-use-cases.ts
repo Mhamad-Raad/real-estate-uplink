@@ -4,12 +4,12 @@ import {
   createMediaWorkerJobs,
 } from '../../src/modules/media/application/media-use-cases.ts';
 import { MediaRejection } from '../../src/modules/media/domain/media-errors.ts';
+import { InMemoryMediaStore } from './in-memory-media.ts';
 import {
   inMemoryBackground,
   InMemoryMediaFiles,
-  InMemoryMediaStore,
   InMemoryUploadStorage,
-} from './in-memory-media.ts';
+} from './in-memory-media-storage.ts';
 import { LISTING_ID, MEDIA_AT } from './media-fixtures.ts';
 
 const encoded = (label: string) => ({

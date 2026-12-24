@@ -1,19 +1,13 @@
 import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
 import type { AuditEntry } from '../../src/modules/audit/domain/audit-entry.ts';
 import type {
-  MediaFiles,
   MediaJobs,
   MediaListing,
   MediaListings,
   MediaRepository,
-  RawFile,
   StoredObjects,
-  UploadedPart,
-  UploadStorage,
 } from '../../src/modules/media/application/ports.ts';
-import { MediaRejection } from '../../src/modules/media/domain/media-errors.ts';
 import type { Media } from '../../src/modules/media/domain/media.ts';
-import type { Background } from '../../src/shared/kernel/background.ts';
 import type { Transactions } from '../../src/shared/kernel/transactions.ts';
 import { MEDIA_AT } from './media-fixtures.ts';
 
@@ -254,106 +248,3 @@ export class InMemoryMediaStore {
     },
   };
 }
-
-/** A storage that keeps uploads in memory; `parts` is what the browser has sent. */
-export class InMemoryUploadStorage implements UploadStorage {
-  readonly uploads = new Map<string, { key: string; contentType: string; parts: UploadedPart[] }>();
-  readonly completed: string[] = [];
-  readonly aborted: string[] = [];
-  #next = 0;
-
-  readonly start = (key: string, contentType: string) => {
-    this.#next += 1;
-    const uploadId = `upload-${String(this.#next)}`;
-    this.uploads.set(uploadId, { key, contentType, parts: [] });
-    return Promise.resolve(uploadId);
-  };
-
-  readonly signParts = (key: string, uploadId: string, sizes: readonly number[], expires: number) =>
-    Promise.resolve(
-      sizes.map((size, index) => ({
-        number: index + 1,
-        url: `https://storage.invalid/${key}?uploadId=${uploadId}&part=${String(index + 1)}&size=${String(size)}&expires=${String(expires)}`,
-      })),
-    );
-
-  readonly listParts = (_key: string, uploadId: string) =>
-    Promise.resolve([...(this.uploads.get(uploadId)?.parts ?? [])]);
-
-  readonly complete = (_key: string, uploadId: string) => {
-    this.completed.push(uploadId);
-    return Promise.resolve();
-  };
-
-  readonly abort = (_key: string, uploadId: string) => {
-    this.aborted.push(uploadId);
-    this.uploads.delete(uploadId);
-    return Promise.resolve();
-  };
-
-  sendParts(uploadId: string, parts: readonly UploadedPart[]) {
-    const upload = this.uploads.get(uploadId);
-    if (upload === undefined) throw new Error(`No upload ${uploadId}`);
-    upload.parts.push(...parts);
-  }
-}
-
-/** Both buckets in memory. */
-export class InMemoryMediaFiles implements MediaFiles {
-  readonly privateObjects = new Map<string, { body: Uint8Array; contentType: string }>();
-  readonly publicObjects = new Map<string, { body: Uint8Array; contentType: string }>();
-  /** Set to make every read fail, as when storage is down. */
-  failReads = false;
-
-  readonly readRaw = (key: string, maxBytes: number): Promise<RawFile> => {
-    if (this.failReads) return Promise.reject(new Error('storage is down'));
-    const object = this.privateObjects.get(key);
-    if (object === undefined || object.body.byteLength > maxBytes) {
-      return Promise.reject(new MediaRejection('upload_incomplete'));
-    }
-    const hex = [...object.body.subarray(0, 32)]
-      .map((value) => value.toString(16).padStart(2, '0'))
-      .join('');
-    return Promise.resolve({ bytes: object.body, sha256: hex.padEnd(64, '0') });
-  };
-
-  /** Runs after each public write, to change the world while the worker is busy. */
-  afterPublicWrite: () => void = () => undefined;
-
-  readonly writePublic = (key: string, body: Uint8Array, contentType: string) => {
-    this.publicObjects.set(key, { body, contentType });
-    this.afterPublicWrite();
-    return Promise.resolve();
-  };
-
-  readonly writePrivate = (key: string, body: Uint8Array, contentType: string) => {
-    this.privateObjects.set(key, { body, contentType });
-    return Promise.resolve();
-  };
-
-  readonly removePrivate = (keys: readonly string[]) => {
-    for (const key of keys) this.privateObjects.delete(key);
-    return Promise.resolve();
-  };
-
-  readonly removePublicPrefix = (prefix: string) => {
-    for (const key of [...this.publicObjects.keys()]) {
-      if (key.startsWith(prefix)) this.publicObjects.delete(key);
-    }
-    return Promise.resolve();
-  };
-
-  readonly signPrivateDownload = (key: string, fileName: string, expires: number) =>
-    Promise.resolve(`https://private.invalid/${key}?name=${fileName}&expires=${String(expires)}`);
-}
-
-/** Runs background work at once and keeps it, so tests can wait for it. */
-export const inMemoryBackground = () => {
-  const running: Promise<void>[] = [];
-  const background: Background = {
-    run: (_name, work) => {
-      running.push(work());
-    },
-  };
-  return { background, settled: () => Promise.all(running) };
-};

@@ -12,7 +12,7 @@ import {
 import { createSharpImageProcessor } from '../../src/modules/media/infrastructure/sharp-image-processor.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import { wireMediaDependencies } from '../../src/wiring.ts';
-import { inMemoryBackground } from './in-memory-media.ts';
+import { inMemoryBackground } from './in-memory-media-storage.ts';
 import { memoryLogger } from './logger.ts';
 import type { Minio } from './minio.ts';
 import { OWNER, routeDatabase } from './route-database.ts';
