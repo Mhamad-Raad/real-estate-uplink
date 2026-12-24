@@ -280,6 +280,9 @@ importers:
       '@types/nodemailer':
         specifier: ^8.0.2
         version: 8.0.2
+      '@uplink/api-client':
+        specifier: workspace:*
+        version: link:../../packages/api-client
       '@uplink/config':
         specifier: workspace:*
         version: link:../../packages/config
