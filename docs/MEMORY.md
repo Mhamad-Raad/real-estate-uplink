@@ -33,8 +33,10 @@ Facts only. No secrets, keys, passwords or personal data.
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is on `feat/i2-auth`, not
   merged: password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
   `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
-  `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
-  (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  `pnpm --filter @uplink/api bootstrap-owner`. The HTTP adapter and the dashboard on the real API
+  (#61, #78) are on `feat/i2-http-client`: with `API_PRIVATE_ORIGIN` set, sign-in (password, code or
+  backup code, two-factor setup, reset, invite), sign-out, the session check, Areas and Settings use the
+  API through the dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet recomputed when the exchange rate changes (#67);
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
@@ -173,9 +175,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
   seed; production needs them written once (#76). The 503 is logged once per process, as a warning: the
   "logged once" mark lasts for the life of the process, so each restart logs it again.
-- 2026-12-23: the API has separate create and update routes for areas; the api-client port still has one
-  `saveArea(id | null, …)` and `saveAreaRequestSchema`. The real HTTP adapter task should split the port
-  into create and update and drop `saveAreaRequestSchema`.
+- 2026-12-24: the dashboard serves the staff API same-origin (`app/v1/staff/[...path]/route.ts` →
+  `src/lib/api-proxy.ts`) and calls the API at `API_PRIVATE_ORIGIN`; unset, it runs on samples and those
+  routes answer 404. Locally, run the API with `TRUST_PROXY=1` and `DASHBOARD_ORIGIN` set to the
+  dashboard's URL, or every staff call counts against the dashboard's own address and writes fail the
+  Origin check. The proxy forwards `X-Forwarded-For` unchanged; never let Next or the API port be
+  reached from outside.
+- 2026-12-24: the auth library deleted every verification row its own clock called expired on each read;
+  that is off now (`disableCleanup`), and the worker's prune does it. Integration test files share one
+  database, so a file with a faked clock used to end other files' sign-ins at random.
+- 2026-12-24: production session cookies are `__Host-uplink.*`; only the known-device cookie is
+  `__Secure-` (its path is `/v1/staff/auth`). Tests that read cookie names in production mode use those.
 - 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
   `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
 - 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
@@ -484,8 +494,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `useIsOffline` comes from `src/ui`.
 - A choice that restarts the app (`needsRestartFor` in `src/lib/locale`) asks first when it would lose a
   half-filled form; `LanguageList` awaits its `confirm` prop for it (`ask-before-language-change.ts`).
-- Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
-  `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
+- Dashboard sign-in on samples uses `createSampleStaffAuth` (`SAMPLE_STAFF_AUTH` in `packages/api-client`):
+  `team.sample@example.com` (has two-factor) or `setup.sample@example.com` (an owner who must set it up),
+  `sample-password`, code `123456`, backup code `SAMPL-00001`, reset token in `SAMPLE_STAFF_AUTH`. Five
+  wrong passwords pause it for 15 minutes. Both adapters pass `@uplink/api-client/testing`'s suites.
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
   a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
