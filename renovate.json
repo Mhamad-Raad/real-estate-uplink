@@ -21,5 +21,17 @@
       "matchPackageNames": ["node", "@types/node"],
       "allowedVersions": "<25"
     }
+  ],
+  "customManagers": [
+    {
+      "description": "pgBackRest in our Postgres image, from the PostgreSQL apt archive",
+      "customType": "regex",
+      "managerFilePatterns": ["/^infra/docker/postgres/Dockerfile$/"],
+      "matchStrings": [
+        "#\\s*renovate:\\s*depName=(?<depName>\\S+)\\s+ARG PGBACKREST_VERSION=(?<currentValue>\\S+)"
+      ],
+      "datasourceTemplate": "deb",
+      "registryUrlTemplate": "https://apt-archive.postgresql.org/pub/repos/apt?suite=trixie-pgdg-archive&components=main&binaryArch=amd64"
+    }
   ]
 }
