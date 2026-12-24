@@ -39,7 +39,7 @@ const sampleApi = () => createSampleApi({ now: () => SAMPLE_EPOCH });
 
 const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001') => {
   const queryClient = createQueryClient();
-  render(
+  const { unmount } = render(
     <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api} queryClient={queryClient}>
         <EditorStatus code={code} />
@@ -52,7 +52,7 @@ const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001') => {
     await queryClient.refetchQueries({ queryKey: queryKeys.staff.listing(id) });
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   };
-  return { refetch };
+  return { refetch, unmount };
 };
 
 const CONFLICT = 'Someone else saved this house first';
@@ -83,6 +83,19 @@ const saveElsewhere = async (
 };
 
 describe('house editor tab', () => {
+  it('shows the owner section only to roles that get the owner', async () => {
+    const asRole = (actAs: 'agent' | 'viewer') =>
+      createSampleApi({ now: () => SAMPLE_EPOCH, actAs });
+    const { unmount } = show(asRole('agent'), 'details');
+    const owner = messages.en.dashboardHouses.details.ownerName;
+    expect(await screen.findByRole('textbox', { name: owner })).toBeTruthy();
+    unmount();
+    show(asRole('viewer'), 'details');
+    const size = messages.en.dashboardHouses.details.size;
+    expect(await screen.findByRole('textbox', { name: size })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: owner })).toBeNull();
+  });
+
   it('shows a broken price rule on its field and saves a valid price', async () => {
     const api = sampleApi();
     show(api, 'prices');

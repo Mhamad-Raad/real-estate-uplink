@@ -203,3 +203,64 @@ describe('versioned writes', () => {
     }
   });
 });
+
+describe('the owner and notes for those who handle the deal', () => {
+  const OWNER_FIELDS = {
+    owner: { name: 'Sample Owner', phone: '+9647501234567' },
+    internalNotes: 'Owner prefers calls after five.',
+  };
+  const parsed = async (res: Response) => {
+    expect(res.status).toBeLessThan(300);
+    return staffListingSchema.parse(await res.json());
+  };
+
+  it.each(['owner', 'admin', 'agent'] as const)(
+    'are in every answer to %s: list, get and each write',
+    async (role) => {
+      const { send, house } = world();
+      const path = `${LIST}/${house.id}`;
+      const list = pageSchema(staffListingSchema).parse(
+        await (await send('GET', LIST, role)).json(),
+      );
+      for (const item of list.items) expect(item).toMatchObject(OWNER_FIELDS);
+      expect(await parsed(await send('GET', path, role))).toMatchObject(OWNER_FIELDS);
+      const created = await send(
+        'POST',
+        LIST,
+        role,
+        { listing: listingWrite() },
+        {
+          'Idempotency-Key': `owner-fields-${role}`,
+        },
+      );
+      expect(await parsed(created)).toMatchObject(OWNER_FIELDS);
+      const saved = await send('PUT', path, role, {
+        version: 3,
+        listing: listingWrite({ title: { ckb: 'ناوی نوێ' } }),
+      });
+      expect(await parsed(saved)).toMatchObject(OWNER_FIELDS);
+      const price = { ...listingWrite().price, ours: 14_000_000 };
+      const priced = await send('PUT', `${path}/prices`, role, { version: 4, price });
+      expect(await parsed(priced)).toMatchObject(OWNER_FIELDS);
+      const reviewed = await send('POST', `${path}/status`, role, {
+        version: 5,
+        status: 'in_review',
+      });
+      expect(await parsed(reviewed)).toMatchObject(OWNER_FIELDS);
+      if (role === 'agent') return;
+      const published = await send('POST', `${path}/status`, role, {
+        version: 6,
+        status: 'published',
+      });
+      expect(await parsed(published)).toMatchObject(OWNER_FIELDS);
+      const until = new Date(Date.now() + 86_400_000).toISOString();
+      const featured = await send('POST', `${path}/feature`, role, {
+        version: 7,
+        featured: { until, rank: 1 },
+      });
+      expect(await parsed(featured)).toMatchObject(OWNER_FIELDS);
+      const unfeatured = await send('POST', `${path}/unfeature`, role, { version: 8 });
+      expect(await parsed(unfeatured)).toMatchObject(OWNER_FIELDS);
+    },
+  );
+});

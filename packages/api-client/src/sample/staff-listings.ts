@@ -21,6 +21,7 @@ import {
 import { normalizeSearchText } from '@uplink/i18n';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
+import { ensureEditsHouses, shownListing, shownPage } from './staff-listing-view.ts';
 import {
   activityPriceChanges,
   checkFeatured,
@@ -261,25 +262,34 @@ export const sampleListingsApi = (
   | 'unfeatureListing'
   | 'listListingPrices'
   | 'reorderListingPhotos'
-> => ({
-  getOverview: (options) => answer(store, options, () => overview(store)),
-  listListings: (query, page, options) =>
-    answer(store, options, () => paginate(listListings(store, query), page)),
-  getListing: (id, options) => answer(store, options, () => findListing(store, id)),
-  createListing: (listing, options) =>
-    answer(store, options, () => createListing(store, listing, options.idempotencyKey)),
-  saveListing: (id, request, options) =>
-    answer(store, options, () => saveListing(store, id, request)),
-  changeListingStatus: (id, request, options) =>
-    answer(store, options, () => changeStatus(store, id, request)),
-  setListingPrices: (id, request, options) =>
-    answer(store, options, () => priceWrites.setPrices(store, id, request)),
-  featureListing: (id, request, options) =>
-    answer(store, options, () => priceWrites.feature(store, id, request)),
-  unfeatureListing: (id, request, options) =>
-    answer(store, options, () => priceWrites.unfeature(store, id, request)),
-  listListingPrices: (id, page, options) =>
-    answer(store, options, () => priceWrites.listPrices(store, id, page)),
-  reorderListingPhotos: (id, request, options) =>
-    answer(store, options, () => reorderPhotos(store, id, request)),
-});
+> => {
+  /** A house write as the acting member: refused unless they edit houses, answered as they see it. */
+  const write = (options: Parameters<typeof answer>[1], run: () => StaffListing) =>
+    answer(store, options, () => {
+      ensureEditsHouses(store);
+      return shownListing(store, run());
+    });
+  return {
+    getOverview: (options) => answer(store, options, () => overview(store)),
+    listListings: (query, page, options) =>
+      answer(store, options, () => shownPage(store, paginate(listListings(store, query), page))),
+    getListing: (id, options) =>
+      answer(store, options, () => shownListing(store, findListing(store, id))),
+    createListing: (listing, options) =>
+      write(options, () => createListing(store, listing, options.idempotencyKey)),
+    saveListing: (id, request, options) => write(options, () => saveListing(store, id, request)),
+    changeListingStatus: (id, request, options) =>
+      write(options, () => changeStatus(store, id, request)),
+    setListingPrices: (id, request, options) =>
+      write(options, () => priceWrites.setPrices(store, id, request)),
+    featureListing: (id, request, options) =>
+      write(options, () => priceWrites.feature(store, id, request)),
+    unfeatureListing: (id, request, options) =>
+      write(options, () => priceWrites.unfeature(store, id, request)),
+    listListingPrices: (id, page, options) =>
+      answer(store, options, () => priceWrites.listPrices(store, id, page)),
+    // Photographers order the photos they took, as the API lets them upload.
+    reorderListingPhotos: (id, request, options) =>
+      answer(store, options, () => shownListing(store, reorderPhotos(store, id, request))),
+  };
+};

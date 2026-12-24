@@ -12,6 +12,7 @@ import {
   type StaffLead,
   type StaffListing,
   type StaffMember,
+  type StaffRole,
   type StaffSettings,
   type StaffSubmission,
   type StaffTour,
@@ -60,9 +61,10 @@ export const createStore = (
   samples: Samples,
   runtime: SampleRuntime,
   now: () => Date,
+  actAs: StaffRole = 'owner',
 ): SampleStore => {
-  const [actor] = samples.team;
-  if (!actor) throw new Error('The samples have a team.');
+  const actor = samples.team.find(({ role }) => role === actAs);
+  if (!actor) throw new Error(`The samples have no ${actAs}.`);
   let created = 0;
   return {
     state: {
