@@ -2,18 +2,32 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, type ReactNode, use, useState } from 'react';
-import { isRetryable } from '../errors.ts';
+import { isRetryable, isUplinkApiError } from '../errors.ts';
 import type { UplinkApi } from '../port.ts';
 
 const MAX_RETRIES = 3;
+const MAX_DELAY_MS = 30_000;
 
-/** Retries network and server trouble with backoff; never a request that was refused. */
+/** How long the API asked us to wait (rate limit, busy server), if it said. */
+const waitAsked = (error: unknown) =>
+  isUplinkApiError(error) ? error.retryAfterSeconds : undefined;
+
+/** A wait longer than a screen can sensibly show a loader for is not retried. */
+const isWorthRetrying = (error: unknown) =>
+  isRetryable(error) && (waitAsked(error) ?? 0) * 1000 <= MAX_DELAY_MS;
+
+/**
+ * Retries network and server trouble with backoff, after the wait the API asked for; never a
+ * request that was refused.
+ */
 export const createQueryClient = () =>
   new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 60_000,
-        retry: (failures, error) => failures < MAX_RETRIES && isRetryable(error),
+        retry: (failures, error) => failures < MAX_RETRIES && isWorthRetrying(error),
+        retryDelay: (failures, error) =>
+          Math.min((waitAsked(error) ?? 2 ** failures) * 1000, MAX_DELAY_MS),
       },
       mutations: { retry: false },
     },
