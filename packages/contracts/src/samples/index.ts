@@ -108,6 +108,9 @@ export const createSamples = (
   const tours = toursOf(rows, listings);
   const extra = privateHouseRecords(privateHouses, { ...context, areas: byId });
   listings.push(...extra.map(({ listing }) => listing));
+  if (new Set(listings.map(({ code }) => code)).size !== listings.length) {
+    throw new Error('Two sample houses have the same code.');
+  }
   tours.push(...extra.map(({ tour }) => tour));
   const leads = sampleLeads(listings, agentIds, now);
   return {

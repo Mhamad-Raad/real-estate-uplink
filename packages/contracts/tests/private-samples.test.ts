@@ -90,6 +90,12 @@ describe('loadPrivateHouses', () => {
     ]);
   });
 
+  it('refuses a relative folder and a folder inside the repo', () => {
+    expect(() => loadPrivateHouses('samples', { tourMediaUrl: MEDIA })).toThrow(/absolute/);
+    const inRepo = join(import.meta.dirname, 'private-houses');
+    expect(() => loadPrivateHouses(inRepo, { tourMediaUrl: MEDIA })).toThrow(/outside the repo/);
+  });
+
   it('refuses details that break the price rules, and photo files with other names', async () => {
     const broken = await mkdtemp(join(tmpdir(), 'private-samples-'));
     const previous = folder;
@@ -118,6 +124,8 @@ describe('createSamples with private houses', () => {
     const samples = createSamples(SAMPLE_EPOCH, { privateHouses: houses() });
     const added = samples.listings.slice(-2);
     expect(added.map(({ code }) => code)).toEqual(['UPL-0101', 'UPL-0102']);
+    const codes = samples.listings.map(({ code }) => code);
+    expect(new Set(codes).size).toBe(codes.length);
     for (const listing of added) {
       expect(staffListingSchema.safeParse(listing).success).toBe(true);
       const listingTour = samples.tours.find(({ id }) => id === listing.tourId);

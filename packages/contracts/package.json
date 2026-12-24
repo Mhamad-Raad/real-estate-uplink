@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./samples": "./src/samples/index.ts",
+    "./samples/outside-repo": "./src/samples/outside-repo.ts",
     "./samples/private-files": "./src/samples/private-files.ts"
   },
   "scripts": {

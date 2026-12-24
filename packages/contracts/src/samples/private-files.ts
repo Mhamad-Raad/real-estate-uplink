@@ -14,6 +14,7 @@ import {
   privatePhotoUrl,
   privateSampleHouseSchema,
 } from './private-houses.ts';
+import { assertOutsideRepo } from './outside-repo.ts';
 import { sampleId } from './random.ts';
 
 const photoListSchema = z.strictObject({
@@ -70,14 +71,22 @@ const readHouse = (folder: string, key: string, tourMediaUrl: string): PrivateSa
 
 const houseNumber = (key: string) => Number(key.slice('house-'.length));
 
+/** Folders already checked: the dashboard loads the houses on every request. */
+const checkedFolders = new Set<string>();
+
 /**
- * Every `house-<n>` in `folder`, checked against the contracts. Tour images are served from
- * `tourMediaUrl` (the test tour server's `/private`); photos keep sample URLs that apps map.
+ * Every `house-<n>` in `folder`, checked against the contracts. The folder must be an absolute
+ * path outside the repo. Tour images are served from `tourMediaUrl` (the test tour server's
+ * `/private`); photos keep sample URLs that apps map.
  */
 export const loadPrivateHouses = (
   folder: string,
   { tourMediaUrl }: { readonly tourMediaUrl: string },
 ): PrivateSampleHouse[] => {
+  if (!checkedFolders.has(folder)) {
+    assertOutsideRepo(folder);
+    checkedFolders.add(folder);
+  }
   const mediaUrl = tourMediaUrl.replace(/\/+$/, '');
   return readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && PRIVATE_HOUSE_KEY.test(entry.name))
