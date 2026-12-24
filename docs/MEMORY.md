@@ -72,6 +72,15 @@ Facts only. No secrets, keys, passwords or personal data.
     6. `c up -d --wait`
   - the deploy workflow with the API and dashboard images (not written yet);
   - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+- **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
+  and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
+  UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
+  `pnpm --filter @uplink/tour-viewer serve-test-tour` and `pnpm dev:dashboard`. Only those pass it on:
+  `pnpm dev` goes through turbo, whose strict env mode drops it. Only `next dev` reads them; builds
+  never do. Never commit them, upload them, or show them in PR screenshots or CI. The mobile app and
+  the database seed do not read them yet
+- **Owner to give:** the ckb, ar and en room names of the two private sample tours. Today they are English
+  only (house 1 from the tour's titles, house 2 picked by looking), repeated in the `ckb` field
 - **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
@@ -127,6 +136,12 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Things learned (gotchas)
 
+- 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
+  tile folders `l_<n>` count levels from the smallest; tiles after the first in a row or column start with
+  the overlap pixels. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+- 2026-12-24: in `next dev` the tour editor's first room can stay on its loader: the strict-mode remount
+  aborts the first panorama request and the new viewer does not ask again. Opening another room loads
+  it; production builds are fine (#89).
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->

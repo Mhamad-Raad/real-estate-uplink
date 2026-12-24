@@ -2,7 +2,11 @@
 
 import type { ApiErrorCode } from '@uplink/contracts';
 import { UplinkApiProvider } from '@uplink/api-client';
-import { createSampleApi, type SampleApiControls } from '@uplink/api-client/sample';
+import {
+  createSampleApi,
+  type PrivateSampleHouse,
+  type SampleApiControls,
+} from '@uplink/api-client/sample';
 import { type ReactNode, useState } from 'react';
 
 /** A little delay, so loading states show as they will on a real network. */
@@ -21,11 +25,12 @@ declare global {
   }
 }
 
-const createApi = () => {
+const createApi = (privateHouses: readonly PrivateSampleHouse[]) => {
   const setup = typeof window === 'undefined' ? undefined : window.uplinkSampleSetup;
   const api = createSampleApi({
     latencyMs: setup?.latencyMs ?? LATENCY_MS,
     failure: setup?.failure ?? null,
+    privateHouses,
   });
   if (typeof window !== 'undefined') window.uplinkSampleControls = api.controls;
   return api;
@@ -36,7 +41,14 @@ const createApi = () => {
  * One copy per browser tab, made on mount, so a server render never shares changes between visits.
  * Iteration 2 swaps this for the HTTP adapter.
  */
-export const SampleApiProvider = ({ children }: { readonly children: ReactNode }) => {
-  const [api] = useState(createApi);
+export const SampleApiProvider = ({
+  children,
+  privateHouses = [],
+}: {
+  readonly children: ReactNode;
+  /** The private sample houses the server found; empty except in development on a team computer. */
+  readonly privateHouses?: readonly PrivateSampleHouse[];
+}) => {
+  const [api] = useState(() => createApi(privateHouses));
   return <UplinkApiProvider api={api}>{children}</UplinkApiProvider>;
 };
