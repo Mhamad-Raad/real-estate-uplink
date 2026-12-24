@@ -101,6 +101,98 @@ describe('a stranger asking for reset links', () => {
   });
 });
 
+describe("the member's known browser asking for a link", () => {
+  const ask = async (auth: ReturnType<typeof setup>, cookies: { header: string | null }) => {
+    await auth.useCases.requestPasswordReset(cookies, request, memberAt);
+    await auth.jobs.flush();
+  };
+
+  it("is not stopped by strangers filling the member's address", async () => {
+    const auth = setup();
+    const browser = await knownBrowser(auth);
+    for (let n = 0; n < 10; n += 1) {
+      await auth.useCases.requestPasswordReset(
+        noCookies,
+        { email: `x${String(n)}@e.com` },
+        memberAt,
+      );
+    }
+    await expect(
+      auth.useCases.requestPasswordReset(noCookies, request, memberAt),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await ask(auth, browser);
+    expect(auth.links()).toBe(1);
+  });
+
+  it('skips the 15-minute gap a stranger started', async () => {
+    const auth = setup();
+    const browser = await knownBrowser(auth);
+    await auth.useCases.requestPasswordReset(noCookies, request, strangerAt(1));
+    await auth.jobs.flush();
+    await ask(auth, browser);
+    expect(auth.links()).toBe(2);
+  });
+
+  it('has a daily cap of its own across the devices, apart from the strangers’ one', async () => {
+    const auth = setup();
+    const first = await knownBrowser(auth);
+    const second = await knownBrowser(auth);
+    for (const browser of [first, first, first, second, second]) {
+      await ask(auth, browser);
+      auth.clock.advance(2 * 60 * 60);
+    }
+    expect(auth.links()).toBe(5);
+    await expect(
+      auth.useCases.requestPasswordReset(second, request, memberAt),
+    ).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    await auth.useCases.requestPasswordReset(noCookies, request, strangerAt(1));
+    await auth.jobs.flush();
+    expect(auth.links()).toBe(6);
+  });
+
+  it('keeps no count and no pause when the email fails', async () => {
+    const auth = setup();
+    const browser = await knownBrowser(auth);
+    const send = auth.mail.mailer.send;
+    Object.assign(auth.mail.mailer, { send: () => Promise.reject(new Error('smtp down')) });
+    for (let n = 0; n < 3; n += 1) {
+      await auth.useCases.requestPasswordReset(browser, request, memberAt);
+      await expect(auth.jobs.flush()).rejects.toThrow('smtp down');
+    }
+    Object.assign(auth.mail.mailer, { send });
+    for (let n = 0; n < 3; n += 1) await ask(auth, browser);
+    expect(auth.links()).toBe(3);
+  });
+
+  it('uses up no slot for a sample row', async () => {
+    const auth = setup();
+    const browser = await knownBrowser(auth);
+    auth.staff.add({ ...member, isSample: true });
+    for (let n = 0; n < 3; n += 1) await ask(auth, browser);
+    expect(auth.links()).toBe(0);
+    auth.staff.add(member);
+    for (let n = 0; n < 3; n += 1) await ask(auth, browser);
+    expect(auth.links()).toBe(3);
+  });
+});
+
+describe('a reset email that fails', () => {
+  it('still reports the send failure when giving the slot back fails too', async () => {
+    const auth = setup();
+    Object.assign(auth.mail.mailer, { send: () => Promise.reject(new Error('smtp down')) });
+    Object.assign(auth.marks, { release: () => Promise.reject(new Error('database down')) });
+    await auth.useCases.requestPasswordReset(noCookies, request, strangerAt(1));
+    const failure: unknown = await auth.jobs.flush().then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect(failure).toMatchObject({
+      errors: [expect.objectContaining({ message: 'smtp down' }), expect.anything()],
+    });
+  });
+});
+
 describe('the reset alert', () => {
   const confirm = (auth: ReturnType<typeof setup>) =>
     auth.useCases.confirmPasswordReset(

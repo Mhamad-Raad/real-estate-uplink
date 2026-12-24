@@ -11,9 +11,16 @@ export const endMemberLinks = async (deps: LinkDependencies, staffId: string) =>
   await deps.marks.release(resetEmailMark(staffId));
 };
 
-/** May a reset email go out; when it may, `giveBack` undoes the count if the send fails. */
+/**
+ * May a reset email go out. When it may, `keep` settles the count once the email is sent, and
+ * `giveBack` undoes it if the send fails.
+ */
 export type ResetEmailSlot =
-  | { readonly kind: 'send'; readonly giveBack: () => Promise<void> }
+  | {
+      readonly kind: 'send';
+      readonly keep: () => Promise<void>;
+      readonly giveBack: () => Promise<void>;
+    }
   | { readonly kind: 'recentLink' }
   | { readonly kind: 'dailyCap' };
 
@@ -31,6 +38,7 @@ export const takeResetEmailSlot = async (
   if (hit.hits > RESET_EMAIL_PER_STAFF_DAY.limit) return { kind: 'dailyCap' };
   return {
     kind: 'send',
+    keep: () => Promise.resolve(),
     giveBack: async () => {
       await deps.marks.release(mark);
       await deps.attempts.refund(RESET_EMAIL_PER_STAFF_DAY, staffId, hit.windowStart);

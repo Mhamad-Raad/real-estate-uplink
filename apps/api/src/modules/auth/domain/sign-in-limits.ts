@@ -98,6 +98,16 @@ export const RESET_REQUEST_PER_DEVICE: SecretLimit = {
   pause: 'growing',
 };
 
+// Reset emails sent to one member from their known devices in a day, all devices together. Apart
+// from the cap strangers can fill, so they cannot use it up; it still bounds how many links (and
+// so code guesses) whoever holds the inbox and a device gets.
+export const RESET_REQUEST_PER_STAFF_DEVICES_DAY: SecretLimit = {
+  name: 'passwordReset.devices.staff',
+  limit: 5,
+  windowSeconds: 24 * HOUR,
+  pause: 'none',
+};
+
 // Set-password links an owner sends from the team page, per owner.
 export const PASSWORD_LINK_PER_OWNER: RateLimitRule = {
   name: 'team.passwordLink.owner',
