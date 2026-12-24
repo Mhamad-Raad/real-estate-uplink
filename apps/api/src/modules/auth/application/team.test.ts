@@ -145,6 +145,26 @@ describe('sendPasswordLink', () => {
     );
   });
 
+  it('refuses the owner themselves, like every change to oneself', async () => {
+    const { useCases } = setup();
+    await expect(useCases.sendPasswordLink(contextOf('owner'), 'owner-1')).rejects.toMatchObject({
+      code: 'STAFF_CHANGE_NOT_ALLOWED',
+      details: { reason: 'self' },
+    });
+  });
+
+  it('records a try whose email failed, and passes the failure on', async () => {
+    const { useCases, staff, mail, log } = setup();
+    staff.add(agent);
+    Object.assign(mail.mailer, { send: () => Promise.reject(new Error('smtp down')) });
+    await expect(useCases.sendPasswordLink(contextOf('owner'), agent.id)).rejects.toThrow(
+      'smtp down',
+    );
+    expect(log.entries.map((entry) => [entry.action, entry.after])).toEqual([
+      ['staff.sendPasswordLink', { outcome: 'failed' }],
+    ]);
+  });
+
   it('counts per owner', async () => {
     const { useCases, staff } = setup();
     staff.add(agent);

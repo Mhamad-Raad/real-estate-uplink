@@ -120,6 +120,8 @@ export const createUpdateStaff =
  * The owner sends an existing member a link to set a new password, for when the member cannot
  * get one themselves (someone keeps using up their reset emails). Outside the daily cap of
  * reset emails, counted per owner instead. Sent before the answer, so the owner knows it went.
+ * Not to themselves (they have the reset page), like every other change to oneself here. Every
+ * try is recorded, also one whose email failed.
  */
 export const createSendPasswordLink =
   (deps: TeamDependencies) =>
@@ -128,17 +130,25 @@ export const createSendPasswordLink =
     await deps.limiter(PASSWORD_LINK_PER_OWNER, context.actor.id);
     const target = await deps.staff.findById(id);
     if (target === null) throw new NotFoundError('staff');
+    if (target.id === context.actor.id) throw new StaffChangeNotAllowedError('self');
     if (!mayGetPasswordLink(target)) throw new StaffChangeNotAllowedError('noPasswordLink');
-    const token = await deps.gateway.issuePasswordToken(target.id, RESET_LINK_SECONDS);
-    const link = deps.links.passwordPage(token);
-    await deps.mailer.send(passwordEmail('reset', target, link, RESET_LINK_SECONDS / 3600));
-    await deps.audit.recordStaffWrite(context, {
-      action: 'staff.sendPasswordLink',
-      entity: 'staff',
-      entityId: target.id,
-      before: null,
-      after: { outcome: 'sent' },
-    });
+    const record = (outcome: 'sent' | 'failed') =>
+      deps.audit.recordStaffWrite(context, {
+        action: 'staff.sendPasswordLink',
+        entity: 'staff',
+        entityId: target.id,
+        before: null,
+        after: { outcome },
+      });
+    try {
+      const token = await deps.gateway.issuePasswordToken(target.id, RESET_LINK_SECONDS);
+      const link = deps.links.passwordPage(token);
+      await deps.mailer.send(passwordEmail('reset', target, link, RESET_LINK_SECONDS / 3600));
+    } catch (error) {
+      await record('failed');
+      throw error;
+    }
+    await record('sent');
   };
 
 /**
