@@ -31,6 +31,12 @@ export const MAX_FEATURED_RANK = 100;
 /** Who owns the house. Staff only: customers contact Uplink, never the owner. */
 export const listingOwnerSchema = z.strictObject({ name: lineSchema(100), phone: phoneSchema });
 
+/** Featured until this moment, at this place in the Featured row (1 comes first). */
+export const listingFeaturedSchema = z.strictObject({
+  until: instantSchema,
+  rank: z.int().min(1).max(MAX_FEATURED_RANK),
+});
+
 /** What staff write when they create or edit a house. */
 const listingWriteShape = {
   propertyType: propertyTypeSchema,
@@ -46,10 +52,7 @@ const listingWriteShape = {
   description: i18nParagraphSchema(LISTING_TEXT_LIMITS.description),
   owner: listingOwnerSchema,
   internalNotes: paragraphSchema(LISTING_TEXT_LIMITS.notes).optional(),
-  /** Featured until this moment, at this place in the Featured row (1 comes first). */
-  featured: z
-    .strictObject({ until: instantSchema, rank: z.int().min(1).max(MAX_FEATURED_RANK) })
-    .nullable(),
+  featured: listingFeaturedSchema.nullable(),
 };
 
 type ListingWriteShape = {
@@ -133,6 +136,25 @@ export const reorderListingPhotosRequestSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, { error: 'A photo is listed twice.' }),
 });
 
+/** Staff set the prices on their own, with the version they read. Every change is kept. */
+export const setListingPricesRequestSchema = z.strictObject({
+  version: versionSchema,
+  price: staffPriceSchema,
+});
+
+/** Managers put a house in the Featured row, or move it there, until a time in the future. */
+export const featureListingRequestSchema = z.strictObject({
+  version: versionSchema,
+  featured: listingFeaturedSchema,
+});
+
+/** Managers take a house out of the Featured row. */
+export const unfeatureListingRequestSchema = z.strictObject({ version: versionSchema });
+
+export type ListingFeatured = z.infer<typeof listingFeaturedSchema>;
+export type SetListingPricesRequest = z.infer<typeof setListingPricesRequestSchema>;
+export type FeatureListingRequest = z.infer<typeof featureListingRequestSchema>;
+export type UnfeatureListingRequest = z.infer<typeof unfeatureListingRequestSchema>;
 export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
 export type ReorderListingPhotosRequest = z.infer<typeof reorderListingPhotosRequestSchema>;
 export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;
