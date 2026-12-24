@@ -30,6 +30,18 @@ Facts only. No secrets, keys, passwords or personal data.
   recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
   production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
   areas, mark archived ones, or show rule errors in words (#77)
+- **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
+  pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
+  proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
+  #62 stays open for staging
+- **Owner to buy or give for staging:** (1) a VPS, Hetzner, 8 GB RAM, Ubuntu LTS, with an SSH key for
+  deploys; (2) a domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS,
+  proxied, SSL mode "Full (strict)"; (3) Cloudflare R2 turned on (needs a payment card, free tier first),
+  one bucket for backups and an R2 API token limited to that bucket (account id, key id, secret);
+  (4) a backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
+  without it no backup can be restored. These go in `infra/staging/.env` on the server only.
+  Then: firewall 80/443 to Cloudflare's ranges, cron from `infra/staging/backup.cron`, `stanza-create` once,
+  and the deploy workflow with the API and dashboard images (not written yet)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -122,7 +134,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   On the VPS, run migrations as the database owner with superuser, or create the extension once by hand.
 - 2026-12-22: the official PostGIS image is amd64 only. Compose and the test helper ask for
   `linux/amd64`; Apple silicon runs it emulated. Keep its tag and digest the same in
-  `infra/docker/compose.local.yml` and `packages/db/src/testing.ts` (a test checks).
+  `infra/docker/postgres/Dockerfile` (our image, adds pgBackRest) and `packages/db/src/testing.ts` (a test
+  checks).
 - 2026-12-22: local services listen on 127.0.0.1 with uncommon ports (Postgres 55432, S3 59000, console
   59001, SMTP 51025, mail web 58025), because this Mac already runs Postgres on 5432. The API defaults
   to port 4000. To run a second copy, set `COMPOSE_PROJECT_NAME` and the `UPLINK_*_PORT` variables.
@@ -296,6 +309,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: dashboard Playwright: `setUpSample`/`setSampleFailure` switch the sample latency and errors;
   sample panoramas are served by `page.route` from `e2e/fixtures` (WebGL works headless); moving by link
   keeps sample data, a reload starts it over; `type="email"` inputs drop typed spaces.
+
+- 2026-12-24: `pnpm db:up` builds `uplink-postgres:local` and runs `stanza-create` (a no-op once done). It fails
+  with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
+  with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
+  is refused.
+- 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
+  inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
+- 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
+  with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>`, removed with its
+  volume at the end, even on failure. On a server: `UPLINK_COMPOSE_FILE=infra/staging/compose.yml`.
+- 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
+  directory".
 
 ## Parallel screen work (Iteration 1)
 
