@@ -202,7 +202,9 @@ describe('house editor tab', () => {
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Change status' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Make it In review' }));
     const house = await houseOf(api, 'UPL-0010');
-    await api.staff.saveListing(house.id, { version: house.version, listing: writeOf(house) });
+    // A save that changes nothing saves nothing, so the other person changes the title.
+    const listing = { ...writeOf(house), title: { ...house.title, en: 'Changed elsewhere' } };
+    await api.staff.saveListing(house.id, { version: house.version, listing });
     fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
     expect(await screen.findByText(/Their changes are loaded now/)).toBeTruthy();
     const change = screen.getByRole('button', { name: 'Change' });
