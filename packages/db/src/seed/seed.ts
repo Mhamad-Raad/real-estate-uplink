@@ -79,7 +79,7 @@ export const assertSeedAllowed = (target: SeedTarget, samples: Samples) => {
   const phones = [
     samples.settings.contact.phone,
     samples.settings.contact.whatsapp,
-    ...samples.listings.map(({ owner }) => owner.phone),
+    ...samples.listings.map(({ owner }) => owner?.phone ?? ''),
     ...samples.leads.flatMap(({ phone }) => (phone === undefined ? [] : [phone])),
     ...samples.submissions.map(({ ownerPhone }) => ownerPhone),
   ];
