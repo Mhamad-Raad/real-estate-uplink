@@ -8,10 +8,16 @@ import { changeLocale } from '@/lib/locale';
 import { createStyles } from '@/lib/theme';
 import { AppText, Icon, LogoGridLoader, useToast } from '@/ui';
 
-type LanguageListProps = { readonly selected: Locale | null };
+type LanguageListProps = {
+  readonly selected: Locale | null;
+  /** Settings asks first when the switch would lose a form; without it the language just changes. */
+  readonly confirm?: (locale: Locale) => Promise<boolean>;
+};
+
+const alwaysYes = () => Promise.resolve(true);
 
 /** One large button per language, each written in its own language. */
-export const LanguageList = ({ selected }: LanguageListProps) => {
+export const LanguageList = ({ selected, confirm = alwaysYes }: LanguageListProps) => {
   const styles = useStyles();
   const { t } = useTranslation();
   const showToast = useToast();
@@ -19,6 +25,7 @@ export const LanguageList = ({ selected }: LanguageListProps) => {
   const [changingTo, setChangingTo] = useState<Locale | null>(null);
   const choose = async (locale: Locale) => {
     haptics.selection();
+    if (!(await confirm(locale))) return;
     setChangingTo(locale);
     await changeLocale(locale).catch(() => {
       showToast({ text: t('states.errorBody'), tone: 'error' });
