@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCode, codeFormSchema, fieldErrorKey, passwordFormSchema } from './sign-in-forms';
-import { endsTheCodeStep, minutesUntil } from './sign-in-problems';
+import {
+  backupFormSchema,
+  cleanBackupCode,
+  cleanCode,
+  codeFormSchema,
+  fieldErrorKey,
+  newPasswordFormSchema,
+  passwordFormSchema,
+} from './sign-in-forms';
+
+const messagesOf = (result: { error?: { issues: { message: string }[] } | undefined }) =>
+  result.error?.issues.map(({ message }) => message);
 
 describe('sign-in forms', () => {
   it('turns Arabic-Indic and Persian digits into a six-digit code', () => {
@@ -12,9 +22,7 @@ describe('sign-in forms', () => {
 
   it('accepts only six digits', () => {
     expect(codeFormSchema.safeParse({ code: '123456' }).success).toBe(true);
-    expect(codeFormSchema.safeParse({ code: '12345' }).error?.issues[0]?.message).toBe(
-      'codeInvalid',
-    );
+    expect(messagesOf(codeFormSchema.safeParse({ code: '12345' }))).toEqual(['codeInvalid']);
   });
 
   it('names the field errors with word keys', () => {
@@ -30,16 +38,24 @@ describe('sign-in forms', () => {
     expect(passwordFormSchema.parse({ email: ' a@b.co ', password: 'x' }).email).toBe('a@b.co');
   });
 
-  it('never says a lock ends in zero minutes', () => {
-    const now = new Date('2026-12-23T09:00:00.000Z');
-    expect(minutesUntil(new Date(now.getTime() + 61_000), now)).toBe(2);
-    expect(minutesUntil(new Date(now.getTime() - 1_000), now)).toBe(1);
+  it('takes a backup code as shown, with Latin digits and no spaces', () => {
+    expect(cleanBackupCode(' SAMPL-٠٠٠٠١ ')).toBe('SAMPL-00001');
+    expect(backupFormSchema.parse({ code: 'SAMPL-00001' }).code).toBe('SAMPL-00001');
+    expect(messagesOf(backupFormSchema.safeParse({ code: '123456' }))).toEqual(['backupInvalid']);
   });
 
-  it('ends the code step only when it cannot go on', () => {
-    expect(endsTheCodeStep({ kind: 'too_many_tries' })).toBe(true);
-    expect(endsTheCodeStep({ kind: 'expired' })).toBe(true);
-    expect(endsTheCodeStep({ kind: 'wrong_code', triesLeft: 2 })).toBe(false);
-    expect(endsTheCodeStep({ kind: 'failed' })).toBe(false);
+  it('wants a long enough new password, typed the same twice', () => {
+    const long = 'a long pass phrase';
+    expect(newPasswordFormSchema.safeParse({ password: long, repeat: long }).success).toBe(true);
+    expect(
+      messagesOf(newPasswordFormSchema.safeParse({ password: 'short', repeat: 'short' })),
+    ).toEqual(['passwordShort']);
+    expect(
+      messagesOf(newPasswordFormSchema.safeParse({ password: 'x'.repeat(129), repeat: '' })),
+    ).toContain('passwordLong');
+    const differ = newPasswordFormSchema.safeParse({ password: long, repeat: `${long}!` });
+    expect(differ.error?.issues.map(({ path, message }) => [path, message])).toEqual([
+      [['repeat'], 'passwordsDiffer'],
+    ]);
   });
 });

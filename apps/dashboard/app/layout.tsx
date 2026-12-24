@@ -2,13 +2,13 @@ import { directionOf } from '@uplink/i18n';
 import { messages } from '@uplink/i18n/messages';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { apiMode } from '@/lib/api-config';
 import { fontVariables } from '@/lib/fonts';
 import { readPreferences } from '@/lib/read-preferences';
-import { StaffRoleProvider } from '@/lib/staff-role';
 import { getTranslate } from '@/lib/translate';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { PreferencesProvider } from '@/lib/use-preferences';
-import { SampleApiProvider } from '@/mocks';
+import { DashboardApiProvider } from '@/mocks';
 import { Toaster } from '@/ui';
 import './globals.css';
 
@@ -29,9 +29,7 @@ const RootLayout = async ({ children }: { readonly children: ReactNode }) => {
       <body>
         <TranslatorProvider locale={locale} words={messages[locale]}>
           <PreferencesProvider>
-            <SampleApiProvider>
-              <StaffRoleProvider>{children}</StaffRoleProvider>
-            </SampleApiProvider>
+            <DashboardApiProvider mode={apiMode()}>{children}</DashboardApiProvider>
           </PreferencesProvider>
           <Toaster theme={theme} dir={dir} />
         </TranslatorProvider>
