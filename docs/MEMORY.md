@@ -274,6 +274,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-24: on Android a tab screen already ends above the tab bar, but a screen pushed over the tabs
+  runs under the gesture bar: pad its scroll content with the bottom inset (`FormScroll isOverTabs`).
+  Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
+- 2026-12-24: iOS minimizes the tab bar after a scroll down and keeps it small on the next tab. In flows,
+  scroll back to the top, or tap the small bar by its symbol id (`{ id: house }`), before tapping a tab.
+- 2026-12-24: on Android, Maestro's `scrollUntilVisible` swipes from the middle and stalls when that lands
+  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge.
+- 2026-12-24: after merging main, run `pnpm install --frozen-lockfile`; a merged `pnpm-lock.yaml` can point
+  at an entry that no longer exists.
 
 ## Parallel screen work (Iteration 1)
 

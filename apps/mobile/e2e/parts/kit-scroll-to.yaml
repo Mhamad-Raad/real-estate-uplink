@@ -1,0 +1,18 @@
+# Scrolls the kit down until ${TARGET} is fully on screen. The swipes run along the screen's edge:
+# on Android a swipe that starts on a text field does not move the page.
+appId: com.uplinkstudio.realestate
+---
+- repeat:
+    times: 40
+    while:
+      notVisible: '${TARGET}'
+    commands:
+      - swipe:
+          start: '4%, 75%'
+          end: '4%, 35%'
+          duration: 600
+# Once more, so the last entry clears the bottom edge.
+- swipe:
+    start: '4%, 75%'
+    end: '4%, 45%'
+    duration: 600
