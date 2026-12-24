@@ -14,9 +14,25 @@ export const featuredSlotOf = (featured: ListingFeatured): FeaturedSlot => ({
   rank: featured.rank,
 });
 
-/** The parsed request body as domain values; times become dates. */
-export const listingInputOf = ({ price, featured, ...details }: ListingWrite): ListingInput => ({
-  details,
-  price,
-  featured: featured === null ? null : featuredSlotOf(featured),
+/**
+ * The parsed request body as domain values; times become dates. Each detail is named, so a field
+ * added to the request reaches the house only once it is added here.
+ */
+export const listingInputOf = (write: ListingWrite): ListingInput => ({
+  details: {
+    propertyType: write.propertyType,
+    facts: write.facts,
+    features: write.features,
+    deedType: write.deedType,
+    areaId: write.areaId,
+    location: write.location,
+    locationPrecision: write.locationPrecision,
+    address: write.address,
+    title: write.title,
+    description: write.description,
+    owner: write.owner,
+    internalNotes: write.internalNotes,
+  },
+  price: write.price,
+  featured: write.featured === null ? null : featuredSlotOf(write.featured),
 });

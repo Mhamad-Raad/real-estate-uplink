@@ -37,6 +37,7 @@ describe('set listing prices', () => {
         changedAt: NOW,
       },
       expect.objectContaining({ field: 'monthlyPayment', newValue: 100_000 }),
+      expect.objectContaining({ field: 'months', newValue: 120 }),
     ]);
     expect(store.state.audit[0]).toMatchObject({
       action: 'listing.setPrices',
@@ -63,8 +64,9 @@ describe('set listing prices', () => {
     expect(saved.priceUsdCents).toBe(20_000_000);
   });
 
-  it('saves nothing when the price is the same', async () => {
+  it('saves nothing when the price is the same, even after the rate moved', async () => {
     const { store, listing, setPrices } = setup();
+    store.usdToIqd = 1_300;
     const saved = await setPrices(staff('agent'), {
       id: listing.id,
       version: 3,

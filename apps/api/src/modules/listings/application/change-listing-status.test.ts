@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AREAS,
+  LATER,
   listingWorld,
   NOW,
   savedListing,
@@ -47,6 +49,60 @@ describe('change listing status', () => {
     await expect(work).rejects.toThrow(ListingStatusError);
     await expect(work).rejects.toMatchObject({ missing: ['photos', 'owner_agreement'] });
     expect(store.state.listings.get(listing.id)).toBe(listing);
+  });
+
+  it('reads the area under its lock before it writes', async () => {
+    const { store, listing, changeStatus } = setup(savedListing({ status: 'in_review' }));
+    await changeStatus(staff('admin'), { id: listing.id, version: 3, status: 'published' });
+    expect(store.steps).toEqual([
+      `lock area ${AREAS.neighbourhood.id}`,
+      `update ${listing.id}`,
+      'audit listing.changeStatus',
+    ]);
+  });
+
+  it('refuses to publish a house whose area was archived', async () => {
+    const house = savedListing({ status: 'reserved', areaId: AREAS.archived.id });
+    const { listing, changeStatus } = setup(house);
+    await expect(
+      changeStatus(staff('admin'), { id: listing.id, version: 3, status: 'published' }),
+    ).rejects.toMatchObject({ missing: ['area_archived'] });
+    await expect(
+      changeStatus(staff('admin'), { id: listing.id, version: 3, status: 'sold' }),
+    ).resolves.toMatchObject({ status: 'sold' });
+  });
+
+  it('refuses to publish when a photo was removed after the read', async () => {
+    const { store, listing, deps } = setup(savedListing({ status: 'in_review' }));
+    // The media module removed a photo meanwhile, which bumped the version.
+    const listings = {
+      ...deps.listings,
+      findById: async (id: string) => {
+        const read = await deps.listings.findById(id);
+        store.seed(savedListing({ status: 'in_review', photoIds: [], version: 4 }));
+        return read;
+      },
+    };
+    const changeStatus = createChangeListingStatus({ ...deps, listings });
+    await expect(
+      changeStatus(staff('admin'), { id: listing.id, version: 3, status: 'published' }),
+    ).rejects.toThrow(VersionConflictError);
+    expect(store.state.audit).toEqual([]);
+  });
+
+  it('frees the Featured place when the house is archived', async () => {
+    const featured = { until: LATER, rank: 1 };
+    const { store, listing, changeStatus } = setup(savedListing({ status: 'published', featured }));
+    const saved = await changeStatus(staff('admin'), {
+      id: listing.id,
+      version: 3,
+      status: 'archived',
+    });
+    expect(saved).toMatchObject({ status: 'archived', featured: null });
+    expect(store.state.audit[0]).toMatchObject({
+      before: { status: 'published', featured: { until: LATER.toISOString(), rank: 1 } },
+      after: { status: 'archived', featured: null },
+    });
   });
 
   it('refuses a step the machine does not have', async () => {

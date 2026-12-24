@@ -9,9 +9,13 @@ import {
   NOW,
   staff,
 } from '../../../../tests/support/listing-fixtures.ts';
-import { ForbiddenError, NotFoundError } from '../../../shared/kernel/errors.ts';
+import { ForbiddenError } from '../../../shared/kernel/errors.ts';
 import { PRIVATE_VALUE } from '../../audit/domain/audit-mask.ts';
-import { ListingPriceError, ListingRuleError } from '../domain/listing-errors.ts';
+import {
+  ExchangeRateUnavailableError,
+  ListingPriceError,
+  ListingRuleError,
+} from '../domain/listing-errors.ts';
 import { createCreateListing } from './create-listing.ts';
 
 const setup = () => {
@@ -95,15 +99,13 @@ describe('create listing', () => {
     expect(store.steps).toEqual([]);
   });
 
-  it('lets only managers create a featured house', async () => {
+  it('refuses a featured new house before it takes a code: it is a draft', async () => {
     const { store, create } = setup();
     const featured = { until: LATER.toISOString(), rank: 1 };
-    await expect(create(staff('agent'), listingWrite({ featured }))).rejects.toThrow(
-      'Not allowed to listing.feature',
-    );
+    await expect(create(staff('admin'), listingWrite({ featured }))).rejects.toMatchObject({
+      rule: 'featured_not_on_market',
+    });
     expect(store.steps).toEqual([]);
-    const listing = await create(staff('admin'), listingWrite({ featured }));
-    expect(listing.featured).toEqual({ until: LATER, rank: 1 });
   });
 
   it('refuses a broken house before it takes a code', async () => {
@@ -131,17 +133,30 @@ describe('create listing', () => {
     expect(store.locked.size).toBe(0);
   });
 
-  it('refuses an area that does not exist', async () => {
-    const { create } = setup();
-    await expect(create(staff('agent'), listingWrite({ areaId: MISSING_AREA_ID }))).rejects.toThrow(
-      NotFoundError,
-    );
+  it('refuses an area that does not exist, as a broken rule', async () => {
+    const { store, create } = setup();
+    await expect(
+      create(staff('agent'), listingWrite({ areaId: MISSING_AREA_ID })),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED', rule: 'area_missing' });
+    expect(store.state.listings.size).toBe(0);
   });
 
   it('accepts a city itself as the area', async () => {
     const { create } = setup();
     const listing = await create(staff('agent'), listingWrite({ areaId: AREAS.city.id }));
     expect(listing.areaId).toBe(AREAS.city.id);
+  });
+
+  it('answers 503 and takes no code while the exchange rate is not set up (#76)', async () => {
+    const { store, deps } = setup();
+    const unavailable = () => Promise.reject(new ExchangeRateUnavailableError());
+    const create = createCreateListing({ ...deps, exchangeRate: { usdToIqd: unavailable } });
+    await expect(create(staff('agent'), listingWrite())).rejects.toMatchObject({
+      kind: 'unavailable',
+      logOnce: true,
+    });
+    expect(store.state.lastCodeNumber).toBe(0);
+    expect(store.state.listings.size).toBe(0);
   });
 
   it('undoes the house and its history when the audit entry fails', async () => {

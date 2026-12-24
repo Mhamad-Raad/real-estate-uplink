@@ -1,8 +1,12 @@
 import type { AuditChange } from '../../audit/application/audit-trail.ts';
 import type { FeaturedSlot, Listing } from '../domain/listing.ts';
 
-/** A copy with keys in one order and no undefined fields, so equal values print the same. */
+/**
+ * A copy with keys in one order, no undefined fields and dates as ISO text, so equal values
+ * print the same.
+ */
 const canonical = (value: unknown): unknown => {
+  if (value instanceof Date) return value.toISOString();
   if (Array.isArray(value)) return value.map(canonical);
   if (typeof value !== 'object' || value === null) return value;
   return Object.fromEntries(
@@ -20,7 +24,7 @@ export const isSameValue = (a: unknown, b: unknown) =>
 type Snapshot = NonNullable<AuditChange['after']>;
 
 const instant = (at: Date | null) => (at === null ? null : at.toISOString());
-export const featuredSnapshot = (featured: FeaturedSlot | null) =>
+const featuredSnapshot = (featured: FeaturedSlot | null) =>
   featured === null ? null : { until: featured.until.toISOString(), rank: featured.rank };
 
 /**

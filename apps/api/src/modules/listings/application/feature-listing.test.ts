@@ -35,22 +35,39 @@ describe('feature listing', () => {
     });
   });
 
-  it('refuses an end in the past or a bad rank', async () => {
+  it('refuses an end in the past', async () => {
     const { listing, feature } = setup();
     const past = { until: NOW.toISOString(), rank: 1 };
     await expect(
       feature(staff('admin'), { id: listing.id, version: 3, featured: past }),
-    ).rejects.toThrow(ListingRuleError);
+    ).rejects.toMatchObject({ rule: 'featured_until_past' });
   });
 
-  it('refuses an archived house', async () => {
-    const { listing, feature } = setup(savedListing({ status: 'archived' }));
+  it('refuses a rank outside 1 to 100', async () => {
+    const { store, listing, feature } = setup();
+    const bad = { until: LATER.toISOString(), rank: 101 };
     await expect(
-      feature(staff('owner'), { id: listing.id, version: 3, featured }),
-    ).rejects.toMatchObject({
-      rule: 'featured_archived',
-    });
+      feature(staff('admin'), { id: listing.id, version: 3, featured: bad }),
+    ).rejects.toThrow(ListingRuleError);
+    expect(store.state.listings.get(listing.id)).toBe(listing);
   });
+
+  it('features a reserved house too', async () => {
+    const { listing, feature } = setup(savedListing({ status: 'reserved' }));
+    await expect(
+      feature(staff('admin'), { id: listing.id, version: 3, featured }),
+    ).resolves.toMatchObject({ featured: { until: LATER, rank: 2 } });
+  });
+
+  it.each(['draft', 'sold', 'archived'] as const)(
+    'refuses a %s house, which is not on the market',
+    async (status) => {
+      const { listing, feature } = setup(savedListing({ status }));
+      await expect(
+        feature(staff('owner'), { id: listing.id, version: 3, featured }),
+      ).rejects.toMatchObject({ rule: 'featured_not_on_market' });
+    },
+  );
 
   it.each(['agent', 'photographer', 'viewer'] as const)('refuses a %s', async (role) => {
     const { store, listing, feature } = setup(savedListing({ photographerId: `${role}-1` }));

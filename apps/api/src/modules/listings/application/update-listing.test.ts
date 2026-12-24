@@ -128,13 +128,40 @@ describe('update listing', () => {
   });
 
   it('lets only managers change the Featured place', async () => {
-    const { store, listing, update } = setup();
+    const { store, listing, update } = setup(savedListing({ status: 'published' }));
     const featured = { until: LATER.toISOString(), rank: 1 };
     const request = { id: listing.id, version: 3, listing: { ...writeOf(), featured } };
     await expect(update(staff('agent'), request)).rejects.toThrow('Not allowed to listing.feature');
     expect(store.state.listings.get(listing.id)).toBe(listing);
     await expect(update(staff('owner'), request)).resolves.toMatchObject({
       featured: { until: LATER, rank: 1 },
+    });
+  });
+
+  it('refuses an agent taking a house out of the Featured row, and changes nothing', async () => {
+    const live = savedListing({ status: 'published', featured: { until: LATER, rank: 1 } });
+    const { store, listing, update } = setup(live);
+    const request = { id: listing.id, version: 3, listing: { ...writeOf(live), featured: null } };
+    await expect(update(staff('agent'), request)).rejects.toThrow('Not allowed to listing.feature');
+    expect(store.state.listings.get(listing.id)).toBe(listing);
+    expect(store.state.audit).toEqual([]);
+  });
+
+  it('refuses a Featured place for a house not on the market', async () => {
+    const { listing, update } = setup();
+    const featured = { until: LATER.toISOString(), rank: 1 };
+    const request = { id: listing.id, version: 3, listing: { ...writeOf(), featured } };
+    await expect(update(staff('admin'), request)).rejects.toMatchObject({
+      rule: 'featured_not_on_market',
+    });
+  });
+
+  it('keeps the deal of a sold house', async () => {
+    const { listing, update } = setup(savedListing({ status: 'sold' }));
+    const price = { ...cashPrice, terms: { kind: 'rent', period: 'monthly' } } as const;
+    const request = { id: listing.id, version: 3, listing: { ...writeOf(), price } };
+    await expect(update(staff('agent'), request)).rejects.toMatchObject({
+      problems: ['deal_locked'],
     });
   });
 
@@ -206,6 +233,20 @@ describe('update listing', () => {
       await expect(update(staff('agent'), request)).rejects.toMatchObject({
         rule: 'area_not_in_city',
       });
+    });
+
+    it('refuses moving the house to an area that does not exist', async () => {
+      const { store, listing, update } = setup();
+      const request = {
+        id: listing.id,
+        version: 3,
+        listing: { ...writeOf(), areaId: MISSING_AREA_ID },
+      };
+      await expect(update(staff('agent'), request)).rejects.toMatchObject({
+        code: 'VALIDATION_FAILED',
+        rule: 'area_missing',
+      });
+      expect(store.state.listings.get(listing.id)).toBe(listing);
     });
 
     it('moves the house to another active area', async () => {

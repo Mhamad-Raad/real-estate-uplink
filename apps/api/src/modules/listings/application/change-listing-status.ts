@@ -31,14 +31,18 @@ export const statusAction = (to: ListingStatus): StaffAction => {
   }
 };
 
-/** Staff move a house along the status machine, with the version they read. */
+/**
+ * Staff move a house along the status machine, with the version they read. The house's area is
+ * read under the share lock, so it cannot be archived while the house is published in it.
+ */
 export const createChangeListingStatus =
   (deps: ListingWriteDependencies) =>
   async (context: StaffContext, request: ChangeListingStatusInput): Promise<Listing> =>
     deps.transactions.run(async () => {
       const action = statusAction(request.status);
       const current = await loadForWrite(deps.listings, context, action, request);
+      const area = await deps.areas.lockForListing(current.areaId);
       const now = deps.clock.now();
-      const next = withStatus(current, request.status, now);
+      const next = withStatus(current, request.status, { now, area });
       return saveChange(deps, context, { current, next, now }, 'listing.changeStatus');
     });

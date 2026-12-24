@@ -2,7 +2,7 @@ import type { SaveListingRequest } from '@uplink/contracts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import { withDetails, withFeatured, withPrice, type Listing } from '../domain/listing.ts';
 import { ensurePlace } from '../domain/listing-place.ts';
-import { featuredSnapshot, isSameValue } from './listing-audit.ts';
+import { isSameValue } from './listing-audit.ts';
 import { listingInputOf, type ListingInput } from './listing-input.ts';
 import {
   ensureMay,
@@ -24,7 +24,7 @@ const applyInput = async (
     ensureMay(context, 'listing.setPrices', current);
     next = withPrice(next, input.price, await deps.exchangeRate.usdToIqd());
   }
-  if (!isSameValue(featuredSnapshot(input.featured), featuredSnapshot(current.featured))) {
+  if (!isSameValue(input.featured, current.featured)) {
     ensureMay(context, 'listing.feature', current);
     next = withFeatured(next, input.featured, now);
   }

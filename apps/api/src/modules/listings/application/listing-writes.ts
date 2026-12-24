@@ -8,6 +8,7 @@ import { ensureVersion, stamped, type Listing } from '../domain/listing.ts';
 import type { ListingPrice } from '../domain/listing-price.ts';
 import { priceChanges } from '../domain/price-history.ts';
 import { listingDiff } from './listing-audit.ts';
+import { listingRowOf } from './listing-row.ts';
 import type {
   ExchangeRate,
   ListingAreas,
@@ -86,7 +87,7 @@ export const saveChange = async (
   if (diff === null) return current;
   const stamp = { actorId: context.actor.id, now };
   const saved = stamped(next, stamp);
-  if (!(await deps.listings.update(saved, current.version))) {
+  if (!(await deps.listings.update(listingRowOf(saved), current.version))) {
     throw new VersionConflictError('listing');
   }
   const history = historyOf(saved.id, current.price, saved.price, stamp);
