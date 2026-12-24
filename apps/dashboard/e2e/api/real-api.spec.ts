@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setPreferenceCookies } from '../helpers';
@@ -47,6 +47,8 @@ const acceptInvite = async (page: Page) => {
   await page.goto(lastLinkToOwner());
   await page.getByLabel('New password', { exact: true }).fill(PASSWORD);
   await page.getByLabel('New password again').fill(PASSWORD);
+  // The token leaves the address as soon as the page has read it.
+  await expect(page).toHaveURL(/\/login\/password$/);
   await page.getByRole('button', { name: 'Save the password' }).click();
   await expect(page.getByText('Your password is saved. Sign in with it now.')).toBeVisible();
 };
@@ -78,6 +80,27 @@ const expectGovernorate = async (page: Page) => {
   await expect(
     page.getByRole('region', { name: TREE }).getByText('Test Governorate'),
   ).toBeVisible();
+};
+
+/** The production cookies: host-only session, and the device cookie kept to the sign-in routes. */
+const expectProductionCookies = async (context: BrowserContext) => {
+  const cookies = await context.cookies();
+  const named = (name: string) => cookies.find((cookie) => cookie.name === name);
+  expect(named('__Host-uplink.session_token')).toMatchObject({
+    path: '/',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Lax',
+  });
+  expect(named('__Secure-uplink.known_device')).toMatchObject({
+    path: '/v1/staff/auth',
+    secure: true,
+    httpOnly: true,
+    sameSite: 'Strict',
+  });
+  expect(cookies.filter(({ name }) => /^uplink\.(session|known|two_factor)/.test(name))).toEqual(
+    [],
+  );
 };
 
 /** The account menu shows who is signed in, with no sample role switch, and signs out. */
@@ -121,6 +144,10 @@ test('an invited owner sets a password, turns on two-factor, edits areas and sig
   await page.getByRole('button', { name: 'Use a backup code' }).click();
   await page.getByLabel('Backup code').fill(backupCode);
   await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+  await expectProductionCookies(context);
+  // Signed in, the sign-in page sends us on.
+  await page.goto('/login');
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/areas');
   await expectGovernorate(page);

@@ -42,6 +42,9 @@ const env = {
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
 };
+// Sign-in runs with the production cookies (`__Host-`, Secure), as on staging: browsers accept
+// Secure cookies from http://localhost, so the run checks the real names, paths and prefixes.
+const authEnv = { ...env, NODE_ENV: 'production' as const };
 const mailer: Mailer = {
   send: (message) => {
     appendFileSync(mail, `${JSON.stringify(message)}\n`);
@@ -60,7 +63,14 @@ const inviteOwner = async () => {
     logger,
   );
   try {
-    const auth = wireAuth({ db: asOwner.db, env, logger, mailer, background, clock: systemClock });
+    const auth = wireAuth({
+      db: asOwner.db,
+      env: authEnv,
+      logger,
+      mailer,
+      background,
+      clock: systemClock,
+    });
     await auth.owner.sendInvite(
       await auth.owner.bootstrapOwner({ name: 'E2E Owner', email: owner }),
     );
@@ -72,7 +82,7 @@ const inviteOwner = async () => {
 
 await inviteOwner();
 const api = connectDatabase({ DATABASE_URL: database.appUrl, DATABASE_POOL_MAX: 4 }, 'api', logger);
-const auth = wireAuth({ db: api.db, env, logger, mailer, background, clock: systemClock });
+const auth = wireAuth({ db: api.db, env: authEnv, logger, mailer, background, clock: systemClock });
 const app = createApp({
   env,
   logger,
