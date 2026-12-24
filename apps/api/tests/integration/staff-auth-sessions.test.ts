@@ -23,6 +23,32 @@ describe('sessions', () => {
     expect((await browser.get('/v1/staff/auth/session')).status).toBe(401);
   });
 
+  it('move their end on use, except for a read that asks not to (the server renders)', async () => {
+    const member = await t.addMember('refresh', 'agent', PASSWORD);
+    const { browser } = await t.signIn(member.email, PASSWORD);
+    await t.db
+      .update(staffSessions)
+      .set({ expiresAt: sql`now() + interval '5 days'` })
+      .where(eq(staffSessions.staffId, member.id));
+    const endOf = async () => (await sessionsOf(member.id))[0]?.expiresAt.getTime() ?? 0;
+    const before = await endOf();
+    const quiet = await t.app.request('/v1/staff/auth/session', {
+      headers: {
+        Cookie: browser.cookieHeader(),
+        'X-Session-Refresh': 'off',
+        'X-Test-Ip': '10.8.0.1',
+      },
+    });
+    expect(quiet.status).toBe(200);
+    expect(quiet.headers.getSetCookie()).toEqual([]);
+    expect(await endOf()).toBe(before);
+    const used = await browser.get('/v1/staff/auth/session');
+    expect(
+      used.headers.getSetCookie().some((write) => write.startsWith('uplink.session_token=')),
+    ).toBe(true);
+    expect(await endOf()).toBeGreaterThan(before + 24 * 60 * 60 * 1000);
+  });
+
   it('end 30 days after sign-in, however recently used, and the worker prunes them', async () => {
     const member = await t.addMember('old', 'agent', PASSWORD);
     const { browser } = await t.signIn(member.email, PASSWORD);

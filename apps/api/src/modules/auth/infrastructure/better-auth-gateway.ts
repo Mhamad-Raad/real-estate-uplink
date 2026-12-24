@@ -138,7 +138,7 @@ export const createBetterAuthGateway = (staffAuth: StaffAuth, db: Database): Aut
     await context.internalAdapter.deleteVerificationByIdentifier(challenge.key);
   },
   verifyTwoFactor: verifyTwoFactorWith(staffAuth),
-  session: async (cookies) => readSession(staffAuth, cookies),
+  session: async (cookies, read) => readSession(staffAuth, cookies, read),
   signOut: async (cookies) => {
     const { headers } = await staffAuth.auth.api.signOut({
       headers: headersOf(cookies),

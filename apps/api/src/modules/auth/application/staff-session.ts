@@ -3,7 +3,13 @@ import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { isPastMaxAge } from '../domain/session-policy.ts';
 import { toActor } from '../domain/staff-account.ts';
-import type { AuthCookies, AuthGateway, CookieWrites, StaffRepository } from './ports.ts';
+import type {
+  AuthCookies,
+  AuthGateway,
+  CookieWrites,
+  SessionRead,
+  StaffRepository,
+} from './ports.ts';
 import { signedInSession, type SignedInSession } from './signed-in-session.ts';
 
 export type SessionDependencies = {
@@ -22,8 +28,11 @@ export type ResolvedSession = SignedInSession & {
  */
 export const createResolveSession =
   (deps: SessionDependencies) =>
-  async (cookies: AuthCookies): Promise<ResolvedSession | null> => {
-    const found = await deps.gateway.session(cookies);
+  async (
+    cookies: AuthCookies,
+    read: SessionRead = { refresh: true },
+  ): Promise<ResolvedSession | null> => {
+    const found = await deps.gateway.session(cookies, read);
     if (found === null) return null;
     const staff = await deps.staff.findById(found.session.staffId);
     const tooOld = isPastMaxAge(found.session.signedInAt, deps.clock.now());

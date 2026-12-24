@@ -1,5 +1,5 @@
 import { APIError } from 'better-auth/api';
-import type { AuthCookies, CookieWrites, SessionInfo } from '../application/ports.ts';
+import type { AuthCookies, CookieWrites, SessionInfo, SessionRead } from '../application/ports.ts';
 import type { StaffAuth } from './better-auth.ts';
 
 export const WRONG_PASSWORD = new Set(['INVALID_EMAIL_OR_PASSWORD', 'INVALID_PASSWORD']);
@@ -40,9 +40,14 @@ const sessionInfo = (session: RawSession): SessionInfo => ({
   expiresAt: new Date(session.expiresAt),
 });
 
-export const readSession = async ({ auth }: StaffAuth, cookies: AuthCookies) => {
+export const readSession = async (
+  { auth }: StaffAuth,
+  cookies: AuthCookies,
+  read: SessionRead = { refresh: true },
+) => {
   const { headers, response } = await auth.api.getSession({
     headers: headersOf(cookies),
+    query: { disableRefresh: !read.refresh },
     returnHeaders: true,
   });
   return response === null
