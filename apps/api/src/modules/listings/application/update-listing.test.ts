@@ -16,6 +16,7 @@ import {
   VersionConflictError,
 } from '../../../shared/kernel/errors.ts';
 import { ListingPriceError } from '../domain/listing-errors.ts';
+import { listingRowOf } from './listing-row.ts';
 import { createUpdateListing } from './update-listing.ts';
 
 const setup = (listing = savedListing()) => {
@@ -76,6 +77,38 @@ describe('update listing', () => {
     const saved = await update(staff('agent'), { id: listing.id, version: 3, listing: writeOf() });
     expect(saved).toBe(listing);
     expect(store.steps).toEqual([`lock area ${AREAS.neighbourhood.id}`]);
+    expect(store.state.audit).toEqual([]);
+  });
+
+  it('rewrites the worked-out columns when the place changes', async () => {
+    const { store, listing, update } = setup();
+    store.state.derived.set(listing.id, listingRowOf(listing).derived);
+    const location = { lat: 36.1911, lng: 44.0092 };
+    const saved = await update(staff('agent'), {
+      id: listing.id,
+      version: 3,
+      listing: { ...writeOf(), location, locationPrecision: 'exact' },
+    });
+    expect(store.state.derived.get(listing.id)).toEqual(listingRowOf(saved).derived);
+    expect(store.state.derived.get(listing.id)?.publicLocation).toEqual(location);
+  });
+
+  it('saves nothing for the same price when only the exchange rate moved', async () => {
+    const price = {
+      ...cashPrice,
+      currency: 'IQD',
+      official: 30_000_000,
+      ours: 29_000_000,
+    } as const;
+    const { store, listing, update } = setup(savedListing({ price, priceUsdCents: 1_933_333 }));
+    store.usdToIqd = 1600;
+    const saved = await update(staff('agent'), {
+      id: listing.id,
+      version: 3,
+      listing: writeOf(listing),
+    });
+    expect(saved).toBe(listing);
+    expect(store.state.history).toEqual([]);
     expect(store.state.audit).toEqual([]);
   });
 
