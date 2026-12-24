@@ -90,11 +90,11 @@ Estimates are working days for one developer with coding agents.
   - [x] Splash animation (logo grid) and language picker
   - [x] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
         next, shown once
-  - [ ] City: location question with the reason, picking by hand, switching city on Home
-  - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
-  - [ ] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
+  - [x] City: location question with the reason, picking by hand, switching city on Home
+  - [x] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
+  - [x] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
         type (house, apartment, farm), rooms, baths, size, furnished, features, has tour, sort)
-  - [ ] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
+  - [x] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
   - [ ] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
   - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle

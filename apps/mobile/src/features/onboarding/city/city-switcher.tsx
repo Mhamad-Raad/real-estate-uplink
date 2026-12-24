@@ -9,11 +9,24 @@ import { AppText, Icon, Skeleton } from '@/ui';
 import { useCityId } from '../first-launch';
 import { cityName } from './city-name';
 
+type SwitcherSize = 'large' | 'compact';
+
+type CitySwitcherProps = {
+  /** `large` makes the city the screen's title, as on Home; `compact` fits in a title row. */
+  readonly size?: SwitcherSize;
+};
+
+const LOOKS = {
+  large: { variant: 'title1', chevron: 20, placeholder: { width: 140, height: 32 } },
+  compact: { variant: 'title3', chevron: 16, placeholder: { width: 80, height: 20 } },
+} as const satisfies Record<SwitcherSize, object>;
+
 /**
- * The city next to Home's title. Tapping it opens the city sheet. Drop it into the title row. It
- * shows a placeholder while the city list loads, and the word "City" when the list cannot load.
+ * The chosen city. Tapping it opens the city sheet. It shows a placeholder while the city list
+ * loads, and the word "City" when the list cannot load.
  */
-export const CitySwitcher = () => {
+export const CitySwitcher = ({ size = 'compact' }: CitySwitcherProps) => {
+  const look = LOOKS[size];
   const styles = useStyles();
   const { t } = useTranslation();
   const router = useRouter();
@@ -41,13 +54,13 @@ export const CitySwitcher = () => {
       }}
       style={({ pressed }) => [styles.switcher, pressed && styles.pressed]}
     >
-      {isPending && <Skeleton width={80} height={20} />}
+      {isPending && <Skeleton {...look.placeholder} />}
       {!isPending && (
-        <AppText variant="title3" tone="accent" {...(name && { language: name.language })}>
+        <AppText variant={look.variant} tone="accent" {...(name && { language: name.language })}>
           {name?.text ?? t('cities.label')}
         </AppText>
       )}
-      <Icon name="chevronDown" tone="accent" size={16} />
+      <Icon name="chevronDown" tone="accent" size={look.chevron} />
     </Pressable>
   );
 };
