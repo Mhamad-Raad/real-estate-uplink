@@ -14,6 +14,8 @@ const ALLOWED: Readonly<Record<StaffAction, readonly StaffRole[]>> = {
   'listing.setPrices': EDITORS,
   'listing.publish': MANAGERS,
   'listing.archive': MANAGERS,
+  // The owner's name and phone and the internal notes: for those who handle the deal.
+  'listing.viewPrivate': EDITORS,
   'media.upload': [...EDITORS, 'photographer'],
   'tour.build': [...EDITORS, 'photographer'],
   'submission.manage': EDITORS,

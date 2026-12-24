@@ -1,4 +1,28 @@
 import type { Database } from '@uplink/db';
+import { createChangeListingStatus } from './modules/listings/application/change-listing-status.ts';
+import { createCreateListing } from './modules/listings/application/create-listing.ts';
+import {
+  createFeatureListing,
+  createUnfeatureListing,
+} from './modules/listings/application/feature-listing.ts';
+import {
+  createGetStaffListing,
+  createListingViews,
+  createListPriceHistory,
+  createListStaffListings,
+} from './modules/listings/application/read-listings.ts';
+import { createSetListingPrices } from './modules/listings/application/set-listing-prices.ts';
+import { createUpdateListing } from './modules/listings/application/update-listing.ts';
+import { createDrizzleListingAreas } from './modules/listings/infrastructure/drizzle-listing-areas.ts';
+import { createDrizzleListingPhotos } from './modules/listings/infrastructure/drizzle-listing-photos.ts';
+import { createDrizzleListingRepository } from './modules/listings/infrastructure/drizzle-listing-repository.ts';
+import { createDrizzleListingSearch } from './modules/listings/infrastructure/drizzle-listing-search.ts';
+import { createDrizzlePriceHistory } from './modules/listings/infrastructure/drizzle-price-history.ts';
+import { createSettingsExchangeRate } from './modules/listings/infrastructure/settings-exchange-rate.ts';
+import type { AuditTrail } from './modules/audit/application/audit-trail.ts';
+import type { Transactions } from './shared/kernel/transactions.ts';
+import type { Executor } from './shared/infrastructure/drizzle-transactions.ts';
+import type { ListingUseCases } from './modules/listings/interface/http/listing-routes.ts';
 import type { Env } from './config/env.ts';
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
@@ -107,4 +131,39 @@ export const wireAuth = (options: WiringOptions) => {
     sendInvite: createSendInvite(team),
   };
   return { useCases, limiter, owner };
+};
+
+export type ModuleWiring = {
+  readonly executor: () => Executor;
+  readonly transactions: Transactions;
+  readonly audit: AuditTrail;
+  readonly clock: Clock;
+};
+
+/** The listings use cases: writes lock the area, then write the house, history and audit. */
+export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => {
+  const { executor } = wiring;
+  const listings = createDrizzleListingRepository(executor);
+  const priceHistory = createDrizzlePriceHistory(executor);
+  const writes = {
+    ...wiring,
+    listings,
+    areas: createDrizzleListingAreas(executor),
+    priceHistory,
+    exchangeRate: createSettingsExchangeRate(executor),
+  };
+  const photos = createDrizzleListingPhotos(executor);
+  const reads = { listings, search: createDrizzleListingSearch(executor), photos, priceHistory };
+  return {
+    listListings: createListStaffListings(reads),
+    getListing: createGetStaffListing(reads),
+    listingViews: createListingViews(photos),
+    listPriceHistory: createListPriceHistory(reads),
+    createListing: createCreateListing(writes),
+    updateListing: createUpdateListing(writes),
+    setListingPrices: createSetListingPrices(writes),
+    changeListingStatus: createChangeListingStatus(writes),
+    featureListing: createFeatureListing(writes),
+    unfeatureListing: createUnfeatureListing(writes),
+  };
 };

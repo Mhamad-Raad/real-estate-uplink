@@ -43,7 +43,15 @@ import {
   createStaffSettingsRoutes,
   type SettingsUseCases,
 } from './modules/settings/interface/http/settings-routes.ts';
+import {
+  createStaffListingRoutes,
+  type ListingUseCases,
+} from './modules/listings/interface/http/listing-routes.ts';
+import { createListingUseCases } from './wiring.ts';
 import type { Clock } from './shared/kernel/clock.ts';
+import { createPostgresIdempotencyStore } from './shared/infrastructure/postgres-idempotency-store.ts';
+import { idempotent, type IdempotencyOptions } from './shared/http/idempotency.ts';
+import { createMediaUrl } from './shared/http/media-url.ts';
 import type { Logger } from './shared/kernel/logger.ts';
 import type { RateLimiter, RateLimitRule } from './shared/kernel/rate-limit.ts';
 import { createDrizzleTransactions } from './shared/infrastructure/drizzle-transactions.ts';
@@ -69,7 +77,18 @@ import { requireStaff, type ResolveActor } from './shared/http/staff-auth.ts';
 
 type Database = Parameters<typeof createDrizzleTransactions>[0];
 
-export type UseCases = { readonly areas: AreaUseCases; readonly settings: SettingsUseCases };
+/**
+ * Where staff writes keep their idempotency keys. Its transactions are the use cases' own, so a
+ * write and its saved answer commit together.
+ */
+export type StaffIdempotency = Pick<IdempotencyOptions, 'store' | 'transactions' | 'clock'>;
+
+export type UseCases = {
+  readonly areas: AreaUseCases;
+  readonly settings: SettingsUseCases;
+  readonly listings: ListingUseCases;
+  readonly idempotency: StaffIdempotency;
+};
 
 /** The use cases on Postgres. Every write and its audit entry share one transaction. */
 export const createUseCases = (db: Database, clock: Clock): UseCases => {
@@ -98,6 +117,8 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
       updateSettings: createUpdateSettings({ settings, cities, audit, transactions, clock }),
       getAppConfig: createGetAppConfig(settings, cities),
     },
+    listings: createListingUseCases({ executor, transactions, audit, clock }),
+    idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
   };
 };
 
@@ -137,6 +158,22 @@ export type AppDependencies = {
   readonly resolveActor: ResolveActor;
 };
 
+// Staff house writes per member: far above a person at work, low enough to stop a runaway script.
+const STAFF_LISTING_WRITES = { name: 'staffListings.write', limit: 120, windowSeconds: 60 };
+
+const byStaffMember = (c: Context<AppEnv>) => c.get('actor')?.id ?? null;
+
+/** House writes count against the member's limit first: a write that is undone still counts. */
+const listingGuards = (idempotency: StaffIdempotency, rateLimiter: RateLimiter) => ({
+  writes: [rateLimit(rateLimiter, STAFF_LISTING_WRITES, byStaffMember)],
+  create: [
+    idempotent({
+      ...idempotency,
+      scopeOf: (c) => `staff-listings:${byStaffMember(c) ?? 'unknown'}`,
+    }),
+  ],
+});
+
 // A rough cap on sign-in writes per address, against floods only: an office shares one address.
 // The member's own browsers skip it; the use cases add the per-account and per-device limits.
 const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 };
@@ -149,6 +186,25 @@ const exceptAuthModule =
   (guard: MiddlewareHandler<AppEnv>): MiddlewareHandler<AppEnv> =>
   (c, next) =>
     AUTH_MODULE_PATHS.test(c.req.path) ? next() : guard(c, next);
+
+/** The API document. Open while developing; staff only in production (signed in, two-factor on). */
+const docsRouter = (
+  app: ReturnType<typeof createRouter>,
+  env: AppDependencies['env'],
+  guard: ReturnType<typeof createSessionGuard>,
+) => {
+  const docs = createStaffRouter<SignedInEnv>();
+  if (env.NODE_ENV === 'production') docs.use('*', guard());
+  docs.get('/', (c) =>
+    c.json(
+      app.getOpenAPI31Document({
+        openapi: '3.1.0',
+        info: { title: 'Uplink Real Estate API', version: '1' },
+      }),
+    ),
+  );
+  return docs;
+};
 
 /** The HTTP app with every route and the shared middleware. */
 export const createApp = (dependencies: AppDependencies) => {
@@ -186,19 +242,15 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));
-
-  // Open while developing; staff only in production (signed in, two-factor on).
-  const docs = createStaffRouter<SignedInEnv>();
-  if (env.NODE_ENV === 'production') docs.use('*', guard());
-  docs.get('/', (c) =>
-    c.json(
-      app.getOpenAPI31Document({
-        openapi: '3.1.0',
-        info: { title: 'Uplink Real Estate API', version: '1' },
-      }),
-    ),
+  // No public media origin until the media task: only sample photos have URLs yet.
+  const listingRoutes = createStaffListingRoutes(
+    useCases.listings,
+    listingGuards(useCases.idempotency, rateLimiter),
+    createMediaUrl(null),
   );
-  app.route('/v1/docs', docs);
+  app.route('/', listingRoutes);
+
+  app.route('/v1/docs', docsRouter(app, env, guard));
   return app;
 };
 

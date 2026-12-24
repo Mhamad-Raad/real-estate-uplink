@@ -8,6 +8,7 @@ import {
   NEIGHBOURHOOD_ID,
   newNeighbourhood,
 } from '../support/area-fixtures.ts';
+import { houseRow } from '../support/listing-rows.ts';
 import { errorOf, OWNER, routeDatabase, VIEWER } from '../support/route-database.ts';
 
 const { db, close, send } = await routeDatabase('area_routes');
@@ -107,16 +108,9 @@ describe('staff area routes on PostgreSQL', () => {
     const town = { ...newNeighbourhood(), kind: 'city' as const, parentId: GOVERNORATE_ID };
     const otherCity = await create({ ...town, name: { ckb: 'چەمچەماڵ' } });
     const used = await create({ ...newNeighbourhood(), name: { ckb: 'گەڕەکی نوێ' } });
-    await db.insert(listings).values({
-      code: 'UPL-9001',
-      propertyType: 'house',
-      deal: 'sale',
-      currency: 'USD',
-      titleI18n: { ckb: 'خانووی نموونە' },
-      areaId: used.id,
-      createdBy: OWNER.id,
-      isSample: true,
-    });
+    await db
+      .insert(listings)
+      .values(houseRow({ code: 'UPL-9001', areaId: used.id, createdBy: OWNER.id }));
     const area = { ...newNeighbourhood(), name: used.name, parentId: otherCity.id };
     const res = await send('PUT', `/v1/staff/areas/${used.id}`, 'owner', { version: 1, area });
     expect(res.status).toBe(422);

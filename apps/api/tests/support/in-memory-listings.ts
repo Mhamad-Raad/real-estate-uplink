@@ -10,6 +10,7 @@ import type {
   PriceHistoryEntry,
 } from '../../src/modules/listings/application/ports.ts';
 import type { Listing } from '../../src/modules/listings/domain/listing.ts';
+import type { ListingReadDependencies } from '../../src/modules/listings/application/read-listings.ts';
 import type { PlaceArea } from '../../src/modules/listings/domain/listing-place.ts';
 import type { Transactions } from '../../src/shared/kernel/transactions.ts';
 
@@ -132,6 +133,38 @@ export class InMemoryListingStore {
       return Promise.resolve();
     },
   };
+
+  /**
+   * Reads for the read use cases: every house newest change first (filters and order are the
+   * Postgres adapter's, tested there), no photos, and the price history newest first.
+   */
+  readDependencies(): ListingReadDependencies {
+    const firstPage = <T>(items: readonly T[], limit: number) => items.slice(0, limit);
+    return {
+      listings: this.listings,
+      search: {
+        list: (_filter, _order, scope, { limit }) => {
+          const all = [...this.state.listings.values()]
+            .filter((listing) => scope.kind === 'all' || listing.photographerId === scope.staffId)
+            .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+          return Promise.resolve({ items: firstPage(all, limit), next: null });
+        },
+      },
+      photos: { readyPhotos: () => Promise.resolve(new Map()) },
+      priceHistory: {
+        list: (listingId, { limit }) => {
+          const rows = this.state.history
+            .filter((entry) => entry.listingId === listingId)
+            .map((entry, index) => ({
+              ...entry,
+              id: `00000000-0000-7000-8000-${String(index).padStart(12, '0')}`,
+            }))
+            .reverse();
+          return Promise.resolve({ items: firstPage(rows, limit), next: null });
+        },
+      },
+    };
+  }
 
   /** Adds a house as if it were already saved. */
   seed(listing: Listing) {

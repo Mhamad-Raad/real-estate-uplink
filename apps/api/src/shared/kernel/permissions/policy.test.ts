@@ -20,6 +20,7 @@ const MATRIX: Readonly<
   'listing.setPrices': [true, true, true, false, false],
   'listing.publish': [true, true, false, false, false],
   'listing.archive': [true, true, false, false, false],
+  'listing.viewPrivate': [true, true, true, false, false],
   'media.upload': [true, true, true, true, false],
   'tour.build': [true, true, true, true, false],
   'submission.manage': [true, true, true, false, false],
