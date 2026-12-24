@@ -1,13 +1,10 @@
 # The house page, the contact sheet and saved houses, in Kurdish. Opens houses by link, so it does
-# not depend on how Home lists them.
+# not depend on which houses Home lists; the last part saves one from its Home card.
 appId: com.uplinkstudio.realestate
 ---
-- launchApp:
-    clearState: true
+- runFlow: parts/fresh-launch-no-location.yaml
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 - openLink: 'uplinkrealestate://house/UPL-0002'
 - extendedWaitUntil:
     visible: { id: house-page }

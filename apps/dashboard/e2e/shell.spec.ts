@@ -3,12 +3,12 @@ import { isPhone, setPreferenceCookies } from './helpers';
 
 test('opens in Kurdish, right to left and dark', async ({ page }) => {
   await page.goto('/');
-  await expect(page).toHaveURL(/\/houses$/);
+  await expect(page).toHaveURL(/\/overview$/);
   const html = page.locator('html');
   await expect(html).toHaveAttribute('lang', 'ckb');
   await expect(html).toHaveAttribute('dir', 'rtl');
   await expect(html).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('heading', { level: 1, name: 'خانووەکان' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'پوختە' })).toBeVisible();
 });
 
 test('remembers the language', async ({ page }) => {

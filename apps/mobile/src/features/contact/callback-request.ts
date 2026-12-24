@@ -7,6 +7,7 @@ import {
   type PreferredTime,
 } from '@uplink/contracts';
 import { normalizePhone } from '@uplink/i18n';
+import { type SendError, sendErrorOf } from '@/lib/send-error';
 
 export type CallbackValues = {
   readonly name: string;
@@ -63,27 +64,17 @@ export type SendErrorKey =
   | 'contact.errors.network'
   | 'states.errorBody';
 
-const keyForCode = (code: ApiErrorCode): SendErrorKey => {
-  switch (code) {
-    case 'RATE_LIMITED':
-      return 'contact.errors.rateLimited';
-    case 'NOT_FOUND':
-    case 'LISTING_STATUS_INVALID':
-      return 'contact.errors.gone';
-    case 'VALIDATION_FAILED':
-      return 'contact.errors.invalid';
-    case 'NETWORK':
-      return 'contact.errors.network';
-    case 'UNAUTHENTICATED':
-    case 'FORBIDDEN':
-    case 'VERSION_CONFLICT':
-    case 'LISTING_PRICE_INVALID':
-    case 'UPDATE_REQUIRED':
-    case 'INTERNAL':
-      return 'states.errorBody';
-  }
-};
+const KEYS = {
+  network: 'contact.errors.network',
+  rateLimited: 'contact.errors.rateLimited',
+  invalid: 'contact.errors.invalid',
+  generic: 'states.errorBody',
+} as const satisfies Record<SendError, SendErrorKey>;
+
+const HOUSE_GONE: ReadonlySet<ApiErrorCode> = new Set(['NOT_FOUND', 'LISTING_STATUS_INVALID']);
 
 /** The words for a failed send, chosen by the error code. */
-export const sendErrorKey = (error: unknown): SendErrorKey =>
-  isUplinkApiError(error) ? keyForCode(error.code) : 'states.errorBody';
+export const sendErrorKey = (error: unknown): SendErrorKey => {
+  if (!isUplinkApiError(error)) return 'states.errorBody';
+  return HOUSE_GONE.has(error.code) ? 'contact.errors.gone' : KEYS[sendErrorOf(error)];
+};

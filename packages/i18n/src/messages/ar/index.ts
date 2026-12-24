@@ -17,6 +17,7 @@ import { dashboardShell } from './dashboard-shell.ts';
 import { dashboardAuth } from './dashboard-auth.ts';
 import { dashboardOverview } from './dashboard-overview.ts';
 import { dashboardHouses } from './dashboard-houses.ts';
+import { dashboardHousesTable } from './dashboard-houses-table.ts';
 import { dashboardTours } from './dashboard-tours.ts';
 import { dashboardSubmissions } from './dashboard-submissions.ts';
 import { dashboardLeads } from './dashboard-leads.ts';
@@ -24,6 +25,8 @@ import { dashboardHomeSections } from './dashboard-home-sections.ts';
 import { dashboardAreas } from './dashboard-areas.ts';
 import { dashboardTeam } from './dashboard-team.ts';
 import { dashboardActivity } from './dashboard-activity.ts';
+import { staffEmail } from './staff-email.ts';
+import { dashboardSettings } from './dashboard-settings.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const arParts = {
@@ -43,6 +46,7 @@ export const arParts = {
   dashboardAuth,
   dashboardOverview,
   dashboardHouses,
+  dashboardHousesTable,
   dashboardTours,
   dashboardSubmissions,
   dashboardLeads,
@@ -50,6 +54,8 @@ export const arParts = {
   dashboardAreas,
   dashboardTeam,
   dashboardActivity,
+  staffEmail,
+  dashboardSettings,
 } as const;
 
 export const ar = composeMessages(arParts) satisfies LocaleMessages<typeof ckb, 'ar'>;

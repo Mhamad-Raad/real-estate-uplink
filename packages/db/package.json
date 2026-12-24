@@ -1,0 +1,38 @@
+{
+  "name": "@uplink/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "check:schema": "node src/schema-drift-cli.ts",
+    "generate": "node src/generate-cli.ts",
+    "lint": "eslint --max-warnings 0 .",
+    "migrate": "node --env-file-if-exists=../../.env src/migrate-cli.ts",
+    "restore-test": "node src/restore-test-cli.ts",
+    "seed": "node --env-file-if-exists=../../.env src/seed-cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@uplink/contracts": "workspace:*",
+    "@uplink/i18n": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.3",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
+    "@uplink/config": "workspace:*",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "catalog:",
+    "kysely": "0.29.10",
+    "testcontainers": "^12.2.3",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

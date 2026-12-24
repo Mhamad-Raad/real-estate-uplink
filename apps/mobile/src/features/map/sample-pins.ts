@@ -5,12 +5,16 @@ import { between, gaussian, seededRandom, seedFrom, type Random } from './seeded
 
 export const SAMPLE_PINS_PER_CITY = 500;
 
-/** The compact pin the API will send for the map: where it is and what it costs. */
-export type MapPin = {
+/** What the map needs to draw a pin: where it is and what it costs. */
+export type PricePin = {
   readonly id: string;
-  readonly code: string;
   readonly lngLat: LngLat;
   readonly price: Money;
+};
+
+/** A made-up pin for the spike, with what its card shows. */
+export type MapPin = PricePin & {
+  readonly code: string;
   readonly type: PropertyType;
   readonly bedrooms: number;
 };

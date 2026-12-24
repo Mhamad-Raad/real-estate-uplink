@@ -1,0 +1,23 @@
+# Scrolls the kit down until ${TARGET} is fully on screen. The swipes run along the screen's edge:
+# on Android a swipe that starts on a text field does not move the page.
+appId: com.uplinkstudio.realestate
+---
+- repeat:
+    times: 40
+    while:
+      notVisible: '${TARGET}'
+    commands:
+      - swipe:
+          start: '4%, 75%'
+          end: '4%, 35%'
+          duration: 600
+# Once more on Android, so the last entry clears the gesture bar. iOS keeps scrolling after a swipe,
+# and there one more would carry the entry off the top.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: '4%, 75%'
+          end: '4%, 45%'
+          duration: 600

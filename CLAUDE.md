@@ -242,6 +242,8 @@ pnpm dev:api           # API + worker with local Docker services
 pnpm db:up             # start local Postgres/PostGIS, MinIO, Mailpit
 pnpm db:migrate        # run migrations
 pnpm db:seed           # seed sample data
+pnpm db:backup         # full backup of the local database (pgBackRest to MinIO)
+pnpm db:restore-test   # restore the latest backup in a throwaway container and check it
 pnpm lint              # ESLint + Prettier check, all packages
 pnpm typecheck         # tsc --noEmit, all packages
 pnpm test              # unit + integration tests

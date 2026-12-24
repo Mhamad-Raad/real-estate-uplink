@@ -70,7 +70,7 @@ Estimates are working days for one developer with coding agents.
 - [x] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
       with 500 pins at 60 fps. Record results.
 - [x] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
-  Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
+      Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
 - Spikes A–C passed on the iPhone simulator and the Android emulator (release builds, Maestro flows). The
   owner decided on 2026-12-22 not to install on phones until there are real screens, so their real-phone
   measurements and Gate 0 moved to the end of Iteration 1 (see `DECISIONS.md`).
@@ -87,27 +87,27 @@ Estimates are working days for one developer with coding agents.
       use placeholder photos clearly marked as samples).
 - [ ] Mobile screens, in light and dark (all states: loading with skeletons, empty, error with retry,
       success, offline, update-required):
-  - [ ] Splash animation (logo grid) and language picker
-  - [ ] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
+  - [x] Splash animation (logo grid) and language picker
+  - [x] Intro: three screens after the language (360° tours, price through us, contact only us), skip and
         next, shown once
-  - [ ] City: location question with the reason, picking by hand, switching city on Home
-  - [ ] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
-  - [ ] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
+  - [x] City: location question with the reason, picking by hand, switching city on Home
+  - [x] Home: search bar, quick chips, Featured carousel, Hot row, Latest list
+  - [x] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
         type (house, apartment, farm), rooms, baths, size, furnished, features, has tour, sort)
-  - [ ] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
+  - [x] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
   - [x] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
   - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
   - [x] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
   - [x] Saved houses
-  - [ ] List your house: multi-step form, photo picker, consent, success screen with reference
-  - [ ] Settings, About, Privacy, Terms
+  - [x] List your house: multi-step form, photo picker, consent, success screen with reference
+  - [x] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
-- [ ] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
+- [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
       Leads board, Home sections, Areas, Team, Settings, Activity log.
-- [ ] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
+- [x] Dashboard speed in CI: LCP under 2.5 s (lab, mobile) and a bundle size budget per route (#49).
 - [ ] Preview builds shared with the owner (TestFlight + Android internal testing link).
 - [ ] Real-phone checks moved from Iteration 0: spikes A–C on a real iOS 26 iPhone and a mid-range
       Android (glass fps, tour memory and room changes, map fps with 500 pins, Sorani labels), numbers in
@@ -120,24 +120,27 @@ Estimates are working days for one developer with coding agents.
 
 - [ ] `apps/api` skeleton: Hono, composition roots (HTTP + worker), env schema, error mapper,
       request id, Pino, health/readiness endpoints, OpenAPI at `/v1/docs` (staff only in production).
-- [ ] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
+- [x] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
       factories; PostGIS + pg_trgm extensions.
-- [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
-- [ ] Permission policy `can()` + tests for the role matrix.
-- [ ] Audit log, rate limiting (Postgres store), idempotency keys.
-- [ ] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
+- [x] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
+- [x] Permission policy `can()` + tests for the role matrix.
+- [x] Audit log, rate limiting (Postgres store), idempotency keys.
+- [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
-- [ ] Exchange-rate setting with "last updated".
+- [x] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
-- [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
-      pgBackRest to R2; one restore test.
+- [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
+      restore test (`pnpm db:backup`, `pnpm db:restore-test`).
+- [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for
+      the hosting).
 - **Done when:** the dashboard logs in on staging and manages areas from the real database; CI runs API
   integration tests.
 
 ## Iteration 3: Houses and photos (7–9 days)
 
-- [ ] Listings domain: entity, value objects, status machine, price rules, publish requirements.
-- [ ] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+- [x] Listings domain: entity, value objects, status machine, price rules, publish requirements.
+- [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+      Domain and application only, on in-memory adapters; the Drizzle adapters and staff routes come next.
 - [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
 - [ ] Owner agreement document upload (private).

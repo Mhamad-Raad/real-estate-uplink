@@ -1,6 +1,7 @@
 import boundaries from 'eslint-plugin-boundaries';
 import { defineConfig } from 'eslint/config';
 import tseslint from 'typescript-eslint';
+import { NO_DATABASE_PACKAGE } from './base.js';
 import { NO_DOUBLE_CAST, NO_DYNAMIC_IMPORT } from './restricted-syntax.js';
 
 const SOURCE = ['**/*.{ts,tsx}'];
@@ -32,7 +33,9 @@ const layers = (elements, policies) => ({
   languageOptions: { parser: tseslint.parser },
   settings: {
     'boundaries/elements': elements,
-    'boundaries/files': [{ pattern: '**/src/{main,worker}.ts', category: 'composition' }],
+    'boundaries/files': [
+      { pattern: '**/src/{main,worker,app,wiring,bootstrap-owner}.ts', category: 'composition' },
+    ],
     'boundaries/dependency-nodes': ['import', 'export', 'dynamic-import', 'require'],
     'import/resolver': { typescript: { alwaysTryTypes: true } },
   },
@@ -59,6 +62,40 @@ const banPackages = (layer, banned, message) => ({
 
 /** API layers: domain <- application <- infrastructure and interface. */
 export const apiBoundaries = defineConfig(
+  // Only adapters and the composition roots talk to the database package, and never to its
+  // test helpers; tests may use both.
+  {
+    files: [
+      '**/src/modules/*/infrastructure/**/*.ts',
+      '**/src/shared/infrastructure/**/*.ts',
+      '**/src/{main,worker,wiring,bootstrap-owner}.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [{ regex: '^@uplink/db/testing$', message: 'Test helpers stay in tests.' }] },
+      ],
+    },
+  },
+  { files: TESTS, rules: { 'no-restricted-imports': 'off' } },
+  // The kernel is shared by every domain, so it takes no library but Zod and the shared contracts.
+  {
+    files: ['**/src/shared/kernel/**/*.ts'],
+    ignores: TESTS,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(?!\\.|zod$|@uplink/contracts$)',
+              message: 'The kernel imports only itself, zod and @uplink/contracts.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   layers(
     [
       { type: 'config', pattern: 'src/config' },
@@ -72,7 +109,10 @@ export const apiBoundaries = defineConfig(
       })),
     ],
     [
-      { from: { file: { categories: 'composition' } }, allow: { to: any('*') } },
+      {
+        from: { file: { categories: 'composition' } },
+        allow: { to: [...any('*'), { file: { categories: 'composition' } }] },
+      },
       allow('config', any('config', 'kernel')),
       allow('kernel', any('kernel')),
       allow('shared-http', any('shared-http', 'kernel')),
@@ -113,6 +153,8 @@ const SAMPLES_ONLY_IN_MOCKS = {
             group: ['@uplink/api-client/sample', '@uplink/contracts/samples'],
             message: 'Sample data comes in through src/mocks only.',
           },
+          // Setting this rule replaces the shared list, so the database ban is repeated here.
+          NO_DATABASE_PACKAGE,
         ],
       },
     ],

@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./messages": "./src/messages/index.ts"
+    "./messages": "./src/messages/index.ts",
+    "./messages/ckb/common": "./src/messages/ckb/common.ts",
+    "./translator": "./src/messages/translator.ts"
   },
   "scripts": {
     "lint": "eslint --max-warnings 0 .",
