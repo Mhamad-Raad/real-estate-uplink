@@ -11,6 +11,9 @@ import {
   listingStatusSchema,
   localeSchema,
   locationPrecisionSchema,
+  mediaFailureSchema,
+  mediaKindSchema,
+  mediaStatusSchema,
   paymentSchema,
   preferredTimeSchema,
   propertyTypeSchema,
@@ -58,8 +61,9 @@ export const listingPriceField = pgEnum('listing_price_field', [
   'monthly_payment',
   'deposit',
 ]);
-export const mediaKind = pgEnum('media_kind', ['photo', 'panorama', 'document']);
-export const mediaStatus = pgEnum('media_status', ['uploading', 'processing', 'ready', 'failed']);
+export const mediaKind = pgEnum('media_kind', valuesOf(mediaKindSchema));
+export const mediaStatus = pgEnum('media_status', valuesOf(mediaStatusSchema));
+export const mediaFailure = pgEnum('media_failure', valuesOf(mediaFailureSchema));
 export const eventType = pgEnum('event_type', [
   'view',
   'tour_open',
