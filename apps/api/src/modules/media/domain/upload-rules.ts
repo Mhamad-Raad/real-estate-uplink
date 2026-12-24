@@ -1,0 +1,76 @@
+import { MediaRuleError } from './media-errors.ts';
+import type { ContentType, MediaKind } from './media.ts';
+
+const MIB = 1024 * 1024;
+
+/** The types and the largest size each kind takes (the contracts say the same; a test checks). */
+export const UPLOAD_LIMITS: Readonly<
+  Record<MediaKind, { readonly types: readonly ContentType[]; readonly maxBytes: number }>
+> = {
+  photo: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 40 * MIB },
+  panorama: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 80 * MIB },
+  document: { types: ['application/pdf', 'image/jpeg', 'image/png'], maxBytes: 20 * MIB },
+};
+
+/** How many files of a kind one house may hold, failed ones not counted. */
+export const MAX_FILES: Readonly<Record<MediaKind, number>> = {
+  photo: 40,
+  panorama: 60,
+  // The current agreement plus a few older ones kept until staff remove them.
+  document: 10,
+};
+
+/** Signed part links last this long; an upload not finished well after that is cleared. */
+export const UPLOAD_LINK_SECONDS = 15 * 60;
+export const ABANDONED_AFTER_SECONDS = 4 * UPLOAD_LINK_SECONDS;
+
+// S3 and R2 take parts of at least 5 MiB (all but the last) and at most 10,000 parts.
+const MIN_PART_BYTES = 8 * MIB;
+const MAX_PARTS = 10_000;
+
+export type UploadRequest = {
+  readonly kind: MediaKind;
+  readonly contentType: ContentType;
+  readonly bytes: number;
+};
+
+/** Refuses a type the kind does not take, an empty or too large file, or one file too many. */
+export const ensureUploadAllowed = (request: UploadRequest, filesOfKind: number) => {
+  const limits = UPLOAD_LIMITS[request.kind];
+  if (!limits.types.includes(request.contentType)) throw new MediaRuleError('type_not_allowed');
+  if (!Number.isInteger(request.bytes) || request.bytes < 1 || request.bytes > limits.maxBytes) {
+    throw new MediaRuleError('file_too_large');
+  }
+  if (filesOfKind >= MAX_FILES[request.kind]) throw new MediaRuleError('too_many_files');
+};
+
+export type PartPlan = { readonly partSize: number; readonly count: number };
+
+/** Equal parts of at least 8 MiB; the last holds the rest. */
+export const planParts = (bytes: number): PartPlan => {
+  const partSize = Math.max(MIN_PART_BYTES, Math.ceil(bytes / MAX_PARTS));
+  return { partSize, count: Math.ceil(bytes / partSize) };
+};
+
+/** The upload's key, chosen by the API: the client never names where its file goes. */
+export const rawKeyOf = (listingId: string, mediaId: string) => `raw/${listingId}/${mediaId}`;
+
+export type UploadedPart = { readonly number: number; readonly size: number };
+
+/**
+ * The storage's own list of parts must be exactly the plan for the declared size: parts 1 to n,
+ * each of the planned size but the last, adding up to the declared bytes. Anything else (a part
+ * missing, a larger file than declared) refuses the completion.
+ */
+export const ensureUploadComplete = (bytes: number, parts: readonly UploadedPart[]) => {
+  const plan = planParts(bytes);
+  const sorted = [...parts].sort((a, b) => a.number - b.number);
+  const matches =
+    sorted.length === plan.count &&
+    sorted.every(
+      (part, index) =>
+        part.number === index + 1 && (index === plan.count - 1 || part.size === plan.partSize),
+    ) &&
+    sorted.reduce((sum, part) => sum + part.size, 0) === bytes;
+  if (!matches) throw new MediaRuleError('upload_incomplete');
+};
