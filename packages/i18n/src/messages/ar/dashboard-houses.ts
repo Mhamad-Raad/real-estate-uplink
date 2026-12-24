@@ -81,6 +81,9 @@ export const dashboardHouses = {
     publishProblems: {
       photos: 'أضف {{photos}} صور على الأقل',
       owner_agreement: 'أضف اتفاقية المالك',
+      title: 'اكتب العنوان بالكردي',
+      price: 'صحّح الأسعار',
+      area_archived: 'اختر منطقة فعّالة',
     },
     details: {
       heading: 'معلومات العقار',

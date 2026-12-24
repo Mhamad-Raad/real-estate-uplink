@@ -6,6 +6,7 @@ import { createHttpApi } from '@uplink/api-client/http';
 import {
   createSampleApi,
   createSampleStaffAuth,
+  type PrivateSampleHouse,
   type SampleApiControls,
 } from '@uplink/api-client/sample';
 import { type ReactNode, useState } from 'react';
@@ -30,11 +31,12 @@ declare global {
   }
 }
 
-const createSample = () => {
+const createSample = (privateHouses: readonly PrivateSampleHouse[]) => {
   const setup = typeof window === 'undefined' ? undefined : window.uplinkSampleSetup;
   const api = createSampleApi({
     latencyMs: setup?.latencyMs ?? LATENCY_MS,
     failure: setup?.failure ?? null,
+    privateHouses,
   });
   if (typeof window !== 'undefined') window.uplinkSampleControls = api.controls;
   return api;
@@ -45,8 +47,8 @@ const toSignIn = () => {
   if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
 };
 
-const createApis = (mode: ApiMode) => {
-  const sample = createSample();
+const createApis = (mode: ApiMode, privateHouses: readonly PrivateSampleHouse[]) => {
+  const sample = createSample(privateHouses);
   switch (mode) {
     case 'sample':
       return { api: sample, auth: createSampleStaffAuth({ latencyMs: SIGN_IN_LATENCY_MS }) };
@@ -64,12 +66,15 @@ const createApis = (mode: ApiMode) => {
  */
 export const DashboardApiProvider = ({
   mode,
+  privateHouses = [],
   children,
 }: {
   readonly mode: ApiMode;
+  /** The private sample houses the server found; empty except in development on a team computer. */
+  readonly privateHouses?: readonly PrivateSampleHouse[];
   readonly children: ReactNode;
 }) => {
-  const [{ api, auth }] = useState(() => createApis(mode));
+  const [{ api, auth }] = useState(() => createApis(mode, privateHouses));
   return (
     <UplinkApiProvider api={api}>
       <StaffAuthProvider auth={auth}>{children}</StaffAuthProvider>

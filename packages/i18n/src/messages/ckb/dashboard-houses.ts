@@ -82,6 +82,9 @@ export const dashboardHouses = {
     publishProblems: {
       photos: 'لانیکەم {{photos}} وێنە زیاد بکە',
       owner_agreement: 'ڕێککەوتنی خاوەنەکە زیاد بکە',
+      title: 'ناونیشانی کوردی بنووسە',
+      price: 'نرخەکان ڕاست بکەرەوە',
+      area_archived: 'ناوچەیەکی چالاک هەڵبژێرە',
     },
     details: {
       heading: 'زانیاریی خانوو',

@@ -1,4 +1,4 @@
-import type { StaffArea } from '@uplink/contracts';
+import { submissionPlaceRuleCodes, type StaffArea } from '@uplink/contracts';
 import { sampleAreaId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { isUplinkApiError } from '../src/index.ts';
@@ -12,6 +12,17 @@ const errorOf = async (promise: Promise<unknown>) => {
     return 'resolved';
   } catch (error) {
     return isUplinkApiError(error) ? `${error.code}: ${error.message}` : 'other';
+  }
+};
+
+const ruleOf = async (promise: Promise<unknown>) => {
+  try {
+    await promise;
+    return 'resolved';
+  } catch (error) {
+    return isUplinkApiError(error) && error.code === 'VALIDATION_FAILED'
+      ? error.details?.rule
+      : 'other';
   }
 };
 
@@ -107,5 +118,45 @@ describe('sample area rules', () => {
     );
     expect(await errorOf(submit(ankawa, '2'))).toBe('VALIDATION_FAILED: That area is archived.');
     expect((await submit(erbil.id, '3')).reference).toMatch(/^SUB-/);
+  });
+
+  it('names each place refusal with a rule the app knows', async () => {
+    const api = fresh();
+    const { erbil } = await erbilAreas(api);
+    const town = await api.staff.createArea({
+      area: { ...writeOfArea(erbil), name: { ckb: 'شارۆچکە' } },
+    });
+    const region = await api.staff.createArea({
+      area: { ...writeOfArea(erbil), kind: 'governorate', parentId: null, mapView: null },
+    });
+    const ankawa = sampleAreaId('ankawa');
+    await api.staff.setAreaArchived(ankawa, { version: 1, archived: true });
+    const submit = (areaId: string, key: string) =>
+      api.public.createSubmission(
+        {
+          ownerName: 'Dara',
+          ownerPhone: '+9647500000998',
+          areaId,
+          propertyType: 'house',
+          deal: 'sale',
+          askingPrice: { amount: 20_000_000, currency: 'USD' },
+          locale: 'ckb',
+          consent: true,
+        },
+        { idempotencyKey: `key-00000000000000${key}` },
+      );
+    const rules = [
+      await ruleOf(submit(sampleAreaId('nowhere'), '11')),
+      await ruleOf(submit(ankawa, '12')),
+      await ruleOf(submit(region.id, '13')),
+      await ruleOf(submit(town.id, '14')),
+    ];
+    expect(rules).toEqual([
+      'area_missing',
+      'area_archived',
+      'area_not_in_city',
+      'city_not_offered',
+    ]);
+    expect([...submissionPlaceRuleCodes].sort()).toEqual([...rules].sort());
   });
 });

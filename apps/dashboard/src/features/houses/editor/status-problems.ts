@@ -1,10 +1,8 @@
 import { isUplinkApiError } from '@uplink/api-client';
-import type { PublishProblem } from '@uplink/contracts';
-
-const PROBLEMS: readonly PublishProblem[] = ['photos', 'owner_agreement'];
+import { type PublishProblem, publishProblemCodes } from '@uplink/contracts';
 
 const isProblem = (value: unknown): value is PublishProblem =>
-  PROBLEMS.some((problem) => problem === value);
+  publishProblemCodes.some((problem) => problem === value);
 
 /** What a refused status change says is missing, as codes (`details.missing` from the API). */
 export const missingFrom = (error: unknown): PublishProblem[] => {

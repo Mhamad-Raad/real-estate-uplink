@@ -9,8 +9,9 @@ import type { StaffTour } from '../tour/staff-tour.ts';
 import { sampleActivity, sampleHomeSections } from './activity.ts';
 import { SAMPLE_CITY_KEYS, sampleAreaId, sampleAreas, sampleCities } from './areas.ts';
 import { ERBIL_LISTINGS } from './erbil-listings.ts';
-import { listingFromRow, sampleListingId } from './listing-rows.ts';
+import { type ListingRow, listingFromRow, sampleListingId } from './listing-rows.ts';
 import { sampleTour } from './media.ts';
+import { type PrivateSampleHouse, privateHouseRecords } from './private-houses.ts';
 import { sampleLeads, sampleSubmissions, sampleTeam } from './people.ts';
 import { daysBefore, sampleId } from './random.ts';
 import { SLEMANI_LISTINGS } from './slemani-listings.ts';
@@ -21,6 +22,15 @@ export {
   type SamplePhotoFile,
   samplePhotoFile,
 } from './media.ts';
+export {
+  type PrivateHouseFacts,
+  type PrivateSampleHouse,
+  PRIVATE_HOUSE_KEY,
+  privateHouseFactsSchema,
+  privatePhotoPath,
+  privatePhotoUrl,
+  privateSampleHouseSchema,
+} from './private-houses.ts';
 export { sampleAreaId } from './areas.ts';
 export { sampleCode, sampleListingId } from './listing-rows.ts';
 export { intBetween, pick, sampleId, seededRandom, seedFrom, type Random } from './random.ts';
@@ -60,11 +70,27 @@ const sampleSettings = (now: Date, updatedBy: string): StaffSettings => ({
   updatedBy,
 });
 
+const toursOf = (rows: readonly ListingRow[], listings: readonly StaffListing[]) =>
+  rows.flatMap((row) => {
+    const listing = listings.find(({ id }) => id === sampleListingId(row.number));
+    if (row.tourRooms === undefined || !listing) return [];
+    const publishedAt = listing.publishedAt ?? listing.updatedAt;
+    return [sampleTour(listing.code, listing.id, { rooms: row.tourRooms, publishedAt })];
+  });
+
+export type SampleOptions = {
+  /** Real houses read from outside the repo on a team computer (`UPLINK_PRIVATE_SAMPLES`). */
+  readonly privateHouses?: readonly PrivateSampleHouse[];
+};
+
 /**
  * Every piece of sample data, with dates counted back from `now`. Each call builds fresh objects,
  * so a caller may change them freely.
  */
-export const createSamples = (now: Date = SAMPLE_EPOCH): Samples => {
+export const createSamples = (
+  now: Date = SAMPLE_EPOCH,
+  { privateHouses = [] }: SampleOptions = {},
+): Samples => {
   const areas = sampleAreas();
   const team = sampleTeam(now);
   const [owner, ...rest] = team;
@@ -79,18 +105,22 @@ export const createSamples = (now: Date = SAMPLE_EPOCH): Samples => {
   const rows = [...SLEMANI_LISTINGS, ...ERBIL_LISTINGS];
   const context = { now, usdToIqd: settings.usdToIqd, centroid, staffIds: agentIds };
   const listings = rows.map((row) => listingFromRow(row, context));
-  const tours = rows.flatMap((row) => {
-    const listing = listings.find(({ id }) => id === sampleListingId(row.number));
-    if (row.tourRooms === undefined || !listing) return [];
-    const publishedAt = listing.publishedAt ?? listing.updatedAt;
-    return [sampleTour(listing.code, listing.id, { rooms: row.tourRooms, publishedAt })];
-  });
+  const tours = toursOf(rows, listings);
+  const extra = privateHouseRecords(privateHouses, { ...context, areas: byId });
+  listings.push(...extra.map(({ listing }) => listing));
+  if (new Set(listings.map(({ code }) => code)).size !== listings.length) {
+    throw new Error('Two sample houses have the same code.');
+  }
+  tours.push(...extra.map(({ tour }) => tour));
   const leads = sampleLeads(listings, agentIds, now);
   return {
     areas,
     listings,
     tours,
-    hotScores: new Map(rows.map((row) => [sampleListingId(row.number), row.hotScore])),
+    hotScores: new Map([
+      ...rows.map((row): [string, number] => [sampleListingId(row.number), row.hotScore]),
+      ...extra.map(({ listing, hotScore }): [string, number] => [listing.id, hotScore]),
+    ]),
     homeSections: sampleHomeSections(daysBefore(now, 30)),
     team,
     leads,

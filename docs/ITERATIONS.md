@@ -129,15 +129,18 @@ Estimates are working days for one developer with coding agents.
       cities).
 - [x] Exchange-rate setting with "last updated".
 - [x] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
-- [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
-      pgBackRest to R2; one restore test.
+- [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
+      restore test (`pnpm db:backup`, `pnpm db:restore-test`).
+- [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for
+      the hosting).
 - **Done when:** the dashboard logs in on staging and manages areas from the real database; CI runs API
   integration tests.
 
 ## Iteration 3: Houses and photos (7–9 days)
 
-- [ ] Listings domain: entity, value objects, status machine, price rules, publish requirements.
-- [ ] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+- [x] Listings domain: entity, value objects, status machine, price rules, publish requirements.
+- [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+      Domain and application only, on in-memory adapters; the Drizzle adapters and staff routes come next.
 - [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
 - [ ] Owner agreement document upload (private).

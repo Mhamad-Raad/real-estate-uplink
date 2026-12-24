@@ -25,7 +25,8 @@ export default defineConfig({
       ? `pnpm start --port ${PORT}`
       : `pnpm build && pnpm start --port ${PORT}`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    // Always a fresh production server: a dev server left running may show private sample houses.
+    reuseExistingServer: false,
     timeout: 240_000,
     env: { NEXT_PUBLIC_SHOW_KIT: '1' },
   },

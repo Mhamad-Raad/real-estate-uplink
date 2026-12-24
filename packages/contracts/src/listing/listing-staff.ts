@@ -16,7 +16,7 @@ import {
   lineSchema,
   paragraphSchema,
 } from '../shared/text.ts';
-import { factProblems, factsSchema } from './facts.ts';
+import { factProblemCodes, factProblems, factsSchema } from './facts.ts';
 import { PHOTO_LIMITS, photoSchema } from './photo.ts';
 import { staffPriceSchema } from './price.ts';
 
@@ -30,6 +30,12 @@ export const MAX_FEATURED_RANK = 100;
 
 /** Who owns the house. Staff only: customers contact Uplink, never the owner. */
 export const listingOwnerSchema = z.strictObject({ name: lineSchema(100), phone: phoneSchema });
+
+/** Featured until this moment, at this place in the Featured row (1 comes first). */
+export const listingFeaturedSchema = z.strictObject({
+  until: instantSchema,
+  rank: z.int().min(1).max(MAX_FEATURED_RANK),
+});
 
 /** What staff write when they create or edit a house. */
 const listingWriteShape = {
@@ -46,10 +52,7 @@ const listingWriteShape = {
   description: i18nParagraphSchema(LISTING_TEXT_LIMITS.description),
   owner: listingOwnerSchema,
   internalNotes: paragraphSchema(LISTING_TEXT_LIMITS.notes).optional(),
-  /** Featured until this moment, at this place in the Featured row (1 comes first). */
-  featured: z
-    .strictObject({ until: instantSchema, rank: z.int().min(1).max(MAX_FEATURED_RANK) })
-    .nullable(),
+  featured: listingFeaturedSchema.nullable(),
 };
 
 type ListingWriteShape = {
@@ -61,6 +64,26 @@ type ListingWriteShape = {
 /** Rule codes for the house as a whole, beside the price and fact codes (in issue `params`). */
 export const listingProblemCodes = ['feature_twice'] as const;
 export type ListingProblemCode = (typeof listingProblemCodes)[number];
+
+/**
+ * Every rule the API names in `details.rule` when it refuses a house write with
+ * `VALIDATION_FAILED`: the fact rules, the house rules, and the area and Featured rules only the
+ * API can check.
+ */
+export const listingRuleCodes = [
+  ...factProblemCodes,
+  ...listingProblemCodes,
+  'fact_out_of_range',
+  'title_missing',
+  'area_missing',
+  'area_not_in_city',
+  'area_archived',
+  'featured_until_past',
+  'featured_until_too_far',
+  'featured_rank',
+  'featured_not_on_market',
+] as const;
+export type ListingRuleCode = (typeof listingRuleCodes)[number];
 
 const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx) => {
   for (const { code, path, message } of factProblems(listing.propertyType, listing.facts)) {
@@ -133,6 +156,25 @@ export const reorderListingPhotosRequestSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length, { error: 'A photo is listed twice.' }),
 });
 
+/** Staff set the prices on their own, with the version they read. Every change is kept. */
+export const setListingPricesRequestSchema = z.strictObject({
+  version: versionSchema,
+  price: staffPriceSchema,
+});
+
+/** Managers put a house in the Featured row, or move it there, until a time in the future. */
+export const featureListingRequestSchema = z.strictObject({
+  version: versionSchema,
+  featured: listingFeaturedSchema,
+});
+
+/** Managers take a house out of the Featured row. */
+export const unfeatureListingRequestSchema = z.strictObject({ version: versionSchema });
+
+export type ListingFeatured = z.infer<typeof listingFeaturedSchema>;
+export type SetListingPricesRequest = z.infer<typeof setListingPricesRequestSchema>;
+export type FeatureListingRequest = z.infer<typeof featureListingRequestSchema>;
+export type UnfeatureListingRequest = z.infer<typeof unfeatureListingRequestSchema>;
 export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
 export type ReorderListingPhotosRequest = z.infer<typeof reorderListingPhotosRequestSchema>;
 export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;
