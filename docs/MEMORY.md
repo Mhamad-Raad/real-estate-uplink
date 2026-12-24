@@ -30,22 +30,17 @@ Facts only. No secrets, keys, passwords or personal data.
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
-  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
-  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
-  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
-  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
-  areas, mark archived ones, or show rule errors in words (#77)
-- **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
-  change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
-  Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
-  `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is on `feat/i2-auth`, not
-  merged: password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
+  `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
+  password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
   `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
   `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
   (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
+- **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
+  change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
+  Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
 - **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
