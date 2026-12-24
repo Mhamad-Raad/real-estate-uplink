@@ -541,7 +541,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   which is fine. Use case tests run on `InMemoryListingStore`; Postgres tests use
   `tests/support/listing-database.ts` (a scratch database per file, own rows per test). The owner and
   notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
-  Photo URLs: `samples/` keys go to the sample host; other keys throw until the media task sets an origin.
+  Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (left out without it).
 - `api-client` keeps one contract suite for any `StaffApi` (`tests/contract/staff-listings-contract.ts`);
   the sample adapter runs it, and the HTTP adapter should too.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,

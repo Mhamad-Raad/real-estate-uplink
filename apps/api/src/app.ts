@@ -145,6 +145,7 @@ export type AppDependencies = {
     | 'CORS_ORIGINS'
     | 'TRUST_PROXY'
     | 'DASHBOARD_ORIGIN'
+    | 'MEDIA_PUBLIC_ORIGIN'
     | 'RATE_LIMIT_APP_CONFIG_PER_MINUTE'
     | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'
   >;
@@ -242,11 +243,10 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));
-  // No public media origin until the media task: only sample photos have URLs yet.
   const listingRoutes = createStaffListingRoutes(
     useCases.listings,
     listingGuards(useCases.idempotency, rateLimiter),
-    createMediaUrl(null),
+    createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger),
   );
   app.route('/', listingRoutes);
 

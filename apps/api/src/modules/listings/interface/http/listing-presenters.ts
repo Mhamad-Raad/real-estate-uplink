@@ -51,14 +51,23 @@ const copyFacts = (facts: Listing['facts']): StaffListing['facts'] => ({
   furnished: facts.furnished,
 });
 
-const presentPhoto =
-  (mediaUrl: MediaUrl) =>
-  (photo: ListingPhoto): Photo => ({
-    id: photo.id,
-    width: photo.width,
-    height: photo.height,
-    placeholder: photo.placeholder,
-    variants: photo.variants.map(({ width, key }) => ({ width, url: mediaUrl(key) })),
+/** A photo with a URL for every size, or null when one of them cannot be served. */
+const presentPhoto = (photo: ListingPhoto, mediaUrl: MediaUrl): Photo | null => {
+  const variants: Photo['variants'][number][] = [];
+  for (const { width, key } of photo.variants) {
+    const url = mediaUrl(key);
+    if (url === null) return null;
+    variants.push({ width, url });
+  }
+  const { id, width, height, placeholder } = photo;
+  return { id, width, height, placeholder, variants };
+};
+
+/** The photos that can be served; one that cannot is left out whole, never shown broken. */
+const presentPhotos = (photos: readonly ListingPhoto[], mediaUrl: MediaUrl): Photo[] =>
+  photos.flatMap((photo) => {
+    const shown = presentPhoto(photo, mediaUrl);
+    return shown === null ? [] : [shown];
   });
 
 const instant = (at: Date | null) => (at === null ? null : at.toISOString());
@@ -93,7 +102,7 @@ export const presentStaffListing = (
     listing.featured === null
       ? null
       : { until: listing.featured.until.toISOString(), rank: listing.featured.rank },
-  photos: photos.map(presentPhoto(mediaUrl)),
+  photos: presentPhotos(photos, mediaUrl),
   tourId: listing.tourId,
   ownerAgreementMediaId: listing.ownerAgreementMediaId,
   publishedAt: instant(listing.publishedAt),

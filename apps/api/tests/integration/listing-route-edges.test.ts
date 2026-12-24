@@ -10,7 +10,7 @@ import { houseIn, listingDatabase, uniqueWord } from '../support/listing-databas
 import { errorOf, PHOTOGRAPHER } from '../support/route-database.ts';
 
 const database = await listingDatabase('listing_route_edges');
-const { db, send } = database;
+const { db, send, addPhoto } = database;
 afterAll(database.close);
 
 const LIST = '/v1/staff/listings';
@@ -103,5 +103,22 @@ describe('a photographer', () => {
     expect(priceHistoryPageSchema.parse(await prices.json()).items.length).toBeGreaterThan(0);
     expect((await send('GET', `${LIST}/${other.id}`, 'photographer')).status).toBe(403);
     expect((await send('GET', `${LIST}/${other.id}/prices`, 'photographer')).status).toBe(403);
+  });
+});
+
+describe('photos without a media origin', () => {
+  it('leaves out an uploaded photo instead of failing the answer', async () => {
+    const house = await create(uniqueWord());
+    const sample = await addPhoto(house.id);
+    await addPhoto(house.id, 'ready', 'listings/variants');
+    const res = await send('GET', `${LIST}/${house.id}`, 'owner');
+    expect(res.status).toBe(200);
+    const shown = staffListingSchema.parse(await res.json());
+    expect(shown.photos.map(({ id }) => id)).toEqual([sample]);
+    const page = await list({ code: house.code });
+    expect(page.status).toBe(200);
+    expect(pageSchema(staffListingSchema).parse(await page.json()).items[0]?.photos).toHaveLength(
+      1,
+    );
   });
 });

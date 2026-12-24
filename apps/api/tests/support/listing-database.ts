@@ -67,10 +67,11 @@ export const listingDatabase = async (name: string) => {
     return id;
   };
 
-  /** A photo row of the house, as the media worker leaves it. */
+  /** A photo row of the house, as the media worker leaves it; sample files unless told. */
   const addPhoto = async (
     listingId: string | null,
     status: 'ready' | 'processing' | 'uploading' = 'ready',
+    variantPrefix = 'samples/photos',
   ) => {
     const key = `listings/${randomUUID()}.jpg`;
     const [row] = await db
@@ -82,7 +83,7 @@ export const listingDatabase = async (name: string) => {
         status,
         width: 1200,
         height: 900,
-        variants: [{ width: 600, key: `samples/photos/${randomUUID()}.jpg` }],
+        variants: [{ width: 600, key: `${variantPrefix}/${randomUUID()}.jpg` }],
         isPrivate: false,
       })
       .returning({ id: media.id });

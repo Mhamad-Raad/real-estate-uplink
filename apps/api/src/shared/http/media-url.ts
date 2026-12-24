@@ -1,21 +1,30 @@
 import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples';
+import type { Logger } from '../kernel/logger.ts';
 
-/** The public URL of a stored file, from its storage key. */
-export type MediaUrl = (key: string) => string;
+/** The public URL of a stored file from its storage key, or null when it cannot be served. */
+export type MediaUrl = (key: string) => string | null;
 
 const SAMPLE_PREFIX = 'samples/';
 
 /**
  * Sample files (keys under `samples/`, from the seed) come from the sample media host, never from
- * our storage. Every other key needs the public media origin, which the media task sets up; until
- * then such a key is a mistake, and saying so beats sending a broken link.
+ * our storage; every other key from the public media origin. Production refuses to start without
+ * that origin; elsewhere such files are left out, and the first one says so once in the log.
  */
-export const createMediaUrl =
-  (publicOrigin: string | null): MediaUrl =>
-  (key) => {
+export const createMediaUrl = (publicOrigin: string | undefined, logger: Logger): MediaUrl => {
+  let warned = false;
+  return (key) => {
     if (key.startsWith(SAMPLE_PREFIX)) {
       return `${SAMPLE_MEDIA_ORIGIN}/${key.slice(SAMPLE_PREFIX.length)}`;
     }
-    if (publicOrigin === null) throw new Error('No public media origin is set up yet');
-    return `${publicOrigin}/${key}`;
+    if (publicOrigin !== undefined) return `${publicOrigin}/${key}`;
+    if (!warned) {
+      warned = true;
+      logger.warn(
+        { setting: 'MEDIA_PUBLIC_ORIGIN' },
+        'No media origin: uploaded media is left out',
+      );
+    }
+    return null;
   };
+};
