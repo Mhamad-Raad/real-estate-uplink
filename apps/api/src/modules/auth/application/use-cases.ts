@@ -1,6 +1,6 @@
 import type { createRequestPasswordReset } from './password-reset-request.ts';
 import type { createChangePassword, createConfirmPasswordReset } from './passwords.ts';
-import type { createSignIn } from './sign-in.ts';
+import type { createCarriesKnownDevice, createSignIn } from './sign-in.ts';
 import type { createResolveSession, createSignOut } from './staff-session.ts';
 import type {
   createBootstrapOwner,
@@ -24,6 +24,7 @@ import type {
 /** Every auth use case, built once in the composition root and handed to the routes. */
 export type AuthUseCases = {
   readonly signIn: ReturnType<typeof createSignIn>;
+  readonly carriesKnownDevice: ReturnType<typeof createCarriesKnownDevice>;
   readonly verifyTwoFactor: ReturnType<typeof createVerifyTwoFactor>;
   readonly resolveSession: ReturnType<typeof createResolveSession>;
   readonly signOut: ReturnType<typeof createSignOut>;

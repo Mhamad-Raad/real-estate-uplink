@@ -50,6 +50,14 @@ export const withKnownDevice = (
   cookies: CookieWrites,
 ): CookieWrites => [...cookies, ...deps.devices.remember(signedIn.staff)];
 
+/**
+ * Whether the browser carries a rightly signed device cookie, of anyone: a signature check, no
+ * database. Enough to spare it the rough per-address cap; each use case still checks the device
+ * belongs to the member it is about.
+ */
+export const createCarriesKnownDevice = (devices: KnownDevices) => (cookies: AuthCookies) =>
+  devices.read(cookies) !== null;
+
 /** The browser's known device, when it is one of this member's; null otherwise. */
 export const knownDeviceOf = (
   devices: KnownDevices,
@@ -63,7 +71,8 @@ export const knownDeviceOf = (
 /**
  * Strangers who type the member's email all fill the email's limit and their address's. A
  * browser where the member finished a sign-in before counts only on a limit of its own, so
- * strangers cannot pause it, even from the same network.
+ * strangers cannot pause it, even from the same network. (A signed device cookie also skips the
+ * rough per-address cap on the auth routes; see `createCarriesKnownDevice`.)
  */
 const passwordLimits = (
   deps: SignInDependencies,

@@ -5,7 +5,10 @@ import {
   createConfirmPasswordReset,
 } from '../../src/modules/auth/application/passwords.ts';
 import type { AuthGateway } from '../../src/modules/auth/application/ports.ts';
-import { createSignIn } from '../../src/modules/auth/application/sign-in.ts';
+import {
+  createCarriesKnownDevice,
+  createSignIn,
+} from '../../src/modules/auth/application/sign-in.ts';
 import {
   createResolveSession,
   createSignOut,
@@ -77,6 +80,7 @@ export const inMemoryAuth = (gateway: AuthGateway = unreachableGateway()) => {
   const team = { ...base, transactions, links, limiter };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
+    carriesKnownDevice: createCarriesKnownDevice(devices),
     verifyTwoFactor: createVerifyTwoFactor(signIn),
     resolveSession: createResolveSession(base),
     signOut: createSignOut(base),

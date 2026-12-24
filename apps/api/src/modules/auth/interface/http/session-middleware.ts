@@ -56,6 +56,19 @@ export const createSessionGuard =
 export type SessionGuard = ReturnType<typeof createSessionGuard>;
 
 /**
+ * Runs the given middleware only for a browser without a signed device cookie. The member's own
+ * browsers skip the rough per-address cap, which strangers on the same network could fill; their
+ * per-device limits still apply in the use cases.
+ */
+export const unlessKnownDevice =
+  (
+    useCases: Pick<AuthUseCases, 'carriesKnownDevice'>,
+    middleware: MiddlewareHandler<AppEnv>,
+  ): MiddlewareHandler<AppEnv> =>
+  (c, next) =>
+    useCases.carriesKnownDevice(cookiesOf(c)) ? next() : middleware(c, next);
+
+/**
  * The same check, as a function from a request to who is acting: the shape other modules'
  * staff routes take (`ResolveActor`).
  */

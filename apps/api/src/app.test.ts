@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
+import { testDevices } from '../tests/support/in-memory-auth.ts';
 import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
+import { RateLimitedError } from './shared/kernel/errors.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
 import { apiErrorSchema } from '@uplink/contracts';
 
@@ -247,5 +249,32 @@ describe('client address', () => {
     const res = await signIn(app, { 'X-Forwarded-For': '198.51.100.4' });
     expect(res.status).not.toBe(503);
     expect(lines.some((line) => line.message.startsWith('staff request without'))).toBe(false);
+  });
+});
+
+describe('the rough cap on sign-in writes per address', () => {
+  const full = () => Promise.reject(new RateLimitedError(30));
+  const signIn = (app: ReturnType<typeof build>['app'], cookie?: string) =>
+    app.request('/v1/staff/auth/sign-in', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://admin.example.com',
+        ...(cookie === undefined ? {} : { Cookie: cookie }),
+      },
+      body: JSON.stringify({ email: 'a@example.com', password: 'secret-password' }),
+    });
+
+  it('stops a browser without a signed device cookie once the address is full', async () => {
+    const { app } = build({ rateLimiter: full });
+    expect((await signIn(app)).status).toBe(429);
+    expect((await signIn(app, 'uplink.known_device=staff-1.forged.0.bad')).status).toBe(429);
+  });
+
+  it("lets the member's own browser through; its own limits still apply in the use case", async () => {
+    const { app } = build({ rateLimiter: full });
+    const [write = ''] = testDevices().remember({ id: 'staff-1', deviceEpoch: 0 });
+    const res = await signIn(app, write.split(';', 1)[0]);
+    expect(res.status).not.toBe(429);
   });
 });

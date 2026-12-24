@@ -7,7 +7,7 @@ import {
   createChangePassword,
   createConfirmPasswordReset,
 } from './modules/auth/application/passwords.ts';
-import { createSignIn } from './modules/auth/application/sign-in.ts';
+import { createCarriesKnownDevice, createSignIn } from './modules/auth/application/sign-in.ts';
 import { createResolveSession, createSignOut } from './modules/auth/application/staff-session.ts';
 import {
   createBootstrapOwner,
@@ -51,20 +51,24 @@ export type WiringOptions = {
   readonly clock: Clock;
 };
 
-/** Builds the auth module on one database: adapters, then its use cases. */
-export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringOptions) => {
-  const { transactions, executor } = createDrizzleTransactions(db);
-  const secureCookies = env.NODE_ENV === 'production';
-  const gateway = createBetterAuthGateway(
+const wireGateway = ({ db, env, logger }: WiringOptions) =>
+  createBetterAuthGateway(
     createStaffAuth({
       db,
       secret: env.AUTH_SECRET,
       baseUrl: env.API_ORIGIN,
-      secureCookies,
+      secureCookies: env.NODE_ENV === 'production',
       logger,
     }),
     db,
   );
+
+/** Builds the auth module on one database: adapters, then its use cases. */
+export const wireAuth = (options: WiringOptions) => {
+  const { db, env, mailer, background, clock } = options;
+  const { transactions, executor } = createDrizzleTransactions(db);
+  const secureCookies = env.NODE_ENV === 'production';
+  const gateway = wireGateway(options);
   const devices = createKnownDeviceCookies({ secret: env.AUTH_SECRET, secureCookies });
   const staff = createDrizzleStaffRepository(executor);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
@@ -81,6 +85,7 @@ export const wireAuth = ({ db, env, logger, mailer, background, clock }: WiringO
   const team = { gateway, staff, audit, transactions, mailer, background, links, limiter };
   const useCases: AuthUseCases = {
     signIn: createSignIn(signIn),
+    carriesKnownDevice: createCarriesKnownDevice(devices),
     verifyTwoFactor: createVerifyTwoFactor(signIn),
     resolveSession: createResolveSession({ gateway, staff, clock }),
     signOut: createSignOut({ gateway, staff, clock, audit }),

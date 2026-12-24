@@ -5,6 +5,7 @@ import { createAccountRoutes } from './modules/auth/interface/http/account-route
 import {
   createSessionGuard,
   type SignedInEnv,
+  unlessKnownDevice,
 } from './modules/auth/interface/http/session-middleware.ts';
 import { createSignInRoutes } from './modules/auth/interface/http/sign-in-routes.ts';
 import { createTeamRoutes } from './modules/auth/interface/http/team-routes.ts';
@@ -136,8 +137,9 @@ export type AppDependencies = {
   readonly resolveActor: ResolveActor;
 };
 
-// A rough cap on sign-in writes per address; the use cases add the per-account lockout.
-const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 60, windowSeconds: 60 };
+// A rough cap on sign-in writes per address, against floods only: an office shares one address.
+// The member's own browsers skip it; the use cases add the per-account and per-device limits.
+const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 };
 
 // The auth module's own routes check the session themselves (sign-in has to work signed out).
 const AUTH_MODULE_PATHS = /^\/v1\/staff\/(auth|team)(\/|$)/;
@@ -160,7 +162,10 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));
   if (env.NODE_ENV === 'production') app.use('/v1/staff/*', warnOnceWithoutClientAddress(logger));
   app.use('/v1/staff/auth/*', requireClientAddress());
-  app.use('/v1/staff/auth/*', rateLimitWrites(rateLimiter, STAFF_AUTH_PER_IP, byClientIp));
+  app.use(
+    '/v1/staff/auth/*',
+    unlessKnownDevice(auth, rateLimitWrites(rateLimiter, STAFF_AUTH_PER_IP, byClientIp)),
+  );
   app.onError(handleError);
   app.notFound(handleNotFound);
 
