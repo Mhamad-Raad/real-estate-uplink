@@ -52,6 +52,14 @@ export const planParts = (bytes: number): PartPlan => {
   return { partSize, count: Math.ceil(bytes / partSize) };
 };
 
+/** The exact size of each part, in order: the plan's size, and the rest in the last. */
+export const partSizesOf = (bytes: number): number[] => {
+  const { partSize, count } = planParts(bytes);
+  return Array.from({ length: count }, (_, index) =>
+    index === count - 1 ? bytes - partSize * (count - 1) : partSize,
+  );
+};
+
 /** The upload's key, chosen by the API: the client never names where its file goes. */
 export const rawKeyOf = (listingId: string, mediaId: string) => `raw/${listingId}/${mediaId}`;
 
@@ -63,14 +71,10 @@ export type UploadedPart = { readonly number: number; readonly size: number };
  * missing, a larger file than declared) refuses the completion.
  */
 export const ensureUploadComplete = (bytes: number, parts: readonly UploadedPart[]) => {
-  const plan = planParts(bytes);
+  const sizes = partSizesOf(bytes);
   const sorted = [...parts].sort((a, b) => a.number - b.number);
   const matches =
-    sorted.length === plan.count &&
-    sorted.every(
-      (part, index) =>
-        part.number === index + 1 && (index === plan.count - 1 || part.size === plan.partSize),
-    ) &&
-    sorted.reduce((sum, part) => sum + part.size, 0) === bytes;
+    sorted.length === sizes.length &&
+    sorted.every((part, index) => part.number === index + 1 && part.size === sizes[index]);
   if (!matches) throw new MediaRuleError('upload_incomplete');
 };

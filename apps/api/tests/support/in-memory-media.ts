@@ -253,11 +253,11 @@ export class InMemoryUploadStorage implements UploadStorage {
     return Promise.resolve(uploadId);
   };
 
-  readonly signParts = (key: string, uploadId: string, count: number, expires: number) =>
+  readonly signParts = (key: string, uploadId: string, sizes: readonly number[], expires: number) =>
     Promise.resolve(
-      Array.from({ length: count }, (_, index) => ({
+      sizes.map((size, index) => ({
         number: index + 1,
-        url: `https://storage.invalid/${key}?uploadId=${uploadId}&part=${String(index + 1)}&expires=${String(expires)}`,
+        url: `https://storage.invalid/${key}?uploadId=${uploadId}&part=${String(index + 1)}&size=${String(size)}&expires=${String(expires)}`,
       })),
     );
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MediaRuleError } from './media-errors.ts';
 import {
+  partSizesOf,
   ensureUploadAllowed,
   ensureUploadComplete,
   MAX_FILES,
@@ -79,6 +80,9 @@ describe('upload rules', () => {
     expect(planParts(8 * MIB)).toEqual({ partSize: 8 * MIB, count: 1 });
     expect(planParts(8 * MIB + 1)).toEqual({ partSize: 8 * MIB, count: 2 });
     expect(planParts(80 * MIB)).toEqual({ partSize: 8 * MIB, count: 10 });
+    expect(partSizesOf(1)).toEqual([1]);
+    expect(partSizesOf(16 * MIB)).toEqual([8 * MIB, 8 * MIB]);
+    expect(partSizesOf(8 * MIB + 1)).toEqual([8 * MIB, 1]);
   });
 
   it('accept the parts only when they are exactly the plan', () => {

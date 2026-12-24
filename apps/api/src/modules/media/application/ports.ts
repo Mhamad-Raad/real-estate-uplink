@@ -93,11 +93,14 @@ export type UploadedPart = { readonly number: number; readonly size: number };
 export type UploadStorage = {
   /** Starts an upload of `contentType` at `key`; answers its upload id. */
   readonly start: (key: string, contentType: ContentType) => Promise<string>;
-  /** One signed link per part, each for that key, upload and part number only. */
+  /**
+   * One signed link per part, each for that key, upload, part number and exact size only: the
+   * storage refuses a part of any other size.
+   */
   readonly signParts: (
     key: string,
     uploadId: string,
-    count: number,
+    sizes: readonly number[],
     expiresInSeconds: number,
   ) => Promise<{ readonly number: number; readonly url: string }[]>;
   /** The parts the storage has, by its own count, not what the client says. */

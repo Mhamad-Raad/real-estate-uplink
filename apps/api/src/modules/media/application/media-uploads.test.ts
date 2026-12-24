@@ -25,6 +25,11 @@ describe('starting an upload', () => {
     const started = await useCases.startUpload(owner, { ...photo, bytes: 20 * MIB });
     expect(started.partSize).toBe(8 * MIB);
     expect(started.parts.map((part) => part.number)).toEqual([1, 2, 3]);
+    expect(started.parts.map((part) => new URL(part.url).searchParams.get('size'))).toEqual([
+      String(8 * MIB),
+      String(8 * MIB),
+      String(4 * MIB),
+    ]);
     expect(started.expiresAt.toISOString()).toBe('2026-12-24T10:15:00.000Z');
     expect(started.media).toMatchObject({ status: 'uploading', kind: 'photo', sortOrder: 0 });
     expect(started.media.storageKey).toBe(`raw/${LISTING_ID}/${started.media.id}`);

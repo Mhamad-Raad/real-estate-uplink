@@ -8,6 +8,7 @@ import { isPrivateKind, mediaSnapshot, type ContentType, type Media } from '../d
 import { ensureListingTakesFiles } from '../domain/media-rules.ts';
 import {
   ensureUploadAllowed,
+  partSizesOf,
   planParts,
   rawKeyOf,
   UPLOAD_LINK_SECONDS,
@@ -104,7 +105,7 @@ export const createStartUpload =
     const parts = await storage.signParts(
       created.storageKey,
       uploadId,
-      plan.count,
+      partSizesOf(input.bytes),
       UPLOAD_LINK_SECONDS,
     );
     const expiresAt = new Date(clock.now().getTime() + UPLOAD_LINK_SECONDS * 1000);
