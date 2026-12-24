@@ -30,6 +30,9 @@ Facts only. No secrets, keys, passwords or personal data.
   recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
   production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
   areas, mark archived ones, or show rule errors in words (#77)
+- **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
+  change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
+  Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -384,6 +387,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Shared code in `src/shared/{kernel,http,infrastructure}`; wiring only in `src/main.ts`, `src/worker.ts`
   and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
+- Listings ports (`modules/listings/application/ports.ts`) say what each Drizzle adapter must keep: the
+  update writes only over the version read and never the photos, tour or agreement; `lockForListing` takes
+  `FOR SHARE` on the area row before the house is written (#74); a sequence number lost to an undone save
+  leaves a gap in the codes, which is fine. Use case tests run on `InMemoryListingStore`
+  (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of work throws.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
   integration tests in `apps/api/tests/integration` against the Testcontainers database.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
