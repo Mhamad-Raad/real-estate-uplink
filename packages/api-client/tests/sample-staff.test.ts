@@ -173,10 +173,90 @@ describe('sample staff listings', () => {
     expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
   });
 
+  it('refuses a house in an area that does not exist, as a broken rule', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const missing = { ...writeOf(listing), areaId: '00000000-0000-7000-a000-0000000000ff' };
+    const refusal = await api.staff.createListing(missing).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { rule: 'area_missing' } });
+  });
+
+  it('refuses to put a house back on the market in an archived area', async () => {
+    const api = fresh();
+    const reserved = await api.staff.getListing(sampleListingId(6));
+    const area = (await api.staff.listAreas({})).find(({ id }) => id === reserved.areaId);
+    if (!area) throw new Error('Sample house 6 has an area.');
+    await api.staff.setAreaArchived(area.id, { version: area.version, archived: true });
+    const publish = api.staff.changeListingStatus(reserved.id, {
+      version: reserved.version,
+      status: 'published',
+    });
+    expect(await publish.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_STATUS_INVALID',
+      details: { missing: ['area_archived'] },
+    });
+  });
+
+  it('features only a house on the market', async () => {
+    const api = fresh();
+    const sold = await api.staff.getListing(sampleListingId(8));
+    const featured = { until: '2030-01-01T00:00:00.000Z', rank: 4 };
+    const refusals = await Promise.all([
+      api.staff
+        .saveListing(sold.id, { version: sold.version, listing: { ...writeOf(sold), featured } })
+        .catch((error: unknown) => error),
+      api.staff.createListing({ ...writeOf(sold), featured }).catch((error: unknown) => error),
+    ]);
+    for (const refusal of refusals) {
+      expect(refusal).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { rule: 'featured_not_on_market' },
+      });
+    }
+  });
+
+  it('frees the Featured place when a house leaves the market', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    expect(listing.featured).not.toBeNull();
+    const sold = await api.staff.changeListingStatus(listing.id, {
+      version: listing.version,
+      status: 'sold',
+    });
+    expect(sold.featured).toBeNull();
+  });
+
+  it('keeps the deal of a sold house, and the price of an archived one', async () => {
+    const api = fresh();
+    const sold = await api.staff.getListing(sampleListingId(8));
+    const rent = { ...sold.price, terms: { kind: 'rent', period: 'monthly' } } as const;
+    const swap = api.staff.saveListing(sold.id, {
+      version: sold.version,
+      listing: { ...writeOf(sold), price: rent },
+    });
+    expect(await swap.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_PRICE_INVALID',
+      details: { problems: ['deal_locked'] },
+    });
+    const archived = await api.staff.changeListingStatus(sold.id, {
+      version: sold.version,
+      status: 'archived',
+    });
+    const cheaper = { ...sold.price, ours: sold.price.ours - 1 };
+    const change = api.staff.saveListing(sold.id, {
+      version: archived.version,
+      listing: { ...writeOf(archived), price: cheaper },
+    });
+    expect(await change.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_PRICE_INVALID',
+      details: { problems: ['listing_archived'] },
+    });
+  });
+
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
-    const created = await api.staff.createListing(writeOf(listing));
+    const created = await api.staff.createListing({ ...writeOf(listing), featured: null });
     expect(staffListingSchema.parse(created)).toMatchObject({
       code: 'UPL-0021',
       status: 'draft',

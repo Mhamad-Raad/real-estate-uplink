@@ -1,8 +1,9 @@
-import { isUplinkApiError, useCreateSubmission } from '@uplink/api-client';
+import { useCreateSubmission } from '@uplink/api-client';
 import type { CreateSubmissionRequest } from '@uplink/contracts';
 import { useRouter } from 'expo-router';
 import { haptics } from '@/lib/haptics';
 import { submitForm } from './form-store';
+import { isPlaceRefusal } from './place-refusal';
 import { sendErrorOf } from './send-error';
 
 /**
@@ -23,8 +24,9 @@ export const useSendSubmission = () => {
           router.push({ pathname: '/submission/[reference]', params: { reference } });
         },
         onError: (error) => {
-          // The area is gone from the server: the owner picks another one.
-          if (isUplinkApiError(error) && error.code === 'NOT_FOUND') {
+          // The server refused the area (gone, archived, or its city not on offer): the owner
+          // picks another one.
+          if (isPlaceRefusal(error)) {
             submitForm.editDraft({ areaId: null });
             submitForm.goTo('house');
           }

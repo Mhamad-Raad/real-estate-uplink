@@ -34,6 +34,19 @@ export const priceProblemCodes = [
 ] as const;
 export type PriceProblemCode = (typeof priceProblemCodes)[number];
 
+/**
+ * Every code the API sends in `details.problems` with `LISTING_PRICE_INVALID`: the form's rules,
+ * amounts or months out of range, and a sold or rented house changing its deal.
+ */
+export const listingPriceProblemCodes = [
+  ...priceProblemCodes,
+  'amount_invalid',
+  'months_invalid',
+  'deal_locked',
+  'listing_archived',
+] as const;
+export type ListingPriceProblemCode = (typeof listingPriceProblemCodes)[number];
+
 export type PriceProblem = {
   readonly code: PriceProblemCode;
   readonly path: readonly string[];
