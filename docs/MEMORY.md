@@ -39,14 +39,28 @@ Facts only. No secrets, keys, passwords or personal data.
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
   #62 stays open for staging
-- **Owner to buy or give for staging:** (1) a VPS, Hetzner, 8 GB RAM, Ubuntu LTS, with an SSH key for
-  deploys; (2) a domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS,
-  proxied, SSL mode "Full (strict)"; (3) Cloudflare R2 turned on (needs a payment card, free tier first),
-  one bucket for backups and an R2 API token limited to that bucket (account id, key id, secret);
-  (4) a backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
-  without it no backup can be restored. These go in `infra/staging/.env` on the server only.
-  Then: firewall 80/443 to Cloudflare's ranges, cron from `infra/staging/backup.cron`, `stanza-create` once,
-  and the deploy workflow with the API and dashboard images (not written yet)
+- **Owner to buy or give for staging:**
+  1. A VPS: Hetzner, 8 GB RAM, Ubuntu LTS, with an SSH key for deploys.
+  2. A domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS. Use A records
+     only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
+     Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
+     client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that turns compression off
+     for the API name (compressed answers that mix secrets with what a client sent can leak them: BREACH).
+  3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups with a bucket
+     lock rule of at least 30 days (so nobody, not even a stolen key, can delete backups younger than the
+     retention), and an R2 API token limited to that bucket (account id, key id, secret).
+  4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
+     without it no backup can be restored.
+  These go in `infra/staging/.env` on the server only. Then:
+  - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
+    Not ufw: Docker writes its own iptables rules and published ports skip ufw;
+  - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
+  - `docker compose -f infra/staging/compose.yml exec -u postgres postgres pgbackrest --stanza=uplink
+    stanza-create` once;
+  - after the first migration, `sh infra/staging/create-api-login.sh` (asks for the password in
+    `DATABASE_URL` of `.env.api`);
+  - the deploy workflow with the API and dashboard images (not written yet);
+  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
@@ -350,8 +364,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
   inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
 - 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
-  with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>`, removed with its
-  volume at the end, even on failure. On a server: `UPLINK_COMPOSE_FILE=infra/staging/compose.yml`.
+  with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>` with the label
+  `uplink.restore-test=1`; it goes at the end, on failure and on Ctrl-C, and a run first removes any
+  left over. One run at a time. While it counts rows it holds share locks, so every write waits (up to
+  a few seconds on a small database): never run it against production as it is.
+- 2026-12-24: on a server the restore test needs Node 24 and the repo's dependencies: from the checkout,
+  `corepack enable && pnpm install --frozen-lockfile --filter @uplink/db...`, then
+  `UPLINK_COMPOSE_FILE=infra/staging/compose.yml RESTORE_TEST_MAX_AGE_HOURS=26 pnpm db:restore-test`
+  (fails when the newest backup is over 26 hours old).
 - 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
   directory".
 
