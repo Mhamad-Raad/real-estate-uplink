@@ -189,12 +189,16 @@ filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on
 **Listing status machine** (enforced in the domain):
 `draft → in_review → published → (reserved ↔ published) → sold | rented → archived`;
 `in_review → rejected → draft`; any → `archived` by Admin. `published` requires: title in ckb, both
-prices valid, at least 5 ready photos, location, area, and an owner agreement document.
-Sold/rented stay visible with a badge for 30 days, then `archived` by a job.
+prices valid, at least 5 ready photos, an owner agreement document, and an area that is not archived
+(also when a reserved house goes back on the market). Location and area are always set (NOT NULL).
+Sales end `sold`, rentals end `rented`; a sold or rented house keeps its deal (sale or rent).
+Sold/rented stay visible with a badge for 30 days, then `archived` by a job. Archiving frees the
+house's Featured place; only a published or reserved house can be given one.
 
 **Price rules** (domain): `our_price ≤ official_price`; both > 0; installments need down payment,
-monthly amount and months (> 0) and `down + monthly × months ≥ our_price`; rent needs a period.
-Every change writes `listing_prices`.
+monthly amount and months (1–360), a down payment below our price, and
+`down + monthly × months ≥ our_price`; rent needs a period. Every change writes `listing_prices`,
+months included; a change of currency, rent period or deal ends the old values and starts new ones.
 
 **Currency:** listings keep their currency. `price_usd_cents` is recomputed when the price or the
 `usdToIqd` setting changes (job). The dashboard warns if `usdToIqd` is older than 7 days. Apps show the
@@ -214,6 +218,11 @@ listing's own currency.
 | Read areas, settings | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Areas, settings | ✓ | ✓ | – | – | – |
 | Team and roles | ✓ | – | – | – | – |
+
+Moving a house to `published` (also back from `reserved`) or `rejected` is "Publish", to `archived`
+is "Archive"; the other steps (`draft`, `in_review`, `reserved`, `sold`, `rented`) are "edit houses".
+A house save that changes the price also needs "Set prices", and one that changes the Featured place
+needs "featured".
 
 Owner and Admin must use TOTP. Permissions are checked in use cases via a `can(actor, action, resource)`
 policy, and covered by tests.

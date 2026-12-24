@@ -432,10 +432,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
 - Listings ports (`modules/listings/application/ports.ts`) say what each Drizzle adapter must keep: the
-  update writes only over the version read and never the photos, tour or agreement; `lockForListing` takes
-  `FOR SHARE` on the area row before the house is written (#74); a sequence number lost to an undone save
-  leaves a gap in the codes, which is fine. Use case tests run on `InMemoryListingStore`
-  (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of work throws.
+  update writes only over the version read and never the photos, tour or agreement; every media, tour or
+  agreement change bumps `listings.version`; `photoIds` are ready photos only. The use cases read the
+  house, then take `FOR SHARE` on its area row (`lockForListing`, #74) before they write the house. The
+  adapter task also adds `installment_months` to `listing_price_field` and NOT NULL to `area_id`,
+  `location`, prices, `size_m2`, `furnished` and `description_i18n`. Derived columns come from
+  `listingRowOf`. A code number lost to an undone save leaves a gap, which is fine. Use case tests run on
+  `InMemoryListingStore` (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of
+  work throws and refuses a house written into an area it did not lock.
+- The dashboard's publish problem words for `title`, `price` and `area_archived` (`dashboard-houses.ts`,
+  ckb and ar) are drafts for the owner to check.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
   integration tests in `apps/api/tests/integration` against the Testcontainers database.
 - Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
