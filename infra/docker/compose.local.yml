@@ -69,9 +69,12 @@ services:
     command:
       - |
         mc mb --ignore-existing local/uplink-media-public local/uplink-media-private local/uplink-backups
-        mc anonymous set download local/uplink-media-public
+        mc anonymous set-json /policies/public-read.json local/uplink-media-public
     environment:
       MC_HOST_local: http://uplink:uplink-local@minio:9000
+    volumes:
+      # Anyone may read a file by its exact key, like the public R2 bucket; nobody may list it.
+      - ./minio/public-read.json:/policies/public-read.json:ro
     depends_on:
       minio:
         condition: service_healthy
