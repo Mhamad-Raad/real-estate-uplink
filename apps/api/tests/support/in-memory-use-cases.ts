@@ -19,6 +19,7 @@ import { InMemoryAreaRepository } from './in-memory-areas.ts';
 import { InMemoryAuditLog } from './in-memory-audit-log.ts';
 import { cityDirectory, InMemorySettingsRepository } from './in-memory-settings.ts';
 import { inMemoryTransactions } from './in-memory-transactions.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 
 /** Every use case on in-memory adapters, holding one governorate, city and neighbourhood. */
 export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
@@ -37,6 +38,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   const inUse = new Set<string>();
   const usage = { isInUse: (id: string) => Promise.resolve(inUse.has(id)) };
   const writes = { areas, offeredCities: offered, usage, audit, transactions };
+  const media = inMemoryMedia();
   const useCases: UseCases = {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
@@ -50,6 +52,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       updateSettings: createUpdateSettings({ settings, cities, audit, transactions, clock }),
       getAppConfig: createGetAppConfig(settings, cities),
     },
+    media: media.useCases,
   };
-  return { useCases, areas, settings, log, inUse };
+  return { useCases, areas, settings, log, inUse, media };
 };

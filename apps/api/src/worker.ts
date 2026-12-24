@@ -1,5 +1,11 @@
 import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
+import {
+  createJobQueue,
+  ensureMediaQueues,
+  workMediaQueues,
+} from './modules/media/infrastructure/pg-boss-media-jobs.ts';
+import { createBackground } from './shared/infrastructure/background.ts';
 import { connectDatabase } from './shared/infrastructure/database.ts';
 import { createJobLoop, type Job } from './shared/infrastructure/job-loop.ts';
 import { createLogger } from './shared/infrastructure/logger.ts';
@@ -7,30 +13,47 @@ import { pruneIdempotencyKeys } from './shared/infrastructure/postgres-idempoten
 import { pruneRateLimits } from './shared/infrastructure/postgres-rate-limit-store.ts';
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { systemClock } from './shared/kernel/clock.ts';
+import { wireMediaWorker } from './wiring.ts';
 
 const TICK_MS = 60_000;
+// A job still running when the process stops is tried again once it expires (PLAN §5).
+const QUEUE_STOP_MS = 8000;
 
-const start = (env: Env) => {
+const start = async (env: Env) => {
   const logger = createLogger({ level: env.LOG_LEVEL, service: 'worker' });
   const database = connectDatabase(env, 'worker', logger);
   const { db } = database;
-  // Feature jobs (media from Iteration 3, then scores) come with the job queue (PLAN §5).
+  const background = createBackground(logger);
+  const boss = createJobQueue({ url: env.DATABASE_URL, service: 'worker', logger });
+  await boss.start();
+  await ensureMediaQueues(boss);
+  const media = wireMediaWorker({ db, env, boss, background, clock: systemClock });
+  await workMediaQueues(boss, media);
+  // The job queue runs the feature jobs; the loop keeps the clean-ups.
   const jobs: Job[] = [
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
     { id: 'idempotencyKeys.prune', run: () => pruneIdempotencyKeys(db, systemClock.now()) },
     { id: 'staffAuth.prune', run: () => pruneStaffAuth(db, systemClock.now()) },
+    {
+      id: 'media.pruneAbandonedUploads',
+      run: async () => {
+        await media.pruneAbandonedUploads();
+      },
+    },
   ];
   const loop = createJobLoop({ logger, tickMs: TICK_MS, jobs });
   loop.start();
   logger.info({ jobs: jobs.length }, 'worker started');
   onShutdown(logger, async () => {
     await loop.stop();
+    await boss.stop({ graceful: true, timeout: QUEUE_STOP_MS });
+    await background.drain();
     await database.close();
   });
 };
 
 try {
-  start(loadEnv(process.env));
+  await start(loadEnv(process.env));
 } catch (error) {
   if (!(error instanceof EnvError)) throw error;
   process.stderr.write(`${error.message}\n`);

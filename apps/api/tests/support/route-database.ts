@@ -1,14 +1,16 @@
-import { areas, settings, staff } from '@uplink/db';
+import { areas, type Database, settings, staff } from '@uplink/db';
 import { createScratchDatabase } from '@uplink/db/testing';
 import { inject } from 'vitest';
 import { createApp, createUseCases } from '../../src/app.ts';
 import type { Area } from '../../src/modules/areas/domain/area.ts';
+import type { MediaUseCases } from '../../src/modules/media/application/media-use-cases.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import type { Actor } from '../../src/shared/kernel/permissions/index.ts';
 import { AT, city, governorate, neighbourhood, settingsValues } from './area-fixtures.ts';
 import { TEST_ADDRESSES, TEST_LIMITS } from './in-memory-app.ts';
 import { memoryLogger } from './logger.ts';
 import { inMemoryAuth } from './in-memory-auth-app.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 
 export const OWNER: Actor = { id: '00000000-0000-7000-8000-0000000001f1', role: 'owner' };
 export const VIEWER: Actor = { id: '00000000-0000-7000-8000-0000000001f2', role: 'viewer' };
@@ -54,7 +56,14 @@ const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
  * A database of the file's own, with the fixtures, and the app on it as the API runs it. The
  * header `X-Test-Staff: owner` or `viewer` signs in.
  */
-export const routeDatabase = async (name: string) => {
+export type RouteDatabaseOptions = {
+  /** Builds the media use cases on the database; in memory when left out. */
+  readonly mediaOf?: (db: Database, appUrl: string) => Promise<MediaUseCases>;
+  readonly mediaOrigin?: string;
+};
+
+export const routeDatabase = async (name: string, options: RouteDatabaseOptions = {}) => {
+  const mediaOf = options.mediaOf ?? (() => Promise.resolve(inMemoryMedia().useCases));
   const urls = await createScratchDatabase(inject('ownerUrl'), name);
   const { db, close } = connectDatabase(
     { DATABASE_URL: urls.appUrl, DATABASE_POOL_MAX: 6 },
@@ -63,11 +72,17 @@ export const routeDatabase = async (name: string) => {
   );
   await addFixtures(db);
   const app = createApp({
-    env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], ...TEST_ADDRESSES },
+    env: {
+      NODE_ENV: 'test',
+      ...TEST_LIMITS,
+      CORS_ORIGINS: [],
+      ...TEST_ADDRESSES,
+      MEDIA_PUBLIC_ORIGIN: options.mediaOrigin ?? TEST_ADDRESSES.MEDIA_PUBLIC_ORIGIN,
+    },
     logger: memoryLogger().logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, { now: () => new Date() }),
+    useCases: createUseCases(db, { now: () => new Date() }, await mediaOf(db, urls.appUrl)),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
     resolveActor: (c) => Promise.resolve(ACTORS.get(c.req.header('X-Test-Staff') ?? '') ?? null),

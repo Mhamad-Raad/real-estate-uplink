@@ -14,6 +14,13 @@ const PRODUCTION_BASE = {
   DASHBOARD_ORIGIN: 'https://admin.example.com',
   SMTP_URL: 'smtps://user:key@smtp.example.com:465',
   MAIL_FROM: 'Uplink <team@example.com>',
+  S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+  S3_REGION: 'auto',
+  S3_ACCESS_KEY_ID: 'key-id',
+  S3_SECRET_ACCESS_KEY: 'key-secret',
+  MEDIA_PUBLIC_BUCKET: 'media-public',
+  MEDIA_PRIVATE_BUCKET: 'media-private',
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
 };
 
 const problemsOf = (source: Record<string, string | undefined>) => {
@@ -42,6 +49,13 @@ describe('loadEnv', () => {
       MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
       RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      S3_ENDPOINT: 'http://127.0.0.1:59000',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'uplink',
+      S3_SECRET_ACCESS_KEY: 'uplink-local',
+      MEDIA_PUBLIC_BUCKET: 'uplink-media-public',
+      MEDIA_PRIVATE_BUCKET: 'uplink-media-private',
+      MEDIA_PUBLIC_ORIGIN: 'http://127.0.0.1:59000/uplink-media-public',
     });
   });
 
@@ -69,6 +83,13 @@ describe('loadEnv', () => {
       'API_ORIGIN',
       'SMTP_URL',
       'MAIL_FROM',
+      'S3_ENDPOINT',
+      'S3_REGION',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+      'MEDIA_PUBLIC_BUCKET',
+      'MEDIA_PRIVATE_BUCKET',
+      'MEDIA_PUBLIC_ORIGIN',
       'DASHBOARD_ORIGIN',
     ]);
   });
@@ -142,6 +163,18 @@ describe('loadEnv', () => {
       'TRUST_PROXY: must be set in production (1 behind Caddy)',
     ]);
     expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(0);
+  });
+
+  it('checks the media storage settings', () => {
+    expect(problemsOf({ ...valid, MEDIA_PUBLIC_BUCKET: 'Media_Public' })).toEqual([
+      'MEDIA_PUBLIC_BUCKET: must be a bucket name',
+    ]);
+    expect(problemsOf({ ...valid, MEDIA_PUBLIC_ORIGIN: 'https://media.example.com/' })).toEqual([
+      'MEDIA_PUBLIC_ORIGIN: must not end with a slash',
+    ]);
+    expect(loadEnv({ ...valid, ...PRODUCTION_BASE }).MEDIA_PUBLIC_ORIGIN).toBe(
+      'https://media.example.com',
+    );
   });
 
   it('wants a random auth secret, not a long phrase', () => {

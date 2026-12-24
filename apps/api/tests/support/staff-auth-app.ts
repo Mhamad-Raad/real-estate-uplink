@@ -3,6 +3,7 @@ import { auditLog, staff } from '@uplink/db';
 import { inArray } from 'drizzle-orm';
 import { afterAll, expect, inject } from 'vitest';
 import { createApp, createUseCases } from '../../src/app.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 import { createResolveActor } from '../../src/modules/auth/interface/http/session-middleware.ts';
 import { createBackground } from '../../src/shared/infrastructure/background.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
@@ -46,11 +47,16 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     clock: systemClock,
   });
   const app = createApp({
-    env: { ...env, ...TEST_LIMITS, NODE_ENV: nodeEnv },
+    env: {
+      ...env,
+      ...TEST_LIMITS,
+      NODE_ENV: nodeEnv,
+      MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
+    },
     logger: log.logger,
     socketAddress: (c) => c.req.header('X-Test-Ip') ?? '203.0.113.1',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, systemClock),
+    useCases: createUseCases(db, systemClock, inMemoryMedia().useCases),
     auth: auth.useCases,
     rateLimiter: auth.limiter,
     resolveActor: createResolveActor(auth.useCases),

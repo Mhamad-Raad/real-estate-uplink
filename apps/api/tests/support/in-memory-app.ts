@@ -6,8 +6,12 @@ import { inMemoryUseCases } from './in-memory-use-cases.ts';
 import { memoryLogger } from './logger.ts';
 import { inMemoryAuth } from './in-memory-auth-app.ts';
 
-/** No proxy, and the dashboard the staff routes expect. */
-export const TEST_ADDRESSES = { TRUST_PROXY: 0, DASHBOARD_ORIGIN: 'http://localhost:3000' };
+/** No proxy, the dashboard the staff routes expect, and the media host. */
+export const TEST_ADDRESSES = {
+  TRUST_PROXY: 0,
+  DASHBOARD_ORIGIN: 'http://localhost:3000',
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
+};
 
 export const TEST_LIMITS = {
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
