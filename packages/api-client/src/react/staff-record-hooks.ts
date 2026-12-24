@@ -5,6 +5,7 @@ import type {
   InviteStaffRequest,
   ReorderHomeSectionsRequest,
   SaveHomeSectionRequest,
+  StaffArea,
   StaffAreaQuery,
   UpdateAreaRequest,
   UpdateLeadRequest,
@@ -77,11 +78,13 @@ export const useReorderHomeSections = () => {
   );
 };
 
-export const useStaffAreas = (query: StaffAreaQuery = {}) => {
+/** `initial` is a list the server already loaded for this page, so the first paint shows it. */
+export const useStaffAreas = (query: StaffAreaQuery = {}, initial?: readonly StaffArea[]) => {
   const api = useUplinkApi();
   return useQuery({
     queryKey: queryKeys.staff.areas(query),
     queryFn: ({ signal }) => api.staff.listAreas(query, { signal }),
+    ...(initial === undefined ? {} : { initialData: initial }),
   });
 };
 

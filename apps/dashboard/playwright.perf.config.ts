@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: 'e2e/perf',
   // Unit tests of the helpers sit next to them and run with Vitest.
   testMatch: '*.spec.ts',
+  // The run against the real API has a config of its own (playwright.perf-api.config.ts).
+  testIgnore: 'real-api.spec.ts',
   outputDir: 'test-results/perf',
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
