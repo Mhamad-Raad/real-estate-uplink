@@ -32,11 +32,11 @@ const TOO_MANY_TRIES = new Set([
   'ACCOUNT_TEMPORARILY_LOCKED',
 ]);
 
-// `__Secure-uplink.two_factor` with secure cookies (production), else `uplink.two_factor`; the
+// `__Host-uplink.two_factor` with secure cookies (production), else `uplink.two_factor`; the
 // other name is never read, so a cookie set without the prefix cannot stand in for it.
 const challengeCookie = (secure: boolean) =>
   secure
-    ? /(?:^|;\s*)(__Secure-uplink\.two_factor)=([^;]+)/
+    ? /(?:^|;\s*)(__Host-uplink\.two_factor)=([^;]+)/
     : /(?:^|;\s*)(uplink\.two_factor)=([^;]+)/;
 
 const decoded = (value: string) => {
