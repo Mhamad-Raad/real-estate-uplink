@@ -12969,7 +12969,7 @@ snapshots:
 
   expo-clipboard@58.0.4(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:
-      expo: 58.1.4(ec5d6d01b7a763dd097fdb7a8962ebdf)
+      expo: 58.1.4(f7409f38376ceedb568e123287f03a75)
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
 
@@ -13035,11 +13035,11 @@ snapshots:
 
   expo-image-loader@58.0.3(expo@58.1.4):
     dependencies:
-      expo: 58.1.4(ec5d6d01b7a763dd097fdb7a8962ebdf)
+      expo: 58.1.4(f7409f38376ceedb568e123287f03a75)
 
   expo-image-picker@58.0.10(expo@58.1.4):
     dependencies:
-      expo: 58.1.4(ec5d6d01b7a763dd097fdb7a8962ebdf)
+      expo: 58.1.4(f7409f38376ceedb568e123287f03a75)
       expo-image-loader: 58.0.3(expo@58.1.4)
 
   expo-image@58.0.19(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
