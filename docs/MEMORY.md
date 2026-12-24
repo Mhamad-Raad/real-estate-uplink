@@ -11,6 +11,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
+- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
+  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
+- **Screens done:** List your house, Settings, About, Privacy and Terms on the mobile app (#42)
+- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
+  from `@uplink/api-client` (see "Parallel screen work" below)
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
   launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
   in CI (#49, job "Dashboard speed", a required check on `main`)
@@ -32,6 +37,12 @@ Facts only. No secrets, keys, passwords or personal data.
   areas, mark archived ones, or show rule errors in words (#77)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+- **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
+  (`packages/i18n/src/messages/*/settings.ts`, `legal`), and the List your house words (`*/submit.ts`).
+  Privacy follows PLAN §10 (forms, install number, counted events, location, `tiles.openfreemap.org`,
+  error reports, 24-month deletion); a lawyer or the owner must approve it before beta
+- **Owner to word:** the iOS photos reason (`NSPhotoLibraryUsageDescription`, now the image picker's English
+  default). The system picker does not ask, but the store upload checks the text is there
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
   and en. Needed before the first TestFlight upload. A draft English line sits in the `expo-location` plugin
   in `app.config.ts`; the city step's "Use my location" shows it. The ckb and ar versions need Expo
@@ -45,7 +56,7 @@ Facts only. No secrets, keys, passwords or personal data.
 ## How to run Spike A on a real phone (end of Iteration 1)
 
 1. Build a release app with the kit, in `apps/mobile`: `EXPO_PUBLIC_SHOW_KIT=1 pnpm exec expo run:ios
-   --configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
+--configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
    (mid-range Android). Debug builds measure the debugger, not the app.
 2. Settings → Kit → "Glass spike". 200 large cards under the glass top bar and a floating glass panel.
 3. Pick a mode, tap Run, do not touch the screen for 20 s, screenshot the panel. Do it for Auto, Blur, Tint and
@@ -263,6 +274,19 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`tests/react-version.test.ts`). Upgrade both together, or Metro loads two Reacts and every hook breaks.
 - 2026-12-22: zod 4 refuses `.extend()` on a refined schema. Contracts keep the plain shape
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
+- 2026-12-23: `expo-image-picker` and `expo-clipboard` are native modules and the picker has a config plugin
+  (camera and microphone off): run `expo prebuild` before the next build.
+- 2026-12-23: a Jest test that renders with `createQueryClient()` must `clear()` the client after each test,
+  or cached queries keep timers and Jest reports a worker that did not exit (`submit-screen.test.tsx`).
+- 2026-12-23: TanStack Query keeps a mutation's variables (a form's name and phone) in its cache. When the
+  MMKV persister arrives (PLAN §3), set `shouldDehydrateMutation: () => false`, or they land on disk.
+- 2026-12-23: the privacy page promises error reports hold no name or number. When Sentry is added, set
+  `sendDefaultPii: false`, drop input breadcrumbs and scrub in `beforeSend`, or the page is wrong.
+- 2026-12-23: the privacy page says our server does not keep the IP with requests. Iteration 2 must keep IPs
+  out of request logs (Pino logs the remote address by default) and hold them in the rate-limit store only
+  for the limit window.
+- 2026-12-23: the form deletes the picker's cached photo copies when it is sent or cleared
+  (`form-store.ts` `reset`). When uploads arrive, delete only after the upload has finished.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 - 2026-12-23: MapLibre GL 6 looks for its worker next to its own file, which the bundler moves. The
@@ -288,6 +312,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-24: on Android a tab screen already ends above the tab bar, but a screen pushed over the tabs
+  runs under the gesture bar: pad its scroll content with the bottom inset (`FormScroll isOverTabs`).
+  Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
+- 2026-12-24: iOS minimizes the tab bar after a scroll down and keeps it small on the next tab. In flows,
+  scroll back to the top, or tap the small bar by its symbol id (`{ id: house }`), before tapping a tab.
+- 2026-12-24: on Android, Maestro's `scrollUntilVisible` swipes from the middle and stalls when that lands
+  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge.
+- 2026-12-24: after merging main, run `pnpm install --frozen-lockfile`; a merged `pnpm-lock.yaml` can point
+  at an entry that no longer exists.
 - 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
   shared group (`units`, `cities`, …) adds it to `SharedWithDashboard` in `packages/i18n/src/messages/index.ts`.
   If TS2589 comes back on a `t()` call with `count`, use a `keyPrefix` `t` (`features/auth/code-form.tsx`).
@@ -305,6 +338,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
   the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
+  | File                                                                                                    | Namespaces                                                                                                    |
+  | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units           |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                   |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                |
+  | `map`                                                                                                   | map (only words customers see)                                                                                |
+  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                           |
+  | `update`                                                                                                | updateRequired                                                                                                |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                              |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
   | File | Namespaces |
   | --- | --- |
   | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
@@ -341,7 +385,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
   email never lands in the public history.
 - Tokens are edited in `packages/design-tokens/src`; `theme.css` is generated from them (`pnpm --filter
-  @uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
+@uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
   colors, fonts, text sizes, radii and shadows, so only brand classes exist.
 - Imports between TypeScript files in a package use the `.ts` extension, so Node can run them directly.
 - Money amounts are cents for USD and whole dinars for IQD (fils are not used).
@@ -400,6 +444,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Forms show a field's problem only after the step was tried (Next or Send), from the contract schema, with
+  words chosen per field (`src/features/submit/submission-form.ts`). `PhoneField` takes an `error` for that;
+  `useIsOffline` comes from `src/ui`.
+- A choice that restarts the app (`needsRestartFor` in `src/lib/locale`) asks first when it would lose a
+  half-filled form; `LanguageList` awaits its `confirm` prop for it (`ask-before-language-change.ts`).
 - Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
   `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
