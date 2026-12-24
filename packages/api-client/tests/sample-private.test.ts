@@ -1,5 +1,10 @@
 import { listingDetailSchema, tourSchema } from '@uplink/contracts';
-import { SAMPLE_EPOCH, privatePhotoUrl, privateSampleHouseSchema } from '@uplink/contracts/samples';
+import {
+  SAMPLE_EPOCH,
+  privatePhotoUrl,
+  privateSampleHouseSchema,
+  sampleAreaId,
+} from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { createSampleApi } from '../src/sample/index.ts';
 
@@ -53,6 +58,15 @@ const house = privateSampleHouseSchema.parse({
 });
 
 const api = () => createSampleApi({ now: () => SAMPLE_EPOCH, privateHouses: [house] });
+const erbil = sampleAreaId('erbil');
+
+const expectNoOwner = (answer: unknown, listingId?: string) => {
+  const shown = JSON.stringify(answer);
+  if (listingId !== undefined) expect(shown).toContain(listingId);
+  expect(shown).not.toContain('Hidden Owner');
+  expect(shown).not.toContain('+9647500000998');
+  expect(shown).not.toContain('9647500000998');
+};
 
 describe('sample API with private houses', () => {
   it('shows the house to customers without its owner', async () => {
@@ -61,6 +75,16 @@ describe('sample API with private houses', () => {
     const shown = JSON.stringify(detail);
     expect(shown).not.toContain('Hidden Owner');
     expect(shown).not.toContain('+9647500000998');
+  });
+
+  it('keeps the owner out of the list, search, map pins and home sections', async () => {
+    const sample = api();
+    const { id } = await sample.public.getListing('UPL-0101');
+    expectNoOwner(await sample.public.searchListings({ cityId: erbil }, { limit: 50 }), id);
+    expectNoOwner(await sample.public.searchListings({ cityId: erbil, q: 'Test flat' }, {}), id);
+    expectNoOwner(await sample.public.listMapPins({ cityId: erbil }), id);
+    expectNoOwner(await sample.public.getHome(erbil), id);
+    expectNoOwner(await sample.public.listSimilar('UPL-0101'));
   });
 
   it('serves its tour to customers and to staff', async () => {
