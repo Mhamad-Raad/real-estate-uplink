@@ -2,6 +2,7 @@ import type {
   ActivityEntry,
   ActivityQuery,
   AppConfig,
+  ArchiveAreaRequest,
   Area,
   ChangeListingStatusRequest,
   CreateLeadRequest,
@@ -20,12 +21,14 @@ import type {
   Page,
   PageRequest,
   ReorderHomeSectionsRequest,
+  ReorderListingPhotosRequest,
   SaveAreaRequest,
   SaveHomeSectionRequest,
   SaveListingRequest,
   SaveTourRequest,
   ChangeTourStatusRequest,
   StaffArea,
+  StaffAreaQuery,
   StaffHomeSection,
   StaffLead,
   StaffLeadQuery,
@@ -90,6 +93,12 @@ export type StaffApi = {
     request: ChangeListingStatusRequest,
     options?: CallOptions,
   ): Promise<StaffListing>;
+  /** The first photo is the cover. */
+  reorderListingPhotos(
+    id: string,
+    request: ReorderListingPhotosRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
   /** Null when the house has no tour yet. */
   getTour(listingId: string, options?: CallOptions): Promise<StaffTour | null>;
   saveTour(listingId: string, request: SaveTourRequest, options?: CallOptions): Promise<StaffTour>;
@@ -128,9 +137,16 @@ export type StaffApi = {
     request: ReorderHomeSectionsRequest,
     options?: CallOptions,
   ): Promise<StaffHomeSection[]>;
-  listAreas(options?: CallOptions): Promise<StaffArea[]>;
+  /** Every area, or one city and the areas inside it; archived ones included. */
+  listAreas(query: StaffAreaQuery, options?: CallOptions): Promise<StaffArea[]>;
   /** A null id adds a new area. */
   saveArea(id: string | null, request: SaveAreaRequest, options?: CallOptions): Promise<StaffArea>;
+  /** Archives an area, or brings it back. */
+  setAreaArchived(
+    id: string,
+    request: ArchiveAreaRequest,
+    options?: CallOptions,
+  ): Promise<StaffArea>;
   listTeam(options?: CallOptions): Promise<StaffMember[]>;
   inviteStaff(request: InviteStaffRequest, options?: CallOptions): Promise<StaffMember>;
   updateStaff(id: string, request: UpdateStaffRequest, options?: CallOptions): Promise<StaffMember>;

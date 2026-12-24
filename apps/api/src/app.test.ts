@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
@@ -9,10 +10,19 @@ const READY: Readiness = { ready: true, components: [{ component: 'database', ok
 const build = (overrides: Partial<AppDependencies> = {}) => {
   const log = memoryLogger();
   const app = createApp({
-    env: { NODE_ENV: 'test', CORS_ORIGINS: ['https://admin.example.com'], TRUST_PROXY: false },
+    env: {
+      NODE_ENV: 'test',
+      RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      CORS_ORIGINS: ['https://admin.example.com'],
+      TRUST_PROXY: false,
+    },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve(READY),
+    useCases: inMemoryUseCases().useCases,
+    rateLimiter: () => Promise.resolve(),
+    resolveActor: () => Promise.resolve(null),
     ...overrides,
   });
   return { app, lines: log.lines };
@@ -127,9 +137,32 @@ describe('API docs', () => {
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(['/health', '/ready']));
   });
 
+  it('lists the areas and settings routes with their refusals', async () => {
+    const res = await build().app.request('/v1/docs');
+    const doc = (await res.json()) as {
+      paths: Record<string, Record<string, { responses: Record<string, unknown> }>>;
+    };
+    const statuses = (path: string, method: string) =>
+      Object.keys(doc.paths[path]?.[method]?.responses ?? {});
+    expect(statuses('/v1/public/app-config', 'get')).toEqual(['200', '429', '503']);
+    expect(statuses('/v1/public/areas', 'get')).toEqual(expect.arrayContaining(['400', '404']));
+    expect(statuses('/v1/staff/areas/{id}', 'put')).toEqual(
+      expect.arrayContaining(['400', '401', '403', '404', '409', '422']),
+    );
+    expect(statuses('/v1/staff/settings', 'put')).toEqual(
+      expect.arrayContaining(['400', '409', '422']),
+    );
+  });
+
   it('is hidden in production until staff sign-in exists', async () => {
     const { app } = build({
-      env: { NODE_ENV: 'production', CORS_ORIGINS: [], TRUST_PROXY: true },
+      env: {
+        NODE_ENV: 'production',
+        CORS_ORIGINS: [],
+        TRUST_PROXY: true,
+        RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+        RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      },
     });
     const res = await app.request('/v1/docs');
     expect(res.status).toBe(404);

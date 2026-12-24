@@ -1,7 +1,65 @@
 import type { dashboardActivity as source } from '../ckb/dashboard-activity.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
 
-export const dashboardActivity = { dashboardActivity: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'ar'
->;
+export const dashboardActivity = {
+  dashboardActivity: {
+    list: 'كل ما غيّره الفريق',
+    entityFilter: 'السجل',
+    allEntities: 'كل السجلات',
+    actorFilter: 'مَن',
+    everyone: 'الجميع',
+    entities: {
+      listing: 'البيوت',
+      tour: 'الجولات',
+      submission: 'الطلبات المرسلة',
+      lead: 'طلبات الزبائن',
+      home_section: 'أقسام الرئيسية',
+      area: 'المناطق',
+      staff: 'الفريق',
+      settings: 'الإعدادات',
+    },
+    entity: {
+      listing: 'البيت',
+      tour: 'جولة',
+      submission: 'الطلب',
+      lead: 'طلب الزبون على',
+      home_section: 'قسم الرئيسية',
+      area: 'المنطقة',
+      staff: 'عضو الفريق',
+      settings: 'الإعدادات',
+    },
+    actions: {
+      create: '{{actor}} أضاف {{entity}} {{label}}',
+      update: '{{actor}} غيّر {{entity}} {{label}}',
+      delete: '{{actor}} حذف {{entity}} {{label}}',
+      change_status: '{{actor}} غيّر حالة {{entity}} {{label}}',
+      change_price: '{{actor}} غيّر سعر {{entity}} {{label}}',
+      assign: '{{actor}} أسند {{entity}} {{label}}',
+      publish: '{{actor}} نشر {{entity}} {{label}}',
+      sign_in: '{{actor}} سجّل الدخول',
+    },
+    fields: {
+      status: 'الحالة',
+      assignedTo: 'المسؤول',
+      notes: 'الملاحظات',
+      listingId: 'البيت',
+      role: 'الدور',
+      isActive: 'يقدر يسجّل الدخول',
+      sortOrder: 'المكان',
+      usdToIqd: 'كم دينار للدولار',
+      ours: 'السعر عن طريقنا',
+      official: 'السعر الرسمي',
+      terms: 'شروط الدفع',
+    },
+    change: '{{field}}: من {{before}} إلى {{after}}',
+    changedOnly: 'تغيّر {{field}}',
+    nothing: 'لا شيء',
+    yes: 'نعم',
+    no: 'لا',
+    emptyTitle: 'لا شيء هنا بعد',
+    emptyBody: 'كل تغيير يسويه الفريق يظهر هنا.',
+    noMatchTitle: 'لا شيء يطابق',
+    noMatchBody: 'جرّب سجلاً آخر أو شخصاً آخر.',
+    more: 'عرض المزيد',
+  },
+} as const satisfies LocaleMessages<typeof source, 'ar'>;

@@ -1,8 +1,10 @@
 import { directionOf } from '@uplink/i18n';
+import { messages } from '@uplink/i18n/messages';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { fontVariables } from '@/lib/fonts';
 import { readPreferences } from '@/lib/read-preferences';
+import { StaffRoleProvider } from '@/lib/staff-role';
 import { getTranslate } from '@/lib/translate';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { PreferencesProvider } from '@/lib/use-preferences';
@@ -25,9 +27,11 @@ const RootLayout = async ({ children }: { readonly children: ReactNode }) => {
   return (
     <html lang={locale} dir={dir} data-theme={theme} className={fontVariables}>
       <body>
-        <TranslatorProvider locale={locale}>
+        <TranslatorProvider locale={locale} words={messages[locale]}>
           <PreferencesProvider>
-            <SampleApiProvider>{children}</SampleApiProvider>
+            <SampleApiProvider>
+              <StaffRoleProvider>{children}</StaffRoleProvider>
+            </SampleApiProvider>
           </PreferencesProvider>
           <Toaster theme={theme} dir={dir} />
         </TranslatorProvider>

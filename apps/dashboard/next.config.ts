@@ -5,11 +5,20 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 // A staff tool that will hold personal data: never framed, never indexed.
 // The full policy with nonces: https://github.com/Mhamad-Raad/real-estate-uplink/issues/48
+const contentSecurityPolicy = [
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+  // The house map loads its tiles, style and fonts from OpenFreeMap and draws in blob workers. The
+  // tour viewer fetches panoramas, for now from the sample media origin (`SAMPLE_MEDIA_ORIGIN` in
+  // packages/contracts); the real media origin replaces it with uploads (Iteration 3).
+  "connect-src 'self' https://tiles.openfreemap.org https://samples.uplink.invalid",
+  "worker-src 'self' blob:",
+].join('; ');
+
 const securityHeaders = [
-  {
-    key: 'Content-Security-Policy',
-    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
-  },
+  { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -28,6 +37,8 @@ const config: NextConfig = {
     '@uplink/contracts',
     '@uplink/design-tokens',
     '@uplink/i18n',
+    '@uplink/map-style',
+    '@uplink/tour-viewer',
   ],
   poweredByHeader: false,
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),

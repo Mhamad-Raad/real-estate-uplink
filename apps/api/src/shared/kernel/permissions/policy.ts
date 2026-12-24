@@ -4,8 +4,11 @@ import type { Actor, Resource, StaffAction, StaffRole } from './roles.ts';
 const MANAGERS: readonly StaffRole[] = ['owner', 'admin'];
 const EDITORS: readonly StaffRole[] = [...MANAGERS, 'agent'];
 
+const EVERYONE: readonly StaffRole[] = [...EDITORS, 'photographer', 'viewer'];
+
 const ALLOWED: Readonly<Record<StaffAction, readonly StaffRole[]>> = {
-  'dashboard.view': [...EDITORS, 'photographer', 'viewer'],
+  'dashboard.view': EVERYONE,
+  'referenceData.view': EVERYONE,
   'listing.create': EDITORS,
   'listing.edit': EDITORS,
   'listing.setPrices': EDITORS,
@@ -26,13 +29,19 @@ const isOwnTask = (actor: Actor, resource: Resource | undefined) =>
   resource?.assigneeId === actor.id;
 
 /**
+ * Reference data (areas, settings) belongs to no task: every role reads it, photographers too, to
+ * name the place of the house they shoot. Areas are public anyway.
+ */
+const UNSCOPED: ReadonlySet<StaffAction> = new Set(['referenceData.view']);
+
+/**
  * Whether `actor` may do `action`. Photographers only see and work on houses assigned to them, so
  * for them the resource is required; a list use case passes `{ assigneeId: actor.id }` when it
  * shows only their tasks.
  */
 export const can = (actor: Actor, action: StaffAction, resource?: Resource): boolean => {
   if (!ALLOWED[action].includes(actor.role)) return false;
-  return actor.role === 'photographer' ? isOwnTask(actor, resource) : true;
+  return actor.role === 'photographer' && !UNSCOPED.has(action) ? isOwnTask(actor, resource) : true;
 };
 
 /** Throws `ForbiddenError` when `can` says no. Use cases call it before doing anything. */

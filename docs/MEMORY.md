@@ -11,10 +11,13 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
-- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
-  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
-- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
-  from `@uplink/api-client` (see "Parallel screen work" below)
+- **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
+  launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
+  in CI (#49, job "Dashboard speed", a required check on `main`)
+  launch (#64); dashboard sign-in, overview, houses table and editor (#44); dashboard tour editor,
+  submissions, leads, home sections, areas, team, settings and activity log (#45)
+- **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
+  home and search, list your house and settings, house page, tour screen
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home and search
   (`packages/i18n/src/messages/{ckb,ar}/home.ts`, `search.ts`)
@@ -22,6 +25,17 @@ Facts only. No secrets, keys, passwords or personal data.
   the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
   `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
   there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+- **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
+  house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
+  and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+- **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
+  `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
+  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
+  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
+  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
+  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
+  areas, mark archived ones, or show rule errors in words (#77)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
@@ -70,6 +84,7 @@ Facts only. No secrets, keys, passwords or personal data.
 
 ## Things learned (gotchas)
 
+- API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
@@ -142,6 +157,23 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: after rebasing a branch with a new migration, delete it and run `generate` again: Drizzle
   applies migrations by the time in `_journal.json` and skips one older than the newest already applied,
   so a parallel branch's older migration would never run. Reset a local database with `pnpm db:down -v`.
+- 2026-12-23: staff routes get the signed-in member from `resolveActor` in `createApp`
+  (`src/shared/http/staff-auth.ts`). `main.ts` passes `noStaffSignIn` until staff sign-in lands, so every
+  `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
+- 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
+  city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
+  seed; production needs them written once (#76). The 503 is logged once per process, as a warning: the
+  "logged once" mark lasts for the life of the process, so each restart logs it again.
+- 2026-12-23: the API has separate create and update routes for areas; the api-client port still has one
+  `saveArea(id | null, …)` and `saveAreaRequestSchema`. The real HTTP adapter task should split the port
+  into create and update and drop `saveAreaRequestSchema`.
+- 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
+  `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
+- 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
+  database) make their own database with `createScratchDatabase` (`@uplink/db/testing`, through
+  `tests/support/route-database.ts`). Each costs one migration run, slow on Apple silicon (emulated).
+- 2026-12-23: the error format's `details` (`z.json()`) loops forever in the OpenAPI generator. Route error
+  answers use `errorContent()` (description only), never `apiErrorSchema`, or `/v1/docs` answers 500.
 - 2026-12-23: `rateLimit()` must run before `idempotent()`: the rate limit store writes outside the
   request's transaction on purpose, so a request that is undone still counts.
 - 2026-12-23: inside `idempotent()` the route runs in a transaction. To catch an expected error such as a
@@ -177,6 +209,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   draws the same mark in `src/ui/house-mark.tsx` and `app/icon.svg`.
 - 2026-12-22: a local `pnpm e2e` reuses any server already on its port, even another checkout's old build
   (every new page then gives 404). With several checkouts, run `env -u CI E2E_PORT=<free port> pnpm e2e`.
+- 2026-12-23: a dashboard route ships the client code of everything its import reaches, so a feature `index.ts`
+  that also exports another page's components puts them in this page's scripts. Each route imports only
+  its own page: `@/features/houses` (list) and `houses/editor-pages`, `@/features/tours` (list) and
+  `tours/tour-editor-page`, `auth/login-page` and `auth/login-code-page` (the auth index holds only the
+  shared layout and metadata). `app/global-error.tsx` is in every page's scripts: keep its imports tiny.
+- 2026-12-23: dashboard pages whose main content is data load it on the server (`getServerApi()` from
+  `@/lib/server-api`) and pass it to the hook as first data, or LCP waits for the scripts. The browser gets
+  only its own language's words (`TranslatorProvider` takes `words`); tests pass `words={messages.en}`.
+- 2026-12-23: `pnpm perf:dashboard` builds the dashboard without the kit and measures sign-in, overview and
+  houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
+  2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
+  load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
@@ -227,6 +271,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
+- 2026-12-23: MapLibre GL 6 looks for its worker next to its own file, which the bundler moves. The
+  dashboard map calls `setWorkerUrl(new URL('maplibre-gl/dist/maplibre-gl-worker.mjs', import.meta.url))`.
+- 2026-12-23: dashboard component tests that render `@uplink/api-client` hooks need the React dedupe and the
+  inlined react-query in `vitest.config.ts`, and a `ResizeObserver` stub when a form has Radix checkboxes.
+- 2026-12-23: `tsc` skips type errors in every file while any file has a syntax error. With other work in
+  the same tree, check again once it parses.
+- 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
+  (`apps/mobile/fonts.test.ts`).
+- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the editor
+  drops unsaved edits when leaving a tab without a warning; the dashboard CSP `connect-src` must add the
+  API origin in Iteration 2 and the media origin in place of the sample one (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
+  `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
 - 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
@@ -238,6 +294,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
+  shared group (`units`, `cities`, …) adds it to `SharedWithDashboard` in `packages/i18n/src/messages/index.ts`.
+  If TS2589 comes back on a `t()` call with `count`, use a `keyPrefix` `t` (`features/auth/code-form.tsx`).
+- 2026-12-23: a Radix Select or Switch inside a dashboard `Table` needs a `relative` wrapper, or its
+  hidden native control escapes the scroll box and widens the phone page (`features/team/member-row.tsx`).
+- 2026-12-23: dashboard Playwright: `setUpSample`/`setSampleFailure` switch the sample latency and errors;
+  sample panoramas are served by `page.route` from `e2e/fixtures` (WebGL works headless); moving by link
+  keeps sample data, a reload starts it over; `type="email"` inputs drop typed spaces.
 
 - 2026-12-23: Jest loads FlashList only with `@shopify/flash-list` in `transformIgnorePatterns` and its
   `jestSetup` in `jest.setup.ts` (both in `apps/mobile`).
@@ -264,7 +328,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | `settings` | appearance, settings |
   | `update` | updateRequired |
   | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
-  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
   A new feature file is added to all three `index.ts` files in one small pull request before work starts.
 - **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
@@ -279,8 +343,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
   `/houses/[code]` plus `/prices|location|photos|tour|translations|history` (tab pages in the editor
   layout), `/tours`, `/tours/[code]`, `/submissions`, `/leads`, `/home-sections`, `/areas`, `/team`,
-  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` still opens Houses; switch it to
-  the overview when that page is real. `e2e/pages.spec.ts` opens every page: add new pages there.
+  `/activity`, `/settings`. Placeholders use `ComingSoon` from `src/ui`. `/` opens the overview.
+  `e2e/pages.spec.ts` opens every page: add new pages there.
 
 ## Conventions agreed during the work
 
@@ -350,8 +414,27 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
+  `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
+- Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
+  a neighbourhood filter counts only with a city.
+- Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
+  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`). A save sends the version the
+  fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
+  is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
+- Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
+- Dashboard roles: `useCan(action)` (`src/lib/staff-role.tsx`) hides what a role may not do; the account
+  menu has "Act as (sample)" to switch roles until real sign-in. The API use cases still decide.
+- Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
+  explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
+  read again and the editor closes. The activity log stores money as `"<smallest unit> <currency>"`.
+- The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
+  out when the real API and sign-in replace it.
+- Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
+  settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
+  is in the sample adapter and the areas screen; move it to contracts when the API gets it.
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`

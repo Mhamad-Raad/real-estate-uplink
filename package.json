@@ -22,6 +22,7 @@
     "format:check": "prettier --check .",
     "lint": "turbo run lint lint:root format:check",
     "lint:root": "eslint --max-warnings 0 scripts eslint.config.mjs prettier.config.mjs",
+    "perf:dashboard": "pnpm --filter @uplink/dashboard perf",
     "prepare": "lefthook install",
     "test": "turbo run test test:scripts",
     "test:scripts": "node --test 'scripts/*.test.mjs'",

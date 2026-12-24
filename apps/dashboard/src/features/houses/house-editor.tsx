@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { getTranslate } from '@/lib/translate';
 import { PageHeader, TabLinks } from '@/ui';
 import { EDITOR_TABS, editorTabHref } from './editor-tabs';
+import { EditorStatus } from './editor/status-bar';
 
 export const houseEditorMetadata = async (code: string): Promise<Metadata> => {
   const t = await getTranslate();
@@ -21,7 +22,9 @@ export const HouseEditor = async ({
   const t = await getTranslate();
   return (
     <>
-      <PageHeader title={t('dashboardHouses.editorTitle', { code: isolateLtr(code) })} />
+      <PageHeader title={t('dashboardHouses.editorTitle', { code: isolateLtr(code) })}>
+        <EditorStatus code={code} />
+      </PageHeader>
       <TabLinks
         label={t('dashboardHouses.sections')}
         tabs={EDITOR_TABS.map((tab) => ({

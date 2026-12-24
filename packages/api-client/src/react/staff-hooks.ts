@@ -1,10 +1,13 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  type ActivityEntry,
   type ActivityQuery,
   type ChangeListingStatusRequest,
   type ListingWrite,
   PAGE_LIMIT,
+  type Overview,
   type Page,
+  type ReorderListingPhotosRequest,
   type SaveListingRequest,
   type SaveTourRequest,
   type ChangeTourStatusRequest,
@@ -21,29 +24,35 @@ import { useUplinkApi } from './provider.tsx';
 /** The first page has no cursor. */
 const firstPage = (): string | null => null;
 
-/** A staff table, a page at a time. */
+/** What a staff list asks for first. A server render loads the same page to hand to the hook. */
+export const FIRST_PAGE = { limit: PAGE_LIMIT.max } as const;
+
+/** A staff table, a page at a time. `initialPage` is a first page the server already loaded. */
 const usePagedQuery = <Item>(
   queryKey: readonly unknown[],
   load: (page: { cursor?: string; limit: number }, options: CallOptions) => Promise<Page<Item>>,
+  initialPage?: Page<Item>,
 ) =>
   useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam, signal }) =>
-      load(
-        pageParam === null
-          ? { limit: PAGE_LIMIT.max }
-          : { cursor: pageParam, limit: PAGE_LIMIT.max },
-        { signal },
-      ),
+      load(pageParam === null ? FIRST_PAGE : { cursor: pageParam, limit: PAGE_LIMIT.max }, {
+        signal,
+      }),
     initialPageParam: firstPage(),
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    ...(initialPage === undefined
+      ? {}
+      : { initialData: { pages: [initialPage], pageParams: [firstPage()] } }),
   });
 
-export const useOverview = () => {
+/** `initial` is the overview the server already loaded, so the first paint has the numbers. */
+export const useOverview = (initial?: Overview) => {
   const api = useUplinkApi();
   return useQuery({
     queryKey: queryKeys.staff.overview(),
     queryFn: ({ signal }) => api.staff.getOverview({ signal }),
+    ...(initial === undefined ? {} : { initialData: initial }),
   });
 };
 
@@ -102,6 +111,16 @@ export const useChangeListingStatus = (id: string) => {
   const onSuccess = useListingSaved();
   return useMutation({
     mutationFn: (request: ChangeListingStatusRequest) => api.staff.changeListingStatus(id, request),
+    onSuccess,
+  });
+};
+
+export const useReorderListingPhotos = (id: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: ReorderListingPhotosRequest) =>
+      api.staff.reorderListingPhotos(id, request),
     onSuccess,
   });
 };
@@ -179,9 +198,11 @@ export const useStaffLead = (id: string) => {
   });
 };
 
-export const useActivity = (query: ActivityQuery) => {
+export const useActivity = (query: ActivityQuery, initialPage?: Page<ActivityEntry>) => {
   const api = useUplinkApi();
-  return usePagedQuery(queryKeys.staff.activity(query), (page, options) =>
-    api.staff.listActivity(query, page, options),
+  return usePagedQuery(
+    queryKeys.staff.activity(query),
+    (page, options) => api.staff.listActivity(query, page, options),
+    initialPage,
   );
 };

@@ -1,9 +1,11 @@
 import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  ArchiveAreaRequest,
   InviteStaffRequest,
   ReorderHomeSectionsRequest,
   SaveAreaRequest,
   SaveHomeSectionRequest,
+  StaffAreaQuery,
   UpdateLeadRequest,
   UpdateSettingsRequest,
   UpdateStaffRequest,
@@ -74,11 +76,11 @@ export const useReorderHomeSections = () => {
   );
 };
 
-export const useStaffAreas = () => {
+export const useStaffAreas = (query: StaffAreaQuery = {}) => {
   const api = useUplinkApi();
   return useQuery({
-    queryKey: queryKeys.staff.areas(),
-    queryFn: ({ signal }) => api.staff.listAreas({ signal }),
+    queryKey: queryKeys.staff.areas(query),
+    queryFn: ({ signal }) => api.staff.listAreas(query, { signal }),
   });
 };
 
@@ -88,6 +90,15 @@ export const useSaveArea = () => {
   return useStaffWrite(
     ({ id, request }: { readonly id: string | null; readonly request: SaveAreaRequest }) =>
       api.staff.saveArea(id, request),
+    [queryKeys.staff.areas(), queryKeys.public.all()],
+  );
+};
+
+export const useSetAreaArchived = () => {
+  const api = useUplinkApi();
+  return useStaffWrite(
+    ({ id, request }: { readonly id: string; readonly request: ArchiveAreaRequest }) =>
+      api.staff.setAreaArchived(id, request),
     [queryKeys.staff.areas(), queryKeys.public.all()],
   );
 };
