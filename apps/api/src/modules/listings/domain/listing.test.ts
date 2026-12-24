@@ -1,0 +1,244 @@
+import { describe, expect, it } from 'vitest';
+import {
+  cashPrice,
+  details,
+  LATER,
+  NOW,
+  savedListing,
+} from '../../../../tests/support/listing-fixtures.ts';
+import { VersionConflictError } from '../../../shared/kernel/errors.ts';
+import {
+  createListing,
+  ensureValidNewListing,
+  ensureVersion,
+  stamped,
+  withDetails,
+  withFeatured,
+  withPrice,
+  withStatus,
+} from './listing.ts';
+import { ListingPriceError, ListingRuleError, ListingStatusError } from './listing-errors.ts';
+
+const stamp = { actorId: 'agent-2', now: NOW };
+const draft = { details, price: cashPrice, featured: null };
+const newListing = { ...draft, id: 'listing-1', code: 'UPL-0001', usdToIqd: 1_500 };
+const rental = { ...cashPrice, terms: { kind: 'rent', period: 'monthly' } } as const;
+
+const ruleOf = (work: () => unknown) => {
+  try {
+    work();
+  } catch (error) {
+    if (error instanceof ListingRuleError) return error.rule;
+    throw error;
+  }
+  return 'none';
+};
+
+describe('createListing', () => {
+  it('starts a draft at version 1 with nothing attached yet', () => {
+    const listing = createListing(newListing, stamp);
+    expect(listing).toMatchObject({
+      ...details,
+      id: 'listing-1',
+      code: 'UPL-0001',
+      status: 'draft',
+      price: cashPrice,
+      priceUsdCents: 14_500_000,
+      featured: null,
+      photoIds: [],
+      tourId: null,
+      ownerAgreementMediaId: null,
+      photographerId: null,
+      publishedAt: null,
+      closedAt: null,
+      createdBy: 'agent-2',
+      updatedBy: 'agent-2',
+      version: 1,
+      createdAt: NOW,
+      updatedAt: NOW,
+      isSample: false,
+    });
+  });
+
+  it('works out the price in US cents from dinars', () => {
+    const dinars = {
+      currency: 'IQD',
+      official: 220_000_000,
+      ours: 210_000_000,
+      terms: { kind: 'cash' },
+    } as const;
+    expect(createListing({ ...newListing, price: dinars }, stamp).priceUsdCents).toBe(14_000_000);
+  });
+
+  it('refuses broken facts, features, title and price', () => {
+    const facts = { ...details.facts, floorNumber: 2 };
+    expect(
+      ruleOf(() => createListing({ ...newListing, details: { ...details, facts } }, stamp)),
+    ).toBe('floor_number_not_apartment');
+    const features = ['pool', 'pool'] as const;
+    expect(
+      ruleOf(() => createListing({ ...newListing, details: { ...details, features } }, stamp)),
+    ).toBe('feature_twice');
+    const title = { ckb: ' ' };
+    expect(
+      ruleOf(() => createListing({ ...newListing, details: { ...details, title } }, stamp)),
+    ).toBe('title_missing');
+    const price = { ...cashPrice, ours: cashPrice.official + 1 };
+    expect(() => createListing({ ...newListing, price }, stamp)).toThrow(ListingPriceError);
+  });
+
+  it('checks the Featured place', () => {
+    const past = { until: NOW, rank: 1 };
+    expect(
+      ruleOf(() => {
+        ensureValidNewListing({ ...draft, featured: past }, NOW);
+      }),
+    ).toBe('featured_until_past');
+    for (const rank of [0, 101, 1.5]) {
+      const slot = { until: LATER, rank };
+      expect(
+        ruleOf(() => {
+          ensureValidNewListing({ ...draft, featured: slot }, NOW);
+        }),
+      ).toBe('featured_rank');
+    }
+    const slot = { until: LATER, rank: 1 };
+    expect(createListing({ ...newListing, featured: slot }, stamp).featured).toEqual(slot);
+  });
+});
+
+describe('ensureVersion', () => {
+  it('passes the version that was read and refuses any other', () => {
+    expect(() => {
+      ensureVersion(savedListing(), 3);
+    }).not.toThrow();
+    expect(() => {
+      ensureVersion(savedListing(), 2);
+    }).toThrow(VersionConflictError);
+  });
+});
+
+describe('withDetails', () => {
+  it('changes the details and nothing else', () => {
+    const listing = savedListing({ status: 'published', featured: { until: LATER, rank: 2 } });
+    const next = withDetails(listing, { ...details, title: { ckb: 'ناوی نوێ' } });
+    expect(next).toEqual({ ...listing, title: { ckb: 'ناوی نوێ' } });
+  });
+
+  it('clears the optional fields left out', () => {
+    const { deedType, address, internalNotes, ...rest } = details;
+    expect([deedType, address, internalNotes]).not.toContain(undefined);
+    const next = withDetails(savedListing(), rest);
+    expect(next.deedType).toBeUndefined();
+    expect(next.address).toBeUndefined();
+    expect(next.internalNotes).toBeUndefined();
+  });
+
+  it('checks the facts against the new type', () => {
+    expect(
+      ruleOf(() => withDetails(savedListing(), { ...details, propertyType: 'apartment' })),
+    ).toBe('land_on_apartment');
+  });
+});
+
+describe('withPrice', () => {
+  it('sets the price and its US cents at the given rate', () => {
+    const dinars = {
+      currency: 'IQD',
+      official: 300_000_000,
+      ours: 290_000_000,
+      terms: { kind: 'cash' },
+    } as const;
+    expect(withPrice(savedListing(), dinars, 1_450)).toMatchObject({
+      price: dinars,
+      priceUsdCents: 20_000_000,
+    });
+  });
+
+  it('refuses a broken price', () => {
+    const price = { ...cashPrice, official: 0 };
+    expect(() => withPrice(savedListing(), price, 1_500)).toThrow(ListingPriceError);
+  });
+
+  it('lets an open house change its deal', () => {
+    expect(withPrice(savedListing({ status: 'published' }), rental, 1_500).price).toEqual(rental);
+  });
+
+  it('keeps the deal of a sold or rented house', () => {
+    const sold = savedListing({ status: 'sold' });
+    expect(() => withPrice(sold, rental, 1_500)).toThrow(
+      expect.objectContaining({ details: { problems: ['deal_locked'] } }),
+    );
+    const rented = savedListing({ status: 'rented', price: rental });
+    expect(() => withPrice(rented, cashPrice, 1_500)).toThrow(ListingPriceError);
+    expect(withPrice(sold, { ...cashPrice, ours: 14_000_000 }, 1_500).price.ours).toBe(14_000_000);
+  });
+});
+
+describe('withStatus', () => {
+  it('sets publishedAt the first time only', () => {
+    const published = withStatus(savedListing({ status: 'in_review' }), 'published', NOW);
+    expect(published).toMatchObject({ status: 'published', publishedAt: NOW });
+    const first = new Date('2026-11-01T00:00:00Z');
+    const back = withStatus(
+      savedListing({ status: 'reserved', publishedAt: first }),
+      'published',
+      NOW,
+    );
+    expect(back.publishedAt).toEqual(first);
+  });
+
+  it('sets closedAt when sold or rented', () => {
+    const live = savedListing({ status: 'published', publishedAt: NOW });
+    expect(withStatus(live, 'sold', LATER).closedAt).toEqual(LATER);
+    const rented = withStatus(savedListing({ status: 'reserved', price: rental }), 'rented', LATER);
+    expect(rented.closedAt).toEqual(LATER);
+    expect(withStatus(live, 'reserved', LATER).closedAt).toBeNull();
+  });
+
+  it('frees the Featured place when archived', () => {
+    const featured = savedListing({ status: 'published', featured: { until: LATER, rank: 1 } });
+    expect(withStatus(featured, 'archived', NOW).featured).toBeNull();
+    expect(withStatus(featured, 'reserved', NOW).featured).toEqual(featured.featured);
+  });
+
+  it('refuses steps off the machine', () => {
+    expect(() => withStatus(savedListing({ status: 'draft' }), 'sold', NOW)).toThrow(
+      ListingStatusError,
+    );
+  });
+});
+
+describe('withFeatured', () => {
+  it('puts a house in the Featured row and takes it out', () => {
+    const slot = { until: LATER, rank: 3 };
+    const featured = withFeatured(savedListing(), slot, NOW);
+    expect(featured.featured).toEqual(slot);
+    expect(withFeatured(featured, null, NOW).featured).toBeNull();
+  });
+
+  it('refuses a past end, a bad rank and an archived house', () => {
+    expect(ruleOf(() => withFeatured(savedListing(), { until: NOW, rank: 1 }, NOW))).toBe(
+      'featured_until_past',
+    );
+    expect(ruleOf(() => withFeatured(savedListing(), { until: LATER, rank: 0 }, NOW))).toBe(
+      'featured_rank',
+    );
+    const archived = savedListing({ status: 'archived' });
+    expect(ruleOf(() => withFeatured(archived, { until: LATER, rank: 1 }, NOW))).toBe(
+      'featured_archived',
+    );
+    expect(withFeatured(archived, null, NOW).featured).toBeNull();
+  });
+});
+
+describe('stamped', () => {
+  it('moves to the next version, by the writer, now', () => {
+    expect(stamped(savedListing(), stamp)).toMatchObject({
+      version: 4,
+      updatedBy: 'agent-2',
+      updatedAt: NOW,
+      createdBy: 'agent-1',
+    });
+  });
+});
