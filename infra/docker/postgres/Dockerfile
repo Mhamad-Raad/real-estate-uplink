@@ -5,7 +5,8 @@ FROM postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c4
 
 # From the PostgreSQL apt repository the base image already uses. That repository keeps only the
 # newest build, so the archive (every build ever published, same signing key) is added too: the
-# pinned version always installs. Renovate bumps it (customManagers in renovate.json).
+# pinned version always installs. Renovate bumps it (customManagers in renovate.json), reading
+# versions from the live repository.
 # renovate: depName=pgbackrest
 ARG PGBACKREST_VERSION=2.60.2-1.pgdg13+1
 RUN echo "deb [ signed-by=/usr/local/share/keyrings/postgres.gpg.asc ] https://apt-archive.postgresql.org/pub/repos/apt trixie-pgdg-archive main" \
