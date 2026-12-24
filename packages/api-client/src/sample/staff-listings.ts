@@ -4,6 +4,8 @@ import {
   type ListingWrite,
   type SaveListingRequest,
   type StaffListing,
+  type ListingStatus,
+  type PublishProblem,
   type StaffListingQuery,
   type StaffPrice,
   canChangeListingStatus,
@@ -91,9 +93,18 @@ const nextCode = (listings: readonly StaffListing[]) => {
   return `UPL-${String(highest + 1).padStart(4, '0')}`;
 };
 
+/** Only houses customers can find on the market get a Featured place, as in the API. */
+const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
+
+const featuredNotOnMarket = () =>
+  sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
+    rule: 'featured_not_on_market',
+  });
+
 const createListing = (store: SampleStore, write: ListingWrite): StaffListing => {
   const fields = parseInput(listingWriteSchema, write);
   checkPlace(store, fields.areaId, { keep: null, onOffer: false });
+  if (fields.featured !== null) throw featuredNotOnMarket();
   const at = store.now().toISOString();
   const listing = stamped(store, {
     ...fields,
@@ -157,11 +168,36 @@ const priceChanges = (before: StaffPrice, after: StaffPrice) => {
   ].filter((change) => change.before !== change.after);
 };
 
+const isSameFeatured = (a: StaffListing['featured'], b: StaffListing['featured']) =>
+  a?.until === b?.until && a?.rank === b?.rank;
+
+const priceRefusal = (current: StaffListing, price: StaffPrice) => {
+  if (current.status === 'archived') return 'listing_archived';
+  if (current.closedAt !== null && dealOf(price.terms) !== dealOf(current.price.terms)) {
+    return 'deal_locked';
+  }
+  return null;
+};
+
+/** The house rules a save must keep beside the form's own checks, as the API keeps them. */
+const checkSave = (current: StaffListing, fields: ListingWrite) => {
+  const featuring = fields.featured !== null && !isSameFeatured(fields.featured, current.featured);
+  if (featuring && !isOnMarket(current.status)) throw featuredNotOnMarket();
+  if (priceChanges(current.price, fields.price).length === 0) return;
+  const problem = priceRefusal(current, fields.price);
+  if (problem !== null) {
+    throw sampleError('LISTING_PRICE_INVALID', 'That price cannot be set now.', {
+      problems: [problem],
+    });
+  }
+};
+
 const saveListing = (store: SampleStore, id: string, request: SaveListingRequest) => {
   const { version, listing: fields } = parseInput(saveListingRequestSchema, request);
   const current = findListing(store, id);
   checkVersion(current, version);
   checkPlace(store, fields.areaId, { keep: current.areaId, onOffer: false });
+  checkSave(current, fields);
   const saved = stamped(store, { ...fields, ...systemFields(current), version: version + 1 });
   const changes = priceChanges(current.price, saved.price);
   record(store, {
@@ -174,6 +210,14 @@ const saveListing = (store: SampleStore, id: string, request: SaveListingRequest
   return replaceListing(store, saved);
 };
 
+/** What publishing still needs, the area included: customers no longer see an archived one. */
+const publishMissing = (store: SampleStore, listing: StaffListing): PublishProblem[] => {
+  const area = store.state.areas.find(({ id }) => id === listing.areaId);
+  // A missing area counts as archived: customers cannot see it either.
+  const archived = area?.archivedAt !== null;
+  return [...publishProblems(listing), ...(archived ? (['area_archived'] as const) : [])];
+};
+
 const changeStatus = (store: SampleStore, id: string, request: ChangeListingStatusRequest) => {
   const { version, status } = parseInput(changeListingStatusRequestSchema, request);
   const current = findListing(store, id);
@@ -184,7 +228,7 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
       `A ${current.status} house cannot become ${status}.`,
     );
   }
-  const missing = status === 'published' ? publishProblems(current) : [];
+  const missing = status === 'published' ? publishMissing(store, current) : [];
   if (missing.length > 0) {
     throw sampleError('LISTING_STATUS_INVALID', 'The house is not ready to publish.', { missing });
   }
@@ -196,6 +240,7 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
     version: version + 1,
     publishedAt: current.publishedAt ?? (status === 'published' ? at : null),
     closedAt: closes ? at : current.closedAt,
+    featured: isOnMarket(status) ? current.featured : null,
   });
   record(store, {
     action: 'change_status',

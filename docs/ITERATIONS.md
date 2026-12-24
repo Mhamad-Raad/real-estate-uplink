@@ -138,8 +138,9 @@ Estimates are working days for one developer with coding agents.
 
 ## Iteration 3: Houses and photos (7–9 days)
 
-- [ ] Listings domain: entity, value objects, status machine, price rules, publish requirements.
-- [ ] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+- [x] Listings domain: entity, value objects, status machine, price rules, publish requirements.
+- [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
+      Domain and application only, on in-memory adapters; the Drizzle adapters and staff routes come next.
 - [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
 - [ ] Owner agreement document upload (private).

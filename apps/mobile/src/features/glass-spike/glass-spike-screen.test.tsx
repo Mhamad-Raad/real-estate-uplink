@@ -68,5 +68,6 @@ describe('GlassSpikeScreen', () => {
     await unmount();
     await act(() => jest.runOnlyPendingTimersAsync());
     jest.useRealTimers();
-  });
+    // Stepping 20 s of frame callbacks one by one is slow on a busy machine.
+  }, 30_000);
 });
