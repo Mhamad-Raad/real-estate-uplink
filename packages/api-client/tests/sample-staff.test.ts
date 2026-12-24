@@ -408,7 +408,7 @@ describe('sample staff records', () => {
     const invite = { name: 'New Sample', email: 'Aram.Sample@example.com', role: 'agent' } as const;
     expect(await codeOf(api.staff.inviteStaff(invite))).toBe('VALIDATION_FAILED');
     expect(await codeOf(api.staff.sendPasswordLink(agent.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
-    await expect(api.staff.sendPasswordLink(owner.id)).resolves.toBeUndefined();
+    expect(await codeOf(api.staff.sendPasswordLink(owner.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
     expect(await codeOf(api.staff.sendPasswordLink('nobody'))).toBe('NOT_FOUND');
   });
 

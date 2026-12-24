@@ -126,12 +126,18 @@ const updateStaff = (store: SampleStore, id: string, request: UpdateStaffRequest
   return saved;
 };
 
-/** Sends nothing: the samples have no inboxes. Refuses whom the API refuses. */
+/**
+ * Sends nothing: the samples have no inboxes. Refuses what the API refuses: anyone but an owner,
+ * oneself, a turned-off member and a sample row (so, in the samples, everyone).
+ */
 const sendPasswordLink = (store: SampleStore, id: string): void => {
+  if (store.actor.role !== 'owner') {
+    throw sampleError('FORBIDDEN', 'Only an owner can send a set-password link.');
+  }
   const member = store.state.team.find((candidate) => candidate.id === id);
   if (!member) throw notFound('The team member');
-  if (!member.isActive) {
-    throw sampleError('STAFF_CHANGE_NOT_ALLOWED', 'A turned-off member gets no link.');
+  if (member.id === store.actor.id || !member.isActive || member.isSample) {
+    throw sampleError('STAFF_CHANGE_NOT_ALLOWED', 'This member gets no set-password link.');
   }
 };
 
