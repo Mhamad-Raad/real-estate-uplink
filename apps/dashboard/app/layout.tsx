@@ -9,6 +9,7 @@ import { getTranslate } from '@/lib/translate';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { PreferencesProvider } from '@/lib/use-preferences';
 import { SampleApiProvider } from '@/mocks';
+import { privateSampleHouses } from '@/mocks/private-samples';
 import { Toaster } from '@/ui';
 import './globals.css';
 
@@ -29,7 +30,7 @@ const RootLayout = async ({ children }: { readonly children: ReactNode }) => {
       <body>
         <TranslatorProvider locale={locale} words={messages[locale]}>
           <PreferencesProvider>
-            <SampleApiProvider>
+            <SampleApiProvider privateHouses={privateSampleHouses()}>
               <StaffRoleProvider>{children}</StaffRoleProvider>
             </SampleApiProvider>
           </PreferencesProvider>
