@@ -49,7 +49,12 @@ const pixelsOf = (element: Element, name: string, min: number, max: number) => {
     : fail(`<${element.tagName}> has "${name}" outside ${String(min)} to ${String(max)}.`);
 };
 
-const MAX_FACE = 16_384;
+/** Larger faces would need gigabytes of memory to stitch. */
+const MAX_FACE = 8192;
+/** Pano2VR cuts tiles of 256 to 1024 px; tiny tiles would mean millions of files. */
+const MIN_TILE = 128;
+/** A tour of a few hundred rooms is well under this. */
+export const MAX_XML_BYTES = 10 * 1024 * 1024;
 
 const childOf = (parent: Element, name: string) =>
   parent.querySelector(`:scope > ${name}`) ?? fail(`<${parent.tagName}> has no <${name}>.`);
@@ -67,7 +72,7 @@ const readInput = (panorama: Element) => {
     tileUrl,
     faceSize,
     level: ascending.length - 1,
-    tileSize: pixelsOf(input, 'leveltilesize', 1, MAX_FACE),
+    tileSize: pixelsOf(input, 'leveltilesize', MIN_TILE, MAX_FACE),
     overlap: pixelsOf(input, 'overlap', 0, 8),
   };
 };
@@ -95,6 +100,9 @@ const readRoom = (panorama: Element): Pano2vrRoom => {
 };
 
 export const parsePanoXml = (xml: string): Pano2vrTour => {
+  if (Buffer.byteLength(xml) > MAX_XML_BYTES) fail('the file is too large.');
+  // A Pano2VR tour has no DOCTYPE; refusing it rules out entity tricks.
+  if (/<!DOCTYPE/i.test(xml)) fail('the file has a DOCTYPE, which a tour never has.');
   const { DOMParser } = new JSDOM('').window;
   const document = new DOMParser().parseFromString(xml, 'application/xml');
   if (document.querySelector('parsererror')) fail('the file is not valid XML.');

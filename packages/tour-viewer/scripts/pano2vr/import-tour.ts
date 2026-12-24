@@ -3,15 +3,15 @@
  * and tiles the viewer loads, and a `tour.json` that passes the tour contract. Only rooms, doors,
  * start views and titles are taken; info points, sounds and user data are left behind.
  */
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { type TileLevel, type TourWrite, tourWriteSchema } from '@uplink/contracts';
 import { BASE_WIDTH, JPEG, TILE_SIZE, writeTileLevel } from '../tile-cutter.ts';
-import { readCubeFaces } from './cube-faces.ts';
+import { checkTiles, readCubeFaces } from './cube-faces.ts';
 import { directionFromPano2vr } from './directions.ts';
-import { type NadirPatch, coverNadir } from './nadir.ts';
-import { type Pano2vrRoom, parsePanoXml } from './pano-xml.ts';
+import { type NadirPatch, assertNadirFits, coverNadir } from './nadir.ts';
+import { MAX_XML_BYTES, type Pano2vrRoom, parsePanoXml } from './pano-xml.ts';
 import { cubeToEquirect } from './projection.ts';
 import { roomNames } from './room-names.ts';
 
@@ -110,8 +110,12 @@ export const importPano2vr = async (
   outDir: string,
   options: ImportOptions,
 ): Promise<TourWrite> => {
-  const { startId, rooms } = parsePanoXml(await readFile(join(exportDir, 'pano.xml'), 'utf8'));
+  const xmlFile = join(exportDir, 'pano.xml');
+  if ((await stat(xmlFile)).size > MAX_XML_BYTES) throw new Error('pano.xml is too large.');
+  const { startId, rooms } = parsePanoXml(await readFile(xmlFile, 'utf8'));
   const tour = tourFromPano2vr(rooms, startId, options);
+  checkTiles(exportDir, rooms);
+  assertNadirFits(options.nadir);
   await rm(join(outDir, 'rooms'), { recursive: true, force: true });
   for (const [index, room] of rooms.entries()) {
     const sceneId = sceneIdOf(index);

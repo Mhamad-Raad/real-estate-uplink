@@ -15,6 +15,6 @@ export const directionFromPano2vr = ({
   readonly pan: number;
   readonly tilt: number;
 }): ViewDirection => ({
-  yaw: (((-toRadians(pan) % TWO_PI) + TWO_PI) % TWO_PI) % TWO_PI,
+  yaw: ((-toRadians(pan) % TWO_PI) + TWO_PI) % TWO_PI,
   pitch: Math.min(Math.PI / 2, Math.max(-Math.PI / 2, toRadians(tilt))),
 });

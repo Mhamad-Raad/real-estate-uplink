@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePanoXml } from '../../scripts/pano2vr/pano-xml.ts';
-import { FIXTURE_XML } from './fixture.ts';
+import { FACE_SIZE, FIXTURE_XML, TILE_SIZE } from './fixture.ts';
 
 describe('parsePanoXml', () => {
   const tour = parsePanoXml(FIXTURE_XML);
@@ -11,9 +11,9 @@ describe('parsePanoXml', () => {
     expect(tour.rooms[0]).toMatchObject({
       title: 'Living Room / غرفة المعيشة',
       tileUrl: 'tiles/node2/cf_%c/l_%l/c_%x/tile_%y.jpg',
-      faceSize: 16,
+      faceSize: FACE_SIZE,
       level: 1,
-      tileSize: 6,
+      tileSize: TILE_SIZE,
       overlap: 1,
       start: { pan: -30, tilt: -10 },
     });
@@ -38,11 +38,24 @@ describe('parsePanoXml', () => {
     expect(() => parsePanoXml(escape)).toThrow(/unexpected tile path/);
   });
 
-  it('refuses missing numbers and tile sizes that would never end', () => {
+  it('refuses missing numbers, tiny tiles and faces too large to stitch', () => {
+    const tiles = `leveltilesize="${String(TILE_SIZE)}"`;
+    const face = `<level width="${String(FACE_SIZE)}"`;
     expect(() => parsePanoXml(FIXTURE_XML.replace('pan="-30"', ''))).toThrow(/no number in "pan"/);
-    expect(() =>
-      parsePanoXml(FIXTURE_XML.replaceAll('leveltilesize="6"', 'leveltilesize="0"')),
-    ).toThrow(/leveltilesize/);
+    expect(() => parsePanoXml(FIXTURE_XML.replaceAll(tiles, 'leveltilesize="127"'))).toThrow(
+      /leveltilesize/,
+    );
+    expect(() => parsePanoXml(FIXTURE_XML.replace(face, '<level width="8193"'))).toThrow(
+      /"width" outside 1 to 8192/,
+    );
+    expect(() => parsePanoXml(FIXTURE_XML.replace(face, '<level width="8192"'))).not.toThrow();
+  });
+
+  it('refuses a DOCTYPE and files over 10 MB before reading them', () => {
+    const doctype = FIXTURE_XML.replace('<tour', '<!DOCTYPE tour [<!ENTITY a "a">]>\n<tour');
+    expect(() => parsePanoXml(doctype)).toThrow(/DOCTYPE/);
+    const padding = `<!--${' '.repeat(10 * 1024 * 1024)}-->`;
+    expect(() => parsePanoXml(`${FIXTURE_XML}${padding}`)).toThrow(/too large/);
   });
 
   it('refuses a start room that does not exist', () => {

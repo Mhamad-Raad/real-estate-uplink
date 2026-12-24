@@ -1,4 +1,5 @@
-import { resolve, sep } from 'node:path';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, relative, resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import type { Pano2vrRoom } from './pano-xml.ts';
 import { type CubeFaces, type RawImage, createImage } from './projection.ts';
@@ -6,7 +7,12 @@ import { type CubeFaces, type RawImage, createImage } from './projection.ts';
 const CHANNELS = 3;
 const FACE_COUNT = 6;
 
-/** The file of one tile, refused when the path would leave the export folder. */
+const leaves = (root: string, file: string) => {
+  const between = relative(root, file);
+  return between === '' || between.startsWith(`..${sep}`) || isAbsolute(between);
+};
+
+/** The file of one tile, refused when it would leave the export folder, also through a link. */
 export const tileFile = (
   exportDir: string,
   room: Pano2vrRoom,
@@ -23,8 +29,22 @@ export const tileFile = (
       .replace('%x', String(col))
       .replace('%y', String(row)),
   );
-  if (!file.startsWith(`${root}${sep}`)) throw new Error(`Tile path leaves the export folder.`);
+  if (leaves(root, file) || leaves(realpathSync.native(root), realpathSync.native(file))) {
+    throw new Error(`Tile path leaves the export folder.`);
+  }
   return file;
+};
+
+/** Every tile of every room, checked before anything is written or removed. */
+export const checkTiles = (exportDir: string, rooms: readonly Pano2vrRoom[]) => {
+  for (const room of rooms) {
+    const count = Math.ceil(room.faceSize / room.tileSize);
+    for (let face = 0; face < FACE_COUNT; face++) {
+      for (let col = 0; col < count; col++) {
+        for (let row = 0; row < count; row++) tileFile(exportDir, room, face, col, row);
+      }
+    }
+  }
 };
 
 const copyInto = (

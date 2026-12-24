@@ -12,6 +12,11 @@ const CHANNELS = 3;
 const SAMPLE_RING = 4;
 /** The middle of the patch is a little darker, like a shadow under the camera. */
 const CENTRE_SHADE = 0.85;
+/**
+ * The bottom face reaches 45° from straight down at the middle of its edges, so the patch and
+ * its floor ring must end before that.
+ */
+const MAX_REACH = 45;
 
 const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 
@@ -37,15 +42,27 @@ const ringColour = (face: RawImage, from: number, to: number) => {
       count += 1;
     }
   }
-  return sum.map((total) => (count === 0 ? 0 : total / count));
+  if (count === 0) throw new Error('The face is too small to read the floor colour.');
+  return sum.map((total) => total / count);
+};
+
+/** Throws unless the patch, its feather and the floor ring fit on the bottom face. */
+export const assertNadirFits = ({ radius, feather }: NadirPatch) => {
+  if (radius < 0 || feather < 0 || radius + feather + SAMPLE_RING > MAX_REACH) {
+    throw new Error(
+      `The nadir patch and its feather must fit in ${String(MAX_REACH - SAMPLE_RING)}°.`,
+    );
+  }
 };
 
 /**
  * Covers whatever sits straight below the camera (the tripod, or another studio's logo) with a
  * plain patch in the floor's own colour. Changes the bottom face in place.
  */
-export const coverNadir = (down: RawImage, { radius, feather }: NadirPatch) => {
-  if (radius <= 0) return;
+export const coverNadir = (down: RawImage, patch: NadirPatch) => {
+  assertNadirFits(patch);
+  const { radius, feather } = patch;
+  if (radius === 0) return;
   const colour = ringColour(down, radius + feather, radius + feather + SAMPLE_RING);
   const maxRadius = Math.tan(toRadians(radius));
   for (let y = 0; y < down.height; y++) {

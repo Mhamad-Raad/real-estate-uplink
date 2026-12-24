@@ -12,8 +12,8 @@
 import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
+import { assertOutsideRepo } from '@uplink/contracts/samples/outside-repo';
 import { importPano2vr } from './pano2vr/import-tour.ts';
-import { assertOutsideRepo } from './outside-repo.ts';
 import { TEST_TOUR_PORT } from './test-tour-layout.ts';
 
 const { values, positionals } = parseArgs({
@@ -30,15 +30,15 @@ const [exportDir, outDir] = positionals.map((path) => resolve(path));
 if (exportDir === undefined || outDir === undefined) {
   throw new Error('Usage: import-pano2vr <export folder> <output folder> [options]');
 }
-assertOutsideRepo(outDir);
+assertOutsideRepo(outDir, import.meta.dirname);
 if (`${outDir}/`.startsWith(`${exportDir}/`) || `${exportDir}/`.startsWith(`${outDir}/`)) {
   throw new Error('Keep the output folder apart from the export folder.');
 }
 
 const degrees = (value: string, name: string) => {
   const parsed = Number(value);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 45) {
-    throw new Error(`--${name} takes degrees from 0 to 45.`);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 41) {
+    throw new Error(`--${name} takes degrees from 0 to 41.`);
   }
   return parsed;
 };

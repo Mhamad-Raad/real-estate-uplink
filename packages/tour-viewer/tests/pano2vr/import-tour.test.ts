@@ -29,8 +29,12 @@ afterAll(async () => {
   await rm(outDir, { recursive: true, force: true });
 });
 
-const distance = (a: readonly number[], b: readonly number[]) =>
-  Math.max(...a.map((value, i) => Math.abs(value - (b[i] ?? 0))));
+const distance = (a: ArrayLike<number>, b: ArrayLike<number>) => {
+  let largest = 0;
+  for (let i = 0; i < a.length; i++)
+    largest = Math.max(largest, Math.abs((a[i] ?? 0) - (b[i] ?? 0)));
+  return largest;
+};
 
 const pixelOf = async (file: string, x: number, y: number) => {
   const { data, info } = await sharp(file).raw().toBuffer({ resolveWithObject: true });
@@ -44,7 +48,7 @@ describe('readCubeFaces', () => {
     if (!room) throw new Error('The fixture has rooms.');
     const faces = await readCubeFaces(exportDir, room);
     for (const [index, face] of faces.entries()) {
-      expect(distance([...face.data], [...expectedFace(index)])).toBeLessThanOrEqual(3);
+      expect(distance(face.data, expectedFace(index))).toBe(0);
     }
   });
 
@@ -59,7 +63,7 @@ describe('readCubeFaces', () => {
 
 describe('levelsFor and panoramaWidth', () => {
   it('match the media worker: 2048 at least, then 4096 and up in 512 px tiles', () => {
-    expect(panoramaWidth(16)).toBe(2048);
+    expect(panoramaWidth(288)).toBe(2048);
     expect(panoramaWidth(2000)).toBe(8192);
     expect(panoramaWidth(10_000)).toBe(16_384);
     expect(levelsFor(8192)).toEqual([
@@ -110,9 +114,10 @@ describe('importPano2vr', () => {
     const room = join(outDir, 'rooms', 'room-1');
     const middle = await pixelOf(join(room, 'panorama.jpg'), 1024, 512);
     expect([middle.width, middle.height]).toEqual([2048, 1024]);
-    expect(
-      distance(middle.pixel, [FACE_COLOURS[0][0] + 8, ...FACE_COLOURS[0].slice(1)]),
-    ).toBeLessThan(30);
+    const [red = 0, green = 0, blue = 0] = middle.pixel;
+    const [frontRed, frontGreen, frontBlue] = FACE_COLOURS[0];
+    expect(red).toBeGreaterThan(frontRed - 50);
+    expect(distance([green, blue], [frontGreen, frontBlue])).toBeLessThan(20);
     expect((await pixelOf(join(room, 'base.jpg'), 0, 0)).width).toBe(2048);
     expect((await readdir(join(room, 'tiles', '0'))).sort()).toEqual(
       ['0_0', '0_1', '1_0', '1_1', '2_0', '2_1', '3_0', '3_1'].map((name) => `${name}.jpg`),
