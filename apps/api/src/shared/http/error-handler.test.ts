@@ -75,11 +75,14 @@ describe('handleError', () => {
     expect(res.headers.get('Retry-After')).toBe('42');
   });
 
-  it('tells a client to come back when the server is busy', async () => {
-    const res = await throwing(new ServerBusyError(5)).request();
+  it('tells a client to come back when the server is busy, and logs it as a warning', async () => {
+    const busy = throwing(new ServerBusyError(5));
+    const res = await busy.request();
     expect(res.status).toBe(503);
     expect(res.headers.get('Retry-After')).toBe('5');
     expect(apiErrorSchema.parse(await res.json()).error.code).toBe('SERVER_BUSY');
+    const lines = busy.log.lines.filter(({ message }) => message === 'The server is busy');
+    expect(lines.map(({ level }) => level)).toEqual(['warn']);
   });
 
   it('keeps the status of a framework refusal', async () => {
