@@ -31,10 +31,10 @@ export const docker: DockerRun = (args, { input, env, what } = {}) => {
     ...(input === undefined ? {} : { input }),
     ...(env === undefined ? {} : { env: { ...process.env, ...env } }),
   });
-  if (result.error !== undefined) throw result.error;
-  if (result.status !== 0) {
-    throw new DockerCommandError(what ?? `docker ${args[0] ?? ''}`, result.stderr.trim());
-  }
+  const command = what ?? `docker ${args[0] ?? ''}`;
+  // For example docker is not installed, or the output went past the buffer.
+  if (result.error !== undefined) throw new DockerCommandError(command, result.error.message);
+  if (result.status !== 0) throw new DockerCommandError(command, result.stderr.trim());
   return result.stdout;
 };
 
@@ -46,13 +46,14 @@ export type DatabaseLogin = { readonly user: string; readonly database: string }
  * printed: unaligned, no headers, columns split by `|`. Stops at the first error.
  */
 export const psql = (
+  run: DockerRun,
   container: string,
   { user, database }: DatabaseLogin,
   sql: string,
   variables: Readonly<Record<string, string>> = {},
 ): string => {
   const settings = Object.entries(variables).flatMap(([name, value]) => ['-v', `${name}=${value}`]);
-  return docker(
+  return run(
     [
       ...['exec', '-i', '-u', 'postgres', container, 'psql', '-X', '-q', '-A', '-t'],
       ...['-v', 'ON_ERROR_STOP=1', ...settings, '-U', user, '-d', database],
@@ -72,8 +73,8 @@ export type ContainerInfo = {
 const isStringArray = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-export const inspectContainer = (id: string): ContainerInfo => {
-  const read = (format: string) => docker(['inspect', '--format', format, id]).trim();
+export const inspectContainer = (run: DockerRun, id: string): ContainerInfo => {
+  const read = (format: string) => run(['inspect', '--format', format, id]).trim();
   const env: unknown = JSON.parse(read('{{json .Config.Env}}'));
   if (!isStringArray(env)) throw new DockerCommandError('docker inspect', 'unexpected env format');
   const network = read('{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}')
@@ -89,5 +90,5 @@ export const inspectContainer = (id: string): ContainerInfo => {
   return { id, image: read('{{.Image}}'), network, env: new Map(pairs) };
 };
 
-export const isRunning = (id: string) =>
-  docker(['inspect', '--format', '{{.State.Running}}', id]).trim() === 'true';
+export const isRunning = (run: DockerRun, id: string) =>
+  run(['inspect', '--format', '{{.State.Running}}', id]).trim() === 'true';

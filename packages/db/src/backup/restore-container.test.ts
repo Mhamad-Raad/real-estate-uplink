@@ -4,6 +4,7 @@ import { DockerCommandError, type DockerOptions } from './docker.ts';
 import {
   cleanUpOnSignal,
   createRestoreContainer,
+  isStale,
   removeRestoreContainer,
   removeStaleRestoreContainers,
   RESTORE_LABEL,
@@ -21,20 +22,53 @@ const fakeDocker = (answer: (args: readonly string[]) => string = () => '') => {
   return { run, calls };
 };
 
+describe('isStale', () => {
+  const now = new Date('2026-12-24T12:00:00Z');
+  const hour = 3_600_000;
+
+  it('leaves a running container that another run may still use', () => {
+    expect(isStale({ running: true, created: new Date('2026-12-24T11:30:00Z') }, now, hour)).toBe(
+      false,
+    );
+  });
+
+  it('takes a stopped container', () => {
+    expect(isStale({ running: false, created: now }, now, hour)).toBe(true);
+  });
+
+  it('takes a running container older than the longest run', () => {
+    expect(isStale({ running: true, created: new Date('2026-12-24T10:59:00Z') }, now, hour)).toBe(
+      true,
+    );
+  });
+});
+
 describe('removeStaleRestoreContainers', () => {
-  it('removes every container with the label, with its volume', () => {
-    const docker = fakeDocker((args) => (args[0] === 'ps' ? 'aaa\nbbb\n' : ''));
-    expect(removeStaleRestoreContainers(docker.run)).toEqual(['aaa', 'bbb']);
-    expect(docker.calls.map((call) => call.args)).toEqual([
+  const now = new Date('2026-12-24T12:00:00Z');
+  const states: Readonly<Record<string, string>> = {
+    stopped: 'false 2026-12-24T11:59:00Z',
+    busy: 'true 2026-12-24T11:59:00Z',
+    hung: 'true 2026-12-24T09:00:00Z',
+  };
+  const answer = (args: readonly string[]) => {
+    if (args[0] === 'ps') return 'stopped\nbusy\nhung\n';
+    if (args[0] === 'inspect') return states[args.at(-1) ?? ''] ?? '';
+    return '';
+  };
+
+  it('removes stopped and hung labelled containers, with their volumes, and leaves busy ones', () => {
+    const docker = fakeDocker(answer);
+    expect(removeStaleRestoreContainers(docker.run, now, 3_600_000)).toEqual(['stopped', 'hung']);
+    expect(docker.calls.map((call) => call.args).filter((args) => args[0] !== 'inspect')).toEqual([
       ['ps', '--all', '--quiet', '--filter', `label=${RESTORE_LABEL}`],
-      ['rm', '--force', '--volumes', 'aaa'],
-      ['rm', '--force', '--volumes', 'bbb'],
+      ['rm', '--force', '--volumes', 'stopped'],
+      ['rm', '--force', '--volumes', 'hung'],
     ]);
   });
 
   it('does nothing when none is left', () => {
     const docker = fakeDocker();
-    expect(removeStaleRestoreContainers(docker.run)).toEqual([]);
+    expect(removeStaleRestoreContainers(docker.run, now, 3_600_000)).toEqual([]);
     expect(docker.calls).toHaveLength(1);
   });
 });

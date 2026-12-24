@@ -13,15 +13,34 @@ export type RestoreContainerSpec = {
   readonly script: string;
 };
 
+export type ContainerState = { readonly running: boolean; readonly created: Date };
+
 /**
- * Removes restore containers a run left behind, for example when the computer slept or the
- * process was killed hard. Only one restore test runs at a time. Returns the removed ids.
+ * A restore container another run could still be using is running and younger than the longest
+ * a restore test takes; anything else was left behind (the computer slept, the process was
+ * killed hard).
  */
-export const removeStaleRestoreContainers = (run: DockerRun): readonly string[] => {
+export const isStale = ({ running, created }: ContainerState, now: Date, maxRunMs: number) =>
+  !running || now.getTime() - created.getTime() > maxRunMs;
+
+const readState = (run: DockerRun, id: string): ContainerState => {
+  const [running, created] = run(['inspect', '--format', '{{.State.Running}} {{.Created}}', id])
+    .trim()
+    .split(' ');
+  return { running: running === 'true', created: new Date(created ?? 0) };
+};
+
+/** Removes restore containers that earlier runs left behind. Returns the removed ids. */
+export const removeStaleRestoreContainers = (
+  run: DockerRun,
+  now: Date,
+  maxRunMs: number,
+): readonly string[] => {
   const ids = run(['ps', '--all', '--quiet', '--filter', `label=${RESTORE_LABEL}`])
     .split('\n')
     .map((id) => id.trim())
-    .filter((id) => id !== '');
+    .filter((id) => id !== '')
+    .filter((id) => isStale(readState(run, id), now, maxRunMs));
   for (const id of ids) run(['rm', '--force', '--volumes', id]);
   return ids;
 };

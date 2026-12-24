@@ -1,11 +1,12 @@
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { randomBytes } from 'node:crypto';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setTimeout as wait } from 'node:timers/promises';
 import { MIGRATIONS_FOLDER } from '../migrate.ts';
 import {
   type DatabaseLogin,
   type ContainerInfo,
   DockerCommandError,
+  type DockerRun,
   docker,
   inspectContainer,
   isRunning,
@@ -26,7 +27,25 @@ import {
   createRestoreContainer,
   removeRestoreContainer,
   removeStaleRestoreContainers,
+  type SignalSource,
 } from './restore-container.ts';
+
+/** What the restore test touches outside itself; tests pass fakes. */
+export type RestoreTestDeps = {
+  readonly run: DockerRun;
+  readonly signals: SignalSource;
+  readonly exit: (code: number) => void;
+  readonly sleep: (ms: number) => Promise<unknown>;
+  readonly now: () => Date;
+};
+
+const realDeps: RestoreTestDeps = {
+  run: docker,
+  signals: process,
+  exit: (code) => process.exit(code),
+  sleep: (ms) => wait(ms),
+  now: () => new Date(),
+};
 
 /** The stanza name in `infra/docker/postgres/pgbackrest.conf` and the archive command. */
 const STANZA = 'uplink';
@@ -64,28 +83,27 @@ export type RestoreReport = {
   readonly rows: RowCounts;
 };
 
-const pgbackrest = (container: string, command: string, ...args: string[]) =>
-  docker(
-    ['exec', '-u', 'postgres', container, 'pgbackrest', `--stanza=${STANZA}`, ...args, command],
-    {
-      what: `docker exec pgbackrest ${command}`,
-    },
-  );
+const pgbackrest = (run: DockerRun, container: string, command: string, ...args: string[]) =>
+  run(['exec', '-u', 'postgres', container, 'pgbackrest', `--stanza=${STANZA}`, ...args, command], {
+    what: `docker exec pgbackrest ${command}`,
+  });
 
 const loginOf = ({ env }: ContainerInfo): DatabaseLogin => {
   const user = env.get('POSTGRES_USER') ?? 'postgres';
   return { user, database: env.get('POSTGRES_DB') ?? user };
 };
 
-const liveContainer = (composeFile: string) => {
-  const id = docker(['compose', '-f', composeFile, 'ps', '-q', 'postgres']).trim();
+const liveContainer = (run: DockerRun, composeFile: string) => {
+  const id = run(['compose', '-f', composeFile, 'ps', '-q', 'postgres'], {
+    what: 'docker compose ps',
+  }).trim();
   if (id === '') throw new RestoreTestError('Postgres is not running. Start it with `pnpm db:up`.');
-  return inspectContainer(id);
+  return inspectContainer(run, id);
 };
 
 /** Counts every table and writes a named restore point right after, with writers held off. */
-const takeSnapshot = (live: ContainerInfo, restorePoint: string): RowCounts => {
-  const output = psql(live.id, loginOf(live), SNAPSHOT, { restore_point: restorePoint });
+const takeSnapshot = (run: DockerRun, live: ContainerInfo, restorePoint: string): RowCounts => {
+  const output = psql(run, live.id, loginOf(live), SNAPSHOT, { restore_point: restorePoint });
   const counts = output.split('\n').at(0);
   if (counts === undefined) throw new RestoreTestError('The live database printed no row counts.');
   return parseRowCounts(counts);
@@ -106,9 +124,9 @@ const restoreSpec = (live: ContainerInfo, name: string, backup: string, restoreP
   ].join(' '),
 });
 
-const askRecovery = (id: string, login: DatabaseLogin) => {
+const askRecovery = (run: DockerRun, id: string, login: DatabaseLogin) => {
   try {
-    return psql(id, login, 'select pg_is_in_recovery();');
+    return psql(run, id, login, 'select pg_is_in_recovery();');
   } catch (error) {
     // Until the restore is done there is no server to ask; keep waiting.
     if (error instanceof DockerCommandError) return null;
@@ -116,26 +134,34 @@ const askRecovery = (id: string, login: DatabaseLogin) => {
   }
 };
 
-const waitUntilPromoted = async (id: string, login: DatabaseLogin) => {
-  const deadline = Date.now() + PROMOTE_TIMEOUT_MS;
-  while (askRecovery(id, login) !== 'f') {
-    if (!isRunning(id)) {
-      const logs = docker(['logs', '--tail', '30', id]);
+const waitUntilPromoted = async (
+  { run, sleep, now }: RestoreTestDeps,
+  id: string,
+  login: DatabaseLogin,
+) => {
+  const deadline = now().getTime() + PROMOTE_TIMEOUT_MS;
+  while (askRecovery(run, id, login) !== 'f') {
+    if (!isRunning(run, id)) {
+      const logs = run(['logs', '--tail', '30', id]);
       throw new RestoreTestError(`The restore container stopped. Its last lines:\n${logs}`);
     }
-    if (Date.now() > deadline) throw new RestoreTestError('The restore took over 10 minutes.');
+    if (now().getTime() > deadline) {
+      throw new RestoreTestError('The restore took over 10 minutes.');
+    }
     await sleep(1000);
   }
 };
 
 /** Checks the restored database against the code and the snapshot; throws on any difference. */
-const checkRestored = (id: string, login: DatabaseLogin, expected: RowCounts) => {
+const checkRestored = (run: DockerRun, id: string, login: DatabaseLogin, expected: RowCounts) => {
   const journal = readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER });
   const applied = parseAppliedMigrations(
-    psql(id, login, 'select hash, created_at from drizzle.__drizzle_migrations order by id;'),
+    psql(run, id, login, 'select hash, created_at from drizzle.__drizzle_migrations order by id;'),
   );
-  const extensions = psql(id, login, 'select extname from pg_extension order by 1;').split('\n');
-  const rows = parseRowCounts(psql(id, login, COUNT_ROWS));
+  const extensions = psql(run, id, login, 'select extname from pg_extension order by 1;').split(
+    '\n',
+  );
+  const rows = parseRowCounts(psql(run, id, login, COUNT_ROWS));
   const problems = [
     ...compareMigrations(journal, applied),
     ...REQUIRED_EXTENSIONS.filter((name) => !extensions.includes(name)).map(
@@ -157,17 +183,21 @@ export type RestoreTestOptions = {
 };
 
 /** Finds the latest backup, writes a restore point and returns what the restore must match. */
-const prepare = (live: ContainerInfo, { maxAgeHours, log }: RestoreTestOptions) => {
-  const backup = latestBackup(pgbackrest(live.id, 'info', '--output=json'), STANZA);
-  const ageHours = checkBackupAge(backup, new Date(), maxAgeHours);
+const prepare = (
+  { run, now }: RestoreTestDeps,
+  live: ContainerInfo,
+  { maxAgeHours, log }: RestoreTestOptions,
+) => {
+  const backup = latestBackup(pgbackrest(run, live.id, 'info', '--output=json'), STANZA);
+  const ageHours = checkBackupAge(backup, now(), maxAgeHours);
   const suffix = randomBytes(4).toString('hex');
-  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  const stamp = now().toISOString().replace(/\D/g, '').slice(0, 14);
   const restorePoint = `restore-test-${stamp}-${suffix}`;
   log(`Latest backup ${backup.label}, ${ageHours.toFixed(1)} hours old.`);
   log(`Writing restore point ${restorePoint}.`);
-  const expected = takeSnapshot(live, restorePoint);
+  const expected = takeSnapshot(run, live, restorePoint);
   // Closes the current WAL segment and waits until it is in the repository.
-  pgbackrest(live.id, 'check');
+  pgbackrest(run, live.id, 'check');
   return {
     backup: backup.label,
     ageHours,
@@ -182,25 +212,29 @@ const prepare = (live: ContainerInfo, { maxAgeHours, log }: RestoreTestOptions) 
  * throwaway container; checks its migrations, extensions and row counts; then removes it, also
  * on failure, Ctrl-C or a stop signal.
  */
-export const runRestoreTest = async (options: RestoreTestOptions): Promise<RestoreReport> => {
+export const runRestoreTest = async (
+  options: RestoreTestOptions,
+  deps: RestoreTestDeps = realDeps,
+): Promise<RestoreReport> => {
   const { log } = options;
-  for (const id of removeStaleRestoreContainers(docker)) {
+  const { run } = deps;
+  for (const id of removeStaleRestoreContainers(run, deps.now(), PROMOTE_TIMEOUT_MS)) {
     log(`Removed a restore container left by an earlier run: ${id.slice(0, 12)}.`);
   }
-  const live = liveContainer(options.composeFile);
-  const { backup, ageHours, restorePoint, expected, name } = prepare(live, options);
-  const started = Date.now();
-  const id = createRestoreContainer(docker, restoreSpec(live, name, backup, restorePoint));
+  const live = liveContainer(run, options.composeFile);
+  const { backup, ageHours, restorePoint, expected, name } = prepare(deps, live, options);
+  const started = deps.now().getTime();
+  const id = createRestoreContainer(run, restoreSpec(live, name, backup, restorePoint));
   const remove = () => {
-    removeRestoreContainer(docker, id, log);
+    removeRestoreContainer(run, id, log);
   };
-  const stopListening = cleanUpOnSignal(process, remove, (code) => process.exit(code));
+  const stopListening = cleanUpOnSignal(deps.signals, remove, deps.exit);
   log(`Restoring into the throwaway container ${name}.`);
   try {
-    docker(['start', id]);
-    await waitUntilPromoted(id, loginOf(live));
-    const checks = checkRestored(id, loginOf(live), expected);
-    const seconds = Math.round((Date.now() - started) / 1000);
+    run(['start', id]);
+    await waitUntilPromoted(deps, id, loginOf(live));
+    const checks = checkRestored(run, id, loginOf(live), expected);
+    const seconds = Math.round((deps.now().getTime() - started) / 1000);
     return { backup, backupAgeHours: ageHours, restorePoint, seconds, ...checks };
   } finally {
     stopListening();
