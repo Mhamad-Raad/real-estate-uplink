@@ -11,6 +11,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
+- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
+  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
+- **Screens done:** List your house, Settings, About, Privacy and Terms on the mobile app (#42)
+- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
+  from `@uplink/api-client` (see "Parallel screen work" below)
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
   launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
   in CI (#49, job "Dashboard speed", a required check on `main`)
@@ -31,13 +36,54 @@ Facts only. No secrets, keys, passwords or personal data.
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
-  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
-  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
-  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
-  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
-  areas, mark archived ones, or show rule errors in words (#77)
+  `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
+  password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
+  `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
+  `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
+  (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
+  bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  rule errors in words (#77)
+- **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
+  pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
+  proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
+  #62 stays open for staging
+- **Owner to buy or give for staging:**
+  1. A VPS: Hetzner, 8 GB RAM, Ubuntu LTS, with an SSH key for deploys.
+  2. A domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS. Use A records
+     only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
+     Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
+     client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that
+     turns compression off for the API name (compressed answers that mix secrets with what a client sent
+     can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
+     Cloudflare's client certificate (needs Caddy `client_auth` with Cloudflare's origin-pull CA).
+  3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups and an R2 API
+     token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
+  4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
+     without it no backup can be restored.
+  These go in `infra/staging/.env` on the server only. Then:
+  - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
+    Not ufw: Docker writes its own iptables rules and published ports skip ufw;
+  - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
+  - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
+    1. `c up -d --build --wait postgres`
+    2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
+    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
+    4. `c run --rm migrate`
+    5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
+       (the same one goes in `DATABASE_URL` of `.env.api`)
+    6. `c up -d --wait`
+  - the deploy workflow with the API and dashboard images (not written yet);
+  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+- **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
+- **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
+  (`packages/i18n/src/messages/*/settings.ts`, `legal`), and the List your house words (`*/submit.ts`).
+  Privacy follows PLAN §10 (forms, install number, counted events, location, `tiles.openfreemap.org`,
+  error reports, 24-month deletion); a lawyer or the owner must approve it before beta
+- **Owner to word:** the iOS photos reason (`NSPhotoLibraryUsageDescription`, now the image picker's English
+  default). The system picker does not ask, but the store upload checks the text is there
 - **Owner to word:** the iOS reason for asking location (`NSLocationWhenInUseUsageDescription`), in ckb, ar
   and en. Needed before the first TestFlight upload. A draft English line sits in the `expo-location` plugin
   in `app.config.ts`; the city step's "Use my location" shows it. The ckb and ar versions need Expo
@@ -51,7 +97,7 @@ Facts only. No secrets, keys, passwords or personal data.
 ## How to run Spike A on a real phone (end of Iteration 1)
 
 1. Build a release app with the kit, in `apps/mobile`: `EXPO_PUBLIC_SHOW_KIT=1 pnpm exec expo run:ios
-   --configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
+--configuration Release --device` (iOS 26 iPhone) or `… expo run:android --variant release --device`
    (mid-range Android). Debug builds measure the debugger, not the app.
 2. Settings → Kit → "Glass spike". 200 large cards under the glass top bar and a floating glass panel.
 3. Pick a mode, tap Run, do not touch the screen for 20 s, screenshot the panel. Do it for Auto, Blur, Tint and
@@ -128,7 +174,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   On the VPS, run migrations as the database owner with superuser, or create the extension once by hand.
 - 2026-12-22: the official PostGIS image is amd64 only. Compose and the test helper ask for
   `linux/amd64`; Apple silicon runs it emulated. Keep its tag and digest the same in
-  `infra/docker/compose.local.yml` and `packages/db/src/testing.ts` (a test checks).
+  `infra/docker/postgres/Dockerfile` (our image, adds pgBackRest) and `packages/db/src/testing.ts` (a test
+  checks).
 - 2026-12-22: local services listen on 127.0.0.1 with uncommon ports (Postgres 55432, S3 59000, console
   59001, SMTP 51025, mail web 58025), because this Mac already runs Postgres on 5432. The API defaults
   to port 4000. To run a second copy, set `COMPOSE_PROJECT_NAME` and the `UPLINK_*_PORT` variables.
@@ -269,6 +316,19 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`tests/react-version.test.ts`). Upgrade both together, or Metro loads two Reacts and every hook breaks.
 - 2026-12-22: zod 4 refuses `.extend()` on a refined schema. Contracts keep the plain shape
   (`filterShape`, `submissionShape`) next to the refined schema for reuse.
+- 2026-12-23: `expo-image-picker` and `expo-clipboard` are native modules and the picker has a config plugin
+  (camera and microphone off): run `expo prebuild` before the next build.
+- 2026-12-23: a Jest test that renders with `createQueryClient()` must `clear()` the client after each test,
+  or cached queries keep timers and Jest reports a worker that did not exit (`submit-screen.test.tsx`).
+- 2026-12-23: TanStack Query keeps a mutation's variables (a form's name and phone) in its cache. When the
+  MMKV persister arrives (PLAN §3), set `shouldDehydrateMutation: () => false`, or they land on disk.
+- 2026-12-23: the privacy page promises error reports hold no name or number. When Sentry is added, set
+  `sendDefaultPii: false`, drop input breadcrumbs and scrub in `beforeSend`, or the page is wrong.
+- 2026-12-23: the privacy page says our server does not keep the IP with requests. Iteration 2 must keep IPs
+  out of request logs (Pino logs the remote address by default) and hold them in the rate-limit store only
+  for the limit window.
+- 2026-12-23: the form deletes the picker's cached photo copies when it is sent or cleared
+  (`form-store.ts` `reset`). When uploads arrive, delete only after the upload has finished.
 - 2026-12-22: a TanStack Query result only re-renders for the fields a test or screen reads. A test that
   waits on `data` must read it before acting (`tests/hooks.test.tsx`).
 - 2026-12-23: MapLibre GL 6 looks for its worker next to its own file, which the bundler moves. The
@@ -294,6 +354,46 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-23: staff auth calls Better Auth through `auth.api.*` with `returnHeaders: true`, never its handler.
+  Its built-in origin check only runs on real requests, so `requireOrigin` in `app.ts` is the CSRF guard.
+- 2026-12-23: reset and invite links are our own `reset-password:<token>` verification rows; Better Auth's
+  `resetPassword` spends them. It also makes the password account when there is none, which is how invites work.
+- 2026-12-23: Better Auth's backup code check compares stored codes as strings, so our storage hook hashes
+  the codes on the way in and the gateway hashes what the user typed before checking.
+- 2026-12-23: the worker loads the same env, so it needs `AUTH_SECRET` too.
+- 2026-12-23: auth integration tests give each browser its own `X-Test-Ip`, or the per-address lockout leaks
+  between tests (`tests/support/staff-browser.ts`). Each auth test file has its own members (an email
+  prefix, `tests/support/staff-auth-app.ts`); only `staff-auth-owner.test.ts` makes owners, because the
+  files share one database and the first-owner script refuses once one exists.
+- 2026-12-23: an authenticator code works once, so tests that sign in again step a fake `Date` by 30 s
+  for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
+- 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
+  verification row, whose value is the staff id. Decode it before using it.
+- 2026-12-23: a full staff sign-in sets `uplink.known_device` (path `/v1/staff/auth`); wrong passwords from
+  it count apart from the email's and the address's limits, so a stranger cannot pause the member's
+  own browsers. The integration browser keeps it after sign-out on purpose. A reset, a password change
+  and a new phone return a fresh one; routes must send the cookies the use case returns.
+- 2026-12-24: rate-limit subjects for an address always go through `addressSubject` (IPv6 by /64).
+- 2026-12-24: every `/v1/staff/*` route outside `/v1/staff/auth` and `/v1/staff/team` gets its actor from
+  `requireStaff` with the auth module's `createResolveActor`; those two check the session themselves.
+  The staff auth migration is `0005_staff_auth` (main's 0004 is the area archive).
+- 2026-12-24: `POST /v1/staff/team/{id}/password-link` (owner's "send a set-password link") is in the API
+  and `StaffApi.sendPasswordLink`; its dashboard button waits for the team screen (#77) or the HTTP
+  adapter task.
+- 2026-12-23: production needs Caddy to overwrite `X-Forwarded-For` with the client address (behind
+  Cloudflare: `trusted_proxies` with its ranges, client from `CF-Connecting-IP`) and `TRUST_PROXY=1`;
+  otherwise every sign-in write answers `CLIENT_ADDRESS_UNKNOWN`.
+- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose (drizzle-kit writes
+  it), and formatting it rewrites old snapshots, which must never change.
+- 2026-12-24: on Android a tab screen already ends above the tab bar, but a screen pushed over the tabs
+  runs under the gesture bar: pad its scroll content with the bottom inset (`FormScroll isOverTabs`).
+  Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
+- 2026-12-24: iOS minimizes the tab bar after a scroll down and keeps it small on the next tab. In flows,
+  scroll back to the top, or tap the small bar by its symbol id (`{ id: house }`), before tapping a tab.
+- 2026-12-24: on Android, Maestro's `scrollUntilVisible` swipes from the middle and stalls when that lands
+  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge.
+- 2026-12-24: after merging main, run `pnpm install --frozen-lockfile`; a merged `pnpm-lock.yaml` can point
+  at an entry that no longer exists.
 - 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
   shared group (`units`, `cities`, …) adds it to `SharedWithDashboard` in `packages/i18n/src/messages/index.ts`.
   If TS2589 comes back on a `t()` call with `count`, use a `keyPrefix` `t` (`features/auth/code-form.tsx`).
@@ -310,6 +410,24 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   import that file before the feature.
 - 2026-12-23: the sample API checks its failure switch after its latency timer. Wait for the error on screen
   before turning the failure off, or the call succeeds.
+- 2026-12-24: `pnpm db:up` builds `uplink-postgres:local` and runs `stanza-create` (a no-op once done). It fails
+  with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
+  with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
+  is refused.
+- 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
+  inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
+- 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
+  with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>` with the label
+  `uplink.restore-test=1`; it goes at the end, on failure and on Ctrl-C, and a run first removes any
+  left over (stopped ones, or running ones older than 10 minutes). One run at a time. While it counts rows it holds share locks, so every write waits (up to
+  a few seconds on a small database): never run it against production as it is.
+- 2026-12-24: on a server the restore test needs Node 24 and the repo's dependencies. Check out the tag
+  that is deployed first (`git checkout v0.N.0`), or it compares with another set of migrations. Then
+  `corepack enable && pnpm install --frozen-lockfile --filter @uplink/db...`, then
+  `UPLINK_COMPOSE_FILE=infra/staging/compose.yml RESTORE_TEST_MAX_AGE_HOURS=26 pnpm db:restore-test`
+  (fails when the newest backup is over 26 hours old).
+- 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
+  directory".
 
 ## Parallel screen work (Iteration 1)
 
@@ -319,6 +437,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
   the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
+  | File                                                                                                    | Namespaces                                                                                                    |
+  | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units           |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                   |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                |
+  | `map`                                                                                                   | map (only words customers see)                                                                                |
+  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                           |
+  | `update`                                                                                                | updateRequired                                                                                                |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                              |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
   | File | Namespaces |
   | --- | --- |
   | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
@@ -355,7 +484,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
   email never lands in the public history.
 - Tokens are edited in `packages/design-tokens/src`; `theme.css` is generated from them (`pnpm --filter
-  @uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
+@uplink/design-tokens generate`) and a test fails when it is stale. The theme clears Tailwind's default
   colors, fonts, text sizes, radii and shadows, so only brand classes exist.
 - Imports between TypeScript files in a package use the `.ts` extension, so Node can run them directly.
 - Money amounts are cents for USD and whole dinars for IQD (fils are not used).
@@ -414,6 +543,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Forms show a field's problem only after the step was tried (Next or Send), from the contract schema, with
+  words chosen per field (`src/features/submit/submission-form.ts`). `PhoneField` takes an `error` for that;
+  `useIsOffline` comes from `src/ui`.
+- A choice that restarts the app (`needsRestartFor` in `src/lib/locale`) asks first when it would lose a
+  half-filled form; `LanguageList` awaits its `confirm` prop for it (`ask-before-language-change.ts`).
 - Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
   `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;

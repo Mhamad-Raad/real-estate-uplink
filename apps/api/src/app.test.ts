@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
+import { testDevices } from '../tests/support/in-memory-auth.ts';
 import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
 import { memoryLogger } from '../tests/support/logger.ts';
 import { createApp, type AppDependencies } from './app.ts';
+import { RateLimitedError } from './shared/kernel/errors.ts';
 import type { Readiness } from './modules/health/application/check-readiness.ts';
 import { apiErrorSchema } from '@uplink/contracts';
 
@@ -9,19 +12,22 @@ const READY: Readiness = { ready: true, components: [{ component: 'database', ok
 
 const build = (overrides: Partial<AppDependencies> = {}) => {
   const log = memoryLogger();
+  const auth = inMemoryAuth();
   const app = createApp({
     env: {
       NODE_ENV: 'test',
+      CORS_ORIGINS: ['https://admin.example.com'],
+      TRUST_PROXY: 0,
+      DASHBOARD_ORIGIN: 'https://admin.example.com',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
       RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
-      CORS_ORIGINS: ['https://admin.example.com'],
-      TRUST_PROXY: false,
     },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve(READY),
     useCases: inMemoryUseCases().useCases,
-    rateLimiter: () => Promise.resolve(),
+    auth: auth.useCases,
+    rateLimiter: auth.limiter,
     resolveActor: () => Promise.resolve(null),
     ...overrides,
   });
@@ -154,19 +160,29 @@ describe('API docs', () => {
     );
   });
 
-  it('is hidden in production until staff sign-in exists', async () => {
+  it('needs a staff session in production', async () => {
     const { app } = build({
       env: {
         NODE_ENV: 'production',
         CORS_ORIGINS: [],
-        TRUST_PROXY: true,
+        TRUST_PROXY: 1,
+        DASHBOARD_ORIGIN: 'https://admin.example.com',
         RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
         RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
       },
     });
     const res = await app.request('/v1/docs');
-    expect(res.status).toBe(404);
-    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('NOT_FOUND');
+    expect(res.status).toBe(401);
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('UNAUTHENTICATED');
+  });
+
+  it('lists the staff sign-in routes', async () => {
+    const doc = (await (await build().app.request('/v1/docs')).json()) as {
+      paths: Record<string, unknown>;
+    };
+    expect(Object.keys(doc.paths)).toEqual(
+      expect.arrayContaining(['/v1/staff/auth/sign-in', '/v1/staff/team/{id}']),
+    );
   });
 });
 
@@ -193,5 +209,72 @@ describe('request bodies', () => {
     });
     expect(json.status).toBe(404);
     expect((await app.request('/v1/docs')).status).toBe(200);
+  });
+});
+
+describe('client address', () => {
+  const production = {
+    NODE_ENV: 'production' as const,
+    CORS_ORIGINS: [],
+    TRUST_PROXY: 1,
+    DASHBOARD_ORIGIN: 'https://admin.example.com',
+    RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
+    RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+  };
+  const signIn = (app: ReturnType<typeof build>['app'], headers: Record<string, string> = {}) =>
+    app.request('/v1/staff/auth/sign-in', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://admin.example.com',
+        ...headers,
+      },
+      body: JSON.stringify({ email: 'a@example.com', password: 'secret-password' }),
+    });
+
+  it('refuses a sign-in write when the proxy sent no address, and warns once', async () => {
+    const { app, lines } = build({ env: production });
+    for (const attempt of [1, 2]) {
+      const res = await signIn(app);
+      expect(res.status, `attempt ${String(attempt)}`).toBe(503);
+      expect(apiErrorSchema.parse(await res.json()).error.code).toBe('CLIENT_ADDRESS_UNKNOWN');
+    }
+    const warnings = lines.filter((line) => line.message.startsWith('staff request without'));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]?.level).toBe('warn');
+  });
+
+  it('lets the write through once the proxy names the client', async () => {
+    const { app, lines } = build({ env: production });
+    const res = await signIn(app, { 'X-Forwarded-For': '198.51.100.4' });
+    expect(res.status).not.toBe(503);
+    expect(lines.some((line) => line.message.startsWith('staff request without'))).toBe(false);
+  });
+});
+
+describe('the rough cap on sign-in writes per address', () => {
+  const full = () => Promise.reject(new RateLimitedError(30));
+  const signIn = (app: ReturnType<typeof build>['app'], cookie?: string) =>
+    app.request('/v1/staff/auth/sign-in', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://admin.example.com',
+        ...(cookie === undefined ? {} : { Cookie: cookie }),
+      },
+      body: JSON.stringify({ email: 'a@example.com', password: 'secret-password' }),
+    });
+
+  it('stops a browser without a signed device cookie once the address is full', async () => {
+    const { app } = build({ rateLimiter: full });
+    expect((await signIn(app)).status).toBe(429);
+    expect((await signIn(app, 'uplink.known_device=staff-1.forged.0.bad')).status).toBe(429);
+  });
+
+  it("lets the member's own browser through; its own limits still apply in the use case", async () => {
+    const { app } = build({ rateLimiter: full });
+    const [write = ''] = testDevices().remember({ id: 'staff-1', deviceEpoch: 0 });
+    const res = await signIn(app, write.split(';', 1)[0]);
+    expect(res.status).not.toBe(429);
   });
 });

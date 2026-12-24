@@ -18,27 +18,27 @@ https://claude.ai/artifact/WsuCKo6rh3J8uKFSJ1nBzB. Do not copy their code; reuse
 
 ### Color
 
-| Token | Dark | Light | Use |
-| --- | --- | --- | --- |
-| `bg` | `#0B0A10` | `#F8F6F1` | App background |
-| `bg-raised` | `#120F1A` | `#FFFFFF` | Behind sheets, tab content |
-| `surface` | `#17151F` | `#FFFFFF` | Cards, panels (non-glass) |
-| `surface-2` | `#221F2C` | `#ECE8F1` | Chips, rows inside cards, inputs |
-| `line` | `#2A2733` | `#DFDAE6` | Borders, dividers |
-| `line-strong` | `#3A3646` | `#B9B1C6` | Outlined buttons, focus-less borders |
-| `text` | `#F2F0EA` | `#15121D` | Main text |
-| `text-2` | `#C9CAD1` | `#3B3747` | Body text |
-| `text-3` | `#A9ABB3` | `#55505F` | Secondary text |
-| `text-4` | `#8E8A99` | `#625D6E` | Labels, meta (4.8:1 on `surface-2`, the lowest pair; never on photos) |
-| `accent` | `#A78BFA` | `#6D28D9` | Primary actions, our price, active states |
-| `on-accent` | `#0B0A10` | `#FFFFFF` | Text on accent |
-| `accent-deep` | `#5B21B6` | `#DDD0FA` | Featured backgrounds, glows |
-| `purple` | `#6D28D9` | `#6D28D9` | Logo squares, focus rings, glow core |
-| `purple-dark` | `#3B1A8F` | `#3B1A8F` | Logo low state |
-| `success` | `#4ADE80` | `#116932` | "New", savings chip, live dots |
-| `warning` | `#FBBF24` | `#8A4B00` | "Reserved", alerts |
-| `danger` | `#F87171` | `#B42318` | Errors, destructive actions |
-| `scrim` | `rgba(11,10,16,0.55)` | `rgba(248,246,241,0.7)` | Behind text on photos and glass |
+| Token         | Dark                  | Light                   | Use                                                                   |
+| ------------- | --------------------- | ----------------------- | --------------------------------------------------------------------- |
+| `bg`          | `#0B0A10`             | `#F8F6F1`               | App background                                                        |
+| `bg-raised`   | `#120F1A`             | `#FFFFFF`               | Behind sheets, tab content                                            |
+| `surface`     | `#17151F`             | `#FFFFFF`               | Cards, panels (non-glass)                                             |
+| `surface-2`   | `#221F2C`             | `#ECE8F1`               | Chips, rows inside cards, inputs                                      |
+| `line`        | `#2A2733`             | `#DFDAE6`               | Borders, dividers                                                     |
+| `line-strong` | `#3A3646`             | `#B9B1C6`               | Outlined buttons, focus-less borders                                  |
+| `text`        | `#F2F0EA`             | `#15121D`               | Main text                                                             |
+| `text-2`      | `#C9CAD1`             | `#3B3747`               | Body text                                                             |
+| `text-3`      | `#A9ABB3`             | `#55505F`               | Secondary text                                                        |
+| `text-4`      | `#8E8A99`             | `#625D6E`               | Labels, meta (4.8:1 on `surface-2`, the lowest pair; never on photos) |
+| `accent`      | `#A78BFA`             | `#6D28D9`               | Primary actions, our price, active states                             |
+| `on-accent`   | `#0B0A10`             | `#FFFFFF`               | Text on accent                                                        |
+| `accent-deep` | `#5B21B6`             | `#DDD0FA`               | Featured backgrounds, glows                                           |
+| `purple`      | `#6D28D9`             | `#6D28D9`               | Logo squares, focus rings, glow core                                  |
+| `purple-dark` | `#3B1A8F`             | `#3B1A8F`               | Logo low state                                                        |
+| `success`     | `#4ADE80`             | `#116932`               | "New", savings chip, live dots                                        |
+| `warning`     | `#FBBF24`             | `#8A4B00`               | "Reserved", alerts                                                    |
+| `danger`      | `#F87171`             | `#B42318`               | Errors, destructive actions                                           |
+| `scrim`       | `rgba(11,10,16,0.55)` | `rgba(248,246,241,0.7)` | Behind text on photos and glass                                       |
 
 Check every text/background pair for 4.5:1 (3:1 for 24 px+ bold). On glass, assume the worst photo
 behind it (white in dark mode, black in light mode): glass carrying text always has a `scrim`-tinted
@@ -46,12 +46,12 @@ layer. Never put `accent` text on `glass.clear`; it is not readable there even w
 
 ### Glass levels
 
-| Level | iOS 26+ | Fallback (Android, older iOS) | Use |
-| --- | --- | --- | --- |
-| `glass.bar` | `GlassView` regular, tint `rgba(23,21,31,0.35)` | blur 24 + `rgba(23,21,31,0.72)` + 1 px `rgba(242,240,234,0.08)` border | Tab bar, top bars |
-| `glass.pill` | `GlassView` regular, interactive | blur 16 + `rgba(23,21,31,0.65)` + border | Price pill, buttons over photos |
-| `glass.sheet` | system sheet / `GlassView` | solid `bg-raised` 96% + top highlight line | Filters, contact sheet |
-| `glass.clear` | `GlassView` clear | blur 12 + `rgba(11,10,16,0.35)` | Tour controls over panoramas |
+| Level         | iOS 26+                                         | Fallback (Android, older iOS)                                          | Use                             |
+| ------------- | ----------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------- |
+| `glass.bar`   | `GlassView` regular, tint `rgba(23,21,31,0.35)` | blur 24 + `rgba(23,21,31,0.72)` + 1 px `rgba(242,240,234,0.08)` border | Tab bar, top bars               |
+| `glass.pill`  | `GlassView` regular, interactive                | blur 16 + `rgba(23,21,31,0.65)` + border                               | Price pill, buttons over photos |
+| `glass.sheet` | system sheet / `GlassView`                      | solid `bg-raised` 96% + top highlight line                             | Filters, contact sheet          |
+| `glass.clear` | `GlassView` clear                               | blur 12 + `rgba(11,10,16,0.35)`                                        | Tour controls over panoramas    |
 
 The values above are the dark ones. Light glass uses the same levels and blur with white tints at the same
 strength, a `rgba(21,18,29,0.1)` border, and a warm off-white scrim.
@@ -62,17 +62,17 @@ shows frame drops.
 
 ### Type
 
-| Style | Latin (Space Grotesk) | ckb/ar (Vazirmatn) | Use |
-| --- | --- | --- | --- |
-| `display` | 34/38, 700, −0.03em | 32/44, 700 | Splash word, empty-state titles |
-| `title-1` | 28/32, 700, −0.02em | 26/38, 700 | Screen titles |
-| `title-2` | 22/26, 700 | 21/32, 700 | Section titles, house title |
-| `title-3` | 18/24, 600 | 17/28, 600 | Card titles |
-| `body` | 16/24, 400 | 16/28, 400 | Text |
-| `body-strong` | 16/24, 600 | 16/28, 600 | Emphasis |
-| `caption` | 13/18, 500 | 13/22, 500 | Meta |
-| `mono-price` | JetBrains Mono 20/24, 500 | same font for digits | Prices |
-| `mono-label` | JetBrains Mono 11/14, 500, +2 px tracking, uppercase | Vazirmatn 12/18, 600 (no tracking, no uppercase) | Labels, codes |
+| Style         | Latin (Space Grotesk)                                | ckb/ar (Vazirmatn)                               | Use                             |
+| ------------- | ---------------------------------------------------- | ------------------------------------------------ | ------------------------------- |
+| `display`     | 34/38, 700, −0.03em                                  | 32/44, 700                                       | Splash word, empty-state titles |
+| `title-1`     | 28/32, 700, −0.02em                                  | 26/38, 700                                       | Screen titles                   |
+| `title-2`     | 22/26, 700                                           | 21/32, 700                                       | Section titles, house title     |
+| `title-3`     | 18/24, 600                                           | 17/28, 600                                       | Card titles                     |
+| `body`        | 16/24, 400                                           | 16/28, 400                                       | Text                            |
+| `body-strong` | 16/24, 600                                           | 16/28, 600                                       | Emphasis                        |
+| `caption`     | 13/18, 500                                           | 13/22, 500                                       | Meta                            |
+| `mono-price`  | JetBrains Mono 20/24, 500                            | same font for digits                             | Prices                          |
+| `mono-label`  | JetBrains Mono 11/14, 500, +2 px tracking, uppercase | Vazirmatn 12/18, 600 (no tracking, no uppercase) | Labels, codes                   |
 
 Arabic-script text needs more line height and no letter spacing. Digits are 0–9 everywhere.
 Support Dynamic Type up to XXL: layouts wrap, never clip.
@@ -122,8 +122,8 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
       lower price."
    3. Contact only us: Call, WhatsApp and Call me back buttons with "The owner's number is never shown."
       "One place to ask" · "Call or message us on WhatsApp. We handle the rest."
-   Kurdish and Arabic text as drafted in `packages/i18n`, checked by a native speaker before launch.
-   With Reduce Motion the door marker does not pulse.
+      Kurdish and Arabic text as drafted in `packages/i18n`, checked by a native speaker before launch.
+      With Reduce Motion the door marker does not pulse.
 3. **City** (first launch, after the intro): one line on why we ask, "Use my location" and the two
    cities as large buttons. Skipped later; Home shows the city next to the title and tapping it opens a
    sheet with the cities.
@@ -152,7 +152,7 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    highlighted); gyroscope toggle with first-time hint "Move your phone to look around"; info points
    open a small glass card. Loading shows the blurred base instantly.
 10. **Contact sheet:** Call (dials our number), WhatsApp (opens chat with "Hi, I'm interested in
-   UPL-0123 …" in the app language), Call me back (name, phone, best time; success state).
+    UPL-0123 …" in the app language), Call me back (name, phone, best time; success state).
 11. **Saved:** grid of saved houses; empty state with a CTA to Home.
 12. **List your house:** 4 steps with a progress bar: (1) you (name, phone), (2) the house (city, area,
     type, deal, rooms, size), (3) price and photos (up to 10), (4) notes + consent; success screen with

@@ -1,4 +1,5 @@
 import { rateLimits } from '@uplink/db';
+import { lt } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import {
   createPostgresRateLimitStore,
@@ -37,7 +38,14 @@ describe('Postgres rate limit store', () => {
   it('prunes windows that have ended', async () => {
     const store = createPostgresRateLimitStore(db);
     await store.hit('prune:old', start, end);
-    await pruneRateLimits(db, new Date('2026-12-22T11:00:00Z'));
-    expect(await db.select().from(rateLimits)).toEqual([]);
+    // Other files write windows with real dates to the same database, so check only what is older
+    // than the cutoff.
+    const cutoff = new Date('2026-12-22T11:00:00Z');
+    await pruneRateLimits(db, cutoff);
+    const left = await db
+      .select({ key: rateLimits.key })
+      .from(rateLimits)
+      .where(lt(rateLimits.expiresAt, cutoff));
+    expect(left).toEqual([]);
   });
 });

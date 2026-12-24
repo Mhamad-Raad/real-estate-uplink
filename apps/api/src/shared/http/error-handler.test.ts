@@ -7,6 +7,7 @@ import {
   ForbiddenError,
   NotFoundError,
   RateLimitedError,
+  ServerBusyError,
   VersionConflictError,
 } from '../kernel/errors.ts';
 import { handleError, handleNotFound } from './error-handler.ts';
@@ -27,9 +28,7 @@ class DatabaseError extends Error {
 const throwing = (error: unknown) => {
   const log = memoryLogger();
   const app = createRouter();
-  app.use(
-    requestContext({ logger: log.logger, trustProxy: false, socketAddress: () => undefined }),
-  );
+  app.use(requestContext({ logger: log.logger, proxyHops: 0, socketAddress: () => undefined }));
   app.onError(handleError);
   app.notFound(handleNotFound);
   app.get('/boom', () => {
@@ -74,6 +73,16 @@ describe('handleError', () => {
     const res = await throwing(new RateLimitedError(42)).request();
     expect(res.status).toBe(429);
     expect(res.headers.get('Retry-After')).toBe('42');
+  });
+
+  it('tells a client to come back when the server is busy, and logs it as a warning', async () => {
+    const busy = throwing(new ServerBusyError(5));
+    const res = await busy.request();
+    expect(res.status).toBe(503);
+    expect(res.headers.get('Retry-After')).toBe('5');
+    expect(apiErrorSchema.parse(await res.json()).error.code).toBe('SERVER_BUSY');
+    const lines = busy.log.lines.filter(({ message }) => message === 'The server is busy');
+    expect(lines.map(({ level }) => level)).toEqual(['warn']);
   });
 
   it('keeps the status of a framework refusal', async () => {

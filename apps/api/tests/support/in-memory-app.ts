@@ -4,6 +4,10 @@ import type { RateLimitRule } from '../../src/shared/kernel/rate-limit.ts';
 import { STAFF_ID } from './area-fixtures.ts';
 import { inMemoryUseCases } from './in-memory-use-cases.ts';
 import { memoryLogger } from './logger.ts';
+import { inMemoryAuth } from './in-memory-auth-app.ts';
+
+/** No proxy, and the dashboard the staff routes expect. */
+export const TEST_ADDRESSES = { TRUST_PROXY: 0, DASHBOARD_ORIGIN: 'http://localhost:3000' };
 
 export const TEST_LIMITS = {
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
@@ -18,11 +22,12 @@ export const inMemoryApp = (limit = Number.POSITIVE_INFINITY) => {
   const hits: { rule: RateLimitRule; subject: string }[] = [];
   const memory = inMemoryUseCases();
   const app = createApp({
-    env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], TRUST_PROXY: false },
+    env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], ...TEST_ADDRESSES },
     logger: memoryLogger().logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
     useCases: memory.useCases,
+    auth: inMemoryAuth().useCases,
     rateLimiter: (rule, subject) => {
       hits.push({ rule, subject });
       return hits.length > limit ? Promise.reject(new RateLimitedError(30)) : Promise.resolve();

@@ -70,7 +70,7 @@ Estimates are working days for one developer with coding agents.
 - [x] **Spike C — maps:** dark style on Slemani and Erbil; street and label quality; pin clustering
       with 500 pins at 60 fps. Record results.
 - [x] **Spike D — monorepo:** Expo builds (dev + preview) from the pnpm workspace on both platforms.
-  Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
+      Passed locally on 2026-12-21; cloud builds wait for an Expo account (see `DECISIONS.md`).
 - Spikes A–C passed on the iPhone simulator and the Android emulator (release builds, Maestro flows). The
   owner decided on 2026-12-22 not to install on phones until there are real screens, so their real-phone
   measurements and Gate 0 moved to the end of Iteration 1 (see `DECISIONS.md`).
@@ -100,8 +100,8 @@ Estimates are working days for one developer with coding agents.
   - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
   - [ ] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
   - [ ] Saved houses
-  - [ ] List your house: multi-step form, photo picker, consent, success screen with reference
-  - [ ] Settings, About, Privacy, Terms
+  - [x] List your house: multi-step form, photo picker, consent, success screen with reference
+  - [x] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
 - [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
@@ -122,15 +122,17 @@ Estimates are working days for one developer with coding agents.
       request id, Pino, health/readiness endpoints, OpenAPI at `/v1/docs` (staff only in production).
 - [x] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
       factories; PostGIS + pg_trgm extensions.
-- [ ] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
+- [x] Auth: Better Auth (email + password, sessions, roles, TOTP), lockout, password reset email.
 - [x] Permission policy `can()` + tests for the role matrix.
 - [x] Audit log, rate limiting (Postgres store), idempotency keys.
 - [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
 - [x] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
-- [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
-      pgBackRest to R2; one restore test.
+- [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
+      restore test (`pnpm db:backup`, `pnpm db:restore-test`).
+- [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for
+      the hosting).
 - **Done when:** the dashboard logs in on staging and manages areas from the real database; CI runs API
   integration tests.
 

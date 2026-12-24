@@ -1,5 +1,18 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Env } from './config/env.ts';
+import type { AuthUseCases } from './modules/auth/application/use-cases.ts';
+import { createAccountRoutes } from './modules/auth/interface/http/account-routes.ts';
+import {
+  createSessionGuard,
+  type SignedInEnv,
+  unlessKnownDevice,
+} from './modules/auth/interface/http/session-middleware.ts';
+import { createSignInRoutes } from './modules/auth/interface/http/sign-in-routes.ts';
+import { createTeamRoutes } from './modules/auth/interface/http/team-routes.ts';
+import {
+  createTwoFactorRecoveryRoutes,
+  createTwoFactorRoutes,
+} from './modules/auth/interface/http/two-factor-routes.ts';
 import { createSetAreaArchived } from './modules/areas/application/archive-area.ts';
 import {
   createListPublicAreas,
@@ -38,15 +51,20 @@ import type { AppEnv } from './shared/http/app-env.ts';
 import { handleError, handleNotFound } from './shared/http/error-handler.ts';
 import {
   allowOrigins,
-  hidden,
   limitBody,
   requireJson,
+  requireOrigin,
   securityHeaders,
 } from './shared/http/guards.ts';
+import {
+  requireClientAddress,
+  warnOnceWithoutClientAddress,
+} from './shared/http/client-address.ts';
 import { publicCache } from './shared/http/public-cache.ts';
-import { byClientIp, rateLimit } from './shared/http/rate-limit.ts';
+import { byClientIp, rateLimit, rateLimitWrites } from './shared/http/rate-limit.ts';
 import { requestContext } from './shared/http/request-context.ts';
-import { createRouter } from './shared/http/router.ts';
+import { createRouter, createStaffRouter } from './shared/http/router.ts';
+
 import { requireStaff, type ResolveActor } from './shared/http/staff-auth.ts';
 
 type Database = Parameters<typeof createDrizzleTransactions>[0];
@@ -105,6 +123,7 @@ export type AppDependencies = {
     | 'NODE_ENV'
     | 'CORS_ORIGINS'
     | 'TRUST_PROXY'
+    | 'DASHBOARD_ORIGIN'
     | 'RATE_LIMIT_APP_CONFIG_PER_MINUTE'
     | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'
   >;
@@ -112,42 +131,66 @@ export type AppDependencies = {
   readonly socketAddress: (c: Context) => string | undefined;
   readonly checkReadiness: CheckReadiness;
   readonly useCases: UseCases;
+  readonly auth: AuthUseCases;
   readonly rateLimiter: RateLimiter;
-  /** Who is signed in. Staff sign-in plugs in here. */
+  /** Who is signed in, for the staff routes outside the auth module. */
   readonly resolveActor: ResolveActor;
 };
 
-const open: MiddlewareHandler<AppEnv> = (_c, next) => next();
+// A rough cap on sign-in writes per address, against floods only: an office shares one address.
+// The member's own browsers skip it; the use cases add the per-account and per-device limits.
+const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 };
 
-/**
- * The HTTP app with every route and the shared middleware. In production the API docs stay hidden
- * until staff sign-in exists, which will make them staff-only.
- */
+// The auth module's own routes check the session themselves (sign-in has to work signed out).
+const AUTH_MODULE_PATHS = /^\/v1\/staff\/(auth|team)(\/|$)/;
+
+/** Every other staff route, present or future, needs a signed-in member. */
+const exceptAuthModule =
+  (guard: MiddlewareHandler<AppEnv>): MiddlewareHandler<AppEnv> =>
+  (c, next) =>
+    AUTH_MODULE_PATHS.test(c.req.path) ? next() : guard(c, next);
+
+/** The HTTP app with every route and the shared middleware. */
 export const createApp = (dependencies: AppDependencies) => {
-  const { env, logger, socketAddress, checkReadiness, useCases } = dependencies;
+  const { env, logger, socketAddress, checkReadiness, useCases, auth, rateLimiter } = dependencies;
   const app = createRouter();
-  app.use(requestContext({ logger, trustProxy: env.TRUST_PROXY, socketAddress }));
+  app.use(requestContext({ logger, proxyHops: env.TRUST_PROXY, socketAddress }));
   app.use(securityHeaders());
-  app.use('/v1/*', allowOrigins(env.CORS_ORIGINS));
+  app.use('/v1/*', allowOrigins({ public: env.CORS_ORIGINS, dashboard: env.DASHBOARD_ORIGIN }));
   app.use('/v1/*', limitBody());
   app.use('/v1/*', requireJson());
+  app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));
+  if (env.NODE_ENV === 'production') app.use('/v1/staff/*', warnOnceWithoutClientAddress(logger));
+  app.use('/v1/staff/auth/*', requireClientAddress());
+  app.use(
+    '/v1/staff/auth/*',
+    unlessKnownDevice(auth, rateLimitWrites(rateLimiter, STAFF_AUTH_PER_IP, byClientIp)),
+  );
   app.onError(handleError);
   app.notFound(handleNotFound);
 
+  const guard = createSessionGuard(auth);
   app.route('/', createHealthRoutes(checkReadiness));
+  app.route('/v1/staff/auth', createSignInRoutes(auth));
+  app.route('/v1/staff/auth', createAccountRoutes(auth, guard));
+  app.route('/v1/staff/auth', createTwoFactorRoutes(auth, guard));
+  app.route('/v1/staff/auth', createTwoFactorRecoveryRoutes(auth, guard));
+  app.route('/v1/staff/team', createTeamRoutes(auth, guard));
   const rules = publicReadRules(env);
   const publicRead = (rule: RateLimitRule) => [
-    rateLimit(dependencies.rateLimiter, rule, byClientIp),
+    rateLimit(rateLimiter, rule, byClientIp),
     publicCache(),
   ];
   app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead(rules.appConfig)));
   app.route('/', createPublicAreaRoutes(useCases.areas, publicRead(rules.areas)));
-  app.use('/v1/staff/*', requireStaff(dependencies.resolveActor));
+  app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));
 
-  const docsGuard = env.NODE_ENV === 'production' ? hidden : open;
-  app.get('/v1/docs', docsGuard, (c) =>
+  // Open while developing; staff only in production (signed in, two-factor on).
+  const docs = createStaffRouter<SignedInEnv>();
+  if (env.NODE_ENV === 'production') docs.use('*', guard());
+  docs.get('/', (c) =>
     c.json(
       app.getOpenAPI31Document({
         openapi: '3.1.0',
@@ -155,6 +198,7 @@ export const createApp = (dependencies: AppDependencies) => {
       }),
     ),
   );
+  app.route('/v1/docs', docs);
   return app;
 };
 
