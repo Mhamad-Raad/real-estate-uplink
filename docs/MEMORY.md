@@ -24,6 +24,12 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
   home and search, list your house and settings, house page, tour screen
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home and search
+  (`packages/i18n/src/messages/{ckb,ar}/home.ts`, `search.ts`)
+- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
+  the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
+  `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
+  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
@@ -412,8 +418,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
 - 2026-12-24: iOS minimizes the tab bar after a scroll down and keeps it small on the next tab. In flows,
   scroll back to the top, or tap the small bar by its symbol id (`{ id: house }`), before tapping a tab.
+- 2026-12-24: in an iOS form sheet, react-native-screens sizes the first scroll view itself. It leaves room
+  only for one view in front of it: a header that has only layout styles gets flattened into its children
+  and the scroll view then covers it. Wrap the header in `<View collapsable={false}>`
+  (`features/search/screens/search-sheet.tsx`); anything after the scroll view lies over its end.
 - 2026-12-24: on Android, Maestro's `scrollUntilVisible` swipes from the middle and stalls when that lands
-  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge.
+  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge. Its last extra
+  swipe runs on Android only: iOS keeps scrolling after a swipe and would carry the entry off the top.
 - 2026-12-24: after merging main, run `pnpm install --frozen-lockfile`; a merged `pnpm-lock.yaml` can point
   at an entry that no longer exists.
 - 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a
@@ -425,6 +436,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   sample panoramas are served by `page.route` from `e2e/fixtures` (WebGL works headless); moving by link
   keeps sample data, a reload starts it over; `type="email"` inputs drop typed spaces.
 
+- 2026-12-23: Jest loads FlashList only with `@shopify/flash-list` in `transformIgnorePatterns` and its
+  `jestSetup` in `jest.setup.ts` (both in `apps/mobile`).
+- 2026-12-23: a test that imports a feature's `index.ts` loads its screens. Mock `expo-router`, the gesture
+  library, `@/features/map` and `expo-network` with the helpers in `src/features/search/tests/mocks.tsx`, and
+  import that file before the feature.
+- 2026-12-23: the sample API checks its failure switch after its latency timer. Wait for the error on screen
+  before turning the failure off, or the call succeeds.
 - 2026-12-24: `pnpm db:up` builds `uplink-postgres:local` and runs `stanza-create` (a no-op once done). It fails
   with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
   with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
@@ -603,6 +621,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
+
+- Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
+  is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
+  (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
+  areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
+  API cards become kit cards through `toCardData`, or use `ResultCard`. Card hearts use `useSavedHouses`, a
+  stand-in until the Saved feature's hook replaces it.
 
 ## Open questions
 

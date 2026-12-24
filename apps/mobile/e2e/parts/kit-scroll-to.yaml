@@ -11,8 +11,13 @@ appId: com.uplinkstudio.realestate
           start: '4%, 75%'
           end: '4%, 35%'
           duration: 600
-# Once more, so the last entry clears the bottom edge.
-- swipe:
-    start: '4%, 75%'
-    end: '4%, 45%'
-    duration: 600
+# Once more on Android, so the last entry clears the gesture bar. iOS keeps scrolling after a swipe,
+# and there one more would carry the entry off the top.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: '4%, 75%'
+          end: '4%, 45%'
+          duration: 600
