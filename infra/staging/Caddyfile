@@ -12,10 +12,14 @@
 }
 
 # The API reads the client from X-Forwarded-For with one proxy in front (TRUST_PROXY=1). It must
-# hold only the address worked out above, never anything the client or Cloudflare sent.
+# hold only the address worked out above, never anything the client or Cloudflare sent; the
+# other client address headers are dropped, so nothing behind Caddy can read a forged one.
 (to_app) {
 	header_up X-Forwarded-For {client_ip}
 	header_up -CF-Connecting-IP
+	header_up -X-Real-IP
+	header_up -True-Client-IP
+	header_up -Forwarded
 }
 
 {$API_HOST} {
