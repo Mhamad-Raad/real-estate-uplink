@@ -85,8 +85,18 @@ describe('set listing prices', () => {
     expect(store.state.history).toEqual([]);
   });
 
+  it('refuses a new price on an archived house and saves nothing', async () => {
+    const { store, listing, setPrices } = setup(savedListing({ status: 'archived' }));
+    const price = { ...cashPrice, ours: 14_000_000 };
+    await expect(
+      setPrices(staff('agent'), { id: listing.id, version: 3, price }),
+    ).rejects.toMatchObject({ problems: ['listing_archived'] });
+    expect(store.state.listings.get(listing.id)).toBe(listing);
+    expect(store.state.history).toEqual([]);
+  });
+
   it('keeps the deal of a sold house', async () => {
-    const { listing, setPrices } = setup(savedListing({ status: 'sold' }));
+    const { listing, setPrices } = setup(savedListing({ status: 'sold', closedAt: NOW }));
     const price = { ...cashPrice, terms: { kind: 'rent', period: 'yearly' } } as const;
     await expect(
       setPrices(staff('admin'), { id: listing.id, version: 3, price }),

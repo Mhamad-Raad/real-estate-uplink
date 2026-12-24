@@ -79,6 +79,7 @@ export const listingRuleCodes = [
   'area_not_in_city',
   'area_archived',
   'featured_until_past',
+  'featured_until_too_far',
   'featured_rank',
   'featured_not_on_market',
 ] as const;

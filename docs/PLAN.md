@@ -191,9 +191,11 @@ filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on
 `in_review → rejected → draft`; any → `archived` by Admin. `published` requires: title in ckb, both
 prices valid, at least 5 ready photos, an owner agreement document, and an area that is not archived
 (also when a reserved house goes back on the market). Location and area are always set (NOT NULL).
-Sales end `sold`, rentals end `rented`; a sold or rented house keeps its deal (sale or rent).
-Sold/rented stay visible with a badge for 30 days, then `archived` by a job. Archiving frees the
-house's Featured place; only a published or reserved house can be given one.
+Sales end `sold`, rentals end `rented`; once sold or rented (`closed_at` set) a house keeps its deal
+(sale or rent). Sold/rented stay visible with a badge for 30 days, then `archived` by a job. Archived
+is final: its price no longer changes. Leaving the market (sold, rented or archived) frees the
+house's Featured place; only a published or reserved house can be given one, for at most a year
+ahead.
 
 **Price rules** (domain): `our_price ≤ official_price`; both > 0; installments need down payment,
 monthly amount and months (1–360), a down payment below our price, and
@@ -258,8 +260,9 @@ signed GET URLs.
 `GET /v1/public/listings` with filters: city_id, deal, payment, property_type[], area_ids[], bbox
 (map), price_min/max (USD), down_payment_max, monthly_max, rent_period, bedrooms_min, bathrooms_min,
 size_min/max, furnished, features[], has_tour, q (text), sort (`newest`, `price_asc`, `price_desc`,
-`hot`). Text search uses the normalized `search_text` (title, area names, aliases, code) with trigram
-similarity. Map uses bbox + `ST_Intersects` on the public point (snapped when the location is hidden, so a shrinking box cannot find the exact place), returns compact pins `{id, lat, lng, price, currency}`;
+`hot`). Text search matches the house's normalized `search_text` (titles and code only, never the
+address) and the areas' own `search_text` (names and aliases), with trigram similarity; a matching
+area finds the houses in it and in every area below it in the tree. Map uses bbox + `ST_Intersects` on the public point (snapped when the location is hidden, so a shrinking box cannot find the exact place), returns compact pins `{id, lat, lng, price, currency}`;
 clustering on device. Exact location is never returned when `location_precision = approximate`
 (the API returns a point snapped to a ~300 m grid and `precision: "approximate"`).
 

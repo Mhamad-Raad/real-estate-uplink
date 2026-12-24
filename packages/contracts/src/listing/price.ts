@@ -43,6 +43,7 @@ export const listingPriceProblemCodes = [
   'amount_invalid',
   'months_invalid',
   'deal_locked',
+  'listing_archived',
 ] as const;
 export type ListingPriceProblemCode = (typeof listingPriceProblemCodes)[number];
 

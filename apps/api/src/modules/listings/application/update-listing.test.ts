@@ -190,7 +190,7 @@ describe('update listing', () => {
   });
 
   it('keeps the deal of a sold house', async () => {
-    const { listing, update } = setup(savedListing({ status: 'sold' }));
+    const { listing, update } = setup(savedListing({ status: 'sold', closedAt: NOW }));
     const price = { ...cashPrice, terms: { kind: 'rent', period: 'monthly' } } as const;
     const request = { id: listing.id, version: 3, listing: { ...writeOf(), price } };
     await expect(update(staff('agent'), request)).rejects.toMatchObject({

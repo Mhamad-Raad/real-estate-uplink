@@ -78,11 +78,16 @@ const ensureValidDetails = (details: ListingDetails) => {
   if (details.title.ckb.trim() === '') throw new ListingRuleError('title_missing');
 };
 
+/** The longest a Featured place is booked ahead, so a forgotten one cannot sit there for years. */
+export const MAX_FEATURED_MS = 365 * 24 * 60 * 60 * 1000;
+
 const ensureValidSlot = (slot: FeaturedSlot, now: Date) => {
   if (!Number.isSafeInteger(slot.rank) || slot.rank < 1 || slot.rank > MAX_FEATURED_RANK) {
     throw new ListingRuleError('featured_rank');
   }
-  if (slot.until.getTime() <= now.getTime()) throw new ListingRuleError('featured_until_past');
+  const until = slot.until.getTime();
+  if (until <= now.getTime()) throw new ListingRuleError('featured_until_past');
+  if (until > now.getTime() + MAX_FEATURED_MS) throw new ListingRuleError('featured_until_too_far');
 };
 
 /** What staff write for a new house. */
@@ -144,24 +149,29 @@ export const withDetails = (listing: Listing, details: ListingDetails): Listing 
 };
 
 /**
- * The house with a new price. A sold or rented house keeps its deal: a sale cannot turn into a
- * rental after the fact.
+ * The house with a new price. An archived house is final, so its price stays. A house that was
+ * ever sold or rented keeps its deal, even once archived: a sale cannot turn into a rental after
+ * the fact.
  */
 export const withPrice = (listing: Listing, price: ListingPrice, usdToIqd: number): Listing => {
+  if (listing.status === 'archived') throw new ListingPriceError(['listing_archived']);
   ensureValidPrice(price);
-  if (isClosed(listing.status) && dealOf(price.terms) !== dealOf(listing.price.terms)) {
+  if (listing.closedAt !== null && dealOf(price.terms) !== dealOf(listing.price.terms)) {
     throw new ListingPriceError(['deal_locked']);
   }
   const priceUsdCents = toUsdCents({ amount: price.ours, currency: price.currency }, usdToIqd);
   return { ...listing, price, priceUsdCents };
 };
 
+/** Only houses customers can find on the market get a Featured place. */
+const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
+
 /** When a status change happens, and the house's area as read under the share lock. */
 export type StatusMove = { readonly now: Date; readonly area: PlaceArea | null };
 
 /**
  * The house in its next status. Publishing the first time sets `publishedAt`; selling or renting
- * sets `closedAt`; archiving frees its Featured place.
+ * sets `closedAt`; leaving the market (sold, rented, archived) frees its Featured place.
  */
 export const withStatus = (
   listing: Listing,
@@ -174,16 +184,13 @@ export const withStatus = (
     status: to,
     publishedAt: listing.publishedAt ?? (to === 'published' ? now : null),
     closedAt: isClosed(to) ? now : listing.closedAt,
-    featured: to === 'archived' ? null : listing.featured,
+    featured: isOnMarket(to) ? listing.featured : null,
   };
 };
 
-/** Only houses customers can find on the market get a Featured place. */
-const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
-
 /**
  * The house in the Featured row at `slot`, or out of it. Only a published or reserved house is
- * put in it; a house that left the market keeps its place until it is archived or taken out.
+ * put in it, for at most a year ahead; it leaves the row when it leaves the market.
  */
 export const withFeatured = (listing: Listing, slot: FeaturedSlot | null, now: Date): Listing => {
   if (slot === null) return { ...listing, featured: null };

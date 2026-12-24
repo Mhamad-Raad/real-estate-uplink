@@ -14,6 +14,7 @@ import {
   ensureVersion,
   stamped,
   withDetails,
+  MAX_FEATURED_MS,
   withFeatured,
   withPrice,
   withStatus,
@@ -159,13 +160,28 @@ describe('withPrice', () => {
   });
 
   it('keeps the deal of a sold or rented house', () => {
-    const sold = savedListing({ status: 'sold' });
+    const sold = savedListing({ status: 'sold', closedAt: NOW });
     expect(() => withPrice(sold, rental, 1_500)).toThrow(
       expect.objectContaining({ details: { problems: ['deal_locked'] } }),
     );
-    const rented = savedListing({ status: 'rented', price: rental });
+    const rented = savedListing({ status: 'rented', price: rental, closedAt: NOW });
     expect(() => withPrice(rented, cashPrice, 1_500)).toThrow(ListingPriceError);
     expect(withPrice(sold, { ...cashPrice, ours: 14_000_000 }, 1_500).price.ours).toBe(14_000_000);
+  });
+
+  it('locks the deal by the closing date, not only by the status', () => {
+    const reopened = savedListing({ status: 'published', closedAt: NOW });
+    expect(() => withPrice(reopened, rental, 1_500)).toThrow(
+      expect.objectContaining({ details: { problems: ['deal_locked'] } }),
+    );
+    expect(withPrice(savedListing({ status: 'published' }), rental, 1_500).price).toEqual(rental);
+  });
+
+  it('refuses any new price on an archived house', () => {
+    const archived = savedListing({ status: 'archived' });
+    expect(() => withPrice(archived, { ...cashPrice, ours: 14_000_000 }, 1_500)).toThrow(
+      expect.objectContaining({ details: { problems: ['listing_archived'] } }),
+    );
   });
 });
 
@@ -193,10 +209,24 @@ describe('withStatus', () => {
     expect(withStatus(live, 'reserved', later).closedAt).toBeNull();
   });
 
-  it('frees the Featured place when archived', () => {
+  it.each(['sold', 'rented', 'archived'] as const)(
+    'frees the Featured place when the house leaves the market as %s',
+    (to) => {
+      const rent = to === 'rented' ? { price: rental } : {};
+      const featured = savedListing({
+        status: 'published',
+        featured: { until: LATER, rank: 1 },
+        ...rent,
+      });
+      expect(withStatus(featured, to, move).featured).toBeNull();
+    },
+  );
+
+  it('keeps the Featured place while the house stays on the market', () => {
     const featured = savedListing({ status: 'published', featured: { until: LATER, rank: 1 } });
-    expect(withStatus(featured, 'archived', move).featured).toBeNull();
-    expect(withStatus(featured, 'reserved', move).featured).toEqual(featured.featured);
+    const reserved = withStatus(featured, 'reserved', move);
+    expect(reserved.featured).toEqual(featured.featured);
+    expect(withStatus(reserved, 'published', move).featured).toEqual(featured.featured);
   });
 
   it('refuses to publish in an archived area', () => {
@@ -232,6 +262,15 @@ describe('withFeatured', () => {
     for (const rank of [0, 101, 1.5]) {
       expect(ruleOf(() => withFeatured(live, { until: LATER, rank }, NOW))).toBe('featured_rank');
     }
+  });
+
+  it('books a Featured place at most a year ahead', () => {
+    const yearOn = new Date(NOW.getTime() + MAX_FEATURED_MS);
+    expect(withFeatured(live, { until: yearOn, rank: 1 }, NOW).featured?.until).toEqual(yearOn);
+    const tooFar = new Date(yearOn.getTime() + 1);
+    expect(ruleOf(() => withFeatured(live, { until: tooFar, rank: 1 }, NOW))).toBe(
+      'featured_until_too_far',
+    );
   });
 
   it.each(['draft', 'in_review', 'rejected', 'sold', 'rented', 'archived'] as const)(

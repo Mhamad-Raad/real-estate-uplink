@@ -17,6 +17,7 @@ export const LISTING_RULES = [
   'area_not_in_city',
   'area_archived',
   'featured_until_past',
+  'featured_until_too_far',
   'featured_rank',
   'featured_not_on_market',
 ] as const;
@@ -41,6 +42,7 @@ export const PRICE_PROBLEMS = [
   'amount_invalid',
   'months_invalid',
   'deal_locked',
+  'listing_archived',
 ] as const;
 export type PriceProblem = (typeof PRICE_PROBLEMS)[number];
 
