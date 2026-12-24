@@ -3,7 +3,7 @@ import { createHttpApi } from '@uplink/api-client/http';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 import { apiPrivateOrigin } from './api-config';
-import { forwardedIdentity } from './api-proxy';
+import { forwardedIdentity } from './api-proxy-headers';
 
 /**
  * The API over the private network for this request's server render, as the browser that asked:

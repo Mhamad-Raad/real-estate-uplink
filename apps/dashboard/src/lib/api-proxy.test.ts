@@ -1,14 +1,20 @@
 // @vitest-environment node
 import { apiErrorSchema } from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
-import { createApiProxy, forwardedIdentity } from './api-proxy';
+import { createApiProxy } from './api-proxy';
+import { MAX_BODY_BYTES } from './api-proxy-body';
+import { forwardedIdentity } from './api-proxy-headers';
+import type { ServerLog } from './server-log';
 
 const ORIGIN = 'http://api.internal:4000';
 
 type Sent = { url: string; init: RequestInit };
 
+const UUID = /^[0-9a-f-]{36}$/;
+
 const proxyWith = (answer: (sent: Sent) => Response | Promise<Response>, timeoutMs?: number) => {
   const sent: Sent[] = [];
+  const logged: Parameters<ServerLog>[] = [];
   const fetch = vi.fn((url: URL | RequestInfo, init?: RequestInit) => {
     const call = { url: url instanceof Request ? url.url : url.toString(), init: init ?? {} };
     sent.push(call);
@@ -17,9 +23,10 @@ const proxyWith = (answer: (sent: Sent) => Response | Promise<Response>, timeout
   const proxy = createApiProxy({
     origin: ORIGIN,
     fetch,
+    log: (...entry) => logged.push(entry),
     ...(timeoutMs !== undefined && { timeoutMs }),
   });
-  return { proxy, sent };
+  return { proxy, sent, logged };
 };
 
 const browserRequest = (path: string, init: RequestInit = {}) =>
@@ -54,7 +61,12 @@ describe('the staff API proxy', () => {
     expect(call?.url).toBe(`${ORIGIN}/v1/staff/areas?cityId=c1`);
     expect(call?.init.method).toBe('POST');
     expect(call?.init.redirect).toBe('manual');
-    expect(Object.fromEntries(new Headers(call?.init.headers))).toEqual({
+    const { 'x-request-id': requestId, ...headers } = Object.fromEntries(
+      new Headers(call?.init.headers),
+    );
+    expect(requestId).toMatch(UUID);
+    expect(headers).toEqual({
+      'content-length': '10',
       'content-type': 'application/json',
       cookie: '__Host-uplink.session_token=s1; uplink.known_device=d1',
       origin: 'https://admin.example.com',
@@ -63,6 +75,8 @@ describe('the staff API proxy', () => {
       'x-forwarded-for': '198.51.100.7',
       'user-agent': 'Browser/1',
     });
+    expect(call?.init.body).toBeInstanceOf(Uint8Array);
+    expect('duplex' in (call?.init ?? {})).toBe(false);
     expect(await new Response(call?.init.body).text()).toBe('{"area":1}');
   });
 
@@ -100,11 +114,27 @@ describe('the staff API proxy', () => {
     expect(sent.map(({ url }) => url)).toEqual([`${ORIGIN}/v1/docs`]);
   });
 
-  it('answers in the API error format when the API is down or slow', async () => {
-    const down = proxyWith(() => Promise.reject(new TypeError('fetch failed')));
-    const res = await down.proxy(browserRequest('/v1/staff/areas'));
+  it('answers in the API error format when the API is down or slow, and logs the same id', async () => {
+    const refused = new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+    const down = proxyWith(() => Promise.reject(refused));
+    const res = await down.proxy(browserRequest('/v1/staff/areas?q=private'));
     expect(res.status).toBe(502);
-    expect((await errorIn(res)).code).toBe('NETWORK');
+    const error = await errorIn(res);
+    expect(error.code).toBe('NETWORK');
+    expect(res.headers.get('x-request-id')).toBe(error.requestId);
+    expect(down.logged).toEqual([
+      [
+        'error',
+        'The API could not be reached',
+        {
+          requestId: error.requestId,
+          method: 'GET',
+          path: '/v1/staff/areas',
+          status: 502,
+          reason: 'TypeError: ECONNREFUSED',
+        },
+      ],
+    ]);
     const slow = proxyWith(
       ({ init }) =>
         new Promise<Response>((_resolve, reject) => {
@@ -116,6 +146,10 @@ describe('the staff API proxy', () => {
     );
     const late = await slow.proxy(browserRequest('/v1/staff/areas'));
     expect(late.status).toBe(504);
+    expect(slow.logged[0]?.[2]).toMatchObject({
+      status: 504,
+      requestId: (await errorIn(late)).requestId,
+    });
   });
 
   it('forwards no address chain that is too long to be ours', () => {
@@ -123,5 +157,85 @@ describe('the staff API proxy', () => {
     expect(forwardedIdentity(new Headers({ 'x-forwarded-for': long })).has('x-forwarded-for')).toBe(
       false,
     );
+  });
+
+  it('keeps odd paths on the API host and under the staff routes', async () => {
+    const { proxy, sent } = proxyWith(() => Response.json({}));
+    for (const path of [
+      '/v1/staff/%2e%2e/public/areas',
+      '/v1/staff/..\\public/areas',
+      '//evil.com',
+    ]) {
+      expect((await proxy(browserRequest(path))).status, path).toBe(404);
+    }
+    for (const path of ['/v1/staff/..%2fpublic/areas', '/v1/staff//evil.com']) {
+      expect((await proxy(browserRequest(path))).status, path).toBe(200);
+    }
+    expect(sent.map(({ url }) => url)).toEqual([
+      `${ORIGIN}/v1/staff/..%2fpublic/areas`,
+      `${ORIGIN}/v1/staff//evil.com`,
+    ]);
+  });
+
+  it('turns a redirect to the API address into one on this host, and keeps others', async () => {
+    const redirect = (location: string) =>
+      proxyWith(() => new Response(null, { status: 302, headers: { location } })).proxy(
+        browserRequest('/v1/docs'),
+      );
+    const toApi = await redirect(`${ORIGIN}/v1/docs/?x=1#top`);
+    expect(toApi.headers.get('location')).toBe('/v1/docs/?x=1#top');
+    expect((await redirect('/v1/docs/')).headers.get('location')).toBe('/v1/docs/');
+    const away = 'https://elsewhere.example/page';
+    expect((await redirect(away)).headers.get('location')).toBe(away);
+  });
+});
+
+describe('request bodies', () => {
+  const post = (body: BodyInit, headers: HeadersInit = {}) =>
+    browserRequest('/v1/staff/areas', {
+      method: 'POST',
+      body,
+      headers,
+      duplex: 'half',
+    } as RequestInit);
+  const streamOf = (size: number) =>
+    new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let sent = 0; sent < size; sent += 1024) {
+          controller.enqueue(new Uint8Array(Math.min(1024, size - sent)));
+        }
+        controller.close();
+      },
+    });
+
+  it('refuses a body that says it is too large without reading or sending it', async () => {
+    const { proxy, sent, logged } = proxyWith(() => Response.json({}));
+    const res = await proxy(post(streamOf(10), { 'content-length': String(MAX_BODY_BYTES + 1) }));
+    expect(res.status).toBe(413);
+    const error = await errorIn(res);
+    expect(error.code).toBe('PAYLOAD_TOO_LARGE');
+    expect(sent).toEqual([]);
+    expect(logged[0]?.[2]).toMatchObject({ status: 413, requestId: error.requestId });
+  });
+
+  it('refuses a body that turns out too large, whatever it declared', async () => {
+    const { proxy, sent } = proxyWith(() => Response.json({}));
+    const res = await proxy(post(streamOf(MAX_BODY_BYTES + 1)));
+    expect(res.status).toBe(413);
+    expect(sent).toEqual([]);
+  });
+
+  it('sends a body up to the limit as bytes with its length', async () => {
+    const { proxy, sent } = proxyWith(() => Response.json({}));
+    expect((await proxy(post(streamOf(MAX_BODY_BYTES)))).status).toBe(200);
+    expect(new Headers(sent[0]?.init.headers).get('content-length')).toBe(String(MAX_BODY_BYTES));
+    expect((sent[0]?.init.body as Uint8Array).byteLength).toBe(MAX_BODY_BYTES);
+  });
+
+  it('sends an empty body as length 0', async () => {
+    const { proxy, sent } = proxyWith(() => Response.json({}));
+    await proxy(browserRequest('/v1/staff/auth/sign-out', { method: 'POST' }));
+    expect(new Headers(sent[0]?.init.headers).get('content-length')).toBe('0');
+    expect(sent[0]?.init.body).toBeUndefined();
   });
 });
