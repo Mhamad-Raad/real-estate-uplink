@@ -44,8 +44,9 @@ const KIND_ORDER = { photo: 0, panorama: 1, document: 2 } as const;
 /**
  * The media ports in memory, with the rules the Postgres adapters keep: every write happens in a
  * unit of work that undoes all of it (jobs and audit entries too) when it throws; a media write
- * needs its house locked first; and, like the database trigger, each media insert, update or
- * delete moves its house's version on by one.
+ * needs its house locked first; and, like the database trigger, a media change house reads can
+ * see moves its house's version on by one: a ready status before or after, a new order, or the
+ * delete of a ready file. Uploads, processing and failures of files never ready do not.
  */
 export class InMemoryMediaStore {
   state: State = { listings: new Map(), media: new Map(), jobs: [], audit: [] };
@@ -114,10 +115,12 @@ export class InMemoryMediaStore {
     return listing === undefined || (listing.deleted && !deletedToo) ? null : listing;
   }
 
-  #write(listingId: string, step: string) {
+  /** `seen`: whether house reads can see the change, so the trigger bumps the version. */
+  #write(listingId: string, step: string, seen: boolean) {
     if (this.#depth === 0) throw new Error(`${step} outside a unit of work`);
     if (!this.locked.has(listingId)) throw new Error(`${step} before the house was locked`);
     this.steps.push(step);
+    if (!seen) return;
     const listing = this.listing(listingId);
     this.state.listings.set(listingId, { ...listing, version: listing.version + 1 });
   }
@@ -177,7 +180,7 @@ export class InMemoryMediaStore {
       return Promise.resolve(orders.length === 0 ? 0 : Math.max(...orders) + 1);
     },
     insert: (media) => {
-      this.#write(media.listingId, `insert ${media.id}`);
+      this.#write(media.listingId, `insert ${media.id}`, false);
       const row: Media = {
         ...media,
         status: 'uploading',
@@ -198,7 +201,11 @@ export class InMemoryMediaStore {
     changeStatus: (id, from, change) => {
       const current = this.state.media.get(id);
       if (current?.status !== from) return Promise.resolve(null);
-      this.#write(current.listingId, `${change.status} ${id}`);
+      this.#write(
+        current.listingId,
+        `${change.status} ${id}`,
+        from === 'ready' || change.status === 'ready',
+      );
       const updated: Media = {
         ...current,
         ...change,
@@ -212,7 +219,7 @@ export class InMemoryMediaStore {
       photoIds.forEach((id, sortOrder) => {
         const current = this.state.media.get(id);
         if (current?.listingId !== listingId) throw new Error(`Not a photo of ${listingId}`);
-        this.#write(listingId, `order ${id}`);
+        this.#write(listingId, `order ${id}`, current.sortOrder !== sortOrder);
         this.state.media.set(id, { ...current, sortOrder });
       });
       return Promise.resolve();
@@ -220,7 +227,7 @@ export class InMemoryMediaStore {
     remove: (id) => {
       const current = this.state.media.get(id);
       if (current === undefined) return Promise.resolve();
-      this.#write(current.listingId, `remove ${id}`);
+      this.#write(current.listingId, `remove ${id}`, current.status === 'ready');
       this.state.media.delete(id);
       return Promise.resolve();
     },

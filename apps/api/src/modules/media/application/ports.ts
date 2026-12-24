@@ -19,9 +19,10 @@ export type MediaListing = {
 /**
  * The houses files belong to. Every media write locks its house first (`lockForMedia`), then
  * writes media rows: the database trigger on `media` (added with the listings tables) bumps
- * `listings.version` after each media insert, update or delete, so it locks the media row and then
- * the house. Taking the house first everywhere keeps that one order, so no two media writes of a
- * house can deadlock, and counts read under the lock stay true until the write commits.
+ * `listings.version` after a media change house reads can see (a ready status before or after, a
+ * new house, order or kind, the delete of a ready file), so it locks the media row and then the
+ * house. Taking the house first everywhere keeps that one order, so no two media writes of a house
+ * can deadlock, and counts read under the lock stay true until the write commits.
  */
 export type MediaListings = {
   /** The house without a lock, for reads; null when there is none or it was deleted. */

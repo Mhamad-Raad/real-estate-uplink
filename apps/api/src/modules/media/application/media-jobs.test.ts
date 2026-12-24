@@ -43,6 +43,7 @@ describe('processing a photo', () => {
     });
     expect([...env.files.publicObjects.keys()]).toHaveLength(12);
     expect(env.store.state.audit.at(-1)?.action).toBe('media.ready');
+    expect(env.store.listing(LISTING_ID).version).toBe(2);
   });
 
   it('clears the upload, which still holds the camera metadata', async () => {

@@ -36,7 +36,8 @@ describe('starting an upload', () => {
     const upload = storage.uploads.get(started.media.uploadId ?? '');
     expect(upload).toMatchObject({ key: started.media.storageKey, contentType: 'image/jpeg' });
     expect(store.state.audit.map((entry) => entry.action)).toEqual(['media.upload.start']);
-    expect(store.listing(LISTING_ID).version).toBe(2);
+    // A file being sent is not part of the house yet: its version stays.
+    expect(store.listing(LISTING_ID).version).toBe(1);
   });
 
   it('locks the house before writing the file', async () => {
