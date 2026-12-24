@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./samples": "./src/samples/index.ts"
+    "./samples": "./src/samples/index.ts",
+    "./samples/private-files": "./src/samples/private-files.ts"
   },
   "scripts": {
     "lint": "eslint --max-warnings 0 .",
