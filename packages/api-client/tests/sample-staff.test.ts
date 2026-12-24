@@ -173,6 +173,14 @@ describe('sample staff listings', () => {
     expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
   });
 
+  it('refuses a house in an area that does not exist, as a broken rule', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const missing = { ...writeOf(listing), areaId: '00000000-0000-7000-a000-0000000000ff' };
+    const refusal = await api.staff.createListing(missing).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { rule: 'area_missing' } });
+  });
+
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));

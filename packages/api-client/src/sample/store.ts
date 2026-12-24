@@ -111,18 +111,22 @@ export type PlaceRules = {
 
 /**
  * Houses and submissions sit in an active city or one of its neighbourhoods, never a
- * governorate.
+ * governorate. An area that does not exist is a broken rule, as in the API (`details.rule`).
  */
 export const checkPlace = (store: SampleStore, areaId: string, { keep, onOffer }: PlaceRules) => {
   const areas = new Map(store.state.areas.map((area) => [area.id, area]));
   const area = areas.get(areaId);
-  if (!area) throw notFound('The area');
+  if (!area) {
+    throw sampleError('VALIDATION_FAILED', 'That area does not exist.', { rule: 'area_missing' });
+  }
   const cityId = cityIdOf(areaId, areas);
   if (area.kind === 'governorate' || cityId === undefined) {
-    throw sampleError('VALIDATION_FAILED', 'Pick a city or a neighbourhood.');
+    throw sampleError('VALIDATION_FAILED', 'Pick a city or a neighbourhood.', {
+      rule: 'area_not_in_city',
+    });
   }
   if (area.archivedAt !== null && areaId !== keep) {
-    throw sampleError('VALIDATION_FAILED', 'That area is archived.');
+    throw sampleError('VALIDATION_FAILED', 'That area is archived.', { rule: 'area_archived' });
   }
   if (onOffer && !store.state.settings.cityIds.includes(cityId)) {
     throw sampleError('VALIDATION_FAILED', 'That city is not on offer.');
