@@ -129,8 +129,10 @@ Estimates are working days for one developer with coding agents.
       cities).
 - [x] Exchange-rate setting with "last updated".
 - [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
-- [ ] Local Docker (Postgres/PostGIS, MinIO, Mailpit); staging on the VPS with Caddy and HTTPS;
-      pgBackRest to R2; one restore test.
+- [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
+      restore test (`pnpm db:backup`, `pnpm db:restore-test`).
+- [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for
+      the hosting).
 - **Done when:** the dashboard logs in on staging and manages areas from the real database; CI runs API
   integration tests.
 
