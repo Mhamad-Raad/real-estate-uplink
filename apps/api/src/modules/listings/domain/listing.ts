@@ -2,6 +2,7 @@ import { VersionConflictError } from '../../../shared/kernel/errors.ts';
 import { ensureValidFacts, type Facts } from './listing-facts.ts';
 import { ListingPriceError, ListingRuleError } from './listing-errors.ts';
 import { dealOf, ensureValidPrice, type ListingPrice } from './listing-price.ts';
+import type { PlaceArea } from './listing-place.ts';
 import { ensureStatusChange, isClosed } from './listing-status.ts';
 import { toUsdCents } from './money.ts';
 import type {
@@ -91,11 +92,14 @@ export type ListingDraft = {
   readonly featured: FeaturedSlot | null;
 };
 
-/** Checks a new house before it takes a code, so a refused one leaves no gap in the codes. */
-export const ensureValidNewListing = (draft: ListingDraft, now: Date) => {
+/**
+ * Checks a new house before it takes a code, so a refused one leaves no gap in the codes. A new
+ * house is a draft, so it cannot have a Featured place yet.
+ */
+export const ensureValidNewListing = (draft: ListingDraft) => {
   ensureValidDetails(draft.details);
   ensureValidPrice(draft.price);
-  if (draft.featured !== null) ensureValidSlot(draft.featured, now);
+  if (draft.featured !== null) throw new ListingRuleError('featured_not_on_market');
 };
 
 export type NewListing = ListingDraft & {
@@ -106,7 +110,7 @@ export type NewListing = ListingDraft & {
 
 /** A new house starts as a draft, at version 1, with no photos, tour or agreement yet. */
 export const createListing = (input: NewListing, { actorId, now }: Stamp): Listing => {
-  ensureValidNewListing(input, now);
+  ensureValidNewListing(input);
   const { price } = input;
   return {
     ...input.details,
@@ -115,7 +119,7 @@ export const createListing = (input: NewListing, { actorId, now }: Stamp): Listi
     status: 'draft',
     price,
     priceUsdCents: toUsdCents({ amount: price.ours, currency: price.currency }, input.usdToIqd),
-    featured: input.featured,
+    featured: null,
     photoIds: [],
     tourId: null,
     ownerAgreementMediaId: null,
@@ -152,12 +156,19 @@ export const withPrice = (listing: Listing, price: ListingPrice, usdToIqd: numbe
   return { ...listing, price, priceUsdCents };
 };
 
+/** When a status change happens, and the house's area as read under the share lock. */
+export type StatusMove = { readonly now: Date; readonly area: PlaceArea | null };
+
 /**
  * The house in its next status. Publishing the first time sets `publishedAt`; selling or renting
  * sets `closedAt`; archiving frees its Featured place.
  */
-export const withStatus = (listing: Listing, to: ListingStatus, now: Date): Listing => {
-  ensureStatusChange(listing, to);
+export const withStatus = (
+  listing: Listing,
+  to: ListingStatus,
+  { now, area }: StatusMove,
+): Listing => {
+  ensureStatusChange(listing, to, area);
   return {
     ...listing,
     status: to,
@@ -167,10 +178,16 @@ export const withStatus = (listing: Listing, to: ListingStatus, now: Date): List
   };
 };
 
-/** The house in the Featured row at `slot`. An archived house cannot be featured. */
+/** Only houses customers can find on the market get a Featured place. */
+const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
+
+/**
+ * The house in the Featured row at `slot`, or out of it. Only a published or reserved house is
+ * put in it; a house that left the market keeps its place until it is archived or taken out.
+ */
 export const withFeatured = (listing: Listing, slot: FeaturedSlot | null, now: Date): Listing => {
   if (slot === null) return { ...listing, featured: null };
-  if (listing.status === 'archived') throw new ListingRuleError('featured_archived');
+  if (!isOnMarket(listing.status)) throw new ListingRuleError('featured_not_on_market');
   ensureValidSlot(slot, now);
   return { ...listing, featured: slot };
 };

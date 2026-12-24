@@ -4,6 +4,9 @@ import {
   deedTypeSchema,
   FACT_LIMITS as CONTRACT_FACT_LIMITS,
   factProblems as contractFactProblems,
+  factsSchema,
+  listingPriceProblemCodes,
+  listingRuleCodes,
   featureCodeSchema,
   listingCodeSchema,
   listingStatusSchema,
@@ -15,19 +18,22 @@ import {
   nextListingStatuses,
   priceProblems as contractPriceProblems,
   propertyTypeSchema,
+  publishProblemCodes,
   rentPeriodSchema,
   toUsdCents as contractToUsdCents,
   UNITS_PER_WHOLE as CONTRACT_UNITS,
+  usdToIqdSchema,
 } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { cashPrice, savedListing } from '../../../../tests/support/listing-fixtures.ts';
 import { MAX_FEATURED_RANK } from './listing.ts';
 import { isListingCode, listingCodeOf } from './listing-code.ts';
-import { FACT_LIMITS, factProblems, type Facts } from './listing-facts.ts';
+import { LISTING_RULES, PRICE_PROBLEMS, PUBLISH_PROBLEMS } from './listing-errors.ts';
+import { FACT_LIMITS, factProblems, isAreaM2, type Facts } from './listing-facts.ts';
 import type { AreaKind } from './listing-place.ts';
 import { MAX_INSTALLMENT_MONTHS, priceProblems, type ListingPrice } from './listing-price.ts';
 import { MIN_PHOTOS_TO_PUBLISH, nextStatuses } from './listing-status.ts';
-import { MAX_AMOUNT, toUsdCents, UNITS_PER_WHOLE } from './money.ts';
+import { isUsdToIqd, MAX_AMOUNT, toUsdCents, UNITS_PER_WHOLE } from './money.ts';
 import {
   CURRENCIES,
   DEED_TYPES,
@@ -65,6 +71,23 @@ describe('the listing vocabulary', () => {
     expect(FACT_LIMITS.floors).toBe(CONTRACT_FACT_LIMITS.floors);
     expect(FACT_LIMITS.floorNumber).toEqual(CONTRACT_FACT_LIMITS.floorNumber);
     expect(FACT_LIMITS.yearBuilt).toEqual(CONTRACT_FACT_LIMITS.yearBuilt);
+  });
+
+  it('measures areas and takes exchange rates in the ranges the contracts accept', () => {
+    const facts = { sizeM2: 0, furnished: false };
+    for (const area of [9, 10, 1_000_000, 1_000_001, 10.5]) {
+      expect(isAreaM2(area)).toBe(factsSchema.safeParse({ ...facts, sizeM2: area }).success);
+    }
+    for (const rate of [99, 100, 1_310, 100_000, 100_001, 1_310.5]) {
+      expect(isUsdToIqd(rate)).toBe(usdToIqdSchema.safeParse(rate).success);
+    }
+  });
+
+  it('names only rule codes the contracts list, so the apps can put them in words', () => {
+    const contains = (list: readonly string[]) => (code: string) => list.includes(code);
+    expect(LISTING_RULES.filter((code) => !contains(listingRuleCodes)(code))).toEqual([]);
+    expect(PRICE_PROBLEMS.filter((code) => !contains(listingPriceProblemCodes)(code))).toEqual([]);
+    expect(PUBLISH_PROBLEMS.filter((code) => !contains(publishProblemCodes)(code))).toEqual([]);
   });
 
   it('writes codes the contracts accept', () => {
@@ -115,6 +138,12 @@ const PRICES: readonly ListingPrice[] = [
   { ...cashPrice, terms: installments(cashPrice.ours, 100_000, 150) },
   { ...cashPrice, terms: installments(1_000_000, 10_000, 12) },
   { ...cashPrice, ours: 20_000_000, terms: installments(20_000_000, 1, 1) },
+  // Edges: a plan that pays exactly our price, a down payment just below it, and one month.
+  { ...cashPrice, ours: 10_000_000, terms: installments(4_000_000, 50_000, 120) },
+  { ...cashPrice, ours: 10_000_000, terms: installments(4_000_000, 50_000, 119) },
+  { ...cashPrice, ours: 10_000_000, terms: installments(9_999_999, 1, 1) },
+  { ...cashPrice, ours: 10_000_000, terms: installments(9_999_999, 1, 360) },
+  { ...cashPrice, official: 1, ours: 1 },
   { currency: 'IQD', official: 900_000, ours: 850_000, terms: { kind: 'rent', period: 'yearly' } },
 ];
 

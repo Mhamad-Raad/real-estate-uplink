@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS } from '../../../../tests/support/listing-fixtures.ts';
-import { NotFoundError } from '../../../shared/kernel/errors.ts';
 import { ListingRuleError } from './listing-errors.ts';
 import { ensurePlace } from './listing-place.ts';
 
@@ -24,8 +23,8 @@ describe('place rules (#74)', () => {
     expect(ruleOf(() => ensurePlace(AREAS.governorate, null))).toBe('area_not_in_city');
   });
 
-  it('refuse an area that does not exist', () => {
-    expect(() => ensurePlace(null, null)).toThrow(NotFoundError);
+  it('refuse an area that does not exist, as a broken rule of the write', () => {
+    expect(ruleOf(() => ensurePlace(null, null))).toBe('area_missing');
   });
 
   it('refuse an archived area for a new house', () => {

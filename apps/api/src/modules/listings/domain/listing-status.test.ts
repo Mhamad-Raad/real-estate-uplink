@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cashPrice, PHOTO_IDS, savedListing } from '../../../../tests/support/listing-fixtures.ts';
+import {
+  AREAS,
+  cashPrice,
+  PHOTO_IDS,
+  savedListing,
+} from '../../../../tests/support/listing-fixtures.ts';
 import { ListingStatusError } from './listing-errors.ts';
 import {
   ensureStatusChange,
@@ -8,13 +13,18 @@ import {
   publishProblems,
   type PublishSubject,
 } from './listing-status.ts';
+import type { PlaceArea } from './listing-place.ts';
 import type { ListingStatus } from './vocabulary.ts';
 
 const rental = { ...cashPrice, terms: { kind: 'rent', period: 'monthly' } } as const;
 
-const refusal = (listing: PublishSubject, to: ListingStatus) => {
+const refusal = (
+  listing: PublishSubject,
+  to: ListingStatus,
+  area: PlaceArea | null = AREAS.neighbourhood,
+) => {
   try {
-    ensureStatusChange(listing, to);
+    ensureStatusChange(listing, to, area);
   } catch (error) {
     if (error instanceof ListingStatusError) return { details: error.details };
     throw error;
@@ -73,7 +83,7 @@ describe('publish requirements', () => {
   const inReview = (overrides = {}) => savedListing({ status: 'in_review', ...overrides });
 
   it('pass a house with a title, a valid price, five photos and the agreement', () => {
-    expect(publishProblems(inReview())).toEqual([]);
+    expect(publishProblems(inReview(), AREAS.neighbourhood)).toEqual([]);
     expect(refusal(inReview(), 'published')).toBe('allowed');
   });
 
@@ -84,14 +94,24 @@ describe('publish requirements', () => {
       photoIds: PHOTO_IDS.slice(0, 4),
       ownerAgreementMediaId: null,
     });
-    expect(publishProblems(bare)).toEqual(['title', 'price', 'photos', 'owner_agreement']);
-    expect(refusal(bare, 'published')).toEqual({
-      details: {
-        from: 'in_review',
-        to: 'published',
-        missing: ['title', 'price', 'photos', 'owner_agreement'],
-      },
+    const all = ['title', 'price', 'photos', 'owner_agreement', 'area_archived'];
+    expect(publishProblems(bare, AREAS.archived)).toEqual(all);
+    expect(refusal(bare, 'published', AREAS.archived)).toEqual({
+      details: { from: 'in_review', to: 'published', missing: all },
     });
+  });
+
+  it('refuse a house whose area was archived, or is gone', () => {
+    const house = inReview({ areaId: AREAS.archived.id });
+    expect(refusal(house, 'published', AREAS.archived)).toEqual({
+      details: { from: 'in_review', to: 'published', missing: ['area_archived'] },
+    });
+    expect(refusal(house, 'published', null)).toEqual({
+      details: { from: 'in_review', to: 'published', missing: ['area_archived'] },
+    });
+    const reserved = savedListing({ status: 'reserved', areaId: AREAS.archived.id });
+    expect(refusal(reserved, 'published', AREAS.archived)).not.toBe('allowed');
+    expect(refusal(reserved, 'sold', AREAS.archived)).toBe('allowed');
   });
 
   it('are checked again when a held house goes back on the market', () => {

@@ -1,4 +1,5 @@
 import { ListingStatusError, type PublishProblem } from './listing-errors.ts';
+import type { PlaceArea } from './listing-place.ts';
 import { dealOf, priceProblems, type ListingPrice } from './listing-price.ts';
 import type { I18nText, ListingStatus } from './vocabulary.ts';
 
@@ -41,19 +42,32 @@ export type PublishSubject = StatusSubject & {
 
 /**
  * What a house still needs before it is published (PLAN §6): a Kurdish title, a valid price,
- * enough ready photos and the owner's signed agreement. Area and location are always set.
+ * enough ready photos, the owner's signed agreement, and an area that is still active (null when
+ * it is gone). A house always has an area and a location, so those need no check here.
  */
-export const publishProblems = (listing: PublishSubject): PublishProblem[] => [
+export const publishProblems = (
+  listing: PublishSubject,
+  area: PlaceArea | null,
+): PublishProblem[] => [
   ...(listing.title.ckb.trim() === '' ? (['title'] as const) : []),
   ...(priceProblems(listing.price).length > 0 ? (['price'] as const) : []),
   ...(listing.photoIds.length < MIN_PHOTOS_TO_PUBLISH ? (['photos'] as const) : []),
   ...(listing.ownerAgreementMediaId === null ? (['owner_agreement'] as const) : []),
+  // A gone area (null) counts as archived too.
+  ...(area?.archivedAt !== null ? (['area_archived'] as const) : []),
 ];
 
-/** Throws unless the house may move to `to` now, publish requirements included. */
-export const ensureStatusChange = (listing: PublishSubject, to: ListingStatus) => {
+/**
+ * Throws unless the house may move to `to` now, publish requirements included. `area` is the
+ * house's own area, read under the share lock.
+ */
+export const ensureStatusChange = (
+  listing: PublishSubject,
+  to: ListingStatus,
+  area: PlaceArea | null,
+) => {
   if (!nextStatuses(listing).includes(to)) throw new ListingStatusError(listing.status, to);
   if (to !== 'published') return;
-  const missing = publishProblems(listing);
+  const missing = publishProblems(listing, area);
   if (missing.length > 0) throw new ListingStatusError(listing.status, to, missing);
 };

@@ -1,20 +1,26 @@
 import { DomainError } from '../../../shared/kernel/errors.ts';
 import type { ListingStatus } from './vocabulary.ts';
 
-/** Which rule a house write broke, beside the price and status rules; screens pick words by it. */
-export type ListingRule =
-  | 'floor_number_not_apartment'
-  | 'land_on_apartment'
-  | 'bedrooms_missing'
-  | 'bathrooms_missing'
-  | 'fact_out_of_range'
-  | 'feature_twice'
-  | 'title_missing'
-  | 'area_not_in_city'
-  | 'area_archived'
-  | 'featured_until_past'
-  | 'featured_rank'
-  | 'featured_archived';
+/**
+ * Which rule a house write broke, beside the price and status rules; screens pick words by it.
+ * `vocabulary.test.ts` checks every code is in the contracts.
+ */
+export const LISTING_RULES = [
+  'floor_number_not_apartment',
+  'land_on_apartment',
+  'bedrooms_missing',
+  'bathrooms_missing',
+  'fact_out_of_range',
+  'feature_twice',
+  'title_missing',
+  'area_missing',
+  'area_not_in_city',
+  'area_archived',
+  'featured_until_past',
+  'featured_rank',
+  'featured_not_on_market',
+] as const;
+export type ListingRule = (typeof LISTING_RULES)[number];
 
 export class ListingRuleError extends DomainError {
   readonly code = 'VALIDATION_FAILED';
@@ -28,13 +34,15 @@ export class ListingRuleError extends DomainError {
 }
 
 /** Price rule codes; the first three are the ones the dashboard form checks too. */
-export type PriceProblem =
-  | 'ours_above_official'
-  | 'down_payment_not_below_ours'
-  | 'installments_below_ours'
-  | 'amount_invalid'
-  | 'months_invalid'
-  | 'deal_locked';
+export const PRICE_PROBLEMS = [
+  'ours_above_official',
+  'down_payment_not_below_ours',
+  'installments_below_ours',
+  'amount_invalid',
+  'months_invalid',
+  'deal_locked',
+] as const;
+export type PriceProblem = (typeof PRICE_PROBLEMS)[number];
 
 export class ListingPriceError extends DomainError {
   readonly code = 'LISTING_PRICE_INVALID';
@@ -48,7 +56,14 @@ export class ListingPriceError extends DomainError {
 }
 
 /** What is still missing before a house may be published. */
-export type PublishProblem = 'photos' | 'owner_agreement' | 'title' | 'price';
+export const PUBLISH_PROBLEMS = [
+  'title',
+  'price',
+  'photos',
+  'owner_agreement',
+  'area_archived',
+] as const;
+export type PublishProblem = (typeof PUBLISH_PROBLEMS)[number];
 
 export class ListingStatusError extends DomainError {
   readonly code = 'LISTING_STATUS_INVALID';
@@ -62,5 +77,19 @@ export class ListingStatusError extends DomainError {
         : `A ${from} listing cannot become ${to}`;
     super(message, { from, to, ...(missing.length > 0 && { missing: [...missing] }) });
     this.missing = missing;
+  }
+}
+
+/**
+ * The exchange rate cannot be read because the settings were never written (#76). A state that
+ * lasts until someone sets them up, so it answers 503 and is logged once.
+ */
+export class ExchangeRateUnavailableError extends DomainError {
+  readonly code = 'INTERNAL';
+  readonly kind = 'unavailable';
+  override readonly logOnce = true;
+
+  constructor() {
+    super('The exchange rate is not set up yet');
   }
 }
