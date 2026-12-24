@@ -1,4 +1,5 @@
 import { EnvError, loadEnv, type Env } from './config/env.ts';
+import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
 import { connectDatabase } from './shared/infrastructure/database.ts';
 import { createJobLoop, type Job } from './shared/infrastructure/job-loop.ts';
 import { createLogger } from './shared/infrastructure/logger.ts';
@@ -17,6 +18,7 @@ const start = (env: Env) => {
   const jobs: Job[] = [
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
     { id: 'idempotencyKeys.prune', run: () => pruneIdempotencyKeys(db, systemClock.now()) },
+    { id: 'staffAuth.prune', run: () => pruneStaffAuth(db, systemClock.now()) },
   ];
   const loop = createJobLoop({ logger, tickMs: TICK_MS, jobs });
   loop.start();

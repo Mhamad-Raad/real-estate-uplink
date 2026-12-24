@@ -33,6 +33,17 @@ describe('audit trail', () => {
     expect(log.entries).toEqual([{ ...change, actorId: null, ip: null, requestId: null, at: now }]);
   });
 
+  it('records a request with nobody signed in, with where it came from', async () => {
+    const log = new InMemoryAuditLog();
+    await createAuditTrail(log, clock).recordAnonymousWrite(
+      { ip: '203.0.113.7', requestId: 'r-2' },
+      change,
+    );
+    expect(log.entries).toEqual([
+      { ...change, actorId: null, ip: '203.0.113.7', requestId: 'r-2', at: now },
+    ]);
+  });
+
   it('writes nothing for a bad entry', async () => {
     const log = new InMemoryAuditLog();
     const trail = createAuditTrail(log, clock);

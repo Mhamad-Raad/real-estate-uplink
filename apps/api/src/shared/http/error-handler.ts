@@ -4,7 +4,12 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { assertNever } from '../kernel/assert-never.ts';
 import { describeError } from '../kernel/describe-error.ts';
-import { DomainError, RateLimitedError, type ErrorKind } from '../kernel/errors.ts';
+import {
+  DomainError,
+  RateLimitedError,
+  ServerBusyError,
+  type ErrorKind,
+} from '../kernel/errors.ts';
 import type { AppEnv } from './app-env.ts';
 import { errorBody } from './error-body.ts';
 
@@ -59,7 +64,9 @@ const loggedOnce = new Set<string>();
 
 const logDomainError = (c: Context<AppEnv>, error: DomainError) => {
   if (!error.logOnce) {
-    c.var.logger[describeKind(error.kind)]({ code: error.code }, error.message);
+    // A busy server is load, not a fault: it pages no one.
+    const level = error instanceof ServerBusyError ? 'warn' : describeKind(error.kind);
+    c.var.logger[level]({ code: error.code }, error.message);
   } else if (!loggedOnce.has(error.name)) {
     loggedOnce.add(error.name);
     c.var.logger.warn({ code: error.code }, error.message);
@@ -68,7 +75,9 @@ const logDomainError = (c: Context<AppEnv>, error: DomainError) => {
 
 const fromDomainError = (c: Context<AppEnv>, error: DomainError) => {
   logDomainError(c, error);
-  if (error instanceof RateLimitedError) c.header('Retry-After', String(error.retryAfterSeconds));
+  if (error instanceof RateLimitedError || error instanceof ServerBusyError) {
+    c.header('Retry-After', String(error.retryAfterSeconds));
+  }
   const body = errorBody(error.code, error.message, c.var.requestId, error.details);
   return c.json(body, STATUS[error.kind]);
 };

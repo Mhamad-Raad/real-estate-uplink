@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import pg from 'pg';
 import { migrateDatabase } from './migrate.ts';
 
-/** Same image as `infra/docker/compose.local.yml`; a test keeps the two in step. */
+/** The base of `infra/docker/postgres/Dockerfile` (which adds pgBackRest); a test keeps them in step. */
 export const POSTGIS_IMAGE =
   'postgis/postgis:18-3.7@sha256:5444531ee802df86c55f9c9b36f95b1c56b99768278c48105e9e927fe8359a7a';
 

@@ -30,11 +30,45 @@ Facts only. No secrets, keys, passwords or personal data.
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
-  `GET /v1/public/app-config` are done ahead of auth (#59, #60). Next: staff sign-in (#56), then the
-  `/v1/docs` staff gate, then the real HTTP adapter in `packages/api-client`. Open: US prices are not yet
-  recomputed when the exchange rate changes (#67); the app keeps no cached config when the API is down (#68);
-  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore
-  areas, mark archived ones, or show rule errors in words (#77)
+  `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
+  password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
+  `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
+  `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
+  (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
+  bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  rule errors in words (#77)
+- **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
+  pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
+  proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
+  #62 stays open for staging
+- **Owner to buy or give for staging:**
+  1. A VPS: Hetzner, 8 GB RAM, Ubuntu LTS, with an SSH key for deploys.
+  2. A domain on Cloudflare, with two staging names (API and dashboard) pointing at the VPS. Use A records
+     only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
+     Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
+     client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that
+     turns compression off for the API name (compressed answers that mix secrets with what a client sent
+     can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
+     Cloudflare's client certificate (needs Caddy `client_auth` with Cloudflare's origin-pull CA).
+  3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups and an R2 API
+     token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
+  4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
+     without it no backup can be restored.
+  These go in `infra/staging/.env` on the server only. Then:
+  - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
+    Not ufw: Docker writes its own iptables rules and published ports skip ufw;
+  - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
+  - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
+    1. `c up -d --build --wait postgres`
+    2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
+    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
+    4. `c run --rm migrate`
+    5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
+       (the same one goes in `DATABASE_URL` of `.env.api`)
+    6. `c up -d --wait`
+  - the deploy workflow with the API and dashboard images (not written yet);
+  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
   and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
   UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
@@ -44,6 +78,7 @@ Facts only. No secrets, keys, passwords or personal data.
   the database seed do not read them yet
 - **Owner to give:** the ckb, ar and en room names of the two private sample tours. Today they are English
   only (house 1 from the tour's titles, house 2 picked by looking), repeated in the `ckb` field
+- **Owner to review:** the staff email words (`packages/i18n/src/messages/*/staff-email.ts`)
 - **Waiting on the owner:** install the free Renovate app on the repo (https://github.com/apps/renovate).
   Until then `renovate.json` does nothing
 - **Owner to review (drafts, not final legal text):** About, Privacy and Terms in ckb, ar and en
@@ -148,7 +183,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   On the VPS, run migrations as the database owner with superuser, or create the extension once by hand.
 - 2026-12-22: the official PostGIS image is amd64 only. Compose and the test helper ask for
   `linux/amd64`; Apple silicon runs it emulated. Keep its tag and digest the same in
-  `infra/docker/compose.local.yml` and `packages/db/src/testing.ts` (a test checks).
+  `infra/docker/postgres/Dockerfile` (our image, adds pgBackRest) and `packages/db/src/testing.ts` (a test
+  checks).
 - 2026-12-22: local services listen on 127.0.0.1 with uncommon ports (Postgres 55432, S3 59000, console
   59001, SMTP 51025, mail web 58025), because this Mac already runs Postgres on 5432. The API defaults
   to port 4000. To run a second copy, set `COMPOSE_PROJECT_NAME` and the `UPLINK_*_PORT` variables.
@@ -327,6 +363,37 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `permission_deny_button`. Parts hidden from screen readers are hidden from iOS queries too.
 - 2026-12-23: run one Maestro flow at a time across both simulators; two runs at once break each other.
 - 2026-12-23: in zsh, `for f in $LIST` does not split words; write the names in the loop itself.
+- 2026-12-23: staff auth calls Better Auth through `auth.api.*` with `returnHeaders: true`, never its handler.
+  Its built-in origin check only runs on real requests, so `requireOrigin` in `app.ts` is the CSRF guard.
+- 2026-12-23: reset and invite links are our own `reset-password:<token>` verification rows; Better Auth's
+  `resetPassword` spends them. It also makes the password account when there is none, which is how invites work.
+- 2026-12-23: Better Auth's backup code check compares stored codes as strings, so our storage hook hashes
+  the codes on the way in and the gateway hashes what the user typed before checking.
+- 2026-12-23: the worker loads the same env, so it needs `AUTH_SECRET` too.
+- 2026-12-23: auth integration tests give each browser its own `X-Test-Ip`, or the per-address lockout leaks
+  between tests (`tests/support/staff-browser.ts`). Each auth test file has its own members (an email
+  prefix, `tests/support/staff-auth-app.ts`); only `staff-auth-owner.test.ts` makes owners, because the
+  files share one database and the first-owner script refuses once one exists.
+- 2026-12-23: an authenticator code works once, so tests that sign in again step a fake `Date` by 30 s
+  for each new code (`vi.useFakeTimers({ toFake: ['Date'] })`), never reuse one.
+- 2026-12-23: the two-factor challenge cookie is `<id>.<signature>`, URL-encoded; the id is the library's
+  verification row, whose value is the staff id. Decode it before using it.
+- 2026-12-23: a full staff sign-in sets `uplink.known_device` (path `/v1/staff/auth`); wrong passwords from
+  it count apart from the email's and the address's limits, so a stranger cannot pause the member's
+  own browsers. The integration browser keeps it after sign-out on purpose. A reset, a password change
+  and a new phone return a fresh one; routes must send the cookies the use case returns.
+- 2026-12-24: rate-limit subjects for an address always go through `addressSubject` (IPv6 by /64).
+- 2026-12-24: every `/v1/staff/*` route outside `/v1/staff/auth` and `/v1/staff/team` gets its actor from
+  `requireStaff` with the auth module's `createResolveActor`; those two check the session themselves.
+  The staff auth migration is `0005_staff_auth` (main's 0004 is the area archive).
+- 2026-12-24: `POST /v1/staff/team/{id}/password-link` (owner's "send a set-password link") is in the API
+  and `StaffApi.sendPasswordLink`; its dashboard button waits for the team screen (#77) or the HTTP
+  adapter task.
+- 2026-12-23: production needs Caddy to overwrite `X-Forwarded-For` with the client address (behind
+  Cloudflare: `trusted_proxies` with its ranges, client from `CF-Connecting-IP`) and `TRUST_PROXY=1`;
+  otherwise every sign-in write answers `CLIENT_ADDRESS_UNKNOWN`.
+- 2026-12-23: never run Prettier on `packages/db/migrations`: it is ignored on purpose (drizzle-kit writes
+  it), and formatting it rewrites old snapshots, which must never change.
 - 2026-12-24: on Android a tab screen already ends above the tab bar, but a screen pushed over the tabs
   runs under the gesture bar: pad its scroll content with the bottom inset (`FormScroll isOverTabs`).
   Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
@@ -344,6 +411,25 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: dashboard Playwright: `setUpSample`/`setSampleFailure` switch the sample latency and errors;
   sample panoramas are served by `page.route` from `e2e/fixtures` (WebGL works headless); moving by link
   keeps sample data, a reload starts it over; `type="email"` inputs drop typed spaces.
+
+- 2026-12-24: `pnpm db:up` builds `uplink-postgres:local` and runs `stanza-create` (a no-op once done). It fails
+  with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
+  with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
+  is refused.
+- 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
+  inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
+- 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
+  with the code's migrations). Its throwaway container is `uplink-restore-test-<hex>` with the label
+  `uplink.restore-test=1`; it goes at the end, on failure and on Ctrl-C, and a run first removes any
+  left over (stopped ones, or running ones older than 10 minutes). One run at a time. While it counts rows it holds share locks, so every write waits (up to
+  a few seconds on a small database): never run it against production as it is.
+- 2026-12-24: on a server the restore test needs Node 24 and the repo's dependencies. Check out the tag
+  that is deployed first (`git checkout v0.N.0`), or it compares with another set of migrations. Then
+  `corepack enable && pnpm install --frozen-lockfile --filter @uplink/db...`, then
+  `UPLINK_COMPOSE_FILE=infra/staging/compose.yml RESTORE_TEST_MAX_AGE_HOURS=26 pnpm db:restore-test`
+  (fails when the newest backup is over 26 hours old).
+- 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
+  directory".
 
 ## Parallel screen work (Iteration 1)
 
