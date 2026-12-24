@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   compareMigrations,
   compareRowCounts,
-  latestBackupLabel,
+  checkBackupAge,
+  latestBackup,
+  parseMaxAgeHours,
   parseAppliedMigrations,
   parseRowCounts,
   RestoreTestError,
@@ -92,24 +94,65 @@ describe('compareMigrations', () => {
   });
 });
 
-describe('latestBackupLabel', () => {
+describe('latestBackup', () => {
   const info = (backup: unknown) => JSON.stringify([{ name: 'uplink', backup }]);
+  const backup = (label: unknown, stop: unknown = 1_798_074_000) => ({
+    label,
+    timestamp: { start: 1_798_073_990, stop },
+  });
 
-  it('takes the newest backup of the stanza', () => {
+  it('takes the newest backup of the stanza, with its finish time', () => {
     expect(
-      latestBackupLabel(
-        info([{ label: '20261224-010000F' }, { label: '20261225-010000F' }]),
-        'uplink',
-      ),
-    ).toBe('20261225-010000F');
+      latestBackup(info([backup('20261224-010000F'), backup('20261225-010000F')]), 'uplink'),
+    ).toEqual({ label: '20261225-010000F', stoppedAt: new Date(1_798_074_000_000) });
   });
 
   it.each([
     ['no backups', info([])],
-    ['another stanza only', JSON.stringify([{ name: 'other', backup: [{ label: 'x' }] }])],
+    ['another stanza only', JSON.stringify([{ name: 'other', backup: [backup('x')] }])],
     ['an odd shape', '{"backup": []}'],
-    ['a label that is not text', info([{ label: 3 }])],
+    ['a label that is not text', info([backup(3)])],
   ])('says to back up first when there are %s', (_case, json) => {
-    expect(() => latestBackupLabel(json, 'uplink')).toThrow('Run `pnpm db:backup` first.');
+    expect(() => latestBackup(json, 'uplink')).toThrow('Run `pnpm db:backup` first.');
+  });
+
+  it('refuses a backup with no finish time', () => {
+    expect(() => latestBackup(info([backup('20261224-010000F', '1')]), 'uplink')).toThrow(
+      'has no finish time',
+    );
+  });
+});
+
+describe('parseMaxAgeHours', () => {
+  it('has no limit when unset or empty', () => {
+    expect(parseMaxAgeHours(undefined)).toBeNull();
+    expect(parseMaxAgeHours('')).toBeNull();
+  });
+
+  it('reads hours', () => {
+    expect(parseMaxAgeHours('26')).toBe(26);
+    expect(parseMaxAgeHours('0.5')).toBe(0.5);
+  });
+
+  it.each(['0', '-1', 'soon', 'Infinity'])('refuses %s', (value) => {
+    expect(() => parseMaxAgeHours(value)).toThrow(RestoreTestError);
+  });
+});
+
+describe('checkBackupAge', () => {
+  const backup = { label: '20261224-010000F', stoppedAt: new Date('2026-12-24T01:00:00Z') };
+
+  it('gives the age in hours', () => {
+    expect(checkBackupAge(backup, new Date('2026-12-24T13:30:00Z'), null)).toBe(12.5);
+  });
+
+  it('accepts a backup up to the limit', () => {
+    expect(checkBackupAge(backup, new Date('2026-12-25T03:00:00Z'), 26)).toBe(26);
+  });
+
+  it('refuses one past the limit', () => {
+    expect(() => checkBackupAge(backup, new Date('2026-12-25T03:01:00Z'), 26)).toThrow(
+      'the nightly backup did not run',
+    );
   });
 });

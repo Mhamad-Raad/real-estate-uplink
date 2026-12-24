@@ -79,14 +79,50 @@ export const compareMigrations = (
   return [...problems, ...unknown];
 };
 
-/** The label of the newest backup in `pgbackrest info --output=json`. */
-export const latestBackupLabel = (infoJson: string, stanza: string): string => {
+export type BackupInfo = {
+  readonly label: string;
+  /** When the backup finished. */
+  readonly stoppedAt: Date;
+};
+
+/** The newest backup in `pgbackrest info --output=json`. */
+export const latestBackup = (infoJson: string, stanza: string): BackupInfo => {
   const info: unknown = JSON.parse(infoJson);
   const entry = asArray(info).find((item) => isRecord(item) && item.name === stanza);
   const latest = asArray(isRecord(entry) ? entry.backup : undefined).at(-1);
   const label = isRecord(latest) ? latest.label : undefined;
+  const timestamp = isRecord(latest) ? latest.timestamp : undefined;
+  const stop = isRecord(timestamp) ? timestamp.stop : undefined;
   if (typeof label !== 'string' || label === '') {
     throw new RestoreTestError(`No backup of stanza ${stanza} yet. Run \`pnpm db:backup\` first.`);
   }
-  return label;
+  if (typeof stop !== 'number' || !Number.isSafeInteger(stop)) {
+    throw new RestoreTestError(`Backup ${label} has no finish time.`);
+  }
+  return { label, stoppedAt: new Date(stop * 1000) };
+};
+
+/** Reads RESTORE_TEST_MAX_AGE_HOURS: unset means no limit. */
+export const parseMaxAgeHours = (value: string | undefined): number | null => {
+  if (value === undefined || value === '') return null;
+  const hours = Number(value);
+  if (!Number.isFinite(hours) || hours <= 0) {
+    throw new RestoreTestError('RESTORE_TEST_MAX_AGE_HOURS must be a number of hours above 0.');
+  }
+  return hours;
+};
+
+/** The backup's age in hours; throws when it is older than the limit, if there is one. */
+export const checkBackupAge = (
+  { label, stoppedAt }: BackupInfo,
+  now: Date,
+  maxHours: number | null,
+): number => {
+  const hours = (now.getTime() - stoppedAt.getTime()) / 3_600_000;
+  if (maxHours !== null && hours > maxHours) {
+    throw new RestoreTestError(
+      `The latest backup ${label} is ${hours.toFixed(1)} hours old, over the ${String(maxHours)} allowed: the nightly backup did not run.`,
+    );
+  }
+  return hours;
 };

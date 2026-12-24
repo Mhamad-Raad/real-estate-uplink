@@ -3,21 +3,37 @@ import { spawnSync } from 'node:child_process';
 /** A `docker` command that exited with an error. Holds what it printed on stderr. */
 export class DockerCommandError extends Error {
   constructor(command: string, stderr: string) {
-    super(`docker ${command} failed${stderr === '' ? '' : `:\n${stderr}`}`);
+    super(`${command} failed${stderr === '' ? '' : `:\n${stderr}`}`);
     this.name = 'DockerCommandError';
   }
 }
 
-/** Runs `docker` with these arguments (and text on stdin) and returns what it printed. */
-export const docker = (args: readonly string[], input?: string): string => {
+export type DockerOptions = {
+  /** Text on stdin. */
+  readonly input?: string;
+  /**
+   * Extra environment for the docker command itself. Pass secrets this way, with `-e NAME` and no
+   * value in the arguments, so they never show up in the process list.
+   */
+  readonly env?: Readonly<Record<string, string>>;
+  /** Names the command in errors, such as `docker exec psql`. Defaults to `docker <sub-command>`. */
+  readonly what?: string;
+};
+
+/** Runs a docker command; the restore test takes it as a parameter so tests can fake it. */
+export type DockerRun = (args: readonly string[], options?: DockerOptions) => string;
+
+/** Runs `docker` with these arguments and returns what it printed. */
+export const docker: DockerRun = (args, { input, env, what } = {}) => {
   const result = spawnSync('docker', args, {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
     ...(input === undefined ? {} : { input }),
+    ...(env === undefined ? {} : { env: { ...process.env, ...env } }),
   });
   if (result.error !== undefined) throw result.error;
   if (result.status !== 0) {
-    throw new DockerCommandError(args.slice(0, 2).join(' '), result.stderr.trim());
+    throw new DockerCommandError(what ?? `docker ${args[0] ?? ''}`, result.stderr.trim());
   }
   return result.stdout;
 };
@@ -41,7 +57,7 @@ export const psql = (
       ...['exec', '-i', '-u', 'postgres', container, 'psql', '-X', '-q', '-A', '-t'],
       ...['-v', 'ON_ERROR_STOP=1', ...settings, '-U', user, '-d', database],
     ],
-    sql,
+    { input: sql, what: 'docker exec psql' },
   ).trim();
 };
 
@@ -59,12 +75,12 @@ const isStringArray = (value: unknown): value is readonly string[] =>
 export const inspectContainer = (id: string): ContainerInfo => {
   const read = (format: string) => docker(['inspect', '--format', format, id]).trim();
   const env: unknown = JSON.parse(read('{{json .Config.Env}}'));
-  if (!isStringArray(env)) throw new DockerCommandError('inspect', 'unexpected env format');
+  if (!isStringArray(env)) throw new DockerCommandError('docker inspect', 'unexpected env format');
   const network = read('{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}')
     .split(' ')
     .at(0);
   if (network === undefined || network === '') {
-    throw new DockerCommandError('inspect', `container ${id} is on no network`);
+    throw new DockerCommandError('docker inspect', `container ${id} is on no network`);
   }
   const pairs = env.map((entry): [string, string] => {
     const split = entry.indexOf('=');

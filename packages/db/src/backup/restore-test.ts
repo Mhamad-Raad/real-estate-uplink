@@ -1,8 +1,5 @@
 import { readMigrationFiles } from 'drizzle-orm/migrator';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { MIGRATIONS_FOLDER } from '../migrate.ts';
 import {
@@ -17,12 +14,19 @@ import {
 import {
   compareMigrations,
   compareRowCounts,
-  latestBackupLabel,
+  checkBackupAge,
+  latestBackup,
   parseAppliedMigrations,
   parseRowCounts,
   RestoreTestError,
   type RowCounts,
 } from './restore-checks.ts';
+import {
+  cleanUpOnSignal,
+  createRestoreContainer,
+  removeRestoreContainer,
+  removeStaleRestoreContainers,
+} from './restore-container.ts';
 
 /** The stanza name in `infra/docker/postgres/pgbackrest.conf` and the archive command. */
 const STANZA = 'uplink';
@@ -52,6 +56,7 @@ commit;`;
 
 export type RestoreReport = {
   readonly backup: string;
+  readonly backupAgeHours: number;
   readonly restorePoint: string;
   readonly seconds: number;
   readonly migrations: number;
@@ -59,8 +64,13 @@ export type RestoreReport = {
   readonly rows: RowCounts;
 };
 
-const pgbackrest = (container: string, ...args: string[]) =>
-  docker(['exec', '-u', 'postgres', container, 'pgbackrest', `--stanza=${STANZA}`, ...args]);
+const pgbackrest = (container: string, command: string, ...args: string[]) =>
+  docker(
+    ['exec', '-u', 'postgres', container, 'pgbackrest', `--stanza=${STANZA}`, ...args, command],
+    {
+      what: `docker exec pgbackrest ${command}`,
+    },
+  );
 
 const loginOf = ({ env }: ContainerInfo): DatabaseLogin => {
   const user = env.get('POSTGRES_USER') ?? 'postgres';
@@ -81,30 +91,20 @@ const takeSnapshot = (live: ContainerInfo, restorePoint: string): RowCounts => {
   return parseRowCounts(counts);
 };
 
-/** Starts a throwaway copy of the live container that restores the backup, then promotes it. */
-const startRestore = (live: ContainerInfo, name: string, backup: string, restorePoint: string) => {
-  const folder = mkdtempSync(join(tmpdir(), 'uplink-restore-test-'));
-  const envFile = join(folder, 'pgbackrest.env');
-  const settings = [...live.env].filter(([key]) => key.startsWith('PGBACKREST_'));
-  writeFileSync(envFile, settings.map(([name, value]) => `${name}=${value}\n`).join(''), {
-    mode: 0o600,
-  });
-  const restore = [
+/** The throwaway copy of the live container: restores the backup, then promotes it. */
+const restoreSpec = (live: ContainerInfo, name: string, backup: string, restorePoint: string) => ({
+  name,
+  image: live.image,
+  network: live.network,
+  // The same repository settings as the live server, keys and passphrase included.
+  secretEnv: Object.fromEntries([...live.env].filter(([key]) => key.startsWith('PGBACKREST_'))),
+  env: { RESTORE_SET: backup, RESTORE_TARGET: restorePoint },
+  script: [
     `pgbackrest --stanza=${STANZA} --set="$RESTORE_SET" --type=name --target="$RESTORE_TARGET"`,
     `--target-action=promote --archive-mode=off restore`,
     `&& exec postgres -c archive_mode=off -c listen_addresses=''`,
-  ].join(' ');
-  try {
-    docker([
-      ...['run', '-d', '--name', name],
-      ...['--user', 'postgres', '--network', live.network, '--env-file', envFile],
-      ...['-e', `RESTORE_SET=${backup}`, '-e', `RESTORE_TARGET=${restorePoint}`],
-      ...['--entrypoint', '/bin/sh', live.image, '-c', restore],
-    ]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
-};
+  ].join(' '),
+});
 
 const askRecovery = (id: string, login: DatabaseLogin) => {
   try {
@@ -149,33 +149,61 @@ const checkRestored = (id: string, login: DatabaseLogin, expected: RowCounts) =>
   return { migrations: journal.length, extensions: REQUIRED_EXTENSIONS, rows };
 };
 
-/**
- * Restores the latest backup, plus the WAL up to a restore point written just now, into a
- * throwaway container; checks its migrations, extensions and row counts; then removes it.
- */
-export const runRestoreTest = async (
-  composeFile: string,
-  log: (line: string) => void,
-): Promise<RestoreReport> => {
-  const live = liveContainer(composeFile);
-  const backup = latestBackupLabel(pgbackrest(live.id, '--output=json', 'info'), STANZA);
+export type RestoreTestOptions = {
+  readonly composeFile: string;
+  /** Fail when the latest backup is older than this; null for no limit. */
+  readonly maxAgeHours: number | null;
+  readonly log: (line: string) => void;
+};
+
+/** Finds the latest backup, writes a restore point and returns what the restore must match. */
+const prepare = (live: ContainerInfo, { maxAgeHours, log }: RestoreTestOptions) => {
+  const backup = latestBackup(pgbackrest(live.id, 'info', '--output=json'), STANZA);
+  const ageHours = checkBackupAge(backup, new Date(), maxAgeHours);
   const suffix = randomBytes(4).toString('hex');
-  const restorePoint = `restore-test-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}-${suffix}`;
-  log(`Latest backup ${backup}; writing restore point ${restorePoint}.`);
+  const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 14);
+  const restorePoint = `restore-test-${stamp}-${suffix}`;
+  log(`Latest backup ${backup.label}, ${ageHours.toFixed(1)} hours old.`);
+  log(`Writing restore point ${restorePoint}.`);
   const expected = takeSnapshot(live, restorePoint);
   // Closes the current WAL segment and waits until it is in the repository.
   pgbackrest(live.id, 'check');
+  return {
+    backup: backup.label,
+    ageHours,
+    restorePoint,
+    expected,
+    name: `uplink-restore-test-${suffix}`,
+  };
+};
+
+/**
+ * Restores the latest backup, plus the WAL up to a restore point written just now, into a
+ * throwaway container; checks its migrations, extensions and row counts; then removes it, also
+ * on failure, Ctrl-C or a stop signal.
+ */
+export const runRestoreTest = async (options: RestoreTestOptions): Promise<RestoreReport> => {
+  const { log } = options;
+  for (const id of removeStaleRestoreContainers(docker)) {
+    log(`Removed a restore container left by an earlier run: ${id.slice(0, 12)}.`);
+  }
+  const live = liveContainer(options.composeFile);
+  const { backup, ageHours, restorePoint, expected, name } = prepare(live, options);
   const started = Date.now();
-  const name = `uplink-restore-test-${suffix}`;
+  const id = createRestoreContainer(docker, restoreSpec(live, name, backup, restorePoint));
+  const remove = () => {
+    removeRestoreContainer(docker, id, log);
+  };
+  const stopListening = cleanUpOnSignal(process, remove, (code) => process.exit(code));
   log(`Restoring into the throwaway container ${name}.`);
   try {
-    startRestore(live, name, backup, restorePoint);
-    await waitUntilPromoted(name, loginOf(live));
-    const checks = checkRestored(name, loginOf(live), expected);
-    return { backup, restorePoint, seconds: Math.round((Date.now() - started) / 1000), ...checks };
+    docker(['start', id]);
+    await waitUntilPromoted(id, loginOf(live));
+    const checks = checkRestored(id, loginOf(live), expected);
+    const seconds = Math.round((Date.now() - started) / 1000);
+    return { backup, backupAgeHours: ageHours, restorePoint, seconds, ...checks };
   } finally {
-    // By name, so a container that was made but failed to start goes too. A missing one is fine.
-    docker(['rm', '--force', '--volumes', name]);
-    log(`Removed ${name} and its volume.`);
+    stopListening();
+    remove();
   }
 };
