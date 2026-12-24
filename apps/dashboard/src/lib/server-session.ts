@@ -26,3 +26,12 @@ export const requireTwoFactorSetup = async () => {
   const session = await sessionOrSignIn();
   if (session !== undefined && !session.twoFactorSetupRequired) redirect('/overview');
 };
+
+/** The sign-in page: a member who is already signed in goes on, to two-factor setup if needed. */
+export const leaveSignInWhenSignedIn = async () => {
+  const api = await getServerHttpApi();
+  if (api === undefined) return;
+  const session = await api.auth.getSession();
+  if (session === null) return;
+  redirect(session.twoFactorSetupRequired ? '/login/two-factor' : '/overview');
+};

@@ -1,6 +1,7 @@
 import 'server-only';
 import { createHttpApi } from '@uplink/api-client/http';
 import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiPrivateOrigin } from './api-config';
 import { forwardedIdentity } from './api-proxy-headers';
@@ -18,5 +19,10 @@ export const getServerHttpApi = cache(async () => {
     ...Object.fromEntries(forwardedIdentity(await headers())),
     'X-Session-Refresh': 'off',
   };
-  return createHttpApi({ baseUrl: origin, headers: () => identity });
+  return createHttpApi({
+    baseUrl: origin,
+    headers: () => identity,
+    // A session that ended goes to sign-in, as in the browser (the session check itself excepted).
+    onUnauthenticated: () => redirect('/login'),
+  });
 });
