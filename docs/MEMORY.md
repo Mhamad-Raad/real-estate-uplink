@@ -443,6 +443,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `listingRowOf`. A code number lost to an undone save leaves a gap, which is fine. Use case tests run on
   `InMemoryListingStore` (`tests/support/in-memory-listings.ts`), which undoes every write when the unit of
   work throws and refuses a house written into an area it did not lock.
+- Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
+  `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
+  the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
 - The dashboard's publish problem words for `title`, `price` and `area_archived` (`dashboard-houses.ts`,
   ckb and ar) are drafts for the owner to check.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
