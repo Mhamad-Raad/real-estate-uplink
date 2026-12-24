@@ -24,6 +24,17 @@ export type FilterContext = {
 
 const texts = (text: I18nText | undefined) => (text ? [text.ckb, text.ar, text.en] : []);
 
+/**
+ * What a house's own `search_text` holds, before normalizing: its title in every language and its
+ * code. Never the address, which could give a hidden house away; area names are found through the
+ * areas' own search text.
+ */
+export const listingOwnSearchWords = (listing: {
+  readonly title: I18nText;
+  readonly code: string;
+}): string =>
+  [...texts(listing.title), listing.code].filter((text) => text !== undefined).join(' ');
+
 /** Title, area and city names with their other spellings, and the code, before normalizing. */
 export const listingSearchWords = (
   listing: StaffListing,
@@ -32,13 +43,11 @@ export const listingSearchWords = (
   const area = areas.get(listing.areaId);
   const cityId = cityIdOf(listing.areaId, areas);
   const city = cityId === undefined ? undefined : areas.get(cityId);
-  return [
-    ...texts(listing.title),
-    ...[area, city].flatMap((place) => [...texts(place?.name), ...(place?.aliases ?? [])]),
-    listing.code,
-  ]
-    .filter((text) => text !== undefined)
-    .join(' ');
+  const places = [area, city].flatMap((place) => [
+    ...texts(place?.name),
+    ...(place?.aliases ?? []),
+  ]);
+  return [listingOwnSearchWords(listing), ...places.filter((text) => text !== undefined)].join(' ');
 };
 
 type Range = { readonly min?: number | undefined; readonly max?: number | undefined };

@@ -43,6 +43,13 @@
       "when": 1798091560914,
       "tag": "0005_staff_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798096245505,
+      "tag": "0006_listings_persistence",
+      "breakpoints": true
     }
   ]
 }
