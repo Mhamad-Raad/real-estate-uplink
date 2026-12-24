@@ -5,6 +5,7 @@ import { getTranslate } from '@/lib/translate';
 import { readPreferences } from '@/lib/read-preferences';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
+import { SessionKeepAlive } from './session-keep-alive';
 import { TopBar } from './top-bar';
 
 type ShellProps = {
@@ -18,6 +19,7 @@ export const Shell = async ({ staff, children }: ShellProps) => {
   const t = await getTranslate();
   return (
     <StaffRoleProvider staff={staff}>
+      {staff === undefined ? null : <SessionKeepAlive />}
       <a
         href="#main"
         className="sr-only rounded-pill bg-accent text-body-strong text-on-accent focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 focus:py-3"

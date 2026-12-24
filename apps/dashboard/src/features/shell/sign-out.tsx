@@ -4,13 +4,11 @@ import { isUplinkApiError } from '@uplink/api-client';
 import { LogOut } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { loadPage } from '@/lib/load-page';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { MenuItem, toast } from '@/ui';
 
-/**
- * Ends the session, then loads the sign-in page afresh, so nothing of the signed-in member stays
- * in memory (cached answers, open forms).
- */
+/** Ends the session, then loads the sign-in page afresh. */
 export const SignOutItem = () => {
   const { t } = useTranslation();
   const auth = useStaffAuth();
@@ -27,7 +25,7 @@ export const SignOutItem = () => {
         return;
       }
     }
-    window.location.replace('/login');
+    loadPage('/login');
   };
   return (
     <MenuItem disabled={isLeaving} onSelect={() => void signOut()}>
