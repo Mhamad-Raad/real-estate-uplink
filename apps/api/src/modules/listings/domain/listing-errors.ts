@@ -84,7 +84,9 @@ export class ListingStatusError extends DomainError {
 
 /**
  * The exchange rate cannot be read because the settings were never written (#76). A state that
- * lasts until someone sets them up, so it answers 503 and is logged once.
+ * lasts until someone sets them up, so it answers 503 and is logged once. It answers as the
+ * settings module's `SettingsMissingError` does, but stays its own class: one module's domain
+ * cannot import another's, and the kernel holds no settings words.
  */
 export class ExchangeRateUnavailableError extends DomainError {
   readonly code = 'INTERNAL';

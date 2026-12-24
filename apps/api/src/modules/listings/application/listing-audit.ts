@@ -38,7 +38,8 @@ export const listingSnapshot = (listing: Listing): Snapshot => ({
   price: listing.price,
   priceUsdCents: listing.priceUsdCents,
   facts: listing.facts,
-  features: listing.features,
+  // The order of the features means nothing, so a new order alone is no change.
+  features: [...listing.features].sort(),
   deedType: listing.deedType ?? null,
   areaId: listing.areaId,
   location: listing.location,
