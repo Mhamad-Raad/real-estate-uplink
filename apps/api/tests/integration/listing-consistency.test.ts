@@ -5,7 +5,8 @@ import { as, houseIn, listingDatabase, uniqueWord } from '../support/listing-dat
 import { AGENT } from '../support/route-database.ts';
 
 const database = await listingDatabase('listing_consistency');
-const { db, useCases, writes, transactions, versionOf, addPhoto, addNeighbourhood } = database;
+const { db, useCases, writes, transactions, versionOf, stampOf, addPhoto, addNeighbourhood } =
+  database;
 afterAll(database.close);
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,26 +53,49 @@ describe('a house and its area', () => {
 });
 
 describe('the media trigger', () => {
-  it('bumps the version of the house whose photos change', async () => {
+  it('bumps the version and the change time when a ready photo changes', async () => {
     const house = await newHouse();
+    const before = await stampOf(house.id);
     const photoId = await addPhoto(house.id);
-    expect(await versionOf(house.id)).toBe(2);
+    const added = await stampOf(house.id);
+    expect(added.version).toBe(2);
+    expect(added.updatedAt.getTime()).toBeGreaterThan(before.updatedAt.getTime());
     await db.update(media).set({ sortOrder: 3 }).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(3);
     await db.update(media).set({ sortOrder: 3 }).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(3);
-    await db.delete(media).where(eq(media.id, photoId));
+    await db.update(media).set({ bytes: 1234, checksum: 'abc' }).where(eq(media.id, photoId));
+    expect(await versionOf(house.id)).toBe(3);
+    await db.update(media).set({ status: 'failed' }).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(4);
+    await db.update(media).set({ status: 'ready' }).where(eq(media.id, photoId));
+    await db.delete(media).where(eq(media.id, photoId));
+    expect(await versionOf(house.id)).toBe(6);
   });
 
-  it('bumps both houses when a photo moves, and neither for a loose file', async () => {
+  it('leaves the version alone while an upload is in progress, until it is ready', async () => {
+    const house = await newHouse();
+    const photoId = await addPhoto(house.id, 'uploading');
+    await db.update(media).set({ status: 'processing' }).where(eq(media.id, photoId));
+    await db.update(media).set({ bytes: 99, sortOrder: 2 }).where(eq(media.id, photoId));
+    expect(await versionOf(house.id)).toBe(1);
+    await db.update(media).set({ status: 'ready' }).where(eq(media.id, photoId));
+    expect(await versionOf(house.id)).toBe(2);
+    const dropped = await addPhoto(house.id, 'processing');
+    await db.delete(media).where(eq(media.id, dropped));
+    expect(await versionOf(house.id)).toBe(2);
+  });
+
+  it('bumps both houses once when a photo moves, and neither for a loose file', async () => {
     const [from, to] = [await newHouse(), await newHouse()];
     const photoId = await addPhoto(from.id);
     await db.update(media).set({ listingId: to.id }).where(eq(media.id, photoId));
     expect([await versionOf(from.id), await versionOf(to.id)]).toEqual([3, 2]);
+    await db.update(media).set({ listingId: null }).where(eq(media.id, photoId));
+    expect([await versionOf(from.id), await versionOf(to.id)]).toEqual([3, 3]);
     const loose = await addPhoto(null);
     await db.delete(media).where(eq(media.id, loose));
-    expect([await versionOf(from.id), await versionOf(to.id)]).toEqual([3, 2]);
+    expect([await versionOf(from.id), await versionOf(to.id)]).toEqual([3, 3]);
   });
 
   it('makes a save over the version read before a photo changed a conflict', async () => {

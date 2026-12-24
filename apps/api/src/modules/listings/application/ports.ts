@@ -30,12 +30,14 @@ export type ListingRow = { readonly listing: Listing; readonly derived: DerivedC
  *   adds NOT NULL to them in a migration. Location and area are then publish requirements by
  *   construction.
  * - `version` guards everything publishing depends on. A database trigger on `media` (AFTER
- *   INSERT, UPDATE or DELETE, for each row) bumps `listings.version` of the old and the new
- *   `listing_id`, so every photo and agreement change counts: uploads, reorders, deletes,
- *   cascaded clears and the worker's status changes alike. So a publish that read five photos
- *   fails with a version conflict when one was removed meanwhile. The trigger locks the media row
- *   and then the house; these use cases never lock media, so the two cannot deadlock. The tours
- *   module bumps the version through the guarded update when it changes a house's tour.
+ *   INSERT, UPDATE or DELETE, for each row) bumps `listings.version` and `updated_at` of the old
+ *   and the new `listing_id` when a change is one reads or publishing can see: a ready file added
+ *   or deleted, a file becoming ready or leaving ready, or a ready file changing house, order,
+ *   kind, size, variants or placeholder. Upload progress and bytes or checksum writes do not. So
+ *   a publish that read five photos fails with a version conflict when one was removed
+ *   meanwhile. The trigger locks the media row and then the house (the lower id first when a file
+ *   moves); these use cases never lock media, so the two cannot deadlock. The tours module bumps
+ *   the version through the guarded update when it changes a house's tour.
  * - In the same migration, `owner_agreement_media_id` changes from `ON DELETE SET NULL` to
  *   `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
  * - `photoIds` holds only media with `kind = 'photo'` and `status = 'ready'`, in order, and

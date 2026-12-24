@@ -534,8 +534,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `src/wiring.ts` and `src/app.ts` (the HTTP app, so tests can build it). Use cases call `ensureCan(actor, action, …)`
   first and record staff writes through the audit trail, with an adapter bound to the same transaction.
 - Listings: the update writes only over the version read and never the photos, tour or agreement; the
-  `media_bumps_listing_version` trigger bumps `listings.version` on every media insert, update or delete
-  (so seeded houses start above version 1); the tours module bumps it through the guarded update;
+  `media_bumps_listing_version` trigger bumps `listings.version` and `updated_at` on media changes reads
+  can see (ready files; so seeded houses start above version 1); the tours module bumps it through the guarded update;
   `photoIds` are ready photos only. Use cases read the house, then take `FOR SHARE` on its area row before
   they write. Derived columns come from `listingRowOf`. A code number lost to an undone save leaves a gap,
   which is fine. Use case tests run on `InMemoryListingStore`; Postgres tests use

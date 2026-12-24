@@ -68,7 +68,10 @@ export const listingDatabase = async (name: string) => {
   };
 
   /** A photo row of the house, as the media worker leaves it. */
-  const addPhoto = async (listingId: string | null, status: 'ready' | 'processing' = 'ready') => {
+  const addPhoto = async (
+    listingId: string | null,
+    status: 'ready' | 'processing' | 'uploading' = 'ready',
+  ) => {
     const key = `listings/${randomUUID()}.jpg`;
     const [row] = await db
       .insert(media)
@@ -87,13 +90,15 @@ export const listingDatabase = async (name: string) => {
     return row.id;
   };
 
-  const versionOf = async (id: string) => {
+  const stampOf = async (id: string) => {
     const [row] = await db
-      .select({ version: listings.version })
+      .select({ version: listings.version, updatedAt: listings.updatedAt })
       .from(listings)
       .where(eq(listings.id, id));
-    return row?.version;
+    if (row === undefined) throw new Error(`No house ${id}`);
+    return row;
   };
+  const versionOf = async (id: string) => (await stampOf(id)).version;
 
   const locationOf = async (id: string) => {
     const result = await db.execute<{ same: boolean }>(
@@ -111,6 +116,7 @@ export const listingDatabase = async (name: string) => {
     addNeighbourhood,
     addPhoto,
     versionOf,
+    stampOf,
     locationOf,
   };
 };

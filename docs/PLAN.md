@@ -190,8 +190,9 @@ staff list orders (updated, status and updated, USD price) on houses not deleted
 Listings rows are whole: prices, size, place, description, owner and `updated_by` are NOT NULL, and
 checks back up the domain (deal, payment and terms agree; Featured has both until and rank; the public
 point equals the exact point unless the place is approximate). A trigger on `media` bumps
-`listings.version` when a house's photos or documents change, so a save over an older read is a
-conflict. A house's owner agreement file cannot be deleted while the house names it (RESTRICT).
+`listings.version` and `updated_at` when a change to a house's files is one its reads or publishing
+can see (a ready file added, deleted, moved, reordered or changed; a file becoming ready or leaving
+ready), so a save over an older read is a conflict. Upload progress and checksums do not bump it. A house's owner agreement file cannot be deleted while the house names it (RESTRICT).
 
 **Listing status machine** (enforced in the domain):
 `draft → in_review → published → (reserved ↔ published) → sold | rented → archived`;

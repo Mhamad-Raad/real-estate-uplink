@@ -27,28 +27,42 @@ ALTER TABLE "listings" ADD CONSTRAINT "listings_deposit_only_rent" CHECK ("listi
 ALTER TABLE "listings" ADD CONSTRAINT "listings_installment_months_max" CHECK ("listings"."installment_months" <= 360);--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_featured_complete" CHECK (("listings"."featured_until" is null) = ("listings"."featured_rank" is null));--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_public_location_exact" CHECK ("listings"."location_precision" = 'approximate' or ST_Equals("listings"."location"::geometry, "listings"."public_location"::geometry));--> statement-breakpoint
--- Every change to a house's media (photos, panoramas, its agreement) bumps the house's version:
--- uploads, reorders, deletes, cascaded clears and the worker's status changes alike. A write that
--- read the photos then fails with a version conflict when they changed meanwhile. A file moved to
--- another house bumps both. The trigger locks the media row, then the house; house writes never
--- lock media, so the two cannot deadlock.
-CREATE FUNCTION listings_bump_version_on_media() RETURNS trigger LANGUAGE plpgsql AS $$
+-- A change to a house's media that its reads or publishing can see bumps the house's version and
+-- updated_at: a ready file added, deleted or changed in what reads show (status, house, order,
+-- kind, size, variants, placeholder), or a file becoming ready or leaving ready. Upload progress
+-- (uploading to processing) and the worker's bytes or checksum do not. A write that read the
+-- photos then fails with a version conflict when they changed meanwhile. A ready file moved to
+-- another house bumps both, the lower id first, so two opposite moves cannot deadlock. The trigger
+-- locks the media row, then the house; house writes never lock media.
+CREATE FUNCTION listings_bump_version_on_media() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
+DECLARE
+  old_listing uuid;
+  new_listing uuid;
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    IF NEW.listing_id IS NOT NULL THEN
-      UPDATE listings SET version = version + 1 WHERE id = NEW.listing_id;
-    END IF;
+    IF NEW.status = 'ready' THEN new_listing := NEW.listing_id; END IF;
   ELSIF TG_OP = 'DELETE' THEN
-    IF OLD.listing_id IS NOT NULL THEN
-      UPDATE listings SET version = version + 1 WHERE id = OLD.listing_id;
-    END IF;
-  ELSIF NEW IS DISTINCT FROM OLD THEN
-    IF OLD.listing_id IS NOT NULL THEN
-      UPDATE listings SET version = version + 1 WHERE id = OLD.listing_id;
-    END IF;
-    IF NEW.listing_id IS NOT NULL AND NEW.listing_id IS DISTINCT FROM OLD.listing_id THEN
-      UPDATE listings SET version = version + 1 WHERE id = NEW.listing_id;
-    END IF;
+    IF OLD.status = 'ready' THEN old_listing := OLD.listing_id; END IF;
+  ELSIF (OLD.status = 'ready' OR NEW.status = 'ready') AND (
+    OLD.status IS DISTINCT FROM NEW.status
+    OR OLD.listing_id IS DISTINCT FROM NEW.listing_id
+    OR OLD.sort_order IS DISTINCT FROM NEW.sort_order
+    OR OLD.kind IS DISTINCT FROM NEW.kind
+    OR OLD.width IS DISTINCT FROM NEW.width
+    OR OLD.height IS DISTINCT FROM NEW.height
+    OR OLD.variants IS DISTINCT FROM NEW.variants
+    OR OLD.placeholder IS DISTINCT FROM NEW.placeholder
+  ) THEN
+    old_listing := OLD.listing_id;
+    new_listing := NEW.listing_id;
+  END IF;
+  -- least and greatest skip nulls: one house when only one side has one.
+  UPDATE listings SET version = version + 1, updated_at = now()
+    WHERE id = least(old_listing, new_listing);
+  IF old_listing <> new_listing THEN
+    UPDATE listings SET version = version + 1, updated_at = now()
+      WHERE id = greatest(old_listing, new_listing);
   END IF;
   RETURN NULL;
 END;
