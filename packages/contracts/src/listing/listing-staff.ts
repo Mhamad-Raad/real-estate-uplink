@@ -27,6 +27,8 @@ export const LISTING_TEXT_LIMITS = {
   notes: 4000,
 } as const;
 export const MAX_FEATURED_RANK = 100;
+/** The longest a Featured place is booked ahead, so a forgotten one cannot sit there for years. */
+export const MAX_FEATURED_DAYS = 365;
 
 /** Who owns the house. Staff only: customers contact Uplink, never the owner. */
 export const listingOwnerSchema = z.strictObject({ name: lineSchema(100), phone: phoneSchema });
@@ -108,10 +110,14 @@ const listingWriteRules = (listing: ListingWriteShape, context: z.RefinementCtx)
 
 export const listingWriteSchema = z.strictObject(listingWriteShape).superRefine(listingWriteRules);
 
-/** A listing with everything staff may see, private fields included. Never sent to the public. */
+/**
+ * A listing as staff see it. Never sent to the public. The owner and the internal notes come only
+ * to the roles that handle the deal (Owner, Admin, Agent); other roles get the house without them.
+ */
 export const staffListingSchema = z
   .strictObject({
     ...listingWriteShape,
+    owner: listingOwnerSchema.optional(),
     id: idSchema,
     code: listingCodeSchema,
     status: listingStatusSchema,
@@ -136,6 +142,9 @@ export const staffListingSchema = z
 export type ListingWrite = z.infer<typeof listingWriteSchema>;
 export type StaffListing = z.infer<typeof staffListingSchema>;
 export type ListingOwner = z.infer<typeof listingOwnerSchema>;
+
+/** Staff add a house; it starts as a draft. */
+export const createListingRequestSchema = z.strictObject({ listing: listingWriteSchema });
 
 /** Staff edit a whole listing at once, with the version they read. */
 export const saveListingRequestSchema = z.strictObject({
@@ -175,6 +184,7 @@ export type ListingFeatured = z.infer<typeof listingFeaturedSchema>;
 export type SetListingPricesRequest = z.infer<typeof setListingPricesRequestSchema>;
 export type FeatureListingRequest = z.infer<typeof featureListingRequestSchema>;
 export type UnfeatureListingRequest = z.infer<typeof unfeatureListingRequestSchema>;
+export type CreateListingRequest = z.infer<typeof createListingRequestSchema>;
 export type SaveListingRequest = z.infer<typeof saveListingRequestSchema>;
 export type ReorderListingPhotosRequest = z.infer<typeof reorderListingPhotosRequestSchema>;
 export type ChangeListingStatusRequest = z.infer<typeof changeListingStatusRequestSchema>;

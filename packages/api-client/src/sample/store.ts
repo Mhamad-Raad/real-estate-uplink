@@ -6,6 +6,7 @@ import {
   type Page,
   type PageRequest,
   type PresentContext,
+  type PriceChange,
   type StaffArea,
   type StaffHomeSection,
   type StaffLead,
@@ -33,9 +34,13 @@ export type SampleState = {
   leads: StaffLead[];
   submissions: StaffSubmission[];
   activity: ActivityEntry[];
+  /** Newest change first, every house together. */
+  priceHistory: { readonly listingId: string; readonly change: PriceChange }[];
   settings: StaffSettings;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
+  /** New houses by the key they were sent with: a retry gets the first answer again. */
+  readonly listingKeys: Map<string, StaffListing>;
 };
 
 export type SampleRuntime = { latencyMs: number; failure: ApiErrorCode | null };
@@ -62,8 +67,10 @@ export const createStore = (
   return {
     state: {
       ...samples,
+      priceHistory: [],
       leadKeys: new Map(),
       submissionKeys: new Map(),
+      listingKeys: new Map(),
     },
     runtime,
     now,

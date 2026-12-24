@@ -5,6 +5,7 @@ import type {
   ArchiveAreaRequest,
   Area,
   ChangeListingStatusRequest,
+  FeatureListingRequest,
   CreateLeadRequest,
   CreateLeadResponse,
   CreateSubmissionRequest,
@@ -20,12 +21,14 @@ import type {
   Overview,
   Page,
   PageRequest,
+  PriceChange,
   ReorderHomeSectionsRequest,
   ReorderListingPhotosRequest,
   SaveAreaRequest,
   SaveHomeSectionRequest,
   SaveListingRequest,
   SaveTourRequest,
+  SetListingPricesRequest,
   ChangeTourStatusRequest,
   StaffArea,
   StaffAreaQuery,
@@ -40,6 +43,7 @@ import type {
   StaffSubmissionQuery,
   StaffTour,
   Tour,
+  UnfeatureListingRequest,
   UpdateLeadRequest,
   UpdateSettingsRequest,
   UpdateStaffRequest,
@@ -82,7 +86,8 @@ export type StaffApi = {
     options?: CallOptions,
   ): Promise<Page<StaffListing>>;
   getListing(id: string, options?: CallOptions): Promise<StaffListing>;
-  createListing(listing: ListingWrite, options?: CallOptions): Promise<StaffListing>;
+  /** A new house takes a code, so the key makes a retried send add it only once. */
+  createListing(listing: ListingWrite, options: WriteOptions): Promise<StaffListing>;
   saveListing(
     id: string,
     request: SaveListingRequest,
@@ -93,6 +98,29 @@ export type StaffApi = {
     request: ChangeListingStatusRequest,
     options?: CallOptions,
   ): Promise<StaffListing>;
+  /** Every changed part of the price is kept in the house's price history. */
+  setListingPrices(
+    id: string,
+    request: SetListingPricesRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  /** Only a published or reserved house gets a Featured place, for at most a year ahead. */
+  featureListing(
+    id: string,
+    request: FeatureListingRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  unfeatureListing(
+    id: string,
+    request: UnfeatureListingRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  /** The house's price history, newest change first. */
+  listListingPrices(
+    id: string,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<PriceChange>>;
   /** The first photo is the cover. */
   reorderListingPhotos(
     id: string,

@@ -9,6 +9,7 @@ export * from './listing/listing-public.ts';
 export * from './listing/listing-staff.ts';
 export * from './listing/photo.ts';
 export * from './listing/present.ts';
+export * from './listing/price-history.ts';
 export * from './listing/price.ts';
 export * from './listing/status.ts';
 export * from './settings.ts';

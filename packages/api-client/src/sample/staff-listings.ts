@@ -4,25 +4,34 @@ import {
   type ListingWrite,
   type SaveListingRequest,
   type StaffListing,
-  type ListingStatus,
   type PublishProblem,
   type StaffListingQuery,
-  type StaffPrice,
   canChangeListingStatus,
   changeListingStatusRequestSchema,
   cityIdOf,
   dealOf,
+  idempotencyKeySchema,
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
   reorderListingPhotosRequestSchema,
   saveListingRequestSchema,
   staffListingQuerySchema,
-  toUsdCents,
 } from '@uplink/contracts';
 import { normalizeSearchText } from '@uplink/i18n';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
+import {
+  activityPriceChanges,
+  checkFeatured,
+  checkPrice,
+  isOnMarket,
+  isSameValue,
+  isUnchanged,
+  recordPriceHistory,
+  sampleListingPriceWrites,
+  stamped,
+} from './staff-listing-prices.ts';
 import {
   type SampleStore,
   answer,
@@ -51,7 +60,8 @@ export const replaceListing = (store: SampleStore, listing: StaffListing) => {
 const SORTERS = {
   updated: (a: StaffListing, b: StaffListing) => a.updatedAt.localeCompare(b.updatedAt),
   price: (a: StaffListing, b: StaffListing) => a.priceUsdCents - b.priceUsdCents,
-  code: (a: StaffListing, b: StaffListing) => a.code.localeCompare(b.code),
+  // By the code's number, as the API sorts: UPL-10000 comes after UPL-9999.
+  code: (a: StaffListing, b: StaffListing) => Number(a.code.slice(4)) - Number(b.code.slice(4)),
 } as const;
 
 const listListings = (store: SampleStore, query: StaffListingQuery) => {
@@ -77,36 +87,24 @@ const listListings = (store: SampleStore, query: StaffListingQuery) => {
     .sort((a, b) => direction * SORTERS[by](a, b) || a.id.localeCompare(b.id));
 };
 
-/** Fields every write sets: who, when, the next version and the price in US cents. */
-const stamped = (store: SampleStore, listing: StaffListing): StaffListing => ({
-  ...listing,
-  priceUsdCents: toUsdCents(
-    { amount: listing.price.ours, currency: listing.price.currency },
-    store.state.settings.usdToIqd,
-  ),
-  updatedBy: store.actor.id,
-  updatedAt: store.now().toISOString(),
-});
-
 const nextCode = (listings: readonly StaffListing[]) => {
   const highest = Math.max(0, ...listings.map(({ code }) => Number(code.slice(4))));
   return `UPL-${String(highest + 1).padStart(4, '0')}`;
 };
 
-/** Only houses customers can find on the market get a Featured place, as in the API. */
-const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
-
-const featuredNotOnMarket = () =>
-  sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
-    rule: 'featured_not_on_market',
-  });
-
-const createListing = (store: SampleStore, write: ListingWrite): StaffListing => {
+const createListing = (store: SampleStore, write: ListingWrite, key: string): StaffListing => {
+  const idempotencyKey = parseInput(idempotencyKeySchema, key);
+  const earlier = store.state.listingKeys.get(idempotencyKey);
+  if (earlier) return earlier;
   const fields = parseInput(listingWriteSchema, write);
   checkPlace(store, fields.areaId, { keep: null, onOffer: false });
-  if (fields.featured !== null) throw featuredNotOnMarket();
+  if (fields.featured !== null) {
+    throw sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
+      rule: 'featured_not_on_market',
+    });
+  }
   const at = store.now().toISOString();
-  const listing = stamped(store, {
+  const listing = stamped(store, null, {
     ...fields,
     id: store.newId('listing'),
     code: nextCode(store.state.listings),
@@ -125,6 +123,8 @@ const createListing = (store: SampleStore, write: ListingWrite): StaffListing =>
     isSample: true,
   });
   store.state.listings = [listing, ...store.state.listings];
+  recordPriceHistory(store, listing.id, null, listing.price);
+  store.state.listingKeys.set(idempotencyKey, listing);
   record(store, {
     action: 'create',
     entity: 'listing',
@@ -154,58 +154,31 @@ const systemFields = (listing: StaffListing) => ({
   isSample: listing.isSample,
 });
 
-/** Every price field that changed; amounts carry their currency so units never mix. */
-const priceChanges = (before: StaffPrice, after: StaffPrice) => {
-  const money = (price: StaffPrice, amount: number) => `${String(amount)} ${price.currency}`;
-  return [
-    {
-      field: 'official',
-      before: money(before, before.official),
-      after: money(after, after.official),
-    },
-    { field: 'ours', before: money(before, before.ours), after: money(after, after.ours) },
-    { field: 'terms', before: JSON.stringify(before.terms), after: JSON.stringify(after.terms) },
-  ].filter((change) => change.before !== change.after);
-};
-
-const isSameFeatured = (a: StaffListing['featured'], b: StaffListing['featured']) =>
-  a?.until === b?.until && a?.rank === b?.rank;
-
-const priceRefusal = (current: StaffListing, price: StaffPrice) => {
-  if (current.status === 'archived') return 'listing_archived';
-  if (current.closedAt !== null && dealOf(price.terms) !== dealOf(current.price.terms)) {
-    return 'deal_locked';
-  }
-  return null;
-};
-
 /** The house rules a save must keep beside the form's own checks, as the API keeps them. */
-const checkSave = (current: StaffListing, fields: ListingWrite) => {
-  const featuring = fields.featured !== null && !isSameFeatured(fields.featured, current.featured);
-  if (featuring && !isOnMarket(current.status)) throw featuredNotOnMarket();
-  if (priceChanges(current.price, fields.price).length === 0) return;
-  const problem = priceRefusal(current, fields.price);
-  if (problem !== null) {
-    throw sampleError('LISTING_PRICE_INVALID', 'That price cannot be set now.', {
-      problems: [problem],
-    });
+const checkSave = (store: SampleStore, current: StaffListing, fields: ListingWrite) => {
+  if (fields.featured !== null && !isSameValue(fields.featured, current.featured)) {
+    checkFeatured(store, current, fields.featured);
   }
+  if (!isSameValue(current.price, fields.price)) checkPrice(current, fields.price);
 };
 
+/** A save that changes nothing saves nothing, as in the API: no new version, no activity. */
 const saveListing = (store: SampleStore, id: string, request: SaveListingRequest) => {
   const { version, listing: fields } = parseInput(saveListingRequestSchema, request);
   const current = findListing(store, id);
   checkVersion(current, version);
   checkPlace(store, fields.areaId, { keep: current.areaId, onOffer: false });
-  checkSave(current, fields);
-  const saved = stamped(store, { ...fields, ...systemFields(current), version: version + 1 });
-  const changes = priceChanges(current.price, saved.price);
+  if (isUnchanged(current, fields)) return current;
+  checkSave(store, current, fields);
+  const saved = stamped(store, current, { ...fields, ...systemFields(current) });
+  const repriced = !isSameValue(current.price, saved.price);
+  if (repriced) recordPriceHistory(store, id, current.price, saved.price);
   record(store, {
-    action: changes.length > 0 ? 'change_price' : 'update',
+    action: repriced ? 'change_price' : 'update',
     entity: 'listing',
     entityId: id,
     entityLabel: saved.code,
-    changes,
+    changes: activityPriceChanges(current.price, saved.price),
   });
   return replaceListing(store, saved);
 };
@@ -234,10 +207,9 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
   }
   const at = store.now().toISOString();
   const closes = status === 'sold' || status === 'rented';
-  const saved = stamped(store, {
+  const saved = stamped(store, current, {
     ...current,
     status,
-    version: version + 1,
     publishedAt: current.publishedAt ?? (status === 'published' ? at : null),
     closedAt: closes ? at : current.closedAt,
     featured: isOnMarket(status) ? current.featured : null,
@@ -261,7 +233,7 @@ const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPh
   if (photos.length !== current.photos.length || photoIds.length !== photos.length) {
     throw sampleError('VALIDATION_FAILED', 'Send every photo of the house, each once.');
   }
-  const saved = stamped(store, { ...current, photos, version: version + 1 });
+  const saved = stamped(store, current, { ...current, photos });
   record(store, {
     action: 'update',
     entity: 'listing',
@@ -271,6 +243,8 @@ const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPh
   });
   return replaceListing(store, saved);
 };
+
+const priceWrites = sampleListingPriceWrites(findListing, replaceListing);
 
 export const sampleListingsApi = (
   store: SampleStore,
@@ -282,17 +256,30 @@ export const sampleListingsApi = (
   | 'createListing'
   | 'saveListing'
   | 'changeListingStatus'
+  | 'setListingPrices'
+  | 'featureListing'
+  | 'unfeatureListing'
+  | 'listListingPrices'
   | 'reorderListingPhotos'
 > => ({
   getOverview: (options) => answer(store, options, () => overview(store)),
   listListings: (query, page, options) =>
     answer(store, options, () => paginate(listListings(store, query), page)),
   getListing: (id, options) => answer(store, options, () => findListing(store, id)),
-  createListing: (listing, options) => answer(store, options, () => createListing(store, listing)),
+  createListing: (listing, options) =>
+    answer(store, options, () => createListing(store, listing, options.idempotencyKey)),
   saveListing: (id, request, options) =>
     answer(store, options, () => saveListing(store, id, request)),
   changeListingStatus: (id, request, options) =>
     answer(store, options, () => changeStatus(store, id, request)),
+  setListingPrices: (id, request, options) =>
+    answer(store, options, () => priceWrites.setPrices(store, id, request)),
+  featureListing: (id, request, options) =>
+    answer(store, options, () => priceWrites.feature(store, id, request)),
+  unfeatureListing: (id, request, options) =>
+    answer(store, options, () => priceWrites.unfeature(store, id, request)),
+  listListingPrices: (id, page, options) =>
+    answer(store, options, () => priceWrites.listPrices(store, id, page)),
   reorderListingPhotos: (id, request, options) =>
     answer(store, options, () => reorderPhotos(store, id, request)),
 });

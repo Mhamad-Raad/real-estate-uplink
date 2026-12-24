@@ -36,6 +36,7 @@ export const queryKeys = {
         ? ([ROOT, 'staff', 'listings', query] as const)
         : ([ROOT, 'staff', 'listings'] as const),
     listing: (id: string) => [ROOT, 'staff', 'listing', id] as const,
+    listingPrices: (id: string) => [ROOT, 'staff', 'listing', id, 'prices'] as const,
     tour: (listingId: string) => [ROOT, 'staff', 'tour', listingId] as const,
     submissions: (query?: StaffSubmissionQuery) =>
       query
