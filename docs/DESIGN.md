@@ -128,7 +128,7 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    cities as large buttons. Skipped later; Home shows the city next to the title and tapping it opens a
    sheet with the cities.
 4. **Home:** large title with the city, glass search field ("Search area, street or code"), quick chips (Buy,
-   Installments, Rent, 360°), then dashboard-driven sections: Featured (horizontal carousel of large
+   Rent, Installments, house, apartment, farm, 360°), then dashboard-driven sections: Featured (horizontal carousel of large
    cards with slight parallax and snap), Hot (compact horizontal row with rank numbers in mono),
    Latest (vertical list). Pull to refresh with the logo loader.
 5. **Search & filters:** full-height glass sheet; deal segmented control first; area picker with
