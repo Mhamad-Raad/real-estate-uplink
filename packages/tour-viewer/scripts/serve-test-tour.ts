@@ -1,86 +1,73 @@
 /**
  * Serves the generated test panoramas for the tour spike, on this machine only. Android reaches it
- * after `adb reverse tcp:<port> tcp:<port>`; the iOS simulator through localhost.
+ * after `adb reverse tcp:<port> tcp:<port>`, or the emulator at 10.0.2.2; the iOS simulator
+ * through localhost.
  *
- * With `UPLINK_PRIVATE_SAMPLES` set to the private samples folder (outside the repo), it also
- * serves those houses' rooms and photos under `/private/`.
+ * With `UPLINK_PRIVATE_SAMPLES` set to the private samples folder (an absolute path outside the
+ * repo), it also serves those houses' room images and photos under `/private/`.
  */
 import { createReadStream } from 'node:fs';
-import { pipeline } from 'node:stream/promises';
-import { stat } from 'node:fs/promises';
+import { realpath, stat } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
-import { join, normalize, sep } from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import { assertOutsideRepo } from '@uplink/contracts/samples/outside-repo';
 import { PRIVATE_SAMPLES_DIR, TEST_TOUR_DIR, TEST_TOUR_PORT } from './test-tour-layout.ts';
+import { answerFor, isInside } from './test-tour-routes.ts';
 
-const SAFE_PATH = /^\/[a-z0-9-]+\/(base\.jpg|tiles\/\d+\/\d+_\d+\.jpg)$/;
-const PRIVATE_PATH =
-  /^\/private(\/house-\d{1,3}\/(?:rooms\/room-\d{1,3}\/(?:base\.jpg|tiles\/\d\/\d{1,3}_\d{1,3}\.jpg)|photos\/photo-\d{1,2}\.jpg))$/;
-
-const inside = (folder: string, path: string) => {
-  const file = normalize(join(folder, path));
-  return file.startsWith(folder.replace(/\/$/, '').concat(sep)) ? file : undefined;
-};
-
-/** The file a request asks for, or undefined for anything this server does not serve. */
-const fileFor = (path: string) => {
-  if (SAFE_PATH.test(path)) return inside(TEST_TOUR_DIR, path);
-  const privatePath = PRIVATE_PATH.exec(path)?.[1];
-  if (privatePath === undefined || PRIVATE_SAMPLES_DIR === undefined) return undefined;
-  return inside(PRIVATE_SAMPLES_DIR, privatePath);
-};
-
-// Private photos and rooms may be read only by pages served from this computer (the dashboard in
-// development, the viewer page), never by a website open in the same browser.
-const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1|10\.0\.2\.2)(:\d{1,5})?$/;
-
-const allowedOrigin = (path: string, origin: string | undefined) => {
-  if (!path.startsWith('/private/')) return '*';
-  return origin !== undefined && LOCAL_ORIGIN.test(origin) ? origin : undefined;
-};
+if (PRIVATE_SAMPLES_DIR !== undefined) assertOutsideRepo(PRIVATE_SAMPLES_DIR, import.meta.dirname);
+const folders = { testTour: TEST_TOUR_DIR, privateSamples: PRIVATE_SAMPLES_DIR };
 
 const describe = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-const send = (response: ServerResponse, status: number) => {
-  response.writeHead(status, { 'Access-Control-Allow-Origin': '*' }).end();
+const refuse = (response: ServerResponse, status: 403 | 404) => {
+  response.writeHead(status, status === 404 ? { 'Access-Control-Allow-Origin': '*' } : {}).end();
+};
+
+/** The file's size, refused when a link inside the folder points out of it. */
+const sizeInside = async (file: string, root: string) => {
+  const [real, realRoot] = await Promise.all([realpath(file), realpath(root)]);
+  if (!isInside(realRoot, real)) throw new Error('the file links out of its folder');
+  return (await stat(real)).size;
 };
 
 const server = createServer((request, response) => {
-  const path = new URL(request.url ?? '/', 'http://localhost').pathname;
-  const file = fileFor(path);
-  if (request.method !== 'GET' || file === undefined) {
-    send(response, 404);
+  const answer = answerFor(
+    {
+      method: request.method,
+      url: request.url,
+      host: request.headers.host,
+      origin: request.headers.origin,
+    },
+    folders,
+    TEST_TOUR_PORT,
+  );
+  if (answer.kind === 'refuse') {
+    refuse(response, answer.status);
     return;
   }
-  const origin = allowedOrigin(path, request.headers.origin);
-  stat(file).then(
-    ({ size }) => {
-      response.writeHead(200, {
-        'Content-Type': 'image/jpeg',
-        'Content-Length': size,
-        ...(origin !== undefined && { 'Access-Control-Allow-Origin': origin }),
-        Vary: 'Origin',
-        // Like the real media host: files never change under the same name.
-        'Cache-Control': 'public, max-age=31536000, immutable',
-      });
+  const { file, root, headers } = answer;
+  sizeInside(file, root).then(
+    (size) => {
+      response.writeHead(200, { ...headers, 'Content-Length': size });
       // A file that vanished or a phone that hung up ends this response only, not the server.
       pipeline(createReadStream(file), response).then(
         () => {
-          console.log(`200 ${path}`);
+          console.log(`200 ${request.url ?? ''}`);
         },
         (error: unknown) => {
-          console.log(`--- ${path} (${describe(error)})`);
+          console.log(`--- ${request.url ?? ''} (${describe(error)})`);
           response.destroy();
         },
       );
     },
     (error: unknown) => {
-      console.log(`404 ${path} (${describe(error)})`);
-      send(response, 404);
+      console.log(`404 ${request.url ?? ''} (${describe(error)})`);
+      refuse(response, 404);
     },
   );
 });
 
 server.listen(TEST_TOUR_PORT, '127.0.0.1', () => {
-  console.log(`Test tour on http://localhost:${TEST_TOUR_PORT} from ${TEST_TOUR_DIR}`);
+  console.log(`Test tour on http://localhost:${String(TEST_TOUR_PORT)} from ${TEST_TOUR_DIR}`);
   if (PRIVATE_SAMPLES_DIR !== undefined) console.log('Private samples under /private/');
 });
