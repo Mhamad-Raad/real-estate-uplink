@@ -390,8 +390,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Maestro counts a button under that bar as visible and its tap goes to the system: scroll once more.
 - 2026-12-24: iOS minimizes the tab bar after a scroll down and keeps it small on the next tab. In flows,
   scroll back to the top, or tap the small bar by its symbol id (`{ id: house }`), before tapping a tab.
+- 2026-12-24: in an iOS form sheet, react-native-screens sizes the first scroll view itself. It leaves room
+  only for one view in front of it: a header that has only layout styles gets flattened into its children
+  and the scroll view then covers it. Wrap the header in `<View collapsable={false}>`
+  (`features/search/screens/search-sheet.tsx`); anything after the scroll view lies over its end.
 - 2026-12-24: on Android, Maestro's `scrollUntilVisible` swipes from the middle and stalls when that lands
-  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge.
+  on a text field. The kit uses `e2e/parts/kit-scroll-to.yaml`, which swipes along the edge. Its last extra
+  swipe runs on Android only: iOS keeps scrolling after a swipe and would carry the entry off the top.
 - 2026-12-24: after merging main, run `pnpm install --frozen-lockfile`; a merged `pnpm-lock.yaml` can point
   at an entry that no longer exists.
 - 2026-12-23: each app types its words on its own (`apps/*/i18next.d.ts`). A dashboard screen that needs a

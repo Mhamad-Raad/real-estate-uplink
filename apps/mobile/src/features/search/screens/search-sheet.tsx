@@ -56,8 +56,10 @@ const ShowButton = ({ cityId, draft }: { cityId: string; draft: SearchFilters })
 const SheetHeader = ({ onClear }: { readonly onClear: () => void }) => {
   const { t } = useTranslation();
   const styles = useStyles();
+  // On iOS the sheet sizes its scroll view itself, and only leaves room for one real view in
+  // front of it: the header must not be flattened into its children.
   return (
-    <>
+    <View collapsable={false}>
       {/* Only iOS draws a grabber itself. */}
       {!isIos && <View style={styles.grabber} />}
       <View style={styles.header}>
@@ -66,7 +68,7 @@ const SheetHeader = ({ onClear }: { readonly onClear: () => void }) => {
         </AppText>
         <Button variant="ghost" label={t('search.clearAll')} onPress={onClear} />
       </View>
-    </>
+    </View>
   );
 };
 
@@ -97,6 +99,8 @@ const SheetBody = ({ cityId }: { cityId: string }) => {
   const { filters } = useCityFilters(cityId);
   // The sheet works on a copy; nothing changes until Show.
   const [draft, setDraft] = useState(filters);
+  // iOS stretches the scroll view under the Show bar, so its end needs room for the bar.
+  const [barHeight, setBarHeight] = useState(0);
   const props = { filters: draft, onChange: setDraft };
   return (
     <View style={styles.sheet}>
@@ -109,7 +113,7 @@ const SheetBody = ({ cityId }: { cityId: string }) => {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isIos && { paddingBottom: barHeight + space[6] }]}
         testID="search-sheet"
       >
         <OfflineBanner />
@@ -126,7 +130,12 @@ const SheetBody = ({ cityId }: { cityId: string }) => {
         <FeatureFilters {...props} />
         <SortFilter {...props} />
       </ScrollView>
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + space[3] }]}>
+      <View
+        style={[styles.bottom, { paddingBottom: insets.bottom + space[3] }]}
+        onLayout={(event) => {
+          setBarHeight(event.nativeEvent.layout.height);
+        }}
+      >
         <ShowButton cityId={cityId} draft={draft} />
       </View>
     </View>

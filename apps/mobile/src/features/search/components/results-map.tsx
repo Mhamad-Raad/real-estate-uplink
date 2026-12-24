@@ -9,7 +9,7 @@ import { ErrorState, Glass, LogoGridLoader } from '@/ui';
 import { toMapCity, toPricePins } from '../map-shapes';
 import { PinSheet } from './pin-sheet';
 import { NoMatches } from './results-list';
-import { VIEW_TOGGLE_SPACE } from './view-toggle';
+import { MAP_CREDIT_SPACE, VIEW_TOGGLE_SPACE } from './view-toggle';
 
 type ResultsMapProps = {
   readonly city: City;
@@ -32,7 +32,7 @@ export const ResultsMap = ({ city, query, onClearFilters }: ResultsMapProps) => 
   const drawn = useMemo(() => toPricePins(pins.data ?? []), [pins.data]);
   const mapCity = useMemo(() => toMapCity(city), [city]);
   const selected = pins.data?.find(({ id }) => id === selectedId);
-  const bottom = { bottom: insets.bottom + VIEW_TOGGLE_SPACE };
+  const bottom = { bottom: insets.bottom + VIEW_TOGGLE_SPACE + MAP_CREDIT_SPACE };
   return (
     <View style={styles.fill} testID="results-map">
       <CityMap city={mapCity} pins={drawn} selectedId={selected?.id} onSelect={setSelectedId} />
