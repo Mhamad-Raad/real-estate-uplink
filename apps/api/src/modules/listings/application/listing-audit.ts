@@ -1,0 +1,64 @@
+import type { AuditChange } from '../../audit/application/audit-trail.ts';
+import type { FeaturedSlot, Listing } from '../domain/listing.ts';
+
+/** A copy with keys in one order and no undefined fields, so equal values print the same. */
+const canonical = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, field]) => [key, canonical(field)]),
+  );
+};
+
+/** Whether two plain values hold the same data, whatever the order of their keys. */
+export const isSameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+
+const instant = (at: Date | null) => (at === null ? null : at.toISOString());
+export const featuredSnapshot = (featured: FeaturedSlot | null) =>
+  featured === null ? null : { until: featured.until.toISOString(), rank: featured.rank };
+
+/**
+ * The fields an audit entry keeps, as plain JSON. The audit trail masks the owner's name and
+ * phone and the internal notes; the version and update stamp are in the entry itself.
+ */
+export const listingSnapshot = (listing: Listing): Snapshot => ({
+  code: listing.code,
+  status: listing.status,
+  propertyType: listing.propertyType,
+  price: listing.price,
+  priceUsdCents: listing.priceUsdCents,
+  facts: listing.facts,
+  features: listing.features,
+  deedType: listing.deedType ?? null,
+  areaId: listing.areaId,
+  location: listing.location,
+  locationPrecision: listing.locationPrecision,
+  address: listing.address ?? null,
+  title: listing.title,
+  description: listing.description,
+  owner: listing.owner,
+  internalNotes: listing.internalNotes ?? null,
+  featured: featuredSnapshot(listing.featured),
+  publishedAt: instant(listing.publishedAt),
+  closedAt: instant(listing.closedAt),
+});
+
+type Snapshot = NonNullable<AuditChange['after']>;
+export type ListingDiff = { readonly before: Snapshot; readonly after: Snapshot };
+
+/** Only the fields that changed, before and after; null when nothing did. */
+export const listingDiff = (before: Listing, after: Listing): ListingDiff | null => {
+  const old = listingSnapshot(before);
+  const changed = Object.entries(listingSnapshot(after)).filter(
+    ([key, value]) => !isSameValue(old[key], value),
+  );
+  if (changed.length === 0) return null;
+  return {
+    before: Object.fromEntries(changed.map(([key]) => [key, old[key]])),
+    after: Object.fromEntries(changed),
+  };
+};
