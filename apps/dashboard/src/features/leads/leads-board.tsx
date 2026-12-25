@@ -13,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMembers } from '@/lib/directory';
 import { useDragAccessibility } from '@/lib/use-drag-accessibility';
-import { Button, EmptyState, ErrorState, Field, LoadingRows, Select, Sheet } from '@/ui';
+import { EmptyState, ErrorState, Field, LoadingRows, Select, Sheet, LoadMore } from '@/ui';
 import { leadColumns, statusOfTarget } from './lead-board';
 import { LeadColumn } from './lead-column';
 import { LeadDetail } from './lead-detail';
@@ -142,7 +142,7 @@ export const LeadsBoard = () => {
   const rows = leads.data?.pages.flatMap(({ items }) => items) ?? [];
   const body = () => {
     if (leads.isPending) return <LoadingRows />;
-    if (leads.isError) return <ErrorState onRetry={() => void leads.refetch()} />;
+    if (leads.data === undefined) return <ErrorState onRetry={() => void leads.refetch()} />;
     if (rows.length === 0) {
       return (
         <EmptyState title={t('dashboardLeads.emptyTitle')} body={t('dashboardLeads.emptyBody')} />
@@ -161,16 +161,7 @@ export const LeadsBoard = () => {
     <div className="flex flex-col gap-6">
       <Filters query={query} onChange={setQuery} />
       {body()}
-      {leads.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="self-center"
-          isLoading={leads.isFetchingNextPage}
-          onClick={() => void leads.fetchNextPage()}
-        >
-          {t('dashboardLeads.more')}
-        </Button>
-      )}
+      <LoadMore list={leads} label={t('dashboardLeads.more')} />
       <Sheet
         open={open !== undefined}
         onOpenChange={(isOpen) => {

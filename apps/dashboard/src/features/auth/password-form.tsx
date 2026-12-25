@@ -4,24 +4,23 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
+import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
+import { ForgotLink } from './auth-links';
+import { type AuthProblem, describeProblem, pageAfterSignIn, noticeProblem } from './auth-problems';
+import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
-import { minutesUntil, type PasswordProblem } from './sign-in-problems';
 import { fieldErrorKey, type PasswordForm, passwordFormSchema } from './sign-in-forms';
-import { useSignIn } from './sign-in-context';
 
-/** The sign-in errors; scoped, as a `count` call on every dashboard word is too large to type-check. */
-type ErrorWords = TFunction<'translation', 'dashboardAuth.errors'>;
-
-/** Step one: email and password. Right details lead to the code step. */
+/** Step one: email and password. Right details lead to the code step, or straight in. */
 export const PasswordStep = () => {
   const { t } = useTranslation();
+  const fieldError = useFieldError();
   const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const router = useRouter();
-  const { port, setChallengeId } = useSignIn();
-  const [problem, setProblem] = useState<PasswordProblem>();
+  const auth = useStaffAuth();
+  const [problem, setProblem] = useState<AuthProblem>();
   // Keeps the loader on while the next step opens, so a second press sends nothing.
   const [isLeaving, setIsLeaving] = useState(false);
   const { register, handleSubmit, formState, resetField, setFocus } = useForm<PasswordForm>({
@@ -33,19 +32,13 @@ export const PasswordStep = () => {
   const submit = handleSubmit(async (details) => {
     setProblem(undefined);
     try {
-      const result = await port.signInWithPassword(details);
-      if (result.kind === 'code_needed') {
-        setIsLeaving(true);
-        setChallengeId(result.challengeId);
-        router.push('/login/code');
-        return;
-      }
-      setProblem(result);
+      const result = await auth.signIn(details);
+      setIsLeaving(true);
+      router.push(result.status === 'signedIn' ? pageAfterSignIn(result.session) : '/login/code');
+    } catch (error) {
+      setProblem(noticeProblem(error));
       resetField('password');
       setFocus('password');
-    } catch (error) {
-      reportError(error);
-      setProblem({ kind: 'failed' });
     }
   });
 
@@ -54,10 +47,10 @@ export const PasswordStep = () => {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
-      <FormAlert message={problem && describePasswordProblem(problem, errorWords)} />
+      <FormAlert message={problem && describeProblem(problem, errorWords)} />
       <Field
         label={t('dashboardAuth.email')}
-        {...(emailError && { error: t(`dashboardAuth.errors.${emailError}`) })}
+        {...(emailError !== undefined && { error: fieldError(emailError) })}
       >
         {(control) => (
           <Input
@@ -73,7 +66,7 @@ export const PasswordStep = () => {
       </Field>
       <Field
         label={t('dashboardAuth.password')}
-        {...(passwordError && { error: t(`dashboardAuth.errors.${passwordError}`) })}
+        {...(passwordError !== undefined && { error: fieldError(passwordError) })}
       >
         {(control) => (
           <Input
@@ -88,17 +81,7 @@ export const PasswordStep = () => {
       <Button type="submit" isLoading={isSubmitting || isLeaving}>
         {t('dashboardAuth.next')}
       </Button>
+      <ForgotLink />
     </form>
   );
-};
-
-const describePasswordProblem = (problem: PasswordProblem, t: ErrorWords) => {
-  switch (problem.kind) {
-    case 'wrong_details':
-      return t('wrongDetails', { count: problem.triesLeft });
-    case 'locked':
-      return t('locked', { count: minutesUntil(problem.until, new Date()) });
-    case 'failed':
-      return t('failed');
-  }
 };

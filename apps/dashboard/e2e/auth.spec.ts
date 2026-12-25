@@ -1,9 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
 
-// The sample sign-in (src/mocks/sample-auth.ts). There is no real account behind it.
+// The sample sign-in (createSampleStaffAuth in packages/api-client). No real account is behind it.
 const EMAIL = 'team.sample@example.com';
+const SETUP_EMAIL = 'setup.sample@example.com';
 const PASSWORD = 'sample-password';
+const CODE = '123456';
+const BACKUP_CODE = 'SAMPL-00001';
+const RESET_TOKEN = 'sample-reset-token-0000000000000000';
+
+const passwordStep = async (page: Page, email: string) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Next' }).click();
+};
 
 test('signs in with the password and the code, in Kurdish', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'ckb' });
@@ -17,12 +28,12 @@ test('signs in with the password and the code, in Kurdish', async ({ page, conte
   await expect(code).toHaveAttribute('dir', 'ltr');
   // Kurdish keyboards type Arabic-Indic digits; the field keeps 0–9.
   await code.fill('١٢٣٤٥٦');
-  await expect(code).toHaveValue('123456');
+  await expect(code).toHaveValue(CODE);
   await page.getByRole('button', { name: 'چوونەژوورەوە' }).click();
   await expect(page).toHaveURL(/\/overview$/);
 });
 
-test('shows field errors, tries left and the lock', async ({ page, context }) => {
+test('shows field errors, tries left and the pause', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/login');
   await page.getByRole('button', { name: 'Next' }).click();
@@ -43,7 +54,9 @@ test('shows field errors, tries left and the lock', async ({ page, context }) =>
 test('the code step without a password step only leads back', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'en' });
   await page.goto('/login/code');
-  await expect(page.getByText('Enter your email and password first.')).toBeVisible();
+  await page.getByLabel('Six-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('This step timed out. Start again.')).toBeVisible();
   await page.getByRole('link', { name: 'Back to email and password' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
@@ -59,6 +72,60 @@ test('a wrong code says how many tries are left', async ({ page, context }) => {
   await expect(page.getByText('الرمز غير صحيح. بقيت 4 محاولات.')).toBeVisible();
 });
 
+test('a backup code signs in once', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await passwordStep(page, EMAIL);
+  await page.getByRole('button', { name: 'Use a backup code' }).click();
+  await page.getByLabel('Backup code').fill(BACKUP_CODE);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+});
+
+test('an owner without two-factor turns it on before anything else', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await passwordStep(page, SETUP_EMAIL);
+  await expect(page).toHaveURL(/\/login\/two-factor$/);
+  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Start' }).click();
+  await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your backup codes' })).toBeVisible();
+  await page.getByLabel('Six-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Turn on' }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+});
+
+test('asks for a password link and sets a new password from it', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await expect(page).toHaveURL(/\/login\/forgot$/);
+  await page.getByLabel('Email').fill('stranger@example.com');
+  await page.getByRole('button', { name: 'Send the link' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'a link is on its way' })).toBeVisible();
+
+  await page.goto(`/login/password#token=${RESET_TOKEN}`);
+  await page.getByLabel('New password', { exact: true }).fill('a long new pass phrase');
+  await page.getByLabel('New password again').fill('a long new pass phrase');
+  await page.getByRole('button', { name: 'Save the password' }).click();
+  await expect(page.getByText('Your password is saved. Sign in with it now.')).toBeVisible();
+  await page.getByRole('link', { name: 'Go to sign in' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('the password page without its link says where to find it', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/login/password');
+  await expect(page.getByText('Open this page from the link in your email.')).toBeVisible();
+});
+
+test('signs out from the account menu', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/overview');
+  await page.getByRole('button', { name: 'Your account' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
 for (const theme of THEMES) {
   test(`sign-in errors in ckb, ${theme}: accessible`, async ({ page, context }) => {
     await setPreferenceCookies(context, { locale: 'ckb', theme });
@@ -67,6 +134,19 @@ for (const theme of THEMES) {
     await page.getByLabel('وشەی نهێنی').fill('wrong');
     await page.getByRole('button', { name: 'دواتر' }).click();
     await expect(page.getByRole('alert').first()).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test(`two-factor setup in ckb, ${theme}: accessible`, async ({ page, context }) => {
+    await setPreferenceCookies(context, { locale: 'ckb', theme });
+    await page.goto('/login');
+    await page.getByLabel('ئیمەیڵ').fill(SETUP_EMAIL);
+    await page.getByLabel('وشەی نهێنی').fill(PASSWORD);
+    await page.getByRole('button', { name: 'دواتر' }).click();
+    await expect(page).toHaveURL(/\/login\/two-factor$/);
+    await page.getByLabel('وشەی نهێنی').fill(PASSWORD);
+    await page.getByRole('button', { name: 'دەست پێ بکە' }).click();
+    await expect(page.getByRole('img', { name: 'کۆدی QR بۆ ئەپی ناسینەوەکەت' })).toBeVisible();
     await expectAccessible(page);
   });
 }

@@ -80,7 +80,7 @@ export const LatestActivity = ({
           {t('dashboardOverview.activity.seeAll')}
         </Link>
       </div>
-      {activity.isError ? (
+      {activity.isError && entries === undefined ? (
         <ErrorState
           onRetry={() => {
             void activity.refetch();

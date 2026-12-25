@@ -12,6 +12,7 @@ export { LanguageFields } from './language-fields';
 export { LoadingRows } from './loading-rows';
 export { LogoGrid, LogoGridLoader } from './logo-grid';
 export { Menu, MenuChoice, MenuItem, MenuLabel, MenuSeparator } from './menu';
+export { LoadMore } from './load-more';
 export { EmptyState, ErrorState } from './message-state';
 export { PageHeader } from './page-header';
 export { Dialog, OverlayClose, Sheet } from './overlay';

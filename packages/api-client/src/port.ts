@@ -4,6 +4,7 @@ import type {
   AppConfig,
   ArchiveAreaRequest,
   Area,
+  CreateAreaRequest,
   ChangeListingStatusRequest,
   CreateLeadRequest,
   CreateLeadResponse,
@@ -22,7 +23,6 @@ import type {
   PageRequest,
   ReorderHomeSectionsRequest,
   ReorderListingPhotosRequest,
-  SaveAreaRequest,
   SaveHomeSectionRequest,
   SaveListingRequest,
   SaveTourRequest,
@@ -40,6 +40,7 @@ import type {
   StaffSubmissionQuery,
   StaffTour,
   Tour,
+  UpdateAreaRequest,
   UpdateLeadRequest,
   UpdateSettingsRequest,
   UpdateStaffRequest,
@@ -139,8 +140,9 @@ export type StaffApi = {
   ): Promise<StaffHomeSection[]>;
   /** Every area, or one city and the areas inside it; archived ones included. */
   listAreas(query: StaffAreaQuery, options?: CallOptions): Promise<StaffArea[]>;
-  /** A null id adds a new area. */
-  saveArea(id: string | null, request: SaveAreaRequest, options?: CallOptions): Promise<StaffArea>;
+  createArea(request: CreateAreaRequest, options?: CallOptions): Promise<StaffArea>;
+  /** Sends the version that was read; someone else's newer save answers VERSION_CONFLICT. */
+  updateArea(id: string, request: UpdateAreaRequest, options?: CallOptions): Promise<StaffArea>;
   /** Archives an area, or brings it back. */
   setAreaArchived(
     id: string,
@@ -162,7 +164,7 @@ export type StaffApi = {
 };
 
 /**
- * The one way apps reach the API. Iteration 1 plugs in the sample adapter; Iteration 2 adds the
- * HTTP adapter with the same shape.
+ * The one way apps reach the API: the sample adapter (`./sample`) or the HTTP adapter (`./http`),
+ * both checked by the same contract suites (`./testing`).
  */
 export type UplinkApi = { readonly public: PublicApi; readonly staff: StaffApi };

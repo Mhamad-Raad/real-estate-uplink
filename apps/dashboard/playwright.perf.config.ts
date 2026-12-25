@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: 'e2e/perf',
   // Unit tests of the helpers sit next to them and run with Vitest.
   testMatch: '*.spec.ts',
+  // The run against the real API has a config of its own (playwright.perf-api.config.ts).
+  testIgnore: 'real-api.spec.ts',
   outputDir: 'test-results/perf',
   forbidOnly: Boolean(process.env.CI),
   workers: 1,
@@ -34,6 +36,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 240_000,
     // Empty, not unset, so a local env file cannot turn the kit on.
-    env: { NEXT_PUBLIC_SHOW_KIT: '' },
+    // Sample data on purpose: a production server refuses to start without the API otherwise.
+    env: { NEXT_PUBLIC_SHOW_KIT: '', DASHBOARD_SAMPLE_DATA: '1' },
   },
 });

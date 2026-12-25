@@ -35,11 +35,11 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     TRUST_PROXY: 0,
     DASHBOARD_ORIGIN: DASHBOARD,
     AUTH_SECRET: 'integration-test-secret-of-32-characters-or-more',
-    API_ORIGIN: 'http://127.0.0.1:4000',
   };
+  // Production also means secure (`__Host-`) cookies, as on the server.
   const auth = wireAuth({
     db,
-    env,
+    env: { ...env, NODE_ENV: nodeEnv },
     logger: log.logger,
     mailer: mail.mailer,
     background,
