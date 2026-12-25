@@ -76,8 +76,9 @@ const useStyles = createStyles(({ color }) => ({
   plan: { gap: space[3] },
   rows: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   cell: {
+    // As wide as its amount, so a long price moves to the next row and never breaks in the middle.
     flexGrow: 1,
-    flexBasis: '30%',
+    minWidth: '28%',
     gap: space[1],
     padding: space[3],
     borderRadius: radius.input,
