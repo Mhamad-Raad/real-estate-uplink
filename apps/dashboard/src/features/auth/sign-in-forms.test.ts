@@ -6,6 +6,7 @@ import {
   codeFormSchema,
   fieldErrorKey,
   newPasswordFormSchema,
+  PASSWORD_LIMITS,
   passwordFormSchema,
 } from './sign-in-forms';
 
@@ -32,6 +33,13 @@ describe('sign-in forms', () => {
     ).toEqual(['emailInvalid', 'passwordMissing']);
     expect(fieldErrorKey(undefined, 'codeInvalid')).toBeUndefined();
     expect(fieldErrorKey('Invalid input', 'passwordMissing')).toBe('passwordMissing');
+  });
+
+  it('refuses a password longer than the API takes', () => {
+    const withLength = (length: number) =>
+      passwordFormSchema.safeParse({ email: 'a@b.co', password: 'x'.repeat(length) });
+    expect(withLength(PASSWORD_LIMITS.max).success).toBe(true);
+    expect(messagesOf(withLength(PASSWORD_LIMITS.max + 1))).toEqual(['passwordLong']);
   });
 
   it('trims the email', () => {

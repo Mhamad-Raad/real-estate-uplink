@@ -210,6 +210,39 @@ describe('two-factor setup', () => {
   });
 });
 
+describe('two-factor setup that is already done', () => {
+  const alreadyOn = new UplinkApiError('TWO_FACTOR_ALREADY_ENABLED', 'Two-factor is on.');
+
+  it('goes on when the first code was taken but its answer was lost', async () => {
+    const auth = createSampleStaffAuth();
+    await signedInAt(auth, setupEmail);
+    show(<TwoFactorSetup />, auth);
+    type('Password', password);
+    press('Start');
+    await screen.findByRole('img', { name: 'QR code for your authenticator app' });
+    vi.spyOn(auth, 'confirmTwoFactor').mockRejectedValue(alreadyOn);
+    type('Six-digit code', code);
+    press('Turn on');
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/overview');
+    });
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+
+  it('goes on from the password when another tab turned it on', async () => {
+    const auth = createSampleStaffAuth();
+    await signedInAt(auth, setupEmail);
+    show(<TwoFactorSetup />, auth);
+    vi.spyOn(auth, 'startTwoFactor').mockRejectedValue(alreadyOn);
+    type('Password', password);
+    press('Start');
+    await vi.waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/overview');
+    });
+    expect(screen.getByRole('alert').textContent).toBe('');
+  });
+});
+
 describe('password reset', () => {
   it('says the same for any email', async () => {
     show(<ForgotStep />);

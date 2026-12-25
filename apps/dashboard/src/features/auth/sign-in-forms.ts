@@ -8,7 +8,7 @@ export const passwordFormSchema = z.object({
     .string()
     .trim()
     .pipe(z.email({ error: 'emailInvalid' }).max(254, 'emailInvalid')),
-  password: z.string().min(1, 'passwordMissing').max(1024, 'passwordMissing'),
+  password: z.string().min(1, 'passwordMissing').max(PASSWORD_MAX_LENGTH, 'passwordLong'),
 });
 
 export const CODE_LENGTH = 6;

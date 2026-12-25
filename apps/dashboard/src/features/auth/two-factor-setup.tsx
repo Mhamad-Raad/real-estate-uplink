@@ -9,7 +9,13 @@ import { useTranslation } from 'react-i18next';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { BackToSignIn } from './auth-links';
-import { type AuthProblem, describeProblem, endsTheStep, noticeProblem } from './auth-problems';
+import {
+  type AuthProblem,
+  describeProblem,
+  endsTheStep,
+  isTwoFactorAlreadyOn,
+  noticeProblem,
+} from './auth-problems';
 import { CodeField } from './code-field';
 import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
@@ -47,6 +53,7 @@ const ConfirmPassword = ({
   const fieldError = useFieldError();
   const errorWords = useProblemWords();
   const auth = useStaffAuth();
+  const router = useRouter();
   const [problem, setProblem] = useState<AuthProblem>();
   const { register, handleSubmit, formState, resetField, setFocus } = useForm<ConfirmPasswordForm>({
     resolver: zodResolver(confirmPasswordFormSchema),
@@ -58,6 +65,10 @@ const ConfirmPassword = ({
     try {
       onStarted(await auth.startTwoFactor(password));
     } catch (error) {
+      if (isTwoFactorAlreadyOn(error)) {
+        router.push('/overview');
+        return;
+      }
       setProblem(noticeProblem(error));
       resetField('password');
       setFocus('password');
@@ -150,11 +161,18 @@ const FirstCode = () => {
   });
   const submit = handleSubmit(async ({ code }) => {
     setProblem(undefined);
-    try {
-      await auth.confirmTwoFactor({ code });
+    const leave = () => {
       setIsLeaving(true);
       router.push('/overview');
+    };
+    try {
+      await auth.confirmTwoFactor({ code });
+      leave();
     } catch (error) {
+      if (isTwoFactorAlreadyOn(error)) {
+        leave();
+        return;
+      }
       const found = noticeProblem(error);
       setProblem(found);
       resetField('code');
