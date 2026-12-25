@@ -25,22 +25,20 @@ export type ListingRow = { readonly listing: Listing; readonly derived: DerivedC
  * commits together with its price history and audit entry, or not at all.
  *
  * What the Drizzle adapter must keep:
- * - The table still allows null `area_id`, `location`, prices, `size_m2`, `furnished` and
- *   `description_i18n`, which a house always has; it holds only seed rows, so the adapter's task
- *   adds NOT NULL to them in a migration. Location and area are then publish requirements by
- *   construction.
+ * - The table refuses a house without its area, location, prices, size, `furnished` or
+ *   description, so location and area are publish requirements by construction.
  * - `version` guards everything publishing depends on. A database trigger on `media` (AFTER
  *   INSERT, UPDATE or DELETE, for each row) bumps `listings.version` and `updated_at` of the old
  *   and the new `listing_id` when a change is one reads or publishing can see: a ready file added
  *   or deleted, a file becoming ready or leaving ready, or a ready file changing house, order,
- *   kind, size, variants or placeholder. Upload progress and bytes or checksum writes do not. So
+ *   kind, privacy, size, variants or placeholder. Upload progress and bytes or checksum writes do not. So
  *   a publish that read five photos fails with a version conflict when one was removed
  *   meanwhile. The trigger locks the media row and then the house (the lower id first when a file
- *   moves); these use cases never lock media, so the two cannot deadlock. The tours module bumps
- *   the version through the guarded update when it changes a house's tour.
- * - In the same migration, `owner_agreement_media_id` changes from `ON DELETE SET NULL` to
- *   `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
- * - `photoIds` holds only media with `kind = 'photo'` and `status = 'ready'`, in order, and
+ *   moves); these use cases never lock media, so the two cannot deadlock. A write to several files
+ *   of a house locks the house first or changes them in one statement, or two such writes could
+ *   deadlock. The tours module bumps the version through the guarded update when it changes a house's tour.
+ * - `owner_agreement_media_id` is `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
+ * - `photoIds` holds only media with `kind = 'photo'`, `status = 'ready'` and not private, in order, and
  *   `ownerAgreementMediaId` is set only once that document is `ready`.
  */
 export type ListingRepository = {

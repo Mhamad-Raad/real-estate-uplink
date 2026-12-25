@@ -17,8 +17,8 @@ ALTER TABLE "listings" ALTER COLUMN "updated_by" SET NOT NULL;--> statement-brea
 ALTER TABLE "listing_prices" ADD COLUMN "deal" "deal_type" NOT NULL;--> statement-breakpoint
 ALTER TABLE "listing_prices" ADD COLUMN "rent_period" "rent_period";--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_owner_agreement_media_id_media_id_fk" FOREIGN KEY ("owner_agreement_media_id") REFERENCES "public"."media"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "listings_staff_updated_idx" ON "listings" USING btree ("updated_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE deleted_at is null;--> statement-breakpoint
-CREATE INDEX "listings_staff_status_updated_idx" ON "listings" USING btree ("status","updated_at" DESC NULLS LAST,"id" DESC NULLS LAST) WHERE deleted_at is null;--> statement-breakpoint
+CREATE INDEX "listings_staff_updated_idx" ON "listings" USING btree ("updated_at","id") WHERE deleted_at is null;--> statement-breakpoint
+CREATE INDEX "listings_staff_status_updated_idx" ON "listings" USING btree ("status","updated_at","id") WHERE deleted_at is null;--> statement-breakpoint
 CREATE INDEX "listings_staff_price_idx" ON "listings" USING btree ("price_usd_cents","id") WHERE deleted_at is null;--> statement-breakpoint
 ALTER TABLE "listing_prices" ADD CONSTRAINT "listing_prices_period_only_rent" CHECK (("listing_prices"."deal" = 'rent') = ("listing_prices"."rent_period" is not null));--> statement-breakpoint
 ALTER TABLE "listings" ADD CONSTRAINT "listings_terms_match_deal" CHECK (("listings"."deal" = 'rent') = ("listings"."rent_period" is not null) and ("listings"."deal" = 'rent') = ("listings"."payment" is null));--> statement-breakpoint
@@ -29,11 +29,14 @@ ALTER TABLE "listings" ADD CONSTRAINT "listings_featured_complete" CHECK (("list
 ALTER TABLE "listings" ADD CONSTRAINT "listings_public_location_exact" CHECK ("listings"."location_precision" = 'approximate' or ST_Equals("listings"."location"::geometry, "listings"."public_location"::geometry));--> statement-breakpoint
 -- A change to a house's media that its reads or publishing can see bumps the house's version and
 -- updated_at: a ready file added, deleted or changed in what reads show (status, house, order,
--- kind, size, variants, placeholder), or a file becoming ready or leaving ready. Upload progress
+-- kind, privacy, size, variants, placeholder), or a file becoming ready or leaving ready. Upload progress
 -- (uploading to processing) and the worker's bytes or checksum do not. A write that read the
 -- photos then fails with a version conflict when they changed meanwhile. A ready file moved to
 -- another house bumps both, the lower id first, so two opposite moves cannot deadlock. The trigger
--- locks the media row, then the house; house writes never lock media.
+-- locks the media row, then the house; house writes never lock media. A write to several files of
+-- a house must lock the house first or change them in one statement (its triggers run after every
+-- row is locked): row by row, it would hold the house while it waits for a file whose own write
+-- waits for the house.
 CREATE FUNCTION listings_bump_version_on_media() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
@@ -49,6 +52,7 @@ BEGIN
     OR OLD.listing_id IS DISTINCT FROM NEW.listing_id
     OR OLD.sort_order IS DISTINCT FROM NEW.sort_order
     OR OLD.kind IS DISTINCT FROM NEW.kind
+    OR OLD.is_private IS DISTINCT FROM NEW.is_private
     OR OLD.width IS DISTINCT FROM NEW.width
     OR OLD.height IS DISTINCT FROM NEW.height
     OR OLD.variants IS DISTINCT FROM NEW.variants

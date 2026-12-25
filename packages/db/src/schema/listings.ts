@@ -155,11 +155,11 @@ export const listings = pgTable(
     index().on(t.createdBy),
     index().on(t.updatedBy),
     index().on(t.ownerAgreementMediaId),
-    // The staff Houses table: newest change first, by price, and either one within a status.
-    index('listings_staff_updated_idx').on(t.updatedAt.desc(), t.id.desc()).where(NOT_DELETED),
-    index('listings_staff_status_updated_idx')
-      .on(t.status, t.updatedAt.desc(), t.id.desc())
-      .where(NOT_DELETED),
+    // The staff Houses table: by last change, also within a status, and by price. Ascending, as
+    // Postgres reads them backwards for a plain `desc`; `.desc()` here would put nulls last, which
+    // that order does not match, so every page would sort all houses.
+    index('listings_staff_updated_idx').on(t.updatedAt, t.id).where(NOT_DELETED),
+    index('listings_staff_status_updated_idx').on(t.status, t.updatedAt, t.id).where(NOT_DELETED),
     index('listings_staff_price_idx').on(t.priceUsdCents, t.id).where(NOT_DELETED),
   ],
 );

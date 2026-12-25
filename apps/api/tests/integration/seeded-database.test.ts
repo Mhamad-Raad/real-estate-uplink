@@ -5,6 +5,7 @@ import { createSamples, samplePhotoFile } from '@uplink/contracts/samples';
 import { listings } from '@uplink/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
+import { listingPageQuery } from '../../src/modules/listings/infrastructure/drizzle-listing-search.ts';
 import { hasWord } from '../../src/modules/listings/infrastructure/listing-search-filters.ts';
 import { createApp, createUseCases } from '../../src/app.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
@@ -71,6 +72,27 @@ describe('a seeded database', () => {
         sample,
       );
     }
+  });
+
+  it.each([
+    ['every house', {}, 'desc', 'listings_staff_updated_idx'],
+    ['every house, oldest first', {}, 'asc', 'listings_staff_updated_idx'],
+    ['one status', { status: 'published' }, 'desc', 'listings_staff_status_updated_idx'],
+  ] as const)('reads %s in index order, without sorting', async (_, filter, order, indexName) => {
+    const plan = await db.transaction(async (tx) => {
+      // Sorting is only made expensive, so a plan still sorts when no index has the order.
+      await tx.execute(sql`set local enable_seqscan = off`);
+      await tx.execute(sql`set local enable_sort = off`);
+      await tx.execute(sql`set local enable_incremental_sort = off`);
+      const words = { ...filter, words: [] };
+      const slice = { after: null, limit: 25 };
+      const scope = { kind: 'all' } as const;
+      const query = listingPageQuery(tx, words, { by: 'updated', order }, scope, slice);
+      const result = await tx.execute<{ 'QUERY PLAN': string }>(sql`explain ${query}`);
+      return result.rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain(indexName);
+    expect(plan).not.toMatch(/\bSort\b/);
   });
 
   it('lets the staff word search use the trigram and area indexes', async () => {

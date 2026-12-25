@@ -73,6 +73,17 @@ describe('the media trigger', () => {
     expect(await versionOf(house.id)).toBe(6);
   });
 
+  it('bumps the version when a ready photo turns private, and no longer shows it', async () => {
+    const house = await newHouse();
+    const [hidden, shown] = [await addPhoto(house.id), await addPhoto(house.id)];
+    const before = await versionOf(house.id);
+    await db.update(media).set({ isPrivate: true }).where(eq(media.id, hidden));
+    expect(await versionOf(house.id)).toBe(before + 1);
+    const view = await useCases.getListing(as(AGENT), house.id);
+    expect(view.listing.photoIds).toEqual([shown]);
+    expect(view.photos.map(({ id }) => id)).toEqual([shown]);
+  });
+
   it('leaves the version alone while an upload is in progress, until it is ready', async () => {
     const house = await newHouse();
     const photoId = await addPhoto(house.id, 'uploading');

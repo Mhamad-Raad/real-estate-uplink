@@ -1,9 +1,12 @@
 import { listings, tours } from '@uplink/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
+import type { ViewScope } from '../../../shared/kernel/permissions/index.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type {
   ListingPosition,
+  ListingSlice,
+  StaffListingFilter,
   StaffListingOrder,
   StaffListingSearch,
 } from '../application/read-ports.ts';
@@ -23,7 +26,11 @@ const codeNumber = sql`substring(${listings.code} from 5)::int`;
 // rows instead of failing the cast.
 const asBigint = (key: number) => sql`${key}::bigint`;
 
-/** What each order sorts on, as a column (for the index) and as the whole number of a position. */
+/**
+ * What each order sorts on, and that value as the whole number of a position. The change time and
+ * the price are plain columns, so their indexes serve the order; the code's number has no index,
+ * so that order sorts every matching house, which is fine for the thousands we expect.
+ */
 const sortOf = (by: StaffListingOrder['by']) => {
   switch (by) {
     case 'updated':
@@ -55,6 +62,26 @@ const afterOf = (order: StaffListingOrder, after: ListingPosition | null) => {
     : sql`(${column}, ${listings.id}) < ${position}`;
 };
 
+/** One page of the Houses table and one row more, which tells whether another page follows. */
+export const listingPageQuery = (
+  db: Executor,
+  filter: StaffListingFilter,
+  order: StaffListingOrder,
+  scope: ViewScope,
+  { after, limit }: ListingSlice,
+) => {
+  const { column, key } = sortOf(order.by);
+  const direction = order.order === 'asc' ? sql`asc` : sql`desc`;
+  return db
+    .select({ ...listingSelection, key })
+    .from(listings)
+    .leftJoin(tours, tourOfListing)
+    .leftJoin(agreement, agreementOfListing)
+    .where(and(whereOf(db, filter, scope), afterOf(order, after)))
+    .orderBy(sql`${column} ${direction}`, sql`${listings.id} ${direction}`)
+    .limit(limit + 1);
+};
+
 /** Staff reads on Postgres: one query for the houses, one for their photos. */
 export const createDrizzleListingSearch = (executor: () => Executor): StaffListingSearch => ({
   find: async (id) => {
@@ -70,16 +97,7 @@ export const createDrizzleListingSearch = (executor: () => Executor): StaffListi
   },
   list: async (filter, order, scope, { after, limit }) => {
     const db = executor();
-    const { column, key } = sortOf(order.by);
-    const direction = order.order === 'asc' ? sql`asc` : sql`desc`;
-    const selected = await db
-      .select({ ...listingSelection, key })
-      .from(listings)
-      .leftJoin(tours, tourOfListing)
-      .leftJoin(agreement, agreementOfListing)
-      .where(and(whereOf(db, filter, scope), afterOf(order, after)))
-      .orderBy(sql`${column} ${direction}`, sql`${listings.id} ${direction}`)
-      .limit(limit + 1);
+    const selected = await listingPageQuery(db, filter, order, scope, { after, limit });
     const page = selected.slice(0, limit);
     const last = page.at(-1);
     return {

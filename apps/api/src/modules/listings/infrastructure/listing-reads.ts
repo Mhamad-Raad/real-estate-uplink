@@ -28,7 +28,7 @@ type Selected = {
 type ReadyPhotos = { readonly ids: string[]; readonly photos: ListingPhoto[] };
 
 /**
- * Ready photos of houses, in order, in one query: every id (what publishing counts) and the
+ * Ready public photos of houses, in order, in one query: every id (what publishing counts) and the
  * photos staff see. A ready photo always has its size and variants (the worker writes them before
  * it sets `ready`); one without is left out of the photos, not shown broken.
  */
@@ -51,6 +51,7 @@ export const readyPhotosOf = async (executor: Executor, listingIds: readonly str
       and(
         inArray(media.listingId, [...listingIds]),
         eq(media.kind, 'photo'),
+        eq(media.isPrivate, false),
         eq(media.status, 'ready'),
       ),
     )
