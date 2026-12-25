@@ -40,8 +40,8 @@ export type SampleState = {
   settings: StaffSettings;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
-  /** New houses by the key they were sent with: a retry gets the first answer again. */
-  readonly listingKeys: Map<string, StaffListing>;
+  /** Ids of new houses by the key they were sent with: a retry gets the house as it is now. */
+  readonly listingKeys: Map<string, string>;
 };
 
 export type SampleRuntime = { latencyMs: number; failure: ApiErrorCode | null };

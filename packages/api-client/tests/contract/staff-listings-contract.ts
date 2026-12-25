@@ -60,6 +60,17 @@ export const describeStaffListingsContract = (
       expect(staffListingSchema.parse(await world.staff.getListing(first.id))).toEqual(first);
     });
 
+    it('answers a retried key with the house as it is now', async () => {
+      const world = makeWorld();
+      const write = world.write();
+      const idempotencyKey = world.newKey();
+      const first = await world.staff.createListing(write, { idempotencyKey });
+      const listing = titled(write, 'Renamed since');
+      await world.staff.saveListing(first.id, { version: 1, listing });
+      const again = await world.staff.createListing(write, { idempotencyKey });
+      expect(again).toMatchObject({ id: first.id, version: 2, title: listing.title });
+    });
+
     it('saves nothing for a save that changes nothing, and refuses an old version', async () => {
       const world = makeWorld();
       const created = await added(world);

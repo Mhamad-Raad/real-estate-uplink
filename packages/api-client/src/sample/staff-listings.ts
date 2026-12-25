@@ -96,7 +96,7 @@ const nextCode = (listings: readonly StaffListing[]) => {
 const createListing = (store: SampleStore, write: ListingWrite, key: string): StaffListing => {
   const idempotencyKey = parseInput(idempotencyKeySchema, key);
   const earlier = store.state.listingKeys.get(idempotencyKey);
-  if (earlier) return earlier;
+  if (earlier !== undefined) return findListing(store, earlier);
   const fields = parseInput(listingWriteSchema, write);
   checkPlace(store, fields.areaId, { keep: null, onOffer: false });
   if (fields.featured !== null) {
@@ -125,7 +125,7 @@ const createListing = (store: SampleStore, write: ListingWrite, key: string): St
   });
   store.state.listings = [listing, ...store.state.listings];
   recordPriceHistory(store, listing.id, null, listing.price);
-  store.state.listingKeys.set(idempotencyKey, listing);
+  store.state.listingKeys.set(idempotencyKey, listing.id);
   record(store, {
     action: 'create',
     entity: 'listing',
