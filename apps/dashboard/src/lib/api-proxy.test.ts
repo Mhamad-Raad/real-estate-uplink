@@ -98,6 +98,18 @@ describe('the staff API proxy', () => {
     ]);
   });
 
+  it('tells every server on the way not to compress an answer', async () => {
+    const cacheControlOf = async (headers: Record<string, string>) => {
+      const { proxy } = proxyWith(() => Response.json({}, { headers }));
+      const res = await proxy(browserRequest('/v1/staff/areas'));
+      return res.headers.get('cache-control');
+    };
+    expect(await cacheControlOf({ 'cache-control': 'private, no-store' })).toBe(
+      'private, no-store, no-transform',
+    );
+    expect(await cacheControlOf({})).toBe('private, no-store, no-transform');
+  });
+
   it('reaches only the staff routes and the docs', async () => {
     const { proxy, sent } = proxyWith(() => Response.json({}));
     for (const path of [

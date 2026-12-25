@@ -42,6 +42,18 @@ const expectProductionCookies = async (context: BrowserContext) => {
   );
 };
 
+/** Next compresses what it serves; a staff answer must stay as it is (BREACH). */
+const expectUncompressedAnswers = async (page: Page) => {
+  const pageAnswer = await page.request.get('/areas');
+  expect(pageAnswer.headers()['content-encoding']).toBe('gzip');
+  for (const path of ['/v1/staff/areas', '/v1/staff/auth/session']) {
+    const answer = await page.request.get(path);
+    expect(answer.status()).toBe(200);
+    expect(answer.headers()['content-encoding']).toBeUndefined();
+    expect(answer.headers()['cache-control']).toBe('private, no-store, no-transform');
+  }
+};
+
 /** The account menu shows who is signed in, with no sample role switch, and signs out. */
 const signOut = async (page: Page) => {
   await page.getByRole('button', { name: 'Your account' }).click();
@@ -72,6 +84,7 @@ test('an invited owner sets a password, turns on two-factor, edits areas and sig
   await addGovernorate(page);
   await page.reload();
   await expectGovernorate(page);
+  await expectUncompressedAnswers(page);
 
   await signOut(page);
   await page.goto('/areas');

@@ -72,11 +72,19 @@ const publicLocation = (location: string, origin: string) => {
   return url.origin === origin ? `${url.pathname}${url.search}${url.hash}` : location;
 };
 
+/**
+ * `no-transform` keeps every server on the way (Next, Cloudflare) from compressing the answer: a
+ * compressed answer that mixes secrets with what the caller sent leaks them by its size (BREACH).
+ */
+const uncompressed = (cacheControl: string | null) =>
+  `${cacheControl ?? 'private, no-store'}, no-transform`;
+
 export const answerHeaders = (upstream: Headers, origin: string) => {
   const headers = new Headers();
   upstream.forEach((value, name) => {
     if (!DROPPED_ANSWER_HEADERS.has(name)) headers.set(name, value);
   });
+  headers.set('cache-control', uncompressed(upstream.get('cache-control')));
   for (const cookie of upstream.getSetCookie()) headers.append('set-cookie', cookie);
   const location = upstream.get('location');
   const rewritten = location === null ? null : publicLocation(location, origin);
