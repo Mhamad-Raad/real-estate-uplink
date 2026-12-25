@@ -1,9 +1,9 @@
 import type {
   MediaFiles,
   RawFile,
-  UploadedPart,
   UploadStorage,
 } from '../../src/modules/media/application/ports.ts';
+import type { UploadedPart } from '../../src/modules/media/domain/upload-rules.ts';
 import { MediaRejection } from '../../src/modules/media/domain/media-errors.ts';
 import type { Background } from '../../src/shared/kernel/background.ts';
 
@@ -14,29 +14,50 @@ export class InMemoryUploadStorage implements UploadStorage {
   readonly #joined = new Map<string, number>();
   readonly aborted: string[] = [];
   #next = 0;
+  /** Whether a unit of work is open: storage calls must never run inside one. */
+  isInUnitOfWork: () => boolean = () => false;
+  /** Runs before each storage call answers, to change the world while the use case waits. */
+  whileWaiting: () => void = () => undefined;
+
+  #call() {
+    if (this.isInUnitOfWork()) throw new Error('storage called inside a unit of work');
+    this.whileWaiting();
+  }
 
   readonly start = (key: string, contentType: string) => {
+    this.#call();
     this.#next += 1;
     const uploadId = `upload-${String(this.#next)}`;
     this.uploads.set(uploadId, { key, contentType, parts: [] });
     return Promise.resolve(uploadId);
   };
 
-  readonly signParts = (key: string, uploadId: string, sizes: readonly number[], expires: number) =>
+  readonly signParts = (
+    key: string,
+    uploadId: string,
+    parts: readonly UploadedPart[],
+    expires: number,
+  ) =>
     Promise.resolve(
-      sizes.map((size, index) => ({
-        number: index + 1,
-        url: `https://storage.invalid/${key}?uploadId=${uploadId}&part=${String(index + 1)}&size=${String(size)}&expires=${String(expires)}`,
+      parts.map(({ number, size }) => ({
+        number,
+        url: `https://storage.invalid/${key}?uploadId=${uploadId}&part=${String(number)}&size=${String(size)}&expires=${String(expires)}`,
       })),
     );
 
-  readonly listParts = (_key: string, uploadId: string) =>
-    Promise.resolve([...(this.uploads.get(uploadId)?.parts ?? [])]);
+  readonly listParts = (_key: string, uploadId: string) => {
+    this.#call();
+    return Promise.resolve([...(this.uploads.get(uploadId)?.parts ?? [])]);
+  };
 
-  readonly joinedSize = (key: string) => Promise.resolve(this.#joined.get(key) ?? null);
+  readonly joinedSize = (key: string) => {
+    this.#call();
+    return Promise.resolve(this.#joined.get(key) ?? null);
+  };
 
   // As in S3, the parts are gone once they are joined.
   readonly complete = (key: string, uploadId: string) => {
+    this.#call();
     const parts = this.uploads.get(uploadId)?.parts ?? [];
     this.#joined.set(
       key,

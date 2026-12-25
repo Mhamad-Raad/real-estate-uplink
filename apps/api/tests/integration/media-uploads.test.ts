@@ -1,12 +1,15 @@
-import { mediaUploadSchema, staffMediaSchema, documentLinkSchema } from '@uplink/contracts';
+import {
+  documentLinkSchema,
+  mediaUploadLinksSchema,
+  mediaUploadSchema,
+  staffMediaSchema,
+} from '@uplink/contracts';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
-import {
-  MEDIA_QUEUES,
-  workMediaQueues,
-} from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
+import { MEDIA_QUEUES } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
+import { mediaCalls } from '../support/media-calls.ts';
 import { addHouse, mediaDatabase } from '../support/media-database.ts';
 import { MINIO_IMAGE, startMinio, type Minio } from '../support/minio.ts';
 import { errorOf } from '../support/route-database.ts';
@@ -25,38 +28,7 @@ afterAll(async () => {
   await minio.stop();
 });
 
-type Kind = 'photo' | 'panorama';
-
-const startUpload = async (listingId: string, body: Uint8Array, kind: Kind = 'photo') => {
-  const res = await env.send('POST', `/v1/staff/listings/${listingId}/media/uploads`, 'owner', {
-    kind,
-    contentType: 'image/jpeg',
-    bytes: body.byteLength,
-  });
-  expect(res.status).toBe(201);
-  return mediaUploadSchema.parse(await res.json());
-};
-
-/** Sends the parts as the browser does: straight to storage, through the signed links. */
-const sendParts = async (
-  upload: { partSize: number; parts: { url: string }[] },
-  body: Uint8Array,
-) => {
-  for (const [index, part] of upload.parts.entries()) {
-    const chunk = body.subarray(index * upload.partSize, (index + 1) * upload.partSize);
-    const res = await fetch(part.url, { method: 'PUT', body: Uint8Array.from(chunk) });
-    expect(res.status, await res.text()).toBe(200);
-  }
-};
-
-const complete = (id: string) => env.send('POST', `/v1/staff/media/${id}/complete`, 'owner', {});
-
-/** Takes the next job of a queue, as the worker would, and settles it. */
-const nextJob = async (queue: string) => {
-  const [job] = await env.boss.fetch<{ mediaId: string }>(queue);
-  if (job !== undefined) await env.boss.complete(queue, job.id);
-  return job;
-};
+const { startUpload, sendParts, complete, nextJob } = mediaCalls(() => env);
 
 const publicGet = (key: string) => fetch(`${minio.publicOrigin}/${key}`);
 
@@ -112,6 +84,32 @@ describe('uploads to storage', () => {
     const done = await complete(upload.media.id);
     expect(done.status).toBe(200);
     expect((await nextJob(MEDIA_QUEUES.process))?.data).toEqual({ mediaId: upload.media.id });
+  });
+
+  it('signs only the missing part again, and storage takes it', async () => {
+    const house = await addHouse(env.db);
+    const body = new Uint8Array(8 * 1024 * 1024 + 10).fill(1);
+    const upload = await startUpload(house, body);
+    await sendParts({ ...upload, parts: upload.parts.slice(0, 1) }, body);
+    const res = await env.send('POST', `/v1/staff/media/${upload.media.id}/links`, 'owner', {});
+    const links = mediaUploadLinksSchema.parse(await res.json());
+    expect(links.parts.map(({ number }) => number)).toEqual([2]);
+    const [part] = links.parts;
+    const rest = Uint8Array.from(body.subarray(links.partSize));
+    expect((await fetch(part?.url ?? '', { method: 'PUT', body: rest })).status).toBe(200);
+    expect((await complete(upload.media.id)).status).toBe(200);
+    await nextJob(MEDIA_QUEUES.process);
+  });
+
+  it('lets two finishes at once join the file once', async () => {
+    const house = await addHouse(env.db);
+    const body = await cameraJpeg(300, 200);
+    const upload = await startUpload(house, body);
+    await sendParts(upload, body);
+    const both = await Promise.all([complete(upload.media.id), complete(upload.media.id)]);
+    expect(both.map(({ status }) => status).sort()).toEqual([200, 422]);
+    expect((await nextJob(MEDIA_QUEUES.process))?.data).toEqual({ mediaId: upload.media.id });
+    expect(await nextJob(MEDIA_QUEUES.process)).toBeUndefined();
   });
 
   it('refuses a part of another size than the one signed', async () => {
@@ -218,27 +216,6 @@ describe('clearing stored files', () => {
     });
     await expect(files.readRaw('private/media/one/a/document.pdf', 1e9)).rejects.toThrow();
     expect((await files.readRaw('private/media/two/a/document.pdf', 1e9)).bytes).toHaveLength(8);
-  });
-});
-
-describe('the worker', () => {
-  it('takes queued files off the queue and processes them', async () => {
-    const house = await addHouse(env.db);
-    const body = await cameraJpeg(500, 400);
-    const upload = await startUpload(house, body);
-    await sendParts(upload, body);
-    await workMediaQueues(env.boss, env.worker);
-    try {
-      await complete(upload.media.id);
-      await expect
-        .poll(async () => (await env.dependencies.media.findById(upload.media.id))?.status, {
-          timeout: 20_000,
-          interval: 250,
-        })
-        .toBe('ready');
-    } finally {
-      for (const queue of Object.values(MEDIA_QUEUES)) await env.boss.offWork(queue);
-    }
   });
 });
 

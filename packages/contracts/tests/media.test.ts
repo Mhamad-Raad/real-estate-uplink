@@ -3,6 +3,7 @@ import {
   MEDIA_MAX_BYTES,
   MEDIA_TYPES,
   mediaContentTypeSchema,
+  mediaUploadLinksSchema,
   startAgreementUploadRequestSchema,
   startMediaUploadRequestSchema,
 } from '../src/index.ts';
@@ -12,6 +13,15 @@ describe('media upload shapes', () => {
     for (const types of Object.values(MEDIA_TYPES)) {
       for (const type of types) expect(mediaContentTypeSchema.safeParse(type).success).toBe(true);
     }
+  });
+
+  it('allow new links for no part at all, when everything is sent', () => {
+    const links = { partSize: 8, expiresAt: '2026-12-25T10:00:00.000Z' };
+    const part = { number: 1, url: 'https://storage.example.com/raw' };
+    expect(mediaUploadLinksSchema.safeParse({ ...links, parts: [] }).success).toBe(true);
+    expect(mediaUploadLinksSchema.safeParse({ ...links, parts: [part] }).success).toBe(true);
+    const wrong = { ...part, number: 0 };
+    expect(mediaUploadLinksSchema.safeParse({ ...links, parts: [wrong] }).success).toBe(false);
   });
 
   it('refuse an empty file and one over the largest size', () => {

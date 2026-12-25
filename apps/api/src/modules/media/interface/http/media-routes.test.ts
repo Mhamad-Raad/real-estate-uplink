@@ -1,5 +1,6 @@
 import {
   documentLinkSchema,
+  mediaUploadLinksSchema,
   mediaUploadSchema,
   photoOrderSchema,
   staffMediaSchema,
@@ -119,6 +120,8 @@ describe('staff media routes', () => {
         })
       ).json(),
     );
+    const links = await send(app, 'POST', `/v1/staff/media/${started.media.id}/links`, {});
+    expect(mediaUploadLinksSchema.parse(await links.json()).parts).toHaveLength(1);
     storage.sendParts(store.file(started.media.id)?.uploadId ?? '', [{ number: 1, size: 10 }]);
     const done = await send(app, 'POST', `/v1/staff/media/${started.media.id}/complete`, {});
     expect(staffMediaSchema.parse(await done.json()).status).toBe('processing');
@@ -160,7 +163,9 @@ describe('staff media routes', () => {
       bytes: 10,
     });
     await send(app, 'DELETE', `/v1/staff/media/${mediaOf().id}`);
+    await send(app, 'POST', `/v1/staff/media/${mediaOf().id}/links`, {});
     expect(hits.map(({ rule, subject }) => [rule.name, subject])).toEqual([
+      ['staffMedia.member', STAFF_ID],
       ['staffMedia.member', STAFF_ID],
       ['staffMedia.member', STAFF_ID],
     ]);

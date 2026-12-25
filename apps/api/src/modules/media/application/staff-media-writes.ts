@@ -14,6 +14,7 @@ import type {
   StoredObjects,
   UploadStorage,
 } from './ports.ts';
+import { openUploadOf, sentParts } from './upload-parts.ts';
 
 export type MediaWriteDependencies = {
   readonly media: MediaRepository;
@@ -30,45 +31,62 @@ const changed = (media: Media | null) => {
   return media;
 };
 
-/**
- * Joins the parts once they are exactly the declared size. When an earlier finish joined them but
- * its write was lost (a timeout, a restart), the whole file is already there: that one counts.
- */
-const joinParts = async (storage: UploadStorage, key: string, uploadId: string, bytes: number) => {
-  const parts = await storage.listParts(key, uploadId);
-  if (parts.length === 0 && (await storage.joinedSize(key)) === bytes) return;
-  ensureUploadComplete(bytes, parts);
-  await storage.complete(key, uploadId);
+/** The file and its house, locked, when this member may finish sending it. */
+const lockUnfinished = async (
+  { media, listings }: MediaWriteDependencies,
+  context: StaffContext,
+  mediaId: string,
+) => {
+  const locked = await loadLocked(media, listings, mediaId);
+  ensureCanWork(context.actor, locked.media.kind, locked.listing);
+  ensureUploading(locked.media);
+  return locked.media;
 };
+
+/** Under the house lock: the joined file goes to `processing` and the worker gets its job. */
+const queueJoined = (dependencies: MediaWriteDependencies, context: StaffContext, id: string) =>
+  dependencies.transactions.run(async () => {
+    const { media, jobs, audit } = dependencies;
+    const before = await lockUnfinished(dependencies, context, id);
+    const processing = changed(await media.changeStatus(id, 'uploading', { status: 'processing' }));
+    await jobs.process(id);
+    await audit.recordStaffWrite(context, {
+      action: 'media.upload.complete',
+      entity: 'media',
+      entityId: id,
+      before: mediaSnapshot(before),
+      after: mediaSnapshot(processing),
+    });
+    return processing;
+  });
 
 /**
  * Finishes sending a file: the storage's own list of parts must be exactly the declared size,
  * then the parts are joined, the file goes to `processing` and the worker gets its job. A missing
- * part leaves the upload open, so the browser can send it and finish again.
+ * part leaves the upload open, so the browser can send it and finish again. The storage is asked
+ * between two short units of work, never inside one; everything is checked again in the second.
  */
 export const createCompleteUpload =
-  ({ media, listings, storage, jobs, audit, transactions }: MediaWriteDependencies) =>
-  async (context: StaffContext, mediaId: string): Promise<Media> =>
-    transactions.run(async () => {
-      const locked = await loadLocked(media, listings, mediaId);
-      ensureCanWork(context.actor, locked.media.kind, locked.listing);
-      ensureUploading(locked.media);
-      const { storageKey, uploadId, bytes } = locked.media;
-      if (uploadId === null || bytes === null) throw new Error('An upload has no upload id');
-      await joinParts(storage, storageKey, uploadId, bytes);
-      const processing = changed(
-        await media.changeStatus(mediaId, 'uploading', { status: 'processing' }),
-      );
-      await jobs.process(mediaId);
-      await audit.recordStaffWrite(context, {
-        action: 'media.upload.complete',
-        entity: 'media',
-        entityId: mediaId,
-        before: mediaSnapshot(locked.media),
-        after: mediaSnapshot(processing),
-      });
-      return processing;
-    });
+  (dependencies: MediaWriteDependencies) =>
+  async (context: StaffContext, mediaId: string): Promise<Media> => {
+    const { media, storage, jobs, transactions } = dependencies;
+    const unfinished = await transactions.run(() => lockUnfinished(dependencies, context, mediaId));
+    const upload = openUploadOf(unfinished);
+    const parts = await sentParts(storage, upload);
+    if (parts !== 'joined') {
+      ensureUploadComplete(upload.bytes, parts);
+      await storage.complete(upload.key, upload.uploadId);
+    }
+    try {
+      return await queueJoined(dependencies, context, mediaId);
+    } catch (error) {
+      // Removed meanwhile, and its clean-up may have run before the join: clear the file again.
+      if ((await media.findById(mediaId)) === null) {
+        await transactions.run(() => jobs.purge(storedObjectsOf(unfinished)));
+      }
+      throw error;
+    }
+  };
 
 /** Sends a file the worker kept failing on back to the worker. */
 export const createRetryMedia =

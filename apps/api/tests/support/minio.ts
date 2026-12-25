@@ -61,6 +61,15 @@ export const startMinio = async () => {
   await createBuckets(client, settings);
   return {
     settings,
+    /** The same settings as the API reads them from its environment. */
+    env: {
+      S3_ENDPOINT: settings.endpoint,
+      S3_REGION: settings.region,
+      S3_ACCESS_KEY_ID: settings.accessKeyId,
+      S3_SECRET_ACCESS_KEY: settings.secretAccessKey,
+      MEDIA_PUBLIC_BUCKET: settings.publicBucket,
+      MEDIA_PRIVATE_BUCKET: settings.privateBucket,
+    },
     client,
     publicOrigin: `${endpoint}/${settings.publicBucket}`,
     stop: async () => {

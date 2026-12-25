@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { MediaRuleError } from './media-errors.ts';
 import {
+  linkSecondsLeft,
+  missingParts,
   partSizesOf,
   ensureUploadAllowed,
   ensureUploadComplete,
@@ -127,6 +129,32 @@ describe('upload rules', () => {
         ensureUploadComplete(10, []);
       }),
     ).toBe('upload_incomplete');
+  });
+
+  it('name the parts not sent yet, each with its planned size', () => {
+    const bytes = 16 * MIB + 5;
+    const [one, two, three] = [
+      { number: 1, size: 8 * MIB },
+      { number: 2, size: 8 * MIB },
+      { number: 3, size: 5 },
+    ];
+    expect(missingParts(bytes, [])).toEqual([one, two, three]);
+    expect(missingParts(bytes, [two])).toEqual([one, three]);
+    expect(missingParts(bytes, [one, { number: 2, size: 4 }, three])).toEqual([two]);
+    expect(missingParts(bytes, [three, two, one])).toEqual([]);
+  });
+
+  it('never let a link outlive its upload', () => {
+    const started = new Date('2026-12-24T10:00:00Z');
+    const after = (minutes: number) => new Date(started.getTime() + minutes * 60_000);
+    expect(linkSecondsLeft(started, after(0))).toBe(15 * 60);
+    expect(linkSecondsLeft(started, after(45))).toBe(15 * 60);
+    expect(linkSecondsLeft(started, after(58))).toBe(2 * 60);
+    expect(
+      ruleOf(() => {
+        linkSecondsLeft(started, after(60));
+      }),
+    ).toBe('not_uploading');
   });
 
   it('choose the key itself', () => {

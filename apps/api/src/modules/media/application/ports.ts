@@ -6,6 +6,7 @@ import type {
   MediaVariant,
   PanoramaTiles,
 } from '../domain/media.ts';
+import type { UploadedPart } from '../domain/upload-rules.ts';
 
 /** A house as the media use cases need it. */
 export type MediaListing = {
@@ -95,20 +96,22 @@ export type MediaRepository = {
   readonly findAbandoned: (before: Date, limit: number) => Promise<Media[]>;
 };
 
-export type UploadedPart = { readonly number: number; readonly size: number };
-
-/** The storage's multipart uploads into the private bucket, straight from the browser. */
+/**
+ * The storage's multipart uploads into the private bucket, straight from the browser. These calls
+ * go over the network, so none runs inside a unit of work: a slow storage would hold the house
+ * lock and a database connection until the database ends the transaction.
+ */
 export type UploadStorage = {
   /** Starts an upload of `contentType` at `key`; answers its upload id. */
   readonly start: (key: string, contentType: ContentType) => Promise<string>;
   /**
-   * One signed link per part, each for that key, upload, part number and exact size only: the
+   * One signed link for each of `parts`, each for that key, upload, part number and exact size only: the
    * storage refuses a part of any other size.
    */
   readonly signParts: (
     key: string,
     uploadId: string,
-    sizes: readonly number[],
+    parts: readonly UploadedPart[],
     expiresInSeconds: number,
   ) => Promise<{ readonly number: number; readonly url: string }[]>;
   /** The parts the storage has, by its own count, not what the client says. */
@@ -118,7 +121,7 @@ export type UploadStorage = {
    * are joined, so this tells a join whose write was lost from an upload never sent.
    */
   readonly joinedSize: (key: string) => Promise<number | null>;
-  /** Joins the parts the storage has into the file. */
+  /** Joins the parts the storage has into the file. Parts already joined count as done. */
   readonly complete: (key: string, uploadId: string) => Promise<void>;
   /** Throws the parts away. An upload that is already gone counts as done. */
   readonly abort: (key: string, uploadId: string) => Promise<void>;

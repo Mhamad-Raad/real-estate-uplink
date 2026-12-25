@@ -3,6 +3,7 @@ import {
   createMediaUseCases,
   createMediaWorkerJobs,
 } from '../../src/modules/media/application/media-use-cases.ts';
+import type { Media } from '../../src/modules/media/domain/media.ts';
 import { MediaRejection } from '../../src/modules/media/domain/media-errors.ts';
 import { InMemoryMediaStore } from './in-memory-media.ts';
 import {
@@ -10,7 +11,8 @@ import {
   InMemoryMediaFiles,
   InMemoryUploadStorage,
 } from './in-memory-media-storage.ts';
-import { LISTING_ID, MEDIA_AT } from './media-fixtures.ts';
+import { memoryLogger } from './logger.ts';
+import { LISTING_ID, MEDIA_AT, mediaOf } from './media-fixtures.ts';
 
 const encoded = (label: string) => ({
   body: new TextEncoder().encode(label),
@@ -26,7 +28,7 @@ export class FakeImageProcessor implements ImageProcessor {
 
   #check(bytes: Uint8Array) {
     if (new TextDecoder().decode(bytes).includes('BROKEN')) {
-      throw new MediaRejection('image_unreadable');
+      throw new MediaRejection('image_unreadable', { cause: new Error('bad marker') });
     }
   }
 
@@ -73,6 +75,8 @@ export const inMemoryMedia = () => {
   const store = new InMemoryMediaStore();
   store.addListing({ id: LISTING_ID });
   const storage = new InMemoryUploadStorage();
+  storage.isInUnitOfWork = store.isInUnitOfWork;
+  const log = memoryLogger();
   const files = new InMemoryMediaFiles();
   const images = new FakeImageProcessor();
   const { background, settled } = inMemoryBackground();
@@ -95,8 +99,27 @@ export const inMemoryMedia = () => {
     files,
     images,
     settled,
+    log,
     time,
     useCases: createMediaUseCases(dependencies),
-    worker: createMediaWorkerJobs({ ...dependencies, images }),
+    worker: createMediaWorkerJobs({ ...dependencies, images, logger: log.logger }),
   };
+};
+
+export const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0];
+export const PDF_HEAD = [...new TextEncoder().encode('%PDF-1.7')];
+/** A file that starts with these bytes. */
+export const bodyOf = (head: readonly number[], rest = 'image data') =>
+  Uint8Array.from([...head, ...new TextEncoder().encode(rest)]);
+
+/** A file sent and waiting for the worker, with its upload in the private bucket. */
+export const queued = (
+  env: ReturnType<typeof inMemoryMedia>,
+  changes: Partial<Media>,
+  body: Uint8Array,
+) => {
+  const media = mediaOf({ status: 'processing', width: null, height: null, ...changes });
+  env.store.addMedia(media);
+  env.files.privateObjects.set(media.storageKey, { body, contentType: 'application/octet-stream' });
+  return media;
 };

@@ -63,7 +63,27 @@ export const partSizesOf = (bytes: number): number[] => {
 /** The upload's key, chosen by the API: the client never names where its file goes. */
 export const rawKeyOf = (listingId: string, mediaId: string) => `raw/${listingId}/${mediaId}`;
 
+/** A part of an upload, planned or sent. */
 export type UploadedPart = { readonly number: number; readonly size: number };
+
+/** The parts of the plan that are not in `sent`, each with the size it must have. */
+export const missingParts = (bytes: number, sent: readonly UploadedPart[]): UploadedPart[] =>
+  partSizesOf(bytes)
+    .map((size, index) => ({ number: index + 1, size }))
+    .filter(
+      (part) => !sent.some(({ number, size }) => number === part.number && size === part.size),
+    );
+
+/**
+ * How long new part links of an upload may last: 15 minutes, but never past the moment the upload
+ * is cleared. An upload already due to be cleared gets none.
+ */
+export const linkSecondsLeft = (startedAt: Date, now: Date) => {
+  const age = Math.max(0, Math.ceil((now.getTime() - startedAt.getTime()) / 1000));
+  const seconds = Math.min(UPLOAD_LINK_SECONDS, ABANDONED_AFTER_SECONDS - age);
+  if (seconds < 1) throw new MediaRuleError('not_uploading');
+  return seconds;
+};
 
 /**
  * The storage's own list of parts must be exactly the plan for the declared size: parts 1 to n,

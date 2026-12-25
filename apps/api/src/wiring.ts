@@ -178,8 +178,9 @@ export const wireMedia = (options: MediaWiringOptions) =>
   createMediaUseCases(wireMediaDependencies(options));
 
 /** The worker's media jobs: the same adapters, and sharp for the images. */
-export const wireMediaWorker = (options: MediaWiringOptions) =>
+export const wireMediaWorker = (options: MediaWiringOptions & { readonly logger: Logger }) =>
   createMediaWorkerJobs({
     ...wireMediaDependencies(options),
     images: createSharpImageProcessor(),
+    logger: options.logger,
   });

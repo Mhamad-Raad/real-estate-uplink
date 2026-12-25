@@ -1,8 +1,11 @@
 import type { Clock } from '../../../shared/kernel/clock.ts';
+import { describeError } from '../../../shared/kernel/describe-error.ts';
+import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { ensureRealType, MAGIC_BYTES } from '../domain/file-type.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
+import { replacesAgreement } from '../domain/media-rules.ts';
 import { mediaSnapshot, type Media, type MediaFailure } from '../domain/media.ts';
 import { privatePrefixOf, publicPrefixOf } from '../domain/image-plan.ts';
 import { ABANDONED_AFTER_SECONDS, UPLOAD_LIMITS } from '../domain/upload-rules.ts';
@@ -29,6 +32,7 @@ export type MediaJobDependencies = {
   readonly audit: AuditTrail;
   readonly transactions: Transactions;
   readonly clock: Clock;
+  readonly logger: Logger;
 };
 
 const NOTHING: StoredObjects = {
@@ -84,6 +88,9 @@ const finishReady = async (
     // The upload still holds the camera's metadata (location included): it goes now.
     await jobs.purge({ ...NOTHING, privateKeys: [current.storageKey] });
     if (current.kind !== 'document') return;
+    const currentId = settled.listing.ownerAgreementMediaId;
+    const agreement = currentId === null ? null : await media.findById(currentId);
+    if (!replacesAgreement(settled.updated, agreement)) return;
     await listings.setAgreement(current.listingId, current.id);
     await audit.recordSystemWrite({
       action: 'listing.agreement.replace',
@@ -138,7 +145,13 @@ export const createProcessMedia =
       await finishReady(dependencies, current, await renderMedia(dependencies, current, raw, type));
     } catch (error) {
       if (!(error instanceof MediaRejection)) throw error;
-      await fail(dependencies, current, error.failure, false);
+      const { failure, cause } = error;
+      const reason = cause === undefined ? {} : { cause: describeError(cause) };
+      dependencies.logger.warn(
+        { mediaId, kind: current.kind, failure, ...reason },
+        'media refused',
+      );
+      await fail(dependencies, current, failure, false);
     }
   };
 

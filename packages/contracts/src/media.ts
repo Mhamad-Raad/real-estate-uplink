@@ -88,15 +88,27 @@ export const staffMediaSchema = z.strictObject({
   updatedAt: instantSchema,
 });
 
+const uploadPartLinkSchema = z.strictObject({
+  number: z.int().min(1).max(10_000),
+  url: z.url(),
+});
+
 /** Where to send each part of the file, straight to storage. The links last 15 minutes. */
 export const mediaUploadSchema = z.strictObject({
   media: staffMediaSchema,
   /** Every part is this size, except the last, which holds the rest. */
   partSize: z.int().min(1),
-  parts: z
-    .array(z.strictObject({ number: z.int().min(1).max(10_000), url: z.url() }))
-    .min(1)
-    .max(10_000),
+  parts: z.array(uploadPartLinkSchema).min(1).max(10_000),
+  expiresAt: instantSchema,
+});
+
+/**
+ * New links for the parts the storage does not have yet, when the first ones ran out. No parts
+ * means everything is sent and the upload can be finished.
+ */
+export const mediaUploadLinksSchema = z.strictObject({
+  partSize: mediaUploadSchema.shape.partSize,
+  parts: z.array(uploadPartLinkSchema).max(10_000),
   expiresAt: instantSchema,
 });
 
@@ -121,5 +133,6 @@ export type StartMediaUploadRequest = z.infer<typeof startMediaUploadRequestSche
 export type StartAgreementUploadRequest = z.infer<typeof startAgreementUploadRequestSchema>;
 export type StaffMedia = z.infer<typeof staffMediaSchema>;
 export type MediaUpload = z.infer<typeof mediaUploadSchema>;
+export type MediaUploadLinks = z.infer<typeof mediaUploadLinksSchema>;
 export type PhotoOrder = z.infer<typeof photoOrderSchema>;
 export type DocumentLink = z.infer<typeof documentLinkSchema>;

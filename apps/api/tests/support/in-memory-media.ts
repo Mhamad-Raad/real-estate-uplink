@@ -65,6 +65,8 @@ export class InMemoryMediaStore {
     },
   };
 
+  readonly isInUnitOfWork = () => this.#depth > 0;
+
   /** Set to make every audit entry fail, as when the database refuses it. */
   failAudit = false;
 

@@ -1,5 +1,6 @@
 import type { Background } from '../../../shared/kernel/background.ts';
 import type { Clock } from '../../../shared/kernel/clock.ts';
+import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import {
@@ -17,6 +18,7 @@ import type {
   MediaRepository,
   UploadStorage,
 } from './ports.ts';
+import { createRenewUpload } from './renew-upload.ts';
 import { createListMedia, createOpenDocument } from './staff-media-reads.ts';
 import { createCompleteUpload, createRemoveMedia, createRetryMedia } from './staff-media-writes.ts';
 import { createStartUpload } from './start-upload.ts';
@@ -37,6 +39,7 @@ export type MediaDependencies = {
 export const createMediaUseCases = (dependencies: MediaDependencies) => ({
   listMedia: createListMedia(dependencies),
   startUpload: createStartUpload(dependencies),
+  renewUpload: createRenewUpload(dependencies),
   completeUpload: createCompleteUpload(dependencies),
   retryMedia: createRetryMedia(dependencies),
   removeMedia: createRemoveMedia(dependencies),
@@ -48,7 +51,7 @@ export type MediaUseCases = ReturnType<typeof createMediaUseCases>;
 
 /** What the worker does with them. */
 export const createMediaWorkerJobs = (
-  dependencies: MediaDependencies & { readonly images: ImageProcessor },
+  dependencies: MediaDependencies & { readonly images: ImageProcessor; readonly logger: Logger },
 ) => ({
   processMedia: createProcessMedia(dependencies),
   failMedia: createFailMedia(dependencies),

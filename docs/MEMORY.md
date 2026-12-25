@@ -51,7 +51,8 @@ Facts only. No secrets, keys, passwords or personal data.
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006. Open: R2 needs a CORS rule on the private bucket that
   lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
-  (Uppy) and the api-client calls come with #94
+  (Uppy) and the api-client calls come with #94; the CDN may keep a removed photo for up to a year until we
+  clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
@@ -155,6 +156,8 @@ Facts only. No secrets, keys, passwords or personal data.
   it; production builds are fine (#89).
 - 2026-12-24: sharp's `withExif` ignores `Orientation`; a test image turned by the camera needs
   `.withMetadata({ orientation })` (`apps/api/tests/support/test-images.ts`).
+- 2026-12-25: never call storage (or anything on the network) inside `transactions.run`: Postgres ends a
+  transaction that waits 30 s. The in-memory upload storage throws when a use case does it.
 - 2026-12-24: pg-boss refuses to send to a queue that does not exist, so the API and the worker both run
   `ensureMediaQueues` at start. Media tests that read a queue (`boss.fetch`) must settle every job they
   take, or the next test gets it (`tests/integration/media-uploads.test.ts`).

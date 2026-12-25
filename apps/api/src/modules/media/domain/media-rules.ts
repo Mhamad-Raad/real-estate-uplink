@@ -70,6 +70,17 @@ export const ensureCompleteOrder = (
   if (!complete) throw new MediaRuleError('photo_order_incomplete');
 };
 
+/**
+ * The agreement sent last is the current one, whichever the worker finishes last: an older file
+ * tried again never takes the place of a newer one.
+ */
+export const replacesAgreement = (finished: Media, current: Media | null) => {
+  if (current === null) return true;
+  const later = finished.createdAt.getTime() - current.createdAt.getTime();
+  // Ids are time-ordered, so they settle a tie.
+  return later === 0 ? finished.id > current.id : later > 0;
+};
+
 /** Only documents are opened through a private link. */
 export const ensureDocument = (media: Media) => {
   if (media.kind !== 'document' || media.status !== 'ready') {

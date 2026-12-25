@@ -15,8 +15,9 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash } from 'node:crypto';
-import type { MediaFiles, UploadedPart, UploadStorage } from '../application/ports.ts';
+import type { MediaFiles, UploadStorage } from '../application/ports.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
+import type { UploadedPart } from '../domain/upload-rules.ts';
 
 export type S3Settings = {
   readonly endpoint: string;
@@ -31,10 +32,15 @@ export type S3Settings = {
 const IMMUTABLE = 'public, max-age=31536000, immutable';
 const DELETE_BATCH = 1000;
 
-// Some calls run while a use case holds its house lock, so none may hang: a part list or a join
-// of 10,000 parts answers well within this on R2.
+// One attempt of any call. The worker moves whole files, so it gets a minute.
 const CONNECT_TIMEOUT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 60_000;
+// The calls a staff request waits for, with every retry and page: past this it fails and staff can
+// press again, since a join that did go through is recognised.
+const STAFF_CALL_MS = 25_000;
+
+const inTime = () => ({ abortSignal: AbortSignal.timeout(STAFF_CALL_MS) });
+type InTime = ReturnType<typeof inTime>;
 
 /**
  * One client for R2 or MinIO. Path-style addressing works on both. Checksums only where the API
@@ -56,21 +62,22 @@ export const createS3Client = (settings: S3Settings) =>
     },
   });
 
+type UploadRef = { readonly Bucket: string; readonly Key: string; readonly UploadId: string };
+
 const isMissing = (error: unknown) =>
   error instanceof S3ServiceException &&
   ['NoSuchKey', 'NoSuchUpload', 'NotFound'].includes(error.name);
 
-const allParts = async (client: S3Client, bucket: string, key: string, uploadId: string) => {
+const allParts = async (client: S3Client, upload: UploadRef, limit: InTime) => {
   const parts: Part[] = [];
   let marker: string | undefined;
   do {
     const page = await client.send(
       new ListPartsCommand({
-        Bucket: bucket,
-        Key: key,
-        UploadId: uploadId,
+        ...upload,
         ...(marker === undefined ? {} : { PartNumberMarker: marker }),
       }),
+      limit,
     );
     parts.push(...(page.Parts ?? []));
     marker = page.IsTruncated === true ? page.NextPartNumberMarker : undefined;
@@ -78,46 +85,31 @@ const allParts = async (client: S3Client, bucket: string, key: string, uploadId:
   return parts;
 };
 
-type UploadRef = { readonly Bucket: string; readonly Key: string; readonly UploadId: string };
-
 /** The size goes into the signature, so the storage refuses a part of any other size. */
 const signParts = (
   client: S3Client,
   upload: UploadRef,
-  sizes: readonly number[],
+  parts: readonly UploadedPart[],
   expiresIn: number,
 ) =>
   Promise.all(
-    sizes.map(async (size, index) => ({
-      number: index + 1,
+    parts.map(async ({ number, size }) => ({
+      number,
       url: await getSignedUrl(
         client,
-        new UploadPartCommand({ ...upload, PartNumber: index + 1, ContentLength: size }),
+        new UploadPartCommand({ ...upload, PartNumber: number, ContentLength: size }),
         { expiresIn },
       ),
     })),
   );
 
-/** Joins the parts with the storage's own tags: the browser never names a part it did not send. */
-const complete = async (client: S3Client, bucket: string, key: string, uploadId: string) => {
-  const parts = await allParts(client, bucket, key, uploadId);
-  await client.send(
-    new CompleteMultipartUploadCommand({
-      Bucket: bucket,
-      Key: key,
-      UploadId: uploadId,
-      MultipartUpload: {
-        Parts: parts
-          .map(({ PartNumber, ETag }) => ({ PartNumber, ETag }))
-          .sort((a, b) => (a.PartNumber ?? 0) - (b.PartNumber ?? 0)),
-      },
-    }),
-  );
-};
-
-const joinedSize = async (client: S3Client, bucket: string, key: string) => {
+const joinedSize = async (
+  client: S3Client,
+  { Bucket, Key }: Omit<UploadRef, 'UploadId'>,
+  limit: InTime,
+) => {
   try {
-    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    const head = await client.send(new HeadObjectCommand({ Bucket, Key }), limit);
     return head.ContentLength ?? null;
   } catch (error) {
     if (isMissing(error)) return null;
@@ -125,22 +117,46 @@ const joinedSize = async (client: S3Client, bucket: string, key: string) => {
   }
 };
 
+/** Joins the parts with the storage's own tags: the browser never names a part it did not send. */
+const joinParts = async (client: S3Client, upload: UploadRef, limit: InTime) => {
+  const parts = await allParts(client, upload, limit);
+  const Parts = parts
+    .map(({ PartNumber, ETag }) => ({ PartNumber, ETag }))
+    .sort((a, b) => (a.PartNumber ?? 0) - (b.PartNumber ?? 0));
+  await client.send(
+    new CompleteMultipartUploadCommand({ ...upload, MultipartUpload: { Parts } }),
+    limit,
+  );
+};
+
+const complete = async (client: S3Client, upload: UploadRef) => {
+  const limit = inTime();
+  try {
+    await joinParts(client, upload, limit);
+  } catch (error) {
+    // Gone because another finish, or a try of this one that got no answer, joined it first.
+    if (isMissing(error) && (await joinedSize(client, upload, limit)) !== null) return;
+    throw error;
+  }
+};
+
 /** Multipart uploads into the private bucket, signed for the browser. */
 export const createS3UploadStorage = (client: S3Client, settings: S3Settings): UploadStorage => {
-  const bucket = settings.privateBucket;
+  const Bucket = settings.privateBucket;
   return {
-    start: async (key, contentType) => {
+    start: async (Key, ContentType) => {
       const { UploadId } = await client.send(
-        new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+        new CreateMultipartUploadCommand({ Bucket, Key, ContentType }),
+        inTime(),
       );
       if (UploadId === undefined) throw new Error('The storage gave no upload id');
       return UploadId;
     },
-    signParts: (key, uploadId, sizes, expiresInSeconds) =>
-      signParts(client, { Bucket: bucket, Key: key, UploadId: uploadId }, sizes, expiresInSeconds),
-    listParts: async (key, uploadId): Promise<UploadedPart[]> => {
+    signParts: (Key, UploadId, parts, expiresInSeconds) =>
+      signParts(client, { Bucket, Key, UploadId }, parts, expiresInSeconds),
+    listParts: async (Key, UploadId): Promise<UploadedPart[]> => {
       try {
-        const parts = await allParts(client, bucket, key, uploadId);
+        const parts = await allParts(client, { Bucket, Key, UploadId }, inTime());
         return parts.map((part) => ({ number: part.PartNumber ?? 0, size: part.Size ?? 0 }));
       } catch (error) {
         // An upload that is gone has no parts; the completion then refuses it.
@@ -148,13 +164,11 @@ export const createS3UploadStorage = (client: S3Client, settings: S3Settings): U
         throw error;
       }
     },
-    joinedSize: (key) => joinedSize(client, bucket, key),
-    complete: (key, uploadId) => complete(client, bucket, key, uploadId),
-    abort: async (key, uploadId) => {
+    joinedSize: (Key) => joinedSize(client, { Bucket, Key }, inTime()),
+    complete: (Key, UploadId) => complete(client, { Bucket, Key, UploadId }),
+    abort: async (Key, UploadId) => {
       try {
-        await client.send(
-          new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId }),
-        );
+        await client.send(new AbortMultipartUploadCommand({ Bucket, Key, UploadId }), inTime());
       } catch (error) {
         if (!isMissing(error)) throw error;
       }

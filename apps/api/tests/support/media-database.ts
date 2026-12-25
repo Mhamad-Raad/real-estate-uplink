@@ -49,21 +49,16 @@ export const addHouse = async (
 export const mediaDatabase = async (name: string, minio: Minio) => {
   let boss: PgBoss | undefined;
   let dependencies: MediaDependencies | undefined;
+  let appUrl = '';
   const { background, settled } = inMemoryBackground();
-  const mediaOf = async (db: Database, appUrl: string) => {
-    boss = createJobQueue({ url: appUrl, service: 'api', logger: memoryLogger().logger });
+  const mediaOf = async (db: Database, url: string) => {
+    appUrl = url;
+    boss = createJobQueue({ url, service: 'api', logger: memoryLogger().logger });
     await boss.start();
     await ensureMediaQueues(boss);
     dependencies = wireMediaDependencies({
       db,
-      env: {
-        S3_ENDPOINT: minio.settings.endpoint,
-        S3_REGION: minio.settings.region,
-        S3_ACCESS_KEY_ID: minio.settings.accessKeyId,
-        S3_SECRET_ACCESS_KEY: minio.settings.secretAccessKey,
-        MEDIA_PUBLIC_BUCKET: minio.settings.publicBucket,
-        MEDIA_PRIVATE_BUCKET: minio.settings.privateBucket,
-      },
+      env: minio.env,
       boss,
       background,
       clock: systemClock,
@@ -73,12 +68,19 @@ export const mediaDatabase = async (name: string, minio: Minio) => {
   const route = await routeDatabase(name, { mediaOf, mediaOrigin: minio.publicOrigin });
   if (boss === undefined || dependencies === undefined) throw new Error('Media not wired');
   const queue = boss;
-  const worker = createMediaWorkerJobs({ ...dependencies, images: createSharpImageProcessor() });
+  const log = memoryLogger();
+  const worker = createMediaWorkerJobs({
+    ...dependencies,
+    images: createSharpImageProcessor(),
+    logger: log.logger,
+  });
   return {
     ...route,
     boss: queue,
     dependencies,
+    appUrl,
     worker,
+    log,
     settled,
     close: async () => {
       await queue.stop({ graceful: false });

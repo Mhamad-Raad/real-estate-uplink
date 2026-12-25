@@ -32,6 +32,15 @@ export const photoWidths = (sourceWidth: number): number[] => {
   return smaller.includes(largest) ? smaller : [...smaller, largest];
 };
 
+/** WebP takes no side longer than this. */
+const MAX_PHOTO_HEIGHT = 16_383;
+
+/** Refuses a photo so tall that its largest variant could not be encoded. */
+export const ensurePhotoHeight = (width: number, height: number) => {
+  const largest = Math.max(...photoWidths(width));
+  if ((height * largest) / width > MAX_PHOTO_HEIGHT) throw new MediaRejection('image_too_large');
+};
+
 export type PanoramaPlan = {
   readonly baseWidth: number;
   readonly lowWidth: number;

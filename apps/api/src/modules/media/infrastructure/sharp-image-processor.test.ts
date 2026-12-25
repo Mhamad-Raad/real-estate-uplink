@@ -97,6 +97,21 @@ describe('the sharp image processor', () => {
     }
   });
 
+  it('refuses a broken file with the reason, but lets an encoding error through', async () => {
+    const whole = await cameraJpeg(600, 400);
+    const cut = whole.subarray(0, Math.floor(whole.byteLength / 2));
+    const refusal: unknown = await images.photo(cut, [480], LIMIT).catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(MediaRejection);
+    expect((refusal as MediaRejection).cause).toBeInstanceOf(Error);
+    // Readable, but WebP cannot hold it: not the file's fault, so the queue decides.
+    const tall = await plainPng(100, 17_000);
+    const failure: unknown = await images
+      .photo(tall, [100], LIMIT)
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(Error);
+    expect(failure).not.toBeInstanceOf(MediaRejection);
+  });
+
   it('lets a failed write through as it is, so the queue retries it', async () => {
     const source = await cameraJpeg(4096, 2048);
     const work = images.panorama(source, planPanorama(4096, 2048), LIMIT, () =>

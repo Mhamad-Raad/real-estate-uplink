@@ -1,5 +1,12 @@
-import type { DocumentLink, MediaUpload, PhotoOrder, StaffMedia } from '@uplink/contracts';
+import type {
+  DocumentLink,
+  MediaUpload,
+  MediaUploadLinks,
+  PhotoOrder,
+  StaffMedia,
+} from '@uplink/contracts';
 import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples';
+import type { RenewedUpload } from '../../application/renew-upload.ts';
 import type { StartedUpload } from '../../application/start-upload.ts';
 import type { PhotoOrderResult } from '../../application/photo-order.ts';
 import type { DocumentLink as Link } from '../../application/staff-media-reads.ts';
@@ -43,11 +50,15 @@ export const presentStaffMedia =
     updatedAt: media.updatedAt.toISOString(),
   });
 
-export const presentMediaUpload = (urlOf: MediaUrlOf, upload: StartedUpload): MediaUpload => ({
-  media: presentStaffMedia(urlOf)(upload.media),
+export const presentUploadLinks = (upload: RenewedUpload): MediaUploadLinks => ({
   partSize: upload.partSize,
   parts: upload.parts.map(({ number, url }) => ({ number, url })),
   expiresAt: upload.expiresAt.toISOString(),
+});
+
+export const presentMediaUpload = (urlOf: MediaUrlOf, upload: StartedUpload): MediaUpload => ({
+  media: presentStaffMedia(urlOf)(upload.media),
+  ...presentUploadLinks(upload),
 });
 
 export const presentPhotoOrder = (urlOf: MediaUrlOf, order: PhotoOrderResult): PhotoOrder => ({

@@ -36,8 +36,9 @@ export class MediaRuleError extends DomainError {
 export class MediaRejection extends Error {
   readonly failure: MediaFailure;
 
-  constructor(failure: MediaFailure) {
-    super(`Media refused: ${failure}`);
+  /** `cause`: what the image library said about the file, for the log. */
+  constructor(failure: MediaFailure, options?: ErrorOptions) {
+    super(`Media refused: ${failure}`, options);
     this.name = 'MediaRejection';
     this.failure = failure;
   }

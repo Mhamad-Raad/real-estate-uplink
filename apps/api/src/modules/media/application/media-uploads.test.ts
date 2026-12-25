@@ -46,6 +46,19 @@ describe('starting an upload', () => {
     expect(store.steps).toEqual([`lock ${LISTING_ID}`, `insert ${media.id}`]);
   });
 
+  it('checks again after the storage answered, and throws the opened upload away', async () => {
+    const { useCases, store, storage, settled } = inMemoryMedia();
+    storage.whileWaiting = () => {
+      store.addListing({ id: LISTING_ID, status: 'archived' });
+    };
+    expect(await ruleOf(useCases.startUpload(owner, { ...photo, bytes: 10 }))).toBe(
+      'listing_archived',
+    );
+    await settled();
+    expect(storage.aborted).toHaveLength(1);
+    expect(store.state.media.size).toBe(0);
+  });
+
   it('puts each new file after the others of its kind', async () => {
     const { useCases, store } = inMemoryMedia();
     store.addMedia(mediaOf({ sortOrder: 4 }));
@@ -184,6 +197,24 @@ describe('finishing an upload', () => {
     expect(done.status).toBe('processing');
     expect(env.storage.completed).toEqual([uploadId]);
     expect(env.store.state.jobs).toEqual([{ name: 'process', mediaId: started.media.id }]);
+  });
+
+  it('is refused when the file was removed while the storage joined it', async () => {
+    const env = inMemoryMedia();
+    const { started, uploadId } = await startAndSend(env, 100);
+    env.storage.sendParts(uploadId, [{ number: 1, size: 100 }]);
+    env.storage.whileWaiting = () => {
+      env.store.state.media.delete(started.media.id);
+    };
+    await expect(env.useCases.completeUpload(owner, started.media.id)).rejects.toThrow(
+      NotFoundError,
+    );
+    const { storageKey } = started.media;
+    expect(env.store.state.jobs).toEqual([
+      expect.objectContaining({
+        objects: expect.objectContaining({ privateKeys: [storageKey] }) as unknown,
+      }),
+    ]);
   });
 
   it('refuses a second finish', async () => {

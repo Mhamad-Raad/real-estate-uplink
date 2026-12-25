@@ -1,0 +1,150 @@
+import { createDatabase } from '@uplink/db';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createMediaUseCases } from '../../src/modules/media/application/media-use-cases.ts';
+import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
+import {
+  createReportDeadPurges,
+  MEDIA_QUEUES,
+  workMediaQueues,
+} from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
+import { wireMediaDependencies } from '../../src/wiring.ts';
+import { memoryLogger } from '../support/logger.ts';
+import { mediaCalls } from '../support/media-calls.ts';
+import { addHouse, mediaDatabase } from '../support/media-database.ts';
+import { startMinio, type Minio } from '../support/minio.ts';
+import { OWNER } from '../support/route-database.ts';
+import { cameraJpeg } from '../support/test-images.ts';
+
+let minio: Minio;
+let env: Awaited<ReturnType<typeof mediaDatabase>>;
+
+beforeAll(async () => {
+  minio = await startMinio();
+  env = await mediaDatabase('media_queues', minio);
+});
+
+afterAll(async () => {
+  await env.close();
+  await minio.stop();
+});
+
+const { startUpload, sendParts, complete, nextJob } = mediaCalls(() => env);
+
+describe('a clean-up that keeps failing', () => {
+  it('is logged, and kept with its payload until someone sends it back', async () => {
+    const lost: StoredObjects = {
+      privateKeys: ['raw/house/lost-file'],
+      privatePrefixes: [],
+      publicPrefixes: [],
+      uploads: [],
+    };
+    const { lines, logger } = memoryLogger();
+    const broken = {
+      ...env.worker,
+      purgeStoredObjects: () => Promise.reject(new Error('storage is down')),
+    };
+    await env.boss.updateQueue(MEDIA_QUEUES.purge, { retryLimit: 0 });
+    await workMediaQueues(env.boss, broken, logger);
+    try {
+      await env.dependencies.transactions.run(() => env.dependencies.jobs.purge(lost));
+      const dead = () =>
+        env.boss.findJobs<StoredObjects>(MEDIA_QUEUES.purgeFailed, { queued: true });
+      await expect
+        .poll(async () => (await dead()).map(({ data }) => data), { timeout: 20_000 })
+        .toContainEqual(lost);
+    } finally {
+      for (const queue of [MEDIA_QUEUES.process, MEDIA_QUEUES.processFailed, MEDIA_QUEUES.purge]) {
+        await env.boss.offWork(queue);
+      }
+      await env.boss.updateQueue(MEDIA_QUEUES.purge, { retryLimit: 10 });
+    }
+    expect(lines).toContainEqual({
+      level: 'error',
+      message: 'media job failed',
+      fields: expect.objectContaining({ queue: MEDIA_QUEUES.purge }) as unknown,
+    });
+    const before = lines.length;
+    const report = createReportDeadPurges(env.boss, logger);
+    await report();
+    const reported = lines.length - before;
+    expect(reported).toBeGreaterThan(0);
+    await report();
+    expect(lines.length - before).toBe(reported);
+    expect(JSON.stringify(lines)).not.toContain('lost-file');
+    expect(await env.boss.redrive(MEDIA_QUEUES.purgeFailed)).toBe(reported);
+    const back = await env.boss.fetch<StoredObjects>(MEDIA_QUEUES.purge, { batchSize: 100 });
+    expect(back.map(({ data }) => data)).toContainEqual(lost);
+    for (const { id } of back) await env.boss.complete(MEDIA_QUEUES.purge, id);
+  });
+});
+
+describe('a storage slower than the database allows a waiting transaction', () => {
+  it('neither loses the connection nor the upload', async () => {
+    const errors: Error[] = [];
+    const quick = createDatabase({
+      url: env.appUrl,
+      maxConnections: 2,
+      applicationName: 'uplink-slow-storage-test',
+      onConnectionError: (error) => errors.push(error),
+      idleInTransactionMs: 300,
+    });
+    try {
+      const wired = wireMediaDependencies({
+        db: quick.db,
+        env: minio.env,
+        boss: env.boss,
+        background: env.dependencies.background,
+        clock: env.dependencies.clock,
+      });
+      const slowly =
+        <A extends unknown[], R>(call: (...args: A) => Promise<R>) =>
+        async (...args: A) => {
+          await sleep(900);
+          return call(...args);
+        };
+      const storage = {
+        ...wired.storage,
+        start: slowly(wired.storage.start),
+        listParts: slowly(wired.storage.listParts),
+        complete: slowly(wired.storage.complete),
+      };
+      const useCases = createMediaUseCases({ ...wired, storage });
+      const context = { actor: OWNER, requestId: 'slow-storage', ip: null };
+      const body = await cameraJpeg(300, 200);
+      const upload = await useCases.startUpload(context, {
+        listingId: await addHouse(env.db),
+        kind: 'photo',
+        contentType: 'image/jpeg',
+        bytes: body.byteLength,
+      });
+      await sendParts({ partSize: upload.partSize, parts: [...upload.parts] }, body);
+      expect((await useCases.completeUpload(context, upload.media.id)).status).toBe('processing');
+      expect(errors).toEqual([]);
+      await nextJob(MEDIA_QUEUES.process);
+    } finally {
+      await quick.close();
+    }
+  });
+});
+
+describe('the worker', () => {
+  it('takes queued files off the queue and processes them', async () => {
+    const house = await addHouse(env.db);
+    const body = await cameraJpeg(500, 400);
+    const upload = await startUpload(house, body);
+    await sendParts(upload, body);
+    await workMediaQueues(env.boss, env.worker, env.log.logger);
+    try {
+      await complete(upload.media.id);
+      await expect
+        .poll(async () => (await env.dependencies.media.findById(upload.media.id))?.status, {
+          timeout: 20_000,
+          interval: 250,
+        })
+        .toBe('ready');
+    } finally {
+      for (const queue of Object.values(MEDIA_QUEUES)) await env.boss.offWork(queue);
+    }
+  });
+});

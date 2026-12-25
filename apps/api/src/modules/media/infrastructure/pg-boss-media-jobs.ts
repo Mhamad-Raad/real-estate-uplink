@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { fromDrizzle, PgBoss, type Job, type Queue } from 'pg-boss';
 import { z } from 'zod';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
+import { describeError } from '../../../shared/kernel/describe-error.ts';
 import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { MediaJobs, StoredObjects } from '../application/ports.ts';
 import type { MediaWorkerJobs } from '../application/media-use-cases.ts';
@@ -11,6 +12,7 @@ export const MEDIA_QUEUES = {
   process: 'media.process',
   processFailed: 'media.process.failed',
   purge: 'media.purge',
+  purgeFailed: 'media.purge.failed',
 } as const;
 
 const DAY = 24 * 60 * 60;
@@ -21,6 +23,9 @@ const DAY = 24 * 60 * 60;
  * tile, so a job may run for half an hour before it counts as stuck.
  */
 const QUEUES: readonly (Queue & { readonly name: string })[] = [
+  // Clean-ups that kept failing wait here, with their payload, for a person: nothing works this
+  // queue. `boss.redrive('media.purge.failed')` sends them back once storage is well.
+  { name: MEDIA_QUEUES.purgeFailed, retentionSeconds: 365 * DAY },
   { name: MEDIA_QUEUES.processFailed, retryLimit: 10, retryDelay: 60, retryBackoff: true },
   {
     name: MEDIA_QUEUES.process,
@@ -39,6 +44,7 @@ const QUEUES: readonly (Queue & { readonly name: string })[] = [
     retryBackoff: true,
     retryDelayMax: 3600,
     deleteAfterSeconds: DAY,
+    deadLetter: MEDIA_QUEUES.purgeFailed,
   },
 ];
 
@@ -65,7 +71,7 @@ export const createJobQueue = ({ url, service, logger }: JobQueueOptions) => {
     reindex: false,
   });
   boss.on('error', (error) => {
-    logger.error({ error: error.message, name: error.name }, 'job queue error');
+    logger.error({ error: describeError(error) }, 'job queue error');
   });
   return boss;
 };
@@ -100,17 +106,43 @@ const purgeSchema = z.object({
   uploads: z.array(z.object({ key: z.string().min(1), uploadId: z.string().min(1) })),
 });
 
-const each =
+/** Runs each job; a failed attempt is logged by its queue and job id only, then thrown on. */
+const handler =
+  (logger: Logger) =>
   <T>(schema: z.ZodType<T>, run: (data: T) => Promise<unknown>) =>
   async (jobs: Job<unknown>[]) => {
-    for (const job of jobs) await run(schema.parse(job.data));
+    for (const { id, name, data } of jobs) {
+      try {
+        await run(schema.parse(data));
+      } catch (error) {
+        logger.error({ queue: name, jobId: id, error: describeError(error) }, 'media job failed');
+        throw error;
+      }
+    }
   };
+
+/**
+ * Logs, once per worker run, each clean-up that ran out of retries, so files that should be gone
+ * are never kept in silence.
+ */
+export const createReportDeadPurges = (boss: PgBoss, logger: Logger) => {
+  const reported = new Set<string>();
+  return async () => {
+    for (const job of await boss.findJobs(MEDIA_QUEUES.purgeFailed, { queued: true })) {
+      if (reported.has(job.id)) continue;
+      reported.add(job.id);
+      const fields = { queue: MEDIA_QUEUES.purgeFailed, jobId: job.id, sourceId: job.sourceId };
+      logger.error(fields, 'stored files were not cleared; the job waits in the failed queue');
+    }
+  };
+};
 
 /**
  * The worker's media handlers. One file at a time: a room can hold a gigabyte of pixels while it
  * is tiled. A thrown error fails the attempt, and pg-boss retries it with backoff.
  */
-export const workMediaQueues = async (boss: PgBoss, jobs: MediaWorkerJobs) => {
+export const workMediaQueues = async (boss: PgBoss, jobs: MediaWorkerJobs, logger: Logger) => {
+  const each = handler(logger);
   const one = { batchSize: 1, localConcurrency: 1 } as const;
   await boss.work(
     MEDIA_QUEUES.process,

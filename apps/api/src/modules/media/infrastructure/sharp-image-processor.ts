@@ -1,4 +1,4 @@
-import sharp, { type Sharp } from 'sharp';
+import sharp, { type ResizeOptions, type Sharp } from 'sharp';
 import { rgbaToThumbHash } from 'thumbhash';
 import type { EncodedFile, ImageProcessor, PhotoOutput } from '../application/ports.ts';
 import { tilePath, TILE_SIZE } from '../domain/image-plan.ts';
@@ -10,6 +10,8 @@ const AVIF = { quality: 55, effort: 4 } as const;
 const PLACEHOLDER_SIZE = 100;
 // Tiles are encoded a few at a time, so a 16K level never holds all 512 encoders at once.
 const TILE_BATCH = 16;
+// An A4 page at 1000 dpi; keeps a long thin scan within what JPEG can hold.
+const MAX_DOCUMENT_SIDE = 12_000;
 
 type Raw = { readonly data: Buffer; readonly width: number; readonly height: number };
 
@@ -21,39 +23,23 @@ type Raw = { readonly data: Buffer; readonly width: number; readonly height: num
 const open = (bytes: Uint8Array, maxPixels: number) =>
   sharp(bytes, { limitInputPixels: maxPixels, failOn: 'warning', autoOrient: true });
 
-/** A failed write of an output: storage trouble, which the queue tries again. */
-class WriteFailure extends Error {
-  readonly original: unknown;
-
-  constructor(original: unknown) {
-    super('Writing an output failed', { cause: original });
-    this.original = original;
-  }
-}
-
 type Write = (path: string, file: EncodedFile) => Promise<void>;
 
-const guarded =
-  (write: Write): Write =>
-  async (path, file) => {
-    try {
-      await write(path, file);
-    } catch (error) {
-      throw new WriteFailure(error);
-    }
-  };
+// What the machine ran out of, not what is wrong with the file.
+const OUT_OF_RESOURCES = /memory|alloc|resource|too many open|timed? ?out/i;
 
 /**
- * An error of the image library is about the file itself (broken, or not what it claims): it is
- * refused, not tried again. A failed write goes on as it was, so the queue retries it.
+ * Reads the upload itself: its header, or its pixels. An error here is about the file (broken, or
+ * not what it claims), so it is refused, with the library's words as the cause; unless the machine
+ * ran out of something, which the queue tries again. Encoding and writing never run through this:
+ * their errors are ours, not the file's.
  */
-const readable = async <T>(work: () => Promise<T>): Promise<T> => {
+const readUpload = async <T>(read: () => Promise<T>): Promise<T> => {
   try {
-    return await work();
+    return await read();
   } catch (error) {
-    if (error instanceof WriteFailure) throw error.original;
-    if (error instanceof MediaRejection) throw error;
-    throw new MediaRejection('image_unreadable');
+    if (error instanceof Error && OUT_OF_RESOURCES.test(error.message)) throw error;
+    throw new MediaRejection('image_unreadable', { cause: error });
   }
 };
 
@@ -64,6 +50,19 @@ const decode = async (image: Sharp): Promise<Raw> => {
     .raw()
     .toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
+};
+
+/**
+ * Decodes the upload straight to the size needed, so a room is never held at full size. When that
+ * fails, reading the pixels alone tells a broken file (refused) from trouble of our own (thrown).
+ */
+const decodeUpload = async (bytes: Uint8Array, maxPixels: number, size: ResizeOptions) => {
+  try {
+    return await decode(open(bytes, maxPixels).resize(size));
+  } catch (error) {
+    await readUpload(() => open(bytes, maxPixels).stats());
+    throw error;
+  }
 };
 
 const fromRaw = (raw: Raw) =>
@@ -126,35 +125,33 @@ const resized = async (source: Raw, width: number): Promise<Raw> =>
 /** sharp (libvips) behind the image port. */
 export const createSharpImageProcessor = (): ImageProcessor => ({
   // Only the header is read, so no pixel limit here: the domain refuses a large image by name.
-  inspect: (bytes) =>
-    readable(async () => {
-      const { autoOrient } = await sharp(bytes, { limitInputPixels: false }).metadata();
-      return { width: autoOrient.width, height: autoOrient.height };
-    }),
-  photo: (bytes, widths, maxPixels) =>
-    readable(async () => {
-      const largest = Math.max(...widths);
-      const raw = await decode(
-        open(bytes, maxPixels).resize({ width: largest, withoutEnlargement: true }),
-      );
-      const outputs: PhotoOutput[] = [];
-      for (const width of widths) outputs.push(...(await photoOutputs(raw, width)));
-      return { outputs, placeholder: await placeholderOf(raw) };
-    }),
-  panorama: (bytes, plan, maxPixels, unguardedWrite) =>
-    readable(async () => {
-      const write = guarded(unguardedWrite);
-      const largest = Math.max(...plan.levels.map((level) => level.width));
-      const source = await decode(
-        open(bytes, maxPixels).resize(largest, largest / 2, { fit: 'fill' }),
-      );
-      const base = plan.baseWidth;
-      await write('base.jpg', await jpeg(fromRaw(source).resize(base, base / 2)));
-      await write('low.jpg', await jpeg(fromRaw(source).resize(plan.lowWidth, plan.lowWidth / 2)));
-      for (const [level, { width }] of plan.levels.entries()) {
-        await writeTiles(await resized(source, width), level, write);
-      }
-    }),
-  documentImage: (bytes, maxPixels) =>
-    readable(async () => jpeg(open(bytes, maxPixels).flatten({ background: '#ffffff' }))),
+  inspect: async (bytes) => {
+    const { autoOrient } = await readUpload(() =>
+      sharp(bytes, { limitInputPixels: false }).metadata(),
+    );
+    return { width: autoOrient.width, height: autoOrient.height };
+  },
+  photo: async (bytes, widths, maxPixels) => {
+    const largest = { width: Math.max(...widths), withoutEnlargement: true };
+    const raw = await decodeUpload(bytes, maxPixels, largest);
+    const outputs: PhotoOutput[] = [];
+    for (const width of widths) outputs.push(...(await photoOutputs(raw, width)));
+    return { outputs, placeholder: await placeholderOf(raw) };
+  },
+  panorama: async (bytes, plan, maxPixels, write) => {
+    const largest = Math.max(...plan.levels.map((level) => level.width));
+    const size = { width: largest, height: largest / 2, fit: 'fill' } as const;
+    const source = await decodeUpload(bytes, maxPixels, size);
+    const base = plan.baseWidth;
+    await write('base.jpg', await jpeg(fromRaw(source).resize(base, base / 2)));
+    await write('low.jpg', await jpeg(fromRaw(source).resize(plan.lowWidth, plan.lowWidth / 2)));
+    for (const [level, { width }] of plan.levels.entries()) {
+      await writeTiles(await resized(source, width), level, write);
+    }
+  },
+  documentImage: async (bytes, maxPixels) => {
+    const side = { width: MAX_DOCUMENT_SIDE, height: MAX_DOCUMENT_SIDE };
+    const size = { ...side, fit: 'inside', withoutEnlargement: true } as const;
+    return jpeg(fromRaw(await decodeUpload(bytes, maxPixels, size)));
+  },
 });

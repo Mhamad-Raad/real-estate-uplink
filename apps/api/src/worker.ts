@@ -2,6 +2,7 @@ import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
 import {
   createJobQueue,
+  createReportDeadPurges,
   ensureMediaQueues,
   workMediaQueues,
 } from './modules/media/infrastructure/pg-boss-media-jobs.ts';
@@ -27,8 +28,8 @@ const start = async (env: Env) => {
   const boss = createJobQueue({ url: env.DATABASE_URL, service: 'worker', logger });
   await boss.start();
   await ensureMediaQueues(boss);
-  const media = wireMediaWorker({ db, env, boss, background, clock: systemClock });
-  await workMediaQueues(boss, media);
+  const media = wireMediaWorker({ db, env, boss, background, clock: systemClock, logger });
+  await workMediaQueues(boss, media, logger);
   // The job queue runs the feature jobs; the loop keeps the clean-ups.
   const jobs: Job[] = [
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
@@ -40,6 +41,7 @@ const start = async (env: Env) => {
         await media.pruneAbandonedUploads();
       },
     },
+    { id: 'media.reportDeadPurges', run: createReportDeadPurges(boss, logger) },
   ];
   const loop = createJobLoop({ logger, tickMs: TICK_MS, jobs });
   loop.start();

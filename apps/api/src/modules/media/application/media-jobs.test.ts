@@ -1,24 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LISTING_ID, MEDIA_AT, mediaOf } from '../../../../tests/support/media-fixtures.ts';
-import { inMemoryMedia } from '../../../../tests/support/media-use-cases.ts';
-import type { Media } from '../domain/media.ts';
+import {
+  bodyOf,
+  inMemoryMedia,
+  JPEG_HEAD,
+  PDF_HEAD,
+  queued,
+} from '../../../../tests/support/media-use-cases.ts';
 import { staffAs } from '../../../../tests/support/area-fixtures.ts';
-
-const JPEG_HEAD = [0xff, 0xd8, 0xff, 0xe0];
-const PDF_HEAD = [...new TextEncoder().encode('%PDF-1.7')];
-const bodyOf = (head: readonly number[], rest = 'image data') =>
-  Uint8Array.from([...head, ...new TextEncoder().encode(rest)]);
-
-const queued = (
-  env: ReturnType<typeof inMemoryMedia>,
-  changes: Partial<Media>,
-  body: Uint8Array,
-) => {
-  const media = mediaOf({ status: 'processing', width: null, height: null, ...changes });
-  env.store.addMedia(media);
-  env.files.privateObjects.set(media.storageKey, { body, contentType: 'application/octet-stream' });
-  return media;
-};
 
 const writtenBy = (mediaId: string) => ({
   privateKeys: [],
@@ -98,6 +87,24 @@ describe('processing a photo', () => {
     const photo = queued(env, {}, bodyOf(JPEG_HEAD, 'BROKEN'));
     await env.worker.processMedia(photo.id);
     expect(env.store.file(photo.id)).toMatchObject({ failure: 'image_unreadable' });
+    expect(env.log.lines).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        fields: expect.objectContaining({
+          mediaId: photo.id,
+          failure: 'image_unreadable',
+          cause: expect.objectContaining({ message: 'bad marker' }) as unknown,
+        }) as unknown,
+      }),
+    ]);
+  });
+
+  it('refuses a photo too tall to encode by name', async () => {
+    const env = inMemoryMedia();
+    env.images.size = { width: 500, height: 20_000 };
+    const photo = queued(env, {}, bodyOf(JPEG_HEAD));
+    await env.worker.processMedia(photo.id);
+    expect(env.store.file(photo.id)).toMatchObject({ failure: 'image_too_large' });
   });
 
   it('throws on storage trouble, so the queue tries again later', async () => {
@@ -205,44 +212,6 @@ describe('processing a room', () => {
     const room = queued(env, { kind: 'panorama' }, bodyOf(JPEG_HEAD));
     await env.worker.processMedia(room.id);
     expect(env.store.file(room.id)).toMatchObject({ failure: 'not_panorama' });
-  });
-});
-
-describe('processing an agreement', () => {
-  it('keeps a PDF private and makes it the current agreement', async () => {
-    const env = inMemoryMedia();
-    const older = mediaOf({ kind: 'document', isPrivate: true });
-    env.store.addMedia(older);
-    env.store.addListing({ id: LISTING_ID, ownerAgreementMediaId: older.id });
-    const pdf = queued(
-      env,
-      { kind: 'document', contentType: 'application/pdf', isPrivate: true },
-      bodyOf(PDF_HEAD),
-    );
-    await env.worker.processMedia(pdf.id);
-    const ready = env.store.file(pdf.id);
-    expect(ready?.documentKey).toMatch(
-      new RegExp(`^private/media/${pdf.id}/[0-9a-f]{16}/document\\.pdf$`),
-    );
-    expect(env.files.privateObjects.get(ready?.documentKey ?? '')?.contentType).toBe(
-      'application/pdf',
-    );
-    expect(env.files.publicObjects.size).toBe(0);
-    expect(env.store.listing(LISTING_ID).ownerAgreementMediaId).toBe(pdf.id);
-    expect(env.store.state.audit.at(-1)).toMatchObject({
-      action: 'listing.agreement.replace',
-      before: { ownerAgreementMediaId: older.id },
-      after: { ownerAgreementMediaId: pdf.id },
-    });
-  });
-
-  it('re-encodes a scanned image to JPEG', async () => {
-    const env = inMemoryMedia();
-    const scan = queued(env, { kind: 'document', isPrivate: true }, bodyOf(JPEG_HEAD));
-    await env.worker.processMedia(scan.id);
-    const key = env.store.file(scan.id)?.documentKey ?? '';
-    expect(key).toMatch(/document\.jpg$/);
-    expect(new TextDecoder().decode(env.files.privateObjects.get(key)?.body)).toBe('scan');
   });
 });
 

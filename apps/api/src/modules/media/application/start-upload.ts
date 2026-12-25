@@ -8,13 +8,13 @@ import { isPrivateKind, mediaSnapshot, type ContentType, type Media } from '../d
 import { ensureListingTakesFiles } from '../domain/media-rules.ts';
 import {
   ensureUploadAllowed,
-  partSizesOf,
+  missingParts,
   planParts,
   rawKeyOf,
   UPLOAD_LINK_SECONDS,
 } from '../domain/upload-rules.ts';
 import { ensureCanWork } from './media-access.ts';
-import type { MediaListings, MediaRepository, UploadStorage } from './ports.ts';
+import type { MediaListing, MediaListings, MediaRepository, UploadStorage } from './ports.ts';
 
 export type StartUploadDependencies = {
   readonly media: MediaRepository;
@@ -40,74 +40,83 @@ export type StartedUpload = {
   readonly expiresAt: Date;
 };
 
-type OpenedUpload = { key: string; uploadId: string };
-
-const createUpload = async (
-  { media, storage }: StartUploadDependencies,
+/** Whether this member may send this file to this house now. */
+const ensureMayStart = async (
+  { media }: StartUploadDependencies,
+  context: StaffContext,
   input: StartUploadInput,
-  opened: OpenedUpload[],
+  listing: MediaListing | null,
 ) => {
-  const id = await media.newId();
-  const storageKey = rawKeyOf(input.listingId, id);
-  const uploadId = await storage.start(storageKey, input.contentType);
-  opened.push({ key: storageKey, uploadId });
-  return media.insert({
-    id,
-    listingId: input.listingId,
-    kind: input.kind,
-    contentType: input.contentType,
-    bytes: input.bytes,
-    storageKey,
-    uploadId,
-    sortOrder: await media.nextSortOrder(input.listingId, input.kind),
-    isPrivate: isPrivateKind(input.kind),
-  });
+  if (listing === null) throw new NotFoundError('listing');
+  ensureCanWork(context.actor, input.kind, listing);
+  ensureListingTakesFiles(listing.status);
+  ensureUploadAllowed(input, await media.countActive(input.listingId, input.kind));
 };
+
+type OpenedUpload = { readonly id: string; readonly storageKey: string; readonly uploadId: string };
+
+/** Writes the file's row under the house lock, checking again what may have changed meanwhile. */
+const recordUpload = (
+  dependencies: StartUploadDependencies,
+  context: StaffContext,
+  input: StartUploadInput,
+  opened: OpenedUpload,
+) =>
+  dependencies.transactions.run(async () => {
+    const { media, listings, audit } = dependencies;
+    await ensureMayStart(
+      dependencies,
+      context,
+      input,
+      await listings.lockForMedia(input.listingId),
+    );
+    const inserted = await media.insert({
+      ...opened,
+      listingId: input.listingId,
+      kind: input.kind,
+      contentType: input.contentType,
+      bytes: input.bytes,
+      sortOrder: await media.nextSortOrder(input.listingId, input.kind),
+      isPrivate: isPrivateKind(input.kind),
+    });
+    await audit.recordStaffWrite(context, {
+      action: 'media.upload.start',
+      entity: 'media',
+      entityId: inserted.id,
+      before: null,
+      after: mediaSnapshot(inserted),
+    });
+    return inserted;
+  });
 
 /**
  * Starts sending a file of a house straight to the private bucket: the API picks the key, the
- * type is signed into the upload, and the size is checked against the storage's own parts when
- * the upload is finished. Answers one signed link per part, valid for 15 minutes.
+ * type and each part's exact size are signed, and the size is checked again against the storage's
+ * own parts when the upload is finished. Answers one signed link per part, valid for 15 minutes.
+ * The storage opens the upload between the first check and the write, outside any transaction.
  */
 export const createStartUpload =
   (dependencies: StartUploadDependencies) =>
   async (context: StaffContext, input: StartUploadInput): Promise<StartedUpload> => {
-    const { media, listings, storage, audit, transactions, clock, background } = dependencies;
-    const opened: OpenedUpload[] = [];
-    let created: Media;
-    try {
-      created = await transactions.run(async () => {
-        const listing = await listings.lockForMedia(input.listingId);
-        if (listing === null) throw new NotFoundError('listing');
-        ensureCanWork(context.actor, input.kind, listing);
-        ensureListingTakesFiles(listing.status);
-        ensureUploadAllowed(input, await media.countActive(input.listingId, input.kind));
-        const inserted = await createUpload(dependencies, input, opened);
-        await audit.recordStaffWrite(context, {
-          action: 'media.upload.start',
-          entity: 'media',
-          entityId: inserted.id,
-          before: null,
-          after: mediaSnapshot(inserted),
-        });
-        return inserted;
-      });
-    } catch (error) {
-      // The write was undone, so nothing points at the upload the storage opened: throw it away.
-      for (const { key, uploadId } of opened) {
-        background.run('media.abortUpload', () => storage.abort(key, uploadId));
-      }
-      throw error;
-    }
-    const plan = planParts(input.bytes);
-    const { uploadId } = created;
-    if (uploadId === null) throw new Error('A new upload has no upload id');
+    const { media, listings, storage, clock, background } = dependencies;
+    await ensureMayStart(dependencies, context, input, await listings.find(input.listingId));
+    const id = await media.newId();
+    const storageKey = rawKeyOf(input.listingId, id);
+    const uploadId = await storage.start(storageKey, input.contentType);
+    const opened = { id, storageKey, uploadId };
+    const created = await recordUpload(dependencies, context, input, opened).catch(
+      (error: unknown) => {
+        // No row points at the upload the storage opened: throw it away.
+        background.run('media.abortUpload', () => storage.abort(storageKey, uploadId));
+        throw error;
+      },
+    );
     const parts = await storage.signParts(
-      created.storageKey,
+      storageKey,
       uploadId,
-      partSizesOf(input.bytes),
+      missingParts(input.bytes, []),
       UPLOAD_LINK_SECONDS,
     );
     const expiresAt = new Date(clock.now().getTime() + UPLOAD_LINK_SECONDS * 1000);
-    return { media: created, partSize: plan.partSize, parts, expiresAt };
+    return { media: created, partSize: planParts(input.bytes).partSize, parts, expiresAt };
   };

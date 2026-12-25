@@ -1,5 +1,6 @@
 import {
   documentKeyOf,
+  ensurePhotoHeight,
   ensurePixelsAllowed,
   MAX_PIXELS,
   photoWidths,
@@ -40,6 +41,7 @@ const renderPhoto = async (
 ): Promise<ReadyChanges> => {
   const size = await images.inspect(raw.bytes);
   ensurePixelsAllowed('photo', size.width, size.height);
+  ensurePhotoHeight(size.width, size.height);
   const { outputs, placeholder } = await images.photo(
     raw.bytes,
     photoWidths(size.width),
@@ -96,6 +98,10 @@ const renderDocument = async (
   type: ContentType,
 ): Promise<ReadyChanges> => {
   const isPdf = type === 'application/pdf';
+  if (!isPdf) {
+    const size = await images.inspect(raw.bytes);
+    ensurePixelsAllowed('document', size.width, size.height);
+  }
   const key = documentKeyOf(media.id, raw.sha256, isPdf ? 'pdf' : 'jpg');
   const file = isPdf
     ? { body: raw.bytes, contentType: type }
