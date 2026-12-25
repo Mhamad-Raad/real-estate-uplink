@@ -146,6 +146,17 @@ describe('TourScreen', () => {
     expect(screen.queryByText('You are here')).toBeNull();
   });
 
+  it('closes the info panel and opens the contact sheet for this house from Ask', async () => {
+    await showFirstRoom();
+    await fireEvent.press(screen.getByTestId('tour-info'));
+    await fireEvent.press(await screen.findByText('Ask about this house'));
+    expect(screen.queryByText('Ask about this house')).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledWith({
+      pathname: '/contact',
+      params: { code: tourCode() },
+    });
+  });
+
   it('shows the title of a tapped info point, and closes it', async () => {
     await showFirstRoom();
     await page({ type: 'sceneChanged', sceneId: 'kitchen' });

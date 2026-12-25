@@ -2,12 +2,9 @@
 # room list jumps to another room, and the info panel opens. Works in any build.
 appId: com.uplinkstudio.realestate
 ---
-- launchApp:
-    clearState: true
+- runFlow: parts/fresh-launch-no-location.yaml
 - tapOn: 'کوردی'
-- extendedWaitUntil:
-    visible: 'سەرەکی'
-    timeout: 20000
+- runFlow: parts/first-launch-ckb.yaml
 - openLink: uplinkrealestate://house/UPL-0001/tour
 # The room name shows once the viewer has the first room.
 - extendedWaitUntil:
@@ -32,3 +29,14 @@ appId: com.uplinkstudio.realestate
 - extendedWaitUntil:
     visible: 'سەرەکی'
     timeout: 10000
+# "Ask about this house" closes the info panel and opens the contact sheet over the tour.
+- openLink: uplinkrealestate://house/UPL-0001/tour
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'هۆڵ' }
+    timeout: 30000
+- tapOn: { id: tour-info }
+- tapOn: 'پرسیار دەربارەی ئەم خانووە بکە'
+- extendedWaitUntil:
+    visible: { id: callback-form }
+    timeout: 10000
+- takeScreenshot: ckb-tour-ask
