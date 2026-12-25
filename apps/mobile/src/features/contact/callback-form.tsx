@@ -61,13 +61,14 @@ type FieldsProps = {
   readonly onChange: (next: Partial<CallbackValues>) => void;
 };
 
-/** Name and number. The number field itself says when it is not a number we can call. */
+/** Name and number, each with its own problem under it. */
 const ContactFields = ({ values, problems, isLocked, onChange }: FieldsProps) => {
   const { t } = useTranslation();
   const nameError = {
     missing: t('contact.callBack.nameMissing'),
     invalid: t('contact.errors.invalid'),
   };
+  const phoneError = { missing: t('contact.callBack.phoneMissing'), invalid: t('phone.invalid') };
   return (
     <>
       <TextField
@@ -83,20 +84,15 @@ const ContactFields = ({ values, problems, isLocked, onChange }: FieldsProps) =>
         editable={!isLocked}
         testID="callback-name"
       />
-      <View style={styles.field}>
-        <PhoneField
-          value={values.phone}
-          onChangeText={(phone) => {
-            onChange({ phone });
-          }}
-          isEditable={!isLocked}
-        />
-        {problems?.phone === 'missing' && (
-          <AppText variant="caption" tone="danger" accessibilityLiveRegion="polite">
-            {t('contact.callBack.phoneMissing')}
-          </AppText>
-        )}
-      </View>
+      <PhoneField
+        value={values.phone}
+        onChangeText={(phone) => {
+          onChange({ phone });
+        }}
+        error={problems?.phone && phoneError[problems.phone]}
+        isEditable={!isLocked}
+        testID="callback-phone"
+      />
     </>
   );
 };

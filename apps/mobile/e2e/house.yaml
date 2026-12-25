@@ -38,7 +38,7 @@ appId: com.uplinkstudio.realestate
     timeout: 5000
 - tapOn: { id: callback-name }
 - inputText: 'Sara'
-- tapOn: '0750 000 0000'
+- tapOn: { id: callback-phone }
 - inputText: '07501234567'
 - tapOn: { id: callback-time-evening }
 - hideKeyboard
@@ -61,6 +61,13 @@ appId: com.uplinkstudio.realestate
 - tapOn: 'لە هەڵگیراوەکان لایببە'
 - assertVisible: 'هێشتا هیچ خانوویەکت هەڵنەگرتووە'
 - takeScreenshot: ckb-saved-empty
+# A heart on a Home card lands in the same list.
+- tapOn: 'سەرەکی'
+- tapOn: { text: 'ئەم خانووە هەڵبگرە', index: 0 }
+- tapOn: 'هەڵگیراوەکان'
+- extendedWaitUntil:
+    visible: 'لە هەڵگیراوەکان لایببە'
+    timeout: 5000
 # A code that does not exist.
 - openLink: 'uplinkrealestate://house/UPL-9999'
 - extendedWaitUntil:

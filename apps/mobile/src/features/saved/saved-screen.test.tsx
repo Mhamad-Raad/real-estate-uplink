@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi } from '@uplink/api-client/sample';
 import { createTranslator } from '@uplink/i18n/messages';
@@ -34,16 +34,25 @@ const save = (...codes: string[]) => {
   );
 };
 
-const show = (api = createSampleApi()) =>
+const show = (api = createSampleApi(), client = testClient()) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <UplinkApiProvider api={api} queryClient={testClient()}>
+      <UplinkApiProvider api={api} queryClient={client}>
         <I18nextProvider i18n={createTranslator('en')}>
           <SavedScreen />
         </I18nextProvider>
       </UplinkApiProvider>
     </SafeAreaProvider>,
   );
+
+/** Reads everything again and lets the screen take the answer, which arrives a tick later. */
+const readAgain = (client: ReturnType<typeof testClient>) =>
+  act(async () => {
+    await client.refetchQueries();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  });
 
 beforeEach(() => {
   storage.clearAll();
@@ -68,6 +77,18 @@ describe('SavedScreen', () => {
     if (!first) throw new Error('The first saved house has a heart');
     await fireEvent.press(first);
     expect(storage.getString('saved-houses')).not.toContain('UPL-0001');
+  });
+
+  it('keeps showing a loaded house when reading it again fails', async () => {
+    save('UPL-0001');
+    const api = createSampleApi();
+    const client = testClient();
+    await show(api, client);
+    await screen.findByLabelText('Remove from saved');
+    api.controls.setFailure('NETWORK');
+    await readAgain(client);
+    expect(screen.queryByText('This house did not load.')).toBeNull();
+    expect(screen.getByLabelText('Remove from saved')).toBeTruthy();
   });
 
   it('keeps a house that is gone, with a way to remove it', async () => {

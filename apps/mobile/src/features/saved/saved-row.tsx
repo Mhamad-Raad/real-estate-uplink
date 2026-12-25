@@ -59,8 +59,9 @@ export const SavedRow = ({ code, onOpen, onRemove }: SavedRowProps) => {
   const locale = useLocale();
   const house = useListing(code);
   if (house.isPending) return <ListingCardSkeleton />;
-  if (house.isError) {
-    const isGone = isUplinkApiError(house.error) && house.error.code === 'NOT_FOUND';
+  const isGone = isUplinkApiError(house.error) && house.error.code === 'NOT_FOUND';
+  // A house already shown stays when reading it again fails, unless it is gone.
+  if (house.isError && (isGone || !house.data)) {
     return isGone ? (
       <Notice code={code} title={t('saved.goneTitle')} onRemove={onRemove} />
     ) : (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { createTranslator } from '@uplink/i18n/messages';
@@ -48,15 +48,15 @@ const testClient = () => {
   const client = createQueryClient();
   client.setDefaultOptions({
     queries: { retry: false, gcTime: Infinity },
-    mutations: { retry: false },
+    mutations: { retry: false, gcTime: Infinity },
   });
   return client;
 };
 
-const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en') =>
+const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en', client = testClient()) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <UplinkApiProvider api={api} queryClient={testClient()}>
+      <UplinkApiProvider api={api} queryClient={client}>
         <I18nextProvider i18n={createTranslator(locale)}>
           <ToastProvider>
             <HouseScreen />
@@ -65,6 +65,15 @@ const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en') =>
       </UplinkApiProvider>
     </SafeAreaProvider>,
   );
+
+/** Reads everything again and lets the screen take the answer, which arrives a tick later. */
+const readAgain = (client: ReturnType<typeof testClient>) =>
+  act(async () => {
+    await client.refetchQueries();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  });
 
 beforeEach(() => {
   storage.clearAll();
@@ -169,6 +178,16 @@ describe('HouseScreen', () => {
     api.controls.setFailure(null);
     await fireEvent.press(retry);
     expect(await screen.findByTestId('house-page')).toBeTruthy();
+  });
+
+  it('keeps the loaded house when reading it again fails', async () => {
+    const api = createSampleApi();
+    const client = testClient();
+    await show(api, 'en', client);
+    await screen.findByTestId('house-page');
+    api.controls.setFailure('NETWORK');
+    await readAgain(client);
+    expect(screen.getByTestId('house-page')).toBeTruthy();
   });
 
   it('shows the Kurdish page', async () => {

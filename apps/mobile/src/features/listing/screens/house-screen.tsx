@@ -57,7 +57,8 @@ const HouseLoader = ({
 }) => {
   const house = useListing(code);
   if (house.isPending) return <HouseSkeleton />;
-  if (house.isError) {
+  // A house already on screen stays when reading it again fails, unless it is gone.
+  if (house.isError && (!house.data || failureKind(house.error) === 'missing')) {
     return (
       <Message
         kind={failureKind(house.error)}
