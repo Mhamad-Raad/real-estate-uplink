@@ -79,6 +79,19 @@ describe('a clean-up that keeps failing', () => {
   });
 });
 
+describe('removing an unfinished upload', () => {
+  it('queues its clean-up for ten minutes later', async () => {
+    const body = await cameraJpeg(300, 200);
+    const { media } = await startUpload(await addHouse(env.db), body);
+    expect((await env.send('DELETE', `/v1/staff/media/${media.id}`, 'owner', {})).status).toBe(204);
+    const queued = await env.boss.findJobs<StoredObjects>(MEDIA_QUEUES.purge, { queued: true });
+    const job = queued.find(({ data }) => data.privateKeys.some((key) => key.includes(media.id)));
+    if (job === undefined) throw new Error('No clean-up queued');
+    const wait = (new Date(job.startAfter).getTime() - new Date(job.createdOn).getTime()) / 1000;
+    expect(Math.round(wait)).toBe(600);
+  });
+});
+
 describe('a storage slower than the database allows a waiting transaction', () => {
   it('neither loses the connection nor the upload', async () => {
     const errors: Error[] = [];

@@ -69,7 +69,7 @@ const queueJoined = (dependencies: MediaWriteDependencies, context: StaffContext
 export const createCompleteUpload =
   (dependencies: MediaWriteDependencies) =>
   async (context: StaffContext, mediaId: string): Promise<Media> => {
-    const { media, storage, jobs, transactions } = dependencies;
+    const { storage, transactions } = dependencies;
     const unfinished = await transactions.run(() => lockUnfinished(dependencies, context, mediaId));
     const upload = openUploadOf(unfinished);
     const parts = await sentParts(storage, upload);
@@ -77,15 +77,7 @@ export const createCompleteUpload =
       ensureUploadComplete(upload.bytes, parts);
       await storage.complete(upload.key, upload.uploadId);
     }
-    try {
-      return await queueJoined(dependencies, context, mediaId);
-    } catch (error) {
-      // Removed meanwhile, and its clean-up may have run before the join: clear the file again.
-      if ((await media.findById(mediaId)) === null) {
-        await transactions.run(() => jobs.purge(storedObjectsOf(unfinished)));
-      }
-      throw error;
-    }
+    return queueJoined(dependencies, context, mediaId);
   };
 
 /** Sends a file the worker kept failing on back to the worker. */
@@ -114,12 +106,25 @@ export const createRetryMedia =
  * Everything stored for a file: the upload, its parts, and what the worker wrote. The worker's
  * files go by folder, so ones it wrote without getting to record them go too.
  */
-export const storedObjectsOf = (media: Media): StoredObjects => ({
+const storedObjectsOf = (media: Media): StoredObjects => ({
   privateKeys: [media.storageKey],
   privatePrefixes: isPrivateKind(media.kind) ? [privatePrefixOf(media.id)] : [],
   publicPrefixes: isPrivateKind(media.kind) ? [] : [publicPrefixOf(media.id)],
   uploads: media.uploadId === null ? [] : [{ key: media.storageKey, uploadId: media.uploadId }],
 });
+
+/** Longer than a finish and a join it stopped waiting for can still take. */
+const LATE_JOIN_SECONDS = 10 * 60;
+
+/**
+ * Clears everything stored for a removed file once the removal commits. An unfinished upload is
+ * cleared a little later: a finish may be joining its parts now, even after our wait for it ran
+ * out, and the joined file would land after an immediate clean-up with nothing pointing at it.
+ */
+export const purgeRemoved = (jobs: MediaJobs, removed: Media) =>
+  removed.status === 'uploading'
+    ? jobs.purge(storedObjectsOf(removed), LATE_JOIN_SECONDS)
+    : jobs.purge(storedObjectsOf(removed));
 
 /**
  * Removes a file and, once that commits, its stored files. The current agreement, a room in the
@@ -140,7 +145,7 @@ export const createRemoveMedia =
           .length,
       });
       await media.remove(mediaId);
-      await jobs.purge(storedObjectsOf(locked.media));
+      await purgeRemoved(jobs, locked.media);
       await audit.recordStaffWrite(context, {
         action: 'media.remove',
         entity: 'media',

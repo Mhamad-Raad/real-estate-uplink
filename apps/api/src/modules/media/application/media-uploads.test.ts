@@ -199,22 +199,38 @@ describe('finishing an upload', () => {
     expect(env.store.state.jobs).toEqual([{ name: 'process', mediaId: started.media.id }]);
   });
 
-  it('is refused when the file was removed while the storage joined it', async () => {
+  // `timed out`: our wait ran out, but the storage may still finish the join.
+  it.each([undefined, new Error('timed out')])(
+    'clears a file removed while the storage joins it only later (join error: %s)',
+    async (failure) => {
+      const env = inMemoryMedia();
+      const { started, uploadId } = await startAndSend(env, 100);
+      env.storage.sendParts(uploadId, [{ number: 1, size: 100 }]);
+      const { complete } = env.storage;
+      Object.assign(env.storage, {
+        complete: async (key: string, id: string) => {
+          await env.useCases.removeMedia(owner, started.media.id);
+          if (failure !== undefined) throw failure;
+          await complete(key, id);
+        },
+      });
+      await expect(env.useCases.completeUpload(owner, started.media.id)).rejects.toThrow(
+        failure ?? NotFoundError,
+      );
+      const { storageKey } = started.media;
+      const objects: unknown = expect.objectContaining({ privateKeys: [storageKey] });
+      expect(env.store.state.jobs).toEqual([{ name: 'purge', objects, afterSeconds: 600 }]);
+    },
+  );
+
+  it('leaves a file whose join failed to be finished again', async () => {
     const env = inMemoryMedia();
     const { started, uploadId } = await startAndSend(env, 100);
     env.storage.sendParts(uploadId, [{ number: 1, size: 100 }]);
-    env.storage.whileWaiting = () => {
-      env.store.state.media.delete(started.media.id);
-    };
-    await expect(env.useCases.completeUpload(owner, started.media.id)).rejects.toThrow(
-      NotFoundError,
-    );
-    const { storageKey } = started.media;
-    expect(env.store.state.jobs).toEqual([
-      expect.objectContaining({
-        objects: expect.objectContaining({ privateKeys: [storageKey] }) as unknown,
-      }),
-    ]);
+    Object.assign(env.storage, { complete: () => Promise.reject(new Error('timed out')) });
+    await expect(env.useCases.completeUpload(owner, started.media.id)).rejects.toThrow('timed out');
+    expect(env.store.file(started.media.id)?.status).toBe('uploading');
+    expect(env.store.state.jobs).toEqual([]);
   });
 
   it('refuses a second finish', async () => {

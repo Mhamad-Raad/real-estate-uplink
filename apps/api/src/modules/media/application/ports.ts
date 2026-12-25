@@ -138,7 +138,8 @@ export type StoredObjects = {
 /** The jobs media writes start. Jobs are sent in the open unit of work and commit with it. */
 export type MediaJobs = {
   readonly process: (mediaId: string) => Promise<void>;
-  readonly purge: (objects: StoredObjects) => Promise<void>;
+  /** `afterSeconds`: wait first, when the storage may still be writing what must go. */
+  readonly purge: (objects: StoredObjects, afterSeconds?: number) => Promise<void>;
 };
 
 export type RawFile = { readonly bytes: Uint8Array; readonly sha256: string };

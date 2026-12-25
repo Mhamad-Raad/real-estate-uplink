@@ -17,7 +17,7 @@ export type StoredListing = MediaListing & {
 };
 export type SentJob =
   | { readonly name: 'process'; readonly mediaId: string }
-  | { readonly name: 'purge'; readonly objects: StoredObjects };
+  | { readonly name: 'purge'; readonly objects: StoredObjects; readonly afterSeconds?: number };
 
 type State = {
   listings: Map<string, StoredListing>;
@@ -244,8 +244,9 @@ export class InMemoryMediaStore {
       this.state.jobs.push({ name: 'process', mediaId });
       return Promise.resolve();
     },
-    purge: (objects) => {
-      this.state.jobs.push({ name: 'purge', objects });
+    purge: (objects, afterSeconds) => {
+      const delay = afterSeconds === undefined ? {} : { afterSeconds };
+      this.state.jobs.push({ name: 'purge', objects, ...delay });
       return Promise.resolve();
     },
   };

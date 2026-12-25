@@ -20,7 +20,7 @@ import type {
   UploadStorage,
 } from './ports.ts';
 import { renderMedia } from './render-media.ts';
-import { storedObjectsOf } from './staff-media-writes.ts';
+import { purgeRemoved } from './staff-media-writes.ts';
 
 export type MediaJobDependencies = {
   readonly media: MediaRepository;
@@ -191,7 +191,7 @@ export const createPruneAbandonedUploads =
         const current = await media.findById(found.id);
         if (current?.status !== 'uploading') return 0;
         await media.remove(current.id);
-        await jobs.purge(storedObjectsOf(current));
+        await purgeRemoved(jobs, current);
         await audit.recordSystemWrite({
           action: 'media.upload.abandon',
           entity: 'media',

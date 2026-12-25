@@ -29,8 +29,7 @@ const areaRow = (area: Area) => ({
   mapView: area.mapView,
 });
 
-/** Two staff members, a governorate, a city on offer, a neighbourhood and every setting. */
-const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
+export const addStaff = async (db: Database) => {
   await db.insert(staff).values(
     [OWNER, VIEWER].map(({ id, role }) => ({
       id,
@@ -40,6 +39,11 @@ const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
       isSample: true,
     })),
   );
+};
+
+/** Two staff members, a governorate, a city on offer, a neighbourhood and every setting. */
+const addFixtures = async (db: Database) => {
+  await addStaff(db);
   await db.insert(areas).values([governorate(), city(), neighbourhood()].map(areaRow));
   const values = settingsValues();
   const stamp = { version: 1, updatedAt: AT, updatedBy: OWNER.id };

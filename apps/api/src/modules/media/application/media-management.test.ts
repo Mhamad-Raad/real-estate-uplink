@@ -64,6 +64,7 @@ describe('removing a file', () => {
           publicPrefixes: [],
           uploads: [{ key: agreement.storageKey, uploadId: 'upload-9' }],
         },
+        afterSeconds: 600,
       },
     ]);
   });

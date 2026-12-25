@@ -283,6 +283,7 @@ describe('clearing stored files and abandoned uploads', () => {
           publicPrefixes: [`public/media/${old.id}/`],
           uploads: [{ key: old.storageKey, uploadId: 'upload-1' }],
         },
+        afterSeconds: 600,
       },
     ]);
     expect(env.store.state.audit.at(-1)?.action).toBe('media.upload.abandon');

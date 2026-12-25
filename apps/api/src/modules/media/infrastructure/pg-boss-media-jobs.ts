@@ -92,8 +92,9 @@ export const createPgBossMediaJobs = (boss: PgBoss, executor: () => Executor): M
     process: async (mediaId) => {
       await boss.send(MEDIA_QUEUES.process, { mediaId }, inTransaction());
     },
-    purge: async (objects) => {
-      await boss.send(MEDIA_QUEUES.purge, objects, inTransaction());
+    purge: async (objects, afterSeconds = 0) => {
+      const options = { ...inTransaction(), startAfter: afterSeconds };
+      await boss.send(MEDIA_QUEUES.purge, objects, options);
     },
   };
 };
