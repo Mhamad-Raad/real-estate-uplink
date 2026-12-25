@@ -132,6 +132,7 @@ describe('public samples', () => {
       for (const view of [card, detail, pin]) {
         expect(keysOf(view).filter((key) => PRIVATE_KEYS.includes(key))).toEqual([]);
         const text = JSON.stringify(view);
+        if (listing.owner === undefined) throw new Error('Every sample house has its owner.');
         expect(text).not.toContain(listing.owner.phone);
         expect(text).not.toContain(listing.owner.name);
         if (listing.internalNotes) expect(text).not.toContain(listing.internalNotes);

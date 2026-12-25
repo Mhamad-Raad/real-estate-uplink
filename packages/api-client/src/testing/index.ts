@@ -12,6 +12,12 @@ export {
 } from './auth-contract.ts';
 export { expectFailure, failureOf } from './expect-error.ts';
 export {
+  describeStaffListingsContract,
+  type ListingsApi,
+  type ListingsContractSetup,
+  type ListingsContractWorld,
+} from './listings-contract.ts';
+export {
   describeStaffSettingsContract,
   type SettingsApi,
   type SettingsContractSetup,

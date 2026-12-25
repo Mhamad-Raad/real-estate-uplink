@@ -36,6 +36,7 @@ export const listingCodeSequence = pgSequence('listing_code_seq', { startWith: 1
 /** Money in the smallest unit of `currency` (USD cents, whole IQD). */
 const money = () => bigint({ mode: 'number' });
 const PUBLISHED = sql`status = 'published' and deleted_at is null`;
+const NOT_DELETED = sql`deleted_at is null`;
 
 export const listings = pgTable(
   'listings',
@@ -47,9 +48,9 @@ export const listings = pgTable(
     deal: dealType().notNull(),
     payment: paymentType(),
     currency: currency().notNull(),
-    officialPrice: money(),
-    ourPrice: money(),
-    priceUsdCents: money(),
+    officialPrice: money().notNull(),
+    ourPrice: money().notNull(),
+    priceUsdCents: money().notNull(),
     downPayment: money(),
     monthlyPayment: money(),
     installmentMonths: smallint(),
@@ -57,33 +58,36 @@ export const listings = pgTable(
     deposit: money(),
     bedrooms: smallint(),
     bathrooms: smallint(),
-    sizeM2: integer('size_m2'),
+    sizeM2: integer('size_m2').notNull(),
     landM2: integer('land_m2'),
     floors: smallint(),
     floorNumber: smallint(),
     yearBuilt: smallint(),
-    furnished: boolean(),
+    furnished: boolean().notNull(),
     features: featureCode()
       .array()
       .notNull()
       .default(sql`'{}'::feature_code[]`),
     deedType: deedType(),
-    areaId: uuid().references(() => areas.id, { onDelete: 'restrict' }),
-    location: geographyPoint(),
+    areaId: uuid()
+      .notNull()
+      .references(() => areas.id, { onDelete: 'restrict' }),
+    location: geographyPoint().notNull(),
     // What the public sees and searches: the exact point, or the snapped one when the location is
     // hidden. Searching the exact point would let a shrinking map box find a hidden house.
-    publicLocation: geographyPoint('public_location'),
+    publicLocation: geographyPoint('public_location').notNull(),
     locationPrecision: locationPrecision().notNull().default('exact'),
     addressI18n: localized('address_i18n'),
     titleI18n: localized('title_i18n').notNull(),
-    descriptionI18n: localized('description_i18n'),
+    descriptionI18n: localized('description_i18n').notNull(),
     searchText: text().notNull().default(''),
     // Private: shown to staff only, never in public responses.
-    ownerName: text(),
-    ownerPhone: text(),
+    ownerName: text().notNull(),
+    ownerPhone: text().notNull(),
     internalNotes: text(),
+    // A house's agreement is replaced first, never cleared by deleting the document.
     ownerAgreementMediaId: uuid().references((): AnyPgColumn => media.id, {
-      onDelete: 'set null',
+      onDelete: 'restrict',
     }),
     featuredUntil: at(),
     featuredRank: integer(),
@@ -95,7 +99,9 @@ export const listings = pgTable(
     createdBy: uuid()
       .notNull()
       .references(() => staff.id, { onDelete: 'restrict' }),
-    updatedBy: uuid().references(() => staff.id, { onDelete: 'restrict' }),
+    updatedBy: uuid()
+      .notNull()
+      .references(() => staff.id, { onDelete: 'restrict' }),
     // Sample content from Iteration 1, shown with a "Sample" badge and removed before launch.
     isSample: boolean().notNull().default(false),
     version: version(),
@@ -110,9 +116,26 @@ export const listings = pgTable(
       'listings_amounts_not_negative',
       sql`${t.downPayment} >= 0 and ${t.monthlyPayment} >= 0 and ${t.deposit} >= 0`,
     ),
+    // The derived columns agree with the terms: a rent has a period and no payment plan, a plan
+    // has all three of its amounts, and only a rent has a deposit.
     check(
-      'listings_public_location_with_location',
-      sql`(${t.location} is null) = (${t.publicLocation} is null)`,
+      'listings_terms_match_deal',
+      sql`(${t.deal} = 'rent') = (${t.rentPeriod} is not null) and (${t.deal} = 'rent') = (${t.payment} is null)`,
+    ),
+    check(
+      'listings_installments_complete',
+      sql`(${t.payment} is not distinct from 'installments') = (${t.downPayment} is not null and ${t.monthlyPayment} is not null and ${t.installmentMonths} is not null)`,
+    ),
+    check('listings_deposit_only_rent', sql`${t.deposit} is null or ${t.deal} = 'rent'`),
+    check('listings_installment_months_max', sql`${t.installmentMonths} <= 360`),
+    check(
+      'listings_featured_complete',
+      sql`(${t.featuredUntil} is null) = (${t.featuredRank} is null)`,
+    ),
+    // A shown place is the real one; a hidden one is snapped by the API, never stored as it is.
+    check(
+      'listings_public_location_exact',
+      sql`${t.locationPrecision} = 'approximate' or ST_Equals(${t.location}::geometry, ${t.publicLocation}::geometry)`,
     ),
     check('listings_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
     index('listings_location_gist_idx').using('gist', t.location),
@@ -132,6 +155,12 @@ export const listings = pgTable(
     index().on(t.createdBy),
     index().on(t.updatedBy),
     index().on(t.ownerAgreementMediaId),
+    // The staff Houses table: by last change, also within a status, and by price. Ascending, as
+    // Postgres reads them backwards for a plain `desc`; `.desc()` here would put nulls last, which
+    // that order does not match, so every page would sort all houses.
+    index('listings_staff_updated_idx').on(t.updatedAt, t.id).where(NOT_DELETED),
+    index('listings_staff_status_updated_idx').on(t.status, t.updatedAt, t.id).where(NOT_DELETED),
+    index('listings_staff_price_idx').on(t.priceUsdCents, t.id).where(NOT_DELETED),
   ],
 );
 
@@ -146,12 +175,22 @@ export const listingPrices = pgTable(
     oldValue: money(),
     newValue: money(),
     currency: currency().notNull(),
+    // The basis of the amounts: a monthly rent of 900 and a yearly one are different prices.
+    deal: dealType().notNull(),
+    rentPeriod: rentPeriod(),
     changedBy: uuid()
       .notNull()
       .references(() => staff.id, { onDelete: 'restrict' }),
     changedAt: at().notNull().defaultNow(),
   },
-  (t) => [index().on(t.listingId, t.changedAt), index().on(t.changedBy)],
+  (t) => [
+    check(
+      'listing_prices_period_only_rent',
+      sql`(${t.deal} = 'rent') = (${t.rentPeriod} is not null)`,
+    ),
+    index().on(t.listingId, t.changedAt),
+    index().on(t.changedBy),
+  ],
 );
 
 export const listingScores = pgTable('listing_scores', {

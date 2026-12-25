@@ -1,12 +1,8 @@
-import { approximatePoint, paymentOf } from '@uplink/contracts';
+import { approximatePoint, listingOwnSearchWords, paymentOf } from '@uplink/contracts';
 import { normalizeSearchText } from '@uplink/i18n';
 import type { Listing } from '../domain/listing.ts';
 import { dealOf } from '../domain/listing-price.ts';
 import type { ListingRow } from './ports.ts';
-
-/** The words a house is found by: its title in every language and its code. */
-const searchWords = ({ title, code }: Listing) =>
-  [title.ckb, title.ar, title.en, code].filter((text) => text !== undefined).join(' ');
 
 /**
  * The house with the columns worked out from it, for the repository. The public point is the
@@ -21,6 +17,6 @@ export const listingRowOf = (listing: Listing): ListingRow => ({
     payment: paymentOf(listing.price.terms) ?? null,
     publicLocation:
       listing.locationPrecision === 'exact' ? listing.location : approximatePoint(listing.location),
-    searchText: normalizeSearchText(searchWords(listing)),
+    searchText: normalizeSearchText(listingOwnSearchWords(listing)),
   },
 });

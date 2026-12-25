@@ -167,7 +167,7 @@ apps/api/src/
 | Table | Fields (main) |
 | --- | --- |
 | `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), public_location (the same point, snapped when hidden; map search uses only this), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, closed_at (sold or rented), owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
-| `listing_prices` | listing_id, field, old_value, new_value, currency, changed_by, changed_at |
+| `listing_prices` | listing_id, field, old_value, new_value, currency, deal, rent_period (the basis the change was made in), changed_by, changed_at |
 | `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
 | `tours` | id, listing_id, status, start_scene_id, version, published_at |
 | `tour_scenes` | id, tour_id, media_id, name_i18n, floor, sort_order, initial_yaw, initial_pitch, tiles (jsonb: width, cols, rows, levels, base url) |
@@ -185,7 +185,15 @@ apps/api/src/
 
 Indexes: GIST on `listings.location` and `listings.public_location`; partial indexes on `status = 'published'`; composite for common
 filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
+staff list orders (updated, status and updated, USD price) on houses not deleted;
 `events (listing_id, created_at)`.
+
+Listings rows are whole: prices, size, place, description, owner and `updated_by` are NOT NULL, and
+checks back up the domain (deal, payment and terms agree; Featured has both until and rank; the public
+point equals the exact point unless the place is approximate). A trigger on `media` bumps
+`listings.version` and `updated_at` when a change to a house's files is one its reads or publishing
+can see (a ready file added, deleted, moved, reordered, made private or changed; a file becoming ready or leaving
+ready), so a save over an older read is a conflict. Upload progress and checksums do not bump it. A house's owner agreement file cannot be deleted while the house names it (RESTRICT).
 
 **Listing status machine** (enforced in the domain):
 `draft → in_review → published → (reserved ↔ published) → sold | rented → archived`;
@@ -213,6 +221,7 @@ listing's own currency.
 | --- | --- | --- | --- | --- | --- |
 | View everything in dashboard | ✓ | ✓ | ✓ | ✓ (own tasks) | ✓ |
 | Create/edit houses | ✓ | ✓ | ✓ | – | – |
+| See a house's owner (name, phone) and internal notes | ✓ | ✓ | ✓ | – | – |
 | Set prices | ✓ | ✓ | ✓ | – | – |
 | Publish / archive | ✓ | ✓ | – | – | – |
 | Upload media, build tours | ✓ | ✓ | ✓ | ✓ | – |

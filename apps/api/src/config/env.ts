@@ -61,6 +61,9 @@ const envShape = z.object({
   // lives: the only origin allowed to make cookie-based staff writes, the address the session
   // cookie belongs to, and where the links in password emails point.
   DASHBOARD_ORIGIN: origin.optional(),
+  // Where the public media bucket is read (house photos, panoramas): photo URLs are this plus the
+  // file's storage key. Without it, only the seeded sample photos are shown.
+  MEDIA_PUBLIC_ORIGIN: origin.optional(),
   // smtp://127.0.0.1:51025 locally (Mailpit); the provider's smtps:// address on servers.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   MAIL_FROM: z.string().min(3).max(200).optional(),
@@ -76,7 +79,12 @@ const LOCAL_DEFAULTS = {
   MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
 } as const;
 
-const REQUIRED_IN_PRODUCTION = ['DASHBOARD_ORIGIN', 'SMTP_URL', 'MAIL_FROM'] as const;
+const REQUIRED_IN_PRODUCTION = [
+  'DASHBOARD_ORIGIN',
+  'MEDIA_PUBLIC_ORIGIN',
+  'SMTP_URL',
+  'MAIL_FROM',
+] as const;
 
 /** Every setting the API reads; `.env.example` lists them all (a test checks it). */
 export const ENV_NAMES = Object.keys(envShape.shape);
@@ -96,12 +104,10 @@ export const envSchema = envShape
         context.addIssue({ code: 'custom', path: [name], message: 'must be set in production' });
       }
     }
-    if (env.NODE_ENV === 'production' && env.DASHBOARD_ORIGIN?.startsWith('https://') === false) {
-      context.addIssue({
-        code: 'custom',
-        path: ['DASHBOARD_ORIGIN'],
-        message: 'must use https in production',
-      });
+    for (const name of ['DASHBOARD_ORIGIN', 'MEDIA_PUBLIC_ORIGIN'] as const) {
+      if (env.NODE_ENV === 'production' && env[name]?.startsWith('https://') === false) {
+        context.addIssue({ code: 'custom', path: [name], message: 'must use https in production' });
+      }
     }
     if (env.NODE_ENV === 'production' && env.TRUST_PROXY === undefined) {
       context.addIssue({

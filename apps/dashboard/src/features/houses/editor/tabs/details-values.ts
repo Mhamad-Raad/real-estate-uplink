@@ -90,7 +90,7 @@ export const detailsSlice: FormSlice<DetailsValues> = {
     },
     features: [...listing.features],
     deedType: listing.deedType ?? 'none',
-    owner: { name: listing.owner.name, phone: listing.owner.phone },
+    owner: { name: listing.owner?.name ?? '', phone: listing.owner?.phone ?? '' },
     internalNotes: listing.internalNotes ?? '',
   }),
   toWrite: (values, base) => {
