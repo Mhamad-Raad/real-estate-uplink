@@ -36,12 +36,21 @@ appId: com.uplinkstudio.realestate
 - extendedWaitUntil:
     visible: { id: callback-form }
     timeout: 5000
+# On iOS the sheet opens at half height with the form under its edge, and a tap there closes it.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe: { start: '50%, 60%', end: '50%, 15%', duration: 600 }
+      - waitForAnimationToEnd
 - tapOn: { id: callback-name }
 - inputText: 'Sara'
+# The keyboard covers the next field: Return closes it, then a tap beside the fields does, as the
+# iOS number pad has no Return. The tool's own way there is a swipe that can close the sheet.
+- pressKey: Enter
 - tapOn: { id: callback-phone }
 - inputText: '07501234567'
+- tapOn: 'پەیوەندیم پێوە بکەنەوە'
 - tapOn: { id: callback-time-evening }
-- hideKeyboard
 - scrollUntilVisible:
     element: 'بنێرە'
     timeout: 20000

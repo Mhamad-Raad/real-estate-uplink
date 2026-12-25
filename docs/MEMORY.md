@@ -449,6 +449,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   show problems on a line inside (`useContactActions(code, 'inline')`).
 - 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
 
+- 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
+  error state only when there is no `data` (or the thing is gone), or a loaded screen vanishes on weak internet.
+- 2026-12-25: `gcTime: Infinity` in a test client must cover `mutations` too. Their 5-minute timer keeps
+  `jest --runInBand` open.
+- 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
+  under a half-height sheet's edge closes it. Swipe the sheet up first and close the keyboard with
+  `pressKey: Enter` or a tap beside the fields (`e2e/house.yaml`).
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
