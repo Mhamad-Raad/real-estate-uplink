@@ -48,6 +48,7 @@ describe('the staff API proxy', () => {
           origin: 'https://admin.example.com',
           'sec-fetch-site': 'same-origin',
           'idempotency-key': 'k1',
+          'if-match': '"3"',
           'x-forwarded-for': '198.51.100.7',
           'user-agent': 'Browser/1',
           authorization: 'Bearer leaked',
@@ -72,6 +73,7 @@ describe('the staff API proxy', () => {
       origin: 'https://admin.example.com',
       'sec-fetch-site': 'same-origin',
       'idempotency-key': 'k1',
+      'if-match': '"3"',
       'x-forwarded-for': '198.51.100.7',
       'user-agent': 'Browser/1',
     });
