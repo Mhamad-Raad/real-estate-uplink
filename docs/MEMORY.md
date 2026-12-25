@@ -577,8 +577,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `tests/support/listing-database.ts` (a scratch database per file, own rows per test). The owner and
   notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
   Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (left out without it).
-- `api-client` keeps one contract suite for any `StaffApi` (`tests/contract/staff-listings-contract.ts`);
-  the sample adapter runs it, and the HTTP adapter should too.
+- The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). Only the
+  sample adapter runs it so far; the HTTP adapter runs it once it has the house calls.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
