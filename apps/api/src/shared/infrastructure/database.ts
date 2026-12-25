@@ -13,6 +13,6 @@ export const connectDatabase = (
     maxConnections: env.DATABASE_POOL_MAX,
     applicationName: `uplink-${service}`,
     onConnectionError: (error) => {
-      logger.error({ error: describeError(error) }, 'idle database connection failed');
+      logger.error({ error: describeError(error) }, 'database connection failed');
     },
   });
