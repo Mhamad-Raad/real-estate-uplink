@@ -34,9 +34,10 @@ ALTER TABLE "listings" ADD CONSTRAINT "listings_public_location_exact" CHECK ("l
 -- photos then fails with a version conflict when they changed meanwhile. A ready file moved to
 -- another house bumps both, the lower id first, so two opposite moves cannot deadlock. The trigger
 -- locks the media row, then the house; house writes never lock media. A write to several files of
--- a house must lock the house first or change them in one statement (its triggers run after every
--- row is locked): row by row, it would hold the house while it waits for a file whose own write
--- waits for the house.
+-- a house changes them in one statement (its triggers run after every row is locked) and never
+-- locks the house before its files: it would hold the house while it waits for a file whose own
+-- write waits for the house. If two such writes can overlap, each locks the media rows first, in
+-- id order (`select … order by id for update`).
 CREATE FUNCTION listings_bump_version_on_media() RETURNS trigger
 LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 DECLARE
