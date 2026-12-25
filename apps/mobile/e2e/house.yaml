@@ -1,0 +1,85 @@
+# The house page, the contact sheet and saved houses, in Kurdish. Opens houses by link, so it does
+# not depend on which houses Home lists; the last part saves one from its Home card.
+appId: com.uplinkstudio.realestate
+---
+- runFlow: parts/fresh-launch-no-location.yaml
+- tapOn: 'کوردی'
+- runFlow: parts/first-launch-ckb.yaml
+- openLink: 'uplinkrealestate://house/UPL-0002'
+- extendedWaitUntil:
+    visible: { id: house-page }
+    timeout: 10000
+- assertVisible: 'نموونە'
+- assertVisible: { id: walk-inside }
+- assertVisible: { id: contact-bar }
+- takeScreenshot: ckb-house
+- tapOn: { id: listing-code }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: 'کۆدەکە کۆپی کرا'
+- tapOn: { id: house-save }
+- assertVisible: 'لە هەڵگیراوەکان لایببە'
+# Full-screen photos and back.
+- tapOn: { id: photo-gallery }
+- extendedWaitUntil:
+    visible: { id: photo-viewer }
+    timeout: 5000
+- takeScreenshot: ckb-photos
+- tapOn: { id: photo-viewer-close }
+- scrollUntilVisible:
+    element: 'خانووی هاوشێوە'
+    timeout: 60000
+- takeScreenshot: ckb-house-end
+# The call-back request from the contact sheet.
+- tapOn: { id: contact-bar-more }
+- extendedWaitUntil:
+    visible: { id: callback-form }
+    timeout: 5000
+# On iOS the sheet opens at half height with the form under its edge, and a tap there closes it.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe: { start: '50%, 60%', end: '50%, 15%', duration: 600 }
+      - waitForAnimationToEnd
+- tapOn: { id: callback-name }
+- inputText: 'Sara'
+# The keyboard covers the next field: Return closes it, then a tap beside the fields does, as the
+# iOS number pad has no Return. The tool's own way there is a swipe that can close the sheet.
+- pressKey: Enter
+- tapOn: { id: callback-phone }
+- inputText: '07501234567'
+- tapOn: 'پەیوەندیم پێوە بکەنەوە'
+- tapOn: { id: callback-time-evening }
+- scrollUntilVisible:
+    element: 'بنێرە'
+    timeout: 20000
+- tapOn: 'بنێرە'
+- extendedWaitUntil:
+    visible: 'پەیوەندیت پێوە دەکەین'
+    timeout: 5000
+- takeScreenshot: ckb-callback-sent
+- tapOn: 'باشە'
+# The saved tab lists the house and removes it.
+- tapOn: { id: top-bar-back }
+- tapOn: 'هەڵگیراوەکان'
+- extendedWaitUntil:
+    visible: 'لە هەڵگیراوەکان لایببە'
+    timeout: 5000
+- takeScreenshot: ckb-saved
+- tapOn: 'لە هەڵگیراوەکان لایببە'
+- assertVisible: 'هێشتا هیچ خانوویەکت هەڵنەگرتووە'
+- takeScreenshot: ckb-saved-empty
+# A heart on a Home card lands in the same list.
+- tapOn: 'سەرەکی'
+- tapOn: { text: 'ئەم خانووە هەڵبگرە', index: 0 }
+- tapOn: 'هەڵگیراوەکان'
+- extendedWaitUntil:
+    visible: 'لە هەڵگیراوەکان لایببە'
+    timeout: 5000
+# A code that does not exist.
+- openLink: 'uplinkrealestate://house/UPL-9999'
+- extendedWaitUntil:
+    visible: 'ئەم خانووەمان نەدۆزییەوە'
+    timeout: 10000
+- takeScreenshot: ckb-house-not-found

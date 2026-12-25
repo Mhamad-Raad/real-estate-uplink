@@ -7,7 +7,7 @@ import {
   stepProblems,
   toRequest,
 } from './submission-form';
-import { sendErrorOf } from './send-error';
+import { sendErrorOf } from '@/lib/send-error';
 import { UplinkApiError } from '@uplink/api-client';
 
 const sarchnar = sampleAreaId('sarchnar');
