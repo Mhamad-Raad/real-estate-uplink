@@ -70,6 +70,9 @@ export const publicPrefixOf = (mediaId: string) => `public/media/${mediaId}/`;
 export const publicFolderOf = (mediaId: string, checksum: string) =>
   `${publicPrefixOf(mediaId)}${checksum.slice(0, 16)}`;
 
+/** Every cleaned copy of one document lives under this folder of the private bucket. */
+export const privatePrefixOf = (mediaId: string) => `private/media/${mediaId}/`;
+
 /** The cleaned copy of a document, in the private bucket. */
 export const documentKeyOf = (mediaId: string, checksum: string, extension: 'pdf' | 'jpg') =>
-  `private/media/${mediaId}/${checksum.slice(0, 16)}/document.${extension}`;
+  `${privatePrefixOf(mediaId)}${checksum.slice(0, 16)}/document.${extension}`;

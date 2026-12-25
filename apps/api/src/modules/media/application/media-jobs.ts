@@ -4,7 +4,7 @@ import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { ensureRealType, MAGIC_BYTES } from '../domain/file-type.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
 import { mediaSnapshot, type Media, type MediaFailure } from '../domain/media.ts';
-import { publicPrefixOf } from '../domain/image-plan.ts';
+import { privatePrefixOf, publicPrefixOf } from '../domain/image-plan.ts';
 import { ABANDONED_AFTER_SECONDS, UPLOAD_LIMITS } from '../domain/upload-rules.ts';
 import type {
   ImageProcessor,
@@ -31,7 +31,20 @@ export type MediaJobDependencies = {
   readonly clock: Clock;
 };
 
-const NOTHING: StoredObjects = { privateKeys: [], publicPrefixes: [], uploads: [] };
+const NOTHING: StoredObjects = {
+  privateKeys: [],
+  privatePrefixes: [],
+  publicPrefixes: [],
+  uploads: [],
+};
+
+/** Clears what the worker wrote for a file that was removed meanwhile. */
+const purgeWritten = ({ jobs }: MediaJobDependencies, mediaId: string) =>
+  jobs.purge({
+    ...NOTHING,
+    privatePrefixes: [privatePrefixOf(mediaId)],
+    publicPrefixes: [publicPrefixOf(mediaId)],
+  });
 
 /** Under the house lock, moves a file still `processing` on, or answers null when it is not. */
 const settle = async (
@@ -65,12 +78,7 @@ const finishReady = async (
       // Another run of the same job finished first (the queue delivers at least once): its files
       // are these very files, under the same content-hashed keys, so they stay.
       if ((await media.findById(current.id)) !== null) return;
-      // Removed while the worker ran: clear what it wrote.
-      await jobs.purge({
-        privateKeys: ready.documentKey === null ? [] : [ready.documentKey],
-        publicPrefixes: current.kind === 'document' ? [] : [publicPrefixOf(current.id)],
-        uploads: [],
-      });
+      await purgeWritten(dependencies, current.id);
       return;
     }
     // The upload still holds the camera's metadata (location included): it goes now.
@@ -109,8 +117,13 @@ export const createProcessMedia =
   (dependencies: MediaJobDependencies) =>
   async (mediaId: string): Promise<void> => {
     const current = await dependencies.media.findById(mediaId);
-    // Removed, already done, or sent twice: nothing to do.
-    if (current?.status !== 'processing') return;
+    // Removed: an attempt that stopped halfway may have left files nothing points at.
+    if (current === null) {
+      await dependencies.transactions.run(() => purgeWritten(dependencies, mediaId));
+      return;
+    }
+    // Already done, or sent twice: nothing to do.
+    if (current.status !== 'processing') return;
     try {
       if (current.contentType === null) throw new MediaRejection('type_not_allowed');
       const raw = await dependencies.files.readRaw(
@@ -144,13 +157,14 @@ export const createPurgeStoredObjects =
   async (objects: StoredObjects): Promise<void> => {
     for (const { key, uploadId } of objects.uploads) await storage.abort(key, uploadId);
     if (objects.privateKeys.length > 0) await files.removePrivate(objects.privateKeys);
+    for (const prefix of objects.privatePrefixes) await files.removePrivatePrefix(prefix);
     for (const prefix of objects.publicPrefixes) await files.removePublicPrefix(prefix);
   };
 
 const ABANDONED_BATCH = 50;
 
 /**
- * Uploads left unfinished an hour after their links ran out are removed, with their parts. Runs
+ * Uploads left unfinished an hour after they began are removed, with their parts. Runs
  * every minute in the worker; answers how many it removed.
  */
 export const createPruneAbandonedUploads =

@@ -95,6 +95,7 @@ export const createPgBossMediaJobs = (boss: PgBoss, executor: () => Executor): M
 const processSchema = z.object({ mediaId: z.uuid() });
 const purgeSchema = z.object({
   privateKeys: z.array(z.string().min(1)),
+  privatePrefixes: z.array(z.string().regex(/^private\/media\/[0-9a-f-]{36}\/$/)),
   publicPrefixes: z.array(z.string().regex(/^public\/media\/[0-9a-f-]{36}\/$/)),
   uploads: z.array(z.object({ key: z.string().min(1), uploadId: z.string().min(1) })),
 });

@@ -113,6 +113,11 @@ export type UploadStorage = {
   ) => Promise<{ readonly number: number; readonly url: string }[]>;
   /** The parts the storage has, by its own count, not what the client says. */
   readonly listParts: (key: string, uploadId: string) => Promise<UploadedPart[]>;
+  /**
+   * The size of the joined file at `key`, null when there is none. The parts are gone once they
+   * are joined, so this tells a join whose write was lost from an upload never sent.
+   */
+  readonly joinedSize: (key: string) => Promise<number | null>;
   /** Joins the parts the storage has into the file. */
   readonly complete: (key: string, uploadId: string) => Promise<void>;
   /** Throws the parts away. An upload that is already gone counts as done. */
@@ -122,6 +127,7 @@ export type UploadStorage = {
 /** Files the worker or a removal leaves behind, cleared by the purge job. */
 export type StoredObjects = {
   readonly privateKeys: readonly string[];
+  readonly privatePrefixes: readonly string[];
   readonly publicPrefixes: readonly string[];
   readonly uploads: readonly { readonly key: string; readonly uploadId: string }[];
 };
@@ -142,6 +148,8 @@ export type MediaFiles = {
   readonly writePublic: (key: string, body: Uint8Array, contentType: string) => Promise<void>;
   readonly writePrivate: (key: string, body: Uint8Array, contentType: string) => Promise<void>;
   readonly removePrivate: (keys: readonly string[]) => Promise<void>;
+  /** Removes every private file under the prefix. */
+  readonly removePrivatePrefix: (prefix: string) => Promise<void>;
   /** Removes every public file under the prefix. */
   readonly removePublicPrefix: (prefix: string) => Promise<void>;
   /** A link to a private file that works for `expiresInSeconds`, as a download. */

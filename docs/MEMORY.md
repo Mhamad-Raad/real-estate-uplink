@@ -47,15 +47,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
   change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
   Next for listings: the Drizzle adapters for its ports and the staff routes and presenters
-- **Media uploads and worker jobs (#92, #93) on `feat/i3-media-uploads`:** API and worker side of photos,
-  rooms and the private owner agreement (`apps/api/src/modules/media`); migration `0007_media_uploads`
-  follows the listings branch's 0006. It assumes that branch's `media` → `listings.version` trigger (bumps
-  only on changes house reads see: a ready status either side, a new house, order or kind, the delete of
-  a ready row) and the agreement `ON DELETE RESTRICT`. Both branches add `MEDIA_PUBLIC_ORIGIN` to the API
-  config: expect a small merge. Open: `.env.example` needs the
-  seven storage names (`S3_*`, `MEDIA_*`); R2 needs a CORS rule on the private bucket that lets the
-  dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload (Uppy)
-  and the api-client calls are not done
+- **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
+  agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
+  agreement's `ON DELETE RESTRICT` from migration 0006. Open: R2 needs a CORS rule on the private bucket that
+  lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
+  (Uppy) and the api-client calls come with #94
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;

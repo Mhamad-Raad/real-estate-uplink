@@ -170,6 +170,22 @@ describe('finishing an upload', () => {
     expect(env.store.state.jobs).toEqual([]);
   });
 
+  it('finishes again when the parts were joined but the write was lost', async () => {
+    const env = inMemoryMedia();
+    const { started, uploadId } = await startAndSend(env, 100);
+    env.storage.sendParts(uploadId, [{ number: 1, size: 100 }]);
+    env.store.failAudit = true;
+    await expect(env.useCases.completeUpload(owner, started.media.id)).rejects.toThrow(
+      'audit is down',
+    );
+    env.store.failAudit = false;
+    expect(env.store.file(started.media.id)?.status).toBe('uploading');
+    const done = await env.useCases.completeUpload(owner, started.media.id);
+    expect(done.status).toBe('processing');
+    expect(env.storage.completed).toEqual([uploadId]);
+    expect(env.store.state.jobs).toEqual([{ name: 'process', mediaId: started.media.id }]);
+  });
+
   it('refuses a second finish', async () => {
     const env = inMemoryMedia();
     const { started, uploadId } = await startAndSend(env, 100);

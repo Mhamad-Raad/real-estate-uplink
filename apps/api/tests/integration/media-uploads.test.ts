@@ -2,6 +2,7 @@ import { mediaUploadSchema, staffMediaSchema, documentLinkSchema } from '@uplink
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
 import {
   MEDIA_QUEUES,
   workMediaQueues,
@@ -91,14 +92,26 @@ describe('uploads to storage', () => {
     expect(largest.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
 
     // The raw upload, which held the GPS position, goes once the purge job runs.
-    const purge = await env.boss.fetch<{ privateKeys: string[] }>(MEDIA_QUEUES.purge);
+    const purge = await env.boss.fetch<StoredObjects>(MEDIA_QUEUES.purge);
     const rawKey = `raw/${house}/${upload.media.id}`;
     expect(purge.flatMap((each) => each.data.privateKeys)).toContain(rawKey);
     for (const each of purge) {
-      await env.worker.purgeStoredObjects({ publicPrefixes: [], uploads: [], ...each.data });
+      await env.worker.purgeStoredObjects(each.data);
       await env.boss.complete(MEDIA_QUEUES.purge, each.id);
     }
     await expect(env.dependencies.files.readRaw(rawKey, 1e9)).rejects.toThrow();
+  });
+
+  it('finishes when the parts were joined before but the write was lost', async () => {
+    const house = await addHouse(env.db);
+    const body = await cameraJpeg(300, 200);
+    const upload = await startUpload(house, body);
+    await sendParts(upload, body);
+    const row = await env.dependencies.media.findById(upload.media.id);
+    await env.dependencies.storage.complete(row?.storageKey ?? '', row?.uploadId ?? '');
+    const done = await complete(upload.media.id);
+    expect(done.status).toBe(200);
+    expect((await nextJob(MEDIA_QUEUES.process))?.data).toEqual({ mediaId: upload.media.id });
   });
 
   it('refuses a part of another size than the one signed', async () => {
@@ -188,6 +201,23 @@ describe('uploads to storage', () => {
     const tile = await publicGet(`${room?.tiles?.folderKey ?? ''}/0/7_3.jpg`);
     expect(tile.status).toBe(200);
     expect((await sharp(new Uint8Array(await tile.arrayBuffer())).metadata()).width).toBe(512);
+  });
+});
+
+describe('clearing stored files', () => {
+  it('removes a document folder from the private bucket, and only that one', async () => {
+    const { files } = env.dependencies;
+    const pdf = new TextEncoder().encode('%PDF-1.7');
+    await files.writePrivate('private/media/one/a/document.pdf', pdf, 'application/pdf');
+    await files.writePrivate('private/media/two/a/document.pdf', pdf, 'application/pdf');
+    await env.worker.purgeStoredObjects({
+      privateKeys: [],
+      privatePrefixes: ['private/media/one/'],
+      publicPrefixes: [],
+      uploads: [],
+    });
+    await expect(files.readRaw('private/media/one/a/document.pdf', 1e9)).rejects.toThrow();
+    expect((await files.readRaw('private/media/two/a/document.pdf', 1e9)).bytes).toHaveLength(8);
   });
 });
 

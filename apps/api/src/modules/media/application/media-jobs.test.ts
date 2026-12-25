@@ -20,6 +20,13 @@ const queued = (
   return media;
 };
 
+const writtenBy = (mediaId: string) => ({
+  privateKeys: [],
+  privatePrefixes: [`private/media/${mediaId}/`],
+  publicPrefixes: [`public/media/${mediaId}/`],
+  uploads: [],
+});
+
 describe('processing a photo', () => {
   it('writes every format at each width up to the source, and marks it ready', async () => {
     const env = inMemoryMedia();
@@ -53,7 +60,12 @@ describe('processing a photo', () => {
     expect(env.store.state.jobs).toEqual([
       {
         name: 'purge',
-        objects: { privateKeys: [photo.storageKey], publicPrefixes: [], uploads: [] },
+        objects: {
+          privateKeys: [photo.storageKey],
+          privatePrefixes: [],
+          publicPrefixes: [],
+          uploads: [],
+        },
       },
     ]);
   });
@@ -70,7 +82,12 @@ describe('processing a photo', () => {
     expect(env.store.state.jobs).toEqual([
       {
         name: 'purge',
-        objects: { privateKeys: [photo.storageKey], publicPrefixes: [], uploads: [] },
+        objects: {
+          privateKeys: [photo.storageKey],
+          privatePrefixes: [],
+          publicPrefixes: [],
+          uploads: [],
+        },
       },
     ]);
     expect(env.store.state.audit.at(-1)?.action).toBe('media.failed');
@@ -91,14 +108,20 @@ describe('processing a photo', () => {
     expect(env.store.file(photo.id)?.status).toBe('processing');
   });
 
-  it('does nothing for a file that is gone or no longer processing', async () => {
+  it('does nothing for a file no longer processing', async () => {
     const env = inMemoryMedia();
     const ready = mediaOf();
     env.store.addMedia(ready);
     await env.worker.processMedia(ready.id);
-    await env.worker.processMedia(mediaOf().id);
     expect(env.store.state.audit).toEqual([]);
     expect(env.store.state.jobs).toEqual([]);
+  });
+
+  it('clears what an earlier attempt wrote when the file is gone', async () => {
+    const env = inMemoryMedia();
+    const gone = mediaOf();
+    await env.worker.processMedia(gone.id);
+    expect(env.store.state.jobs).toEqual([{ name: 'purge', objects: writtenBy(gone.id) }]);
   });
 
   it('clears what it wrote when the file was removed meanwhile', async () => {
@@ -111,7 +134,7 @@ describe('processing a photo', () => {
     expect(env.store.state.jobs).toEqual([
       {
         name: 'purge',
-        objects: { privateKeys: [], publicPrefixes: [`public/media/${photo.id}/`], uploads: [] },
+        objects: writtenBy(photo.id),
       },
     ]);
   });
@@ -246,14 +269,19 @@ describe('giving up on a file', () => {
 });
 
 describe('clearing stored files and abandoned uploads', () => {
-  it('aborts uploads and removes private keys and public folders', async () => {
+  it('aborts uploads and removes private and public files', async () => {
     const env = inMemoryMedia();
     const uploadId = await env.storage.start('raw/a/b', 'image/jpeg');
     env.files.privateObjects.set('raw/a/b', { body: bodyOf(JPEG_HEAD), contentType: 'x' });
+    env.files.privateObjects.set('private/media/b/h/document.pdf', {
+      body: bodyOf(PDF_HEAD),
+      contentType: 'x',
+    });
     env.files.publicObjects.set('public/media/b/h/480.jpg', { body: bodyOf([]), contentType: 'x' });
     env.files.publicObjects.set('public/media/c/h/480.jpg', { body: bodyOf([]), contentType: 'x' });
     await env.worker.purgeStoredObjects({
       privateKeys: ['raw/a/b'],
+      privatePrefixes: ['private/media/b/'],
       publicPrefixes: ['public/media/b/'],
       uploads: [{ key: 'raw/a/b', uploadId }],
     });
@@ -282,6 +310,7 @@ describe('clearing stored files and abandoned uploads', () => {
         name: 'purge',
         objects: {
           privateKeys: [old.storageKey],
+          privatePrefixes: [],
           publicPrefixes: [`public/media/${old.id}/`],
           uploads: [{ key: old.storageKey, uploadId: 'upload-1' }],
         },

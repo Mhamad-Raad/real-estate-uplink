@@ -36,6 +36,7 @@ describe('removing a file', () => {
         name: 'purge',
         objects: {
           privateKeys: [room.storageKey],
+          privatePrefixes: [],
           publicPrefixes: [`public/media/${room.id}/`],
           uploads: [],
         },
@@ -59,6 +60,7 @@ describe('removing a file', () => {
         name: 'purge',
         objects: {
           privateKeys: [agreement.storageKey],
+          privatePrefixes: [`private/media/${agreement.id}/`],
           publicPrefixes: [],
           uploads: [{ key: agreement.storageKey, uploadId: 'upload-9' }],
         },

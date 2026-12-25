@@ -20,7 +20,7 @@ export const MAX_FILES: Readonly<Record<MediaKind, number>> = {
   document: 10,
 };
 
-/** Signed part links last this long; an upload not finished well after that is cleared. */
+/** Signed part links last this long; an upload not finished an hour after it began is cleared. */
 export const UPLOAD_LINK_SECONDS = 15 * 60;
 export const ABANDONED_AFTER_SECONDS = 4 * UPLOAD_LINK_SECONDS;
 

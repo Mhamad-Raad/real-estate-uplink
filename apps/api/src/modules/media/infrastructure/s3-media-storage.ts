@@ -115,6 +115,16 @@ const complete = async (client: S3Client, bucket: string, key: string, uploadId:
   );
 };
 
+const joinedSize = async (client: S3Client, bucket: string, key: string) => {
+  try {
+    const head = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return head.ContentLength ?? null;
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw error;
+  }
+};
+
 /** Multipart uploads into the private bucket, signed for the browser. */
 export const createS3UploadStorage = (client: S3Client, settings: S3Settings): UploadStorage => {
   const bucket = settings.privateBucket;
@@ -138,6 +148,7 @@ export const createS3UploadStorage = (client: S3Client, settings: S3Settings): U
         throw error;
       }
     },
+    joinedSize: (key) => joinedSize(client, bucket, key),
     complete: (key, uploadId) => complete(client, bucket, key, uploadId),
     abort: async (key, uploadId) => {
       try {
@@ -224,6 +235,7 @@ export const createS3MediaFiles = (client: S3Client, settings: S3Settings): Medi
     );
   },
   removePrivate: (keys) => removeKeys(client, settings.privateBucket, keys),
+  removePrivatePrefix: (prefix) => removePrefix(client, settings.privateBucket, prefix),
   removePublicPrefix: (prefix) => removePrefix(client, settings.publicBucket, prefix),
   signPrivateDownload: (key, fileName, expiresInSeconds) =>
     getSignedUrl(

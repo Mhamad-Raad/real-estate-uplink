@@ -11,6 +11,7 @@ import type { Background } from '../../src/shared/kernel/background.ts';
 export class InMemoryUploadStorage implements UploadStorage {
   readonly uploads = new Map<string, { key: string; contentType: string; parts: UploadedPart[] }>();
   readonly completed: string[] = [];
+  readonly #joined = new Map<string, number>();
   readonly aborted: string[] = [];
   #next = 0;
 
@@ -32,7 +33,16 @@ export class InMemoryUploadStorage implements UploadStorage {
   readonly listParts = (_key: string, uploadId: string) =>
     Promise.resolve([...(this.uploads.get(uploadId)?.parts ?? [])]);
 
-  readonly complete = (_key: string, uploadId: string) => {
+  readonly joinedSize = (key: string) => Promise.resolve(this.#joined.get(key) ?? null);
+
+  // As in S3, the parts are gone once they are joined.
+  readonly complete = (key: string, uploadId: string) => {
+    const parts = this.uploads.get(uploadId)?.parts ?? [];
+    this.#joined.set(
+      key,
+      parts.reduce((total, part) => total + part.size, 0),
+    );
+    this.uploads.delete(uploadId);
     this.completed.push(uploadId);
     return Promise.resolve();
   };
@@ -85,6 +95,13 @@ export class InMemoryMediaFiles implements MediaFiles {
 
   readonly removePrivate = (keys: readonly string[]) => {
     for (const key of keys) this.privateObjects.delete(key);
+    return Promise.resolve();
+  };
+
+  readonly removePrivatePrefix = (prefix: string) => {
+    for (const key of [...this.privateObjects.keys()]) {
+      if (key.startsWith(prefix)) this.privateObjects.delete(key);
+    }
     return Promise.resolve();
   };
 

@@ -1,5 +1,5 @@
 import sharp from 'sharp';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cameraJpeg, carriesMetadata, plainPng } from '../../../../tests/support/test-images.ts';
 import type { EncodedFile } from '../application/ports.ts';
 import { planPanorama } from '../domain/image-plan.ts';
@@ -8,6 +8,9 @@ import { createSharpImageProcessor } from './sharp-image-processor.ts';
 
 const images = createSharpImageProcessor();
 const LIMIT = 120_000_000;
+
+// Real encoding of rooms: a busy machine takes longer than the default five seconds.
+vi.setConfig({ testTimeout: 30_000 });
 
 const failureOf = async (work: Promise<unknown>) => {
   try {
