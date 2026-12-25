@@ -33,11 +33,12 @@ export type ListingRow = { readonly listing: Listing; readonly derived: DerivedC
  *   or deleted, a file becoming ready or leaving ready, or a ready file changing house, order,
  *   kind, privacy, size, variants or placeholder. Upload progress and bytes or checksum writes do not. So
  *   a publish that read five photos fails with a version conflict when one was removed
- *   meanwhile. The trigger locks the media row and then the house (the lower id first when a file
- *   moves); these use cases never lock media, so the two cannot deadlock. A write to several files
- *   of a house changes them in one statement and never locks the house before its files; if two
- *   such writes can overlap, each locks the media rows first, in id order (`select … order by id
- *   for update`). The tours module bumps the version through the guarded update when it changes a house's tour.
+ *   meanwhile. The trigger updates the house after the media row is locked, so every write to
+ *   existing media locks the house first (`select ... for no key update`), even a write to one
+ *   file or in one statement: a write that took a file first would wait for the house while a
+ *   house-first write waits for that file. A move between houses locks both, the lower id first.
+ *   These use cases never lock media. The tours module bumps the version through the guarded
+ *   update when it changes a house's tour.
  * - `owner_agreement_media_id` is `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
  * - `photoIds` holds only media with `kind = 'photo'`, `status = 'ready'` and not private, in order, and
  *   `ownerAgreementMediaId` is set only once that document is `ready`.
