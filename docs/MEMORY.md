@@ -40,9 +40,10 @@ Facts only. No secrets, keys, passwords or personal data.
   password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
   `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
   `pnpm --filter @uplink/api bootstrap-owner`. The HTTP adapter and the dashboard on the real API
-  (#61, #78) are on `feat/i2-http-client`: with `API_PRIVATE_ORIGIN` set, sign-in (password, code or
-  backup code, two-factor setup, reset, invite), sign-out, the session check, Areas and Settings use the
-  API through the dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  (#61, #78) are done: with `API_PRIVATE_ORIGIN` set, sign-in (password, code or backup code, two-factor
+  setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
+  dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
+  recomputed when the exchange rate changes (#67);
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
@@ -240,6 +241,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: the auth library deleted every verification row its own clock called expired on each read;
   that is off now (`disableCleanup`), and the worker's prune does it. Integration test files share one
   database, so a file with a faked clock used to end other files' sign-ins at random.
+- 2026-12-25: Tailwind's own colours do not exist in our theme, so `bg-white` or `fill-black` silently does
+  nothing (the two-factor QR code was black on dark). Look at a screenshot in both themes.
 - 2026-12-24: production session cookies are `__Host-uplink.*`; only the known-device cookie is
   `__Secure-` (its path is `/v1/staff/auth`). Tests that read cookie names in production mode use those.
 - 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
@@ -296,6 +299,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
+  `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
