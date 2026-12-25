@@ -131,7 +131,7 @@ export const envSchema = envShape
         context.addIssue({ code: 'custom', path: [name], message: 'must be set in production' });
       }
     }
-    for (const name of ['DASHBOARD_ORIGIN', 'MEDIA_PUBLIC_ORIGIN'] as const) {
+    for (const name of ['DASHBOARD_ORIGIN', 'S3_ENDPOINT', 'MEDIA_PUBLIC_ORIGIN'] as const) {
       if (env.NODE_ENV === 'production' && env[name]?.startsWith('https://') === false) {
         context.addIssue({ code: 'custom', path: [name], message: 'must use https in production' });
       }
@@ -158,7 +158,17 @@ export const envSchema = envShape
     MEDIA_PUBLIC_BUCKET: env.MEDIA_PUBLIC_BUCKET ?? LOCAL_DEFAULTS.MEDIA_PUBLIC_BUCKET,
     MEDIA_PRIVATE_BUCKET: env.MEDIA_PRIVATE_BUCKET ?? LOCAL_DEFAULTS.MEDIA_PRIVATE_BUCKET,
     MEDIA_PUBLIC_ORIGIN: env.MEDIA_PUBLIC_ORIGIN ?? LOCAL_DEFAULTS.MEDIA_PUBLIC_ORIGIN,
-  }));
+  }))
+  .superRefine((env, context) => {
+    // One bucket for both would publish the owner agreements.
+    if (env.MEDIA_PRIVATE_BUCKET === env.MEDIA_PUBLIC_BUCKET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['MEDIA_PRIVATE_BUCKET'],
+        message: 'must not be the public bucket',
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

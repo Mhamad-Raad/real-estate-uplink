@@ -179,6 +179,15 @@ describe('loadEnv', () => {
     expect(problemsOf({ ...production, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
       'MEDIA_PUBLIC_ORIGIN: must use https in production',
     ]);
+    expect(problemsOf({ ...production, S3_ENDPOINT: 'http://storage.example.com' })).toEqual([
+      'S3_ENDPOINT: must use https in production',
+    ]);
+  });
+
+  it('never lets private files share the public bucket', () => {
+    expect(problemsOf({ ...valid, MEDIA_PRIVATE_BUCKET: 'uplink-media-public' })).toEqual([
+      'MEDIA_PRIVATE_BUCKET: must not be the public bucket',
+    ]);
   });
 
   it('wants a random auth secret, not a long phrase', () => {
