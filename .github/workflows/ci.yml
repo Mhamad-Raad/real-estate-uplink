@@ -69,12 +69,16 @@ jobs:
         run: pnpm --filter @uplink/dashboard exec playwright install --with-deps chromium
       - name: Measure page load and JavaScript size on a slow phone profile
         run: pnpm perf:dashboard
+      - name: Measure the same pages against the real API on a throwaway database
+        run: pnpm --filter @uplink/dashboard perf:api
       - name: Keep the speed check traces
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dashboard-speed
-          path: apps/dashboard/test-results/perf
+          path: |
+            apps/dashboard/test-results/perf
+            apps/dashboard/test-results/perf-api
           retention-days: 7
 
   audit:
