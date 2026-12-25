@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/use-locale';
 import {
   Badge,
-  Button,
   buttonStyles,
   EmptyState,
   ErrorState,
@@ -19,6 +18,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  LoadMore,
 } from '@/ui';
 
 const ALL = {};
@@ -46,7 +46,7 @@ export const TourList = () => {
       </div>
     );
   }
-  if (listings.isError) return <ErrorState onRetry={() => void listings.refetch()} />;
+  if (listings.data === undefined) return <ErrorState onRetry={() => void listings.refetch()} />;
   const rows = listings.data.pages.flatMap(({ items }) => items);
   if (rows.length === 0) {
     return (
@@ -97,16 +97,7 @@ export const TourList = () => {
           ))}
         </TableBody>
       </Table>
-      {listings.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="self-center"
-          isLoading={listings.isFetchingNextPage}
-          onClick={() => void listings.fetchNextPage()}
-        >
-          {t('dashboardTours.list.more')}
-        </Button>
-      )}
+      <LoadMore list={listings} label={t('dashboardTours.list.more')} />
     </div>
   );
 };

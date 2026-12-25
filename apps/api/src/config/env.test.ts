@@ -10,7 +10,6 @@ const valid = {
 
 // Everything production needs besides the setting a test is about.
 const PRODUCTION_BASE = {
-  API_ORIGIN: 'https://api.example.com',
   DASHBOARD_ORIGIN: 'https://admin.example.com',
   MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   SMTP_URL: 'smtps://user:key@smtp.example.com:465',
@@ -37,7 +36,6 @@ describe('loadEnv', () => {
       DATABASE_POOL_MAX: 10,
       CORS_ORIGINS: [],
       TRUST_PROXY: 0,
-      API_ORIGIN: 'http://127.0.0.1:4000',
       DASHBOARD_ORIGIN: 'http://localhost:3000',
       SMTP_URL: 'smtp://127.0.0.1:51025',
       MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
@@ -67,7 +65,6 @@ describe('loadEnv', () => {
     });
     expect(problems.map((problem) => problem.split(':')[0])).toEqual([
       'AUTH_SECRET',
-      'API_ORIGIN',
       'MEDIA_PUBLIC_ORIGIN',
       'SMTP_URL',
       'MAIL_FROM',

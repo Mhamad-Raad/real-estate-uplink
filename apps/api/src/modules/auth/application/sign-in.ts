@@ -39,7 +39,7 @@ export const loadSignedIn = async (deps: SignInDependencies, session: SessionInf
 
 /** A new sign-in replaces the one this browser had, so an old session never lingers. */
 export const endPreviousSession = async (deps: SignInDependencies, cookies: AuthCookies) => {
-  const previous = await deps.gateway.session(cookies);
+  const previous = await deps.gateway.session(cookies, { refresh: false });
   if (previous !== null) await deps.staff.endSession(previous.session.id);
 };
 

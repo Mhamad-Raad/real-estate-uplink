@@ -22,13 +22,28 @@
 	header_up -Forwarded
 }
 
+# Both apps read small JSON only (64 KiB, as the API's own limit); files go to signed upload links.
+(small_bodies) {
+	request_body {
+		max_size 64KiB
+	}
+}
+
+# The public API. The staff routes and the docs are served only under the dashboard host, where
+# the session is a host-only `__Host-` cookie; here they do not exist.
 {$API_HOST} {
+	@staff path /v1/staff/* /v1/docs /v1/docs/*
+	respond @staff 404
+	import small_bodies
 	reverse_proxy api:4000 {
 		import to_app
 	}
 }
 
+# The dashboard, and the staff API under it (`/v1/staff/*`, `/v1/docs`), which its server passes
+# on to the API on the private network. Same client address handling as the API host.
 {$DASHBOARD_HOST} {
+	import small_bodies
 	reverse_proxy dashboard:3000 {
 		import to_app
 	}

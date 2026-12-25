@@ -19,7 +19,12 @@ export const dashboardShell = {
       team: 'الفريق',
       activity: 'سجل النشاط',
     },
-    account: { label: 'حسابك', staff: 'موظف', signOut: 'تسجيل الخروج' },
+    account: {
+      label: 'حسابك',
+      staff: 'موظف',
+      signOut: 'تسجيل الخروج',
+      signOutFailed: 'تعذّر تسجيل الخروج. تحقق من الاتصال وحاول مرة أخرى.',
+    },
     soon: { title: 'هذا القسم قريباً', body: 'سنبنيه في الخطوة القادمة.' },
     notFound: {
       title: 'هذه الصفحة غير موجودة',

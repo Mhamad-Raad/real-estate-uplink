@@ -1,7 +1,9 @@
 import { z } from 'zod';
 
 // How many proxies of ours stand in front of the API: 0 (none), 1 (Caddy), 2 (Cloudflare and
-// Caddy, if Caddy does not already set the address from CF-Connecting-IP). `true` means 1.
+// Caddy, if Caddy does not already set the address from CF-Connecting-IP). `true` means 1. The
+// dashboard, which passes the staff routes on, is not counted: it forwards X-Forwarded-For as
+// Caddy wrote it, so both ways in carry the same chain.
 const proxyHops = z
   .string()
   .regex(/^(true|false|[0-3])$/, 'must be true, false or 0 to 3')
@@ -54,10 +56,10 @@ const envShape = z.object({
       (value) => value.length >= 32 && hasEntropy(value),
       'must be at least 32 random characters (openssl rand -base64 48), not a phrase',
     ),
-  // Where the API itself is reached; the auth library needs to know its own address.
-  API_ORIGIN: origin.optional(),
-  // The staff dashboard: the only page allowed to make cookie-based staff writes, and where the
-  // links in password emails point.
+  // The staff dashboard as browsers reach it (https://admin.<domain>). It serves the staff API
+  // under its own host (`/v1/staff/*`, passed on to this API), so it is also where staff sign-in
+  // lives: the only origin allowed to make cookie-based staff writes, the address the session
+  // cookie belongs to, and where the links in password emails point.
   DASHBOARD_ORIGIN: origin.optional(),
   // Where the public media bucket is read (house photos, panoramas): photo URLs are this plus the
   // file's storage key. Without it, only the seeded sample photos are shown.
@@ -78,7 +80,6 @@ const LOCAL_DEFAULTS = {
 } as const;
 
 const REQUIRED_IN_PRODUCTION = [
-  'API_ORIGIN',
   'DASHBOARD_ORIGIN',
   'MEDIA_PUBLIC_ORIGIN',
   'SMTP_URL',
@@ -119,7 +120,6 @@ export const envSchema = envShape
   .transform((env) => ({
     ...env,
     TRUST_PROXY: env.TRUST_PROXY ?? 0,
-    API_ORIGIN: env.API_ORIGIN ?? `http://${env.HOST}:${String(env.PORT)}`,
     DASHBOARD_ORIGIN: env.DASHBOARD_ORIGIN ?? LOCAL_DEFAULTS.DASHBOARD_ORIGIN,
     SMTP_URL: env.SMTP_URL ?? LOCAL_DEFAULTS.SMTP_URL,
     MAIL_FROM: env.MAIL_FROM ?? LOCAL_DEFAULTS.MAIL_FROM,

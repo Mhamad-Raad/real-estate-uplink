@@ -4,8 +4,10 @@
 #   .env      what this file reads: hosts, image tag, the database password (letters and digits
 #             only, as it goes into a URL: `openssl rand -hex 32`), the backup bucket
 #   .env.api  the API's own settings (names in apps/api/.env.example)
-# Only Caddy publishes ports. The API image comes from the deploy workflow; it holds the repo's
-# `apps/api` and `packages/db` under /app.
+# Only Caddy publishes ports; the API and the dashboard only `expose` theirs to the other
+# containers. The dashboard reaches the API at http://api:4000 (API_PRIVATE_ORIGIN).
+# The API image comes from the deploy workflow; it holds the repo's `apps/api` and `packages/db`
+# under /app.
 name: uplink-staging
 
 services:
@@ -83,6 +85,7 @@ services:
     command: ['node', 'apps/api/src/main.ts']
     working_dir: /app
     env_file: .env.api
+    expose: ['4000']
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -120,11 +123,17 @@ services:
 
   dashboard:
     image: ghcr.io/mhamad-raad/uplink-dashboard:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
+    expose: ['3000']
     environment:
       NODE_ENV: production
       HOSTNAME: 0.0.0.0
       PORT: '3000'
+      # The staff API on the private network; without it the dashboard refuses to start.
+      API_PRIVATE_ORIGIN: http://api:4000
     networks: [edge]
+    depends_on:
+      api:
+        condition: service_healthy
     healthcheck:
       test:
         - CMD

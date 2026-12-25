@@ -88,7 +88,7 @@ export const createStore = (
 export const sampleError = (
   code: ApiErrorCode,
   message: string,
-  details?: Record<string, string | string[]>,
+  details?: Record<string, string | number | string[]>,
 ) => new UplinkApiError(code, message, { requestId: 'sample', ...(details && { details }) });
 
 export const notFound = (what: string) => sampleError('NOT_FOUND', `${what} was not found.`);

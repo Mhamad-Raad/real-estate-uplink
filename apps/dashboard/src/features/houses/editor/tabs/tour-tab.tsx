@@ -21,7 +21,7 @@ export const TourTab = ({ listing }: { readonly listing: StaffListing }) => {
     </Link>
   );
   if (tour.isPending) return <Skeleton className="h-40 w-full rounded-card" />;
-  if (tour.isError) {
+  if (tour.data === undefined) {
     return (
       <ErrorState
         onRetry={() => {

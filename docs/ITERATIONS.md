@@ -128,7 +128,7 @@ Estimates are working days for one developer with coding agents.
 - [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
 - [x] Exchange-rate setting with "last updated".
-- [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
+- [x] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
 - [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
       restore test (`pnpm db:backup`, `pnpm db:restore-test`).
 - [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for

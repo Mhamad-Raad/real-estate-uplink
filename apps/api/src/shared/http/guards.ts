@@ -15,13 +15,13 @@ export const limitBody = (): MiddlewareHandler<AppEnv> =>
       c.json(errorBody('PAYLOAD_TOO_LARGE', 'The request body is too large', c.var.requestId), 413),
   });
 
-const corsFor = (origins: readonly string[], credentials: boolean) =>
+const corsFor = (origins: readonly string[]) =>
   cors({
     origin: (origin) => (origins.includes(origin) ? origin : null),
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
     exposeHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replayed'],
-    credentials,
+    credentials: false,
     maxAge: 600,
   });
 
@@ -30,17 +30,19 @@ export const isStaffPath = (path: string) =>
   path.startsWith('/v1/staff/') || path === '/v1/docs' || path.startsWith('/v1/docs/');
 
 /**
- * Browsers may call the API only from our own web origins; the mobile app needs no CORS. Only
- * the dashboard may send cookies, and only to staff routes: public routes never read them, so
- * they answer without credentials.
+ * Browsers may read public routes only from our own web origins, without cookies; the mobile app
+ * needs no CORS. Staff routes get no CORS at all: the dashboard serves them under its own host
+ * (same origin), so no other page may read them or send them cookies.
  */
-export const allowOrigins = (origins: {
-  readonly public: readonly string[];
-  readonly dashboard: string;
-}): MiddlewareHandler<AppEnv> => {
-  const publicCors = corsFor(origins.public, false);
-  const staffCors = corsFor([origins.dashboard], true);
-  return async (c, next) => (isStaffPath(c.req.path) ? staffCors(c, next) : publicCors(c, next));
+export const allowOrigins = (publicOrigins: readonly string[]): MiddlewareHandler<AppEnv> => {
+  const publicCors = corsFor(publicOrigins);
+  return async (c, next) => {
+    if (isStaffPath(c.req.path)) {
+      await next();
+      return;
+    }
+    await publicCors(c, next);
+  };
 };
 
 export const securityHeaders = (): MiddlewareHandler<AppEnv> =>

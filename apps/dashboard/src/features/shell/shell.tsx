@@ -1,15 +1,25 @@
+import type { SignedInStaff } from '@uplink/contracts';
 import type { ReactNode } from 'react';
+import { StaffRoleProvider } from '@/lib/staff-role';
 import { getTranslate } from '@/lib/translate';
 import { readPreferences } from '@/lib/read-preferences';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
+import { SessionKeepAlive } from './session-keep-alive';
 import { TopBar } from './top-bar';
 
-export const Shell = async ({ children }: { readonly children: ReactNode }) => {
+type ShellProps = {
+  /** Who is signed in; undefined on sample data. */
+  readonly staff: SignedInStaff | undefined;
+  readonly children: ReactNode;
+};
+
+export const Shell = async ({ staff, children }: ShellProps) => {
   const { locale, theme } = await readPreferences();
   const t = await getTranslate();
   return (
-    <>
+    <StaffRoleProvider staff={staff}>
+      {staff === undefined ? null : <SessionKeepAlive />}
       <a
         href="#main"
         className="sr-only rounded-pill bg-accent text-body-strong text-on-accent focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 focus:py-3"
@@ -36,6 +46,6 @@ export const Shell = async ({ children }: { readonly children: ReactNode }) => {
           </main>
         </div>
       </div>
-    </>
+    </StaffRoleProvider>
   );
 };

@@ -21,7 +21,7 @@ export const OverviewDashboard = ({
   const overview = useOverview(initialOverview);
   return (
     <div className="flex flex-col gap-6">
-      {overview.isError ? (
+      {overview.isError && overview.data === undefined ? (
         <ErrorState
           onRetry={() => {
             void overview.refetch();
