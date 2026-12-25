@@ -1,0 +1,44 @@
+import { formatNumber } from '@uplink/i18n';
+import { type ComponentRef, useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { AccessibilityInfo, type ScrollView } from 'react-native';
+import { useReduceMotion } from '@/lib/reduce-motion';
+import { STEPS, type Step } from './submission-form';
+
+/**
+ * Each new step starts at the top, however it was reached, and screen readers hear which step it
+ * is. Problems scroll back up too, where the marked fields begin, and are read out.
+ */
+export const useStepMover = (step: Step, isFilled: boolean) => {
+  const { t } = useTranslation();
+  const isStill = useReduceMotion();
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const shownStep = useRef(step);
+  const toTop = () => {
+    scrollRef.current?.scrollTo({ y: 0, animated: !isStill });
+  };
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: !isStill });
+  }, [step, isStill]);
+
+  useEffect(() => {
+    if (shownStep.current === step) return;
+    shownStep.current = step;
+    // An emptied form (sent or cleared) goes back to the first step without a word.
+    if (!isFilled) return;
+    const progress = t('submit.progress', {
+      current: formatNumber(STEPS.indexOf(step) + 1),
+      total: formatNumber(STEPS.length),
+    });
+    AccessibilityInfo.announceForAccessibility(`${progress}. ${t(`submit.steps.${step}`)}`);
+  }, [step, t, isFilled]);
+
+  return {
+    scrollRef,
+    showProblems: () => {
+      toTop();
+      AccessibilityInfo.announceForAccessibility(t('submit.errors.check'));
+    },
+  };
+};

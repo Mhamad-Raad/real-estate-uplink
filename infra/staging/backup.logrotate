@@ -1,0 +1,11 @@
+# Install on the VPS as /etc/logrotate.d/uplink-staging-backup. Keeps eight weeks of the nightly
+# backup log from backup.cron.
+/var/log/uplink-staging-backup.log {
+	weekly
+	rotate 8
+	compress
+	delaycompress
+	missingok
+	notifempty
+	create 0640 root adm
+}

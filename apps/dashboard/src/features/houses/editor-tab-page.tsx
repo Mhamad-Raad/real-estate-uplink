@@ -1,10 +1,8 @@
-import { isolateLtr } from '@uplink/i18n';
-import Link from 'next/link';
 import { getTranslate } from '@/lib/translate';
-import { buttonStyles, EmptyState } from '@/ui';
 import type { EditorTab } from './editor-tabs';
+import { HouseTab } from './editor/house-tab';
 
-/** One tab of the house editor, until it is built. The tour tab leads to the tour editor. */
+/** One tab of the house editor. The house is read in the browser, through the API hooks. */
 export const EditorTabPage = async ({
   code,
   tab,
@@ -15,20 +13,7 @@ export const EditorTabPage = async ({
   const t = await getTranslate();
   return (
     <section aria-label={t(`dashboardHouses.tabs.${tab}`)}>
-      <EmptyState
-        title={t('dashboard.soon.title')}
-        body={t('dashboard.soon.body')}
-        action={
-          tab === 'tour' ? (
-            <Link
-              href={`/tours/${encodeURIComponent(code)}`}
-              className={buttonStyles({ variant: 'secondary' })}
-            >
-              {t('dashboardTours.edit', { code: isolateLtr(code) })}
-            </Link>
-          ) : undefined
-        }
-      />
+      <HouseTab code={code} tab={tab} />
     </section>
   );
 };

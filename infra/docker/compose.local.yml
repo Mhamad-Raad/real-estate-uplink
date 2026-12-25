@@ -1,0 +1,114 @@
+# Local services for development: PostgreSQL with PostGIS and pgBackRest, S3-compatible storage
+# (MinIO) and a mail catcher. Start with `pnpm db:up`, stop with `pnpm db:down`. Ports listen on this
+# computer only. The passwords below are for this throwaway local setup; real ones live only in
+# server env files.
+name: uplink-local
+
+services:
+  postgres:
+    # The PostGIS image plus pgBackRest (see the Dockerfile); the same image runs on the servers.
+    # amd64 only, so Apple silicon runs it emulated.
+    build: ./postgres
+    image: uplink-postgres:local
+    platform: linux/amd64
+    environment:
+      POSTGRES_USER: uplink
+      POSTGRES_PASSWORD: uplink
+      POSTGRES_DB: uplink
+      # Backups go to the MinIO bucket below, standing in for R2 (`pnpm db:backup`).
+      PGBACKREST_PG1_USER: uplink
+      PGBACKREST_REPO1_PATH: /local
+      PGBACKREST_REPO1_S3_BUCKET: uplink-backups
+      PGBACKREST_REPO1_S3_ENDPOINT: s3-tls
+      PGBACKREST_REPO1_STORAGE_PORT: '9443'
+      # Local only: s3-tls has a self-signed certificate. The servers keep the check on.
+      PGBACKREST_REPO1_STORAGE_VERIFY_TLS: 'n'
+      PGBACKREST_REPO1_S3_REGION: us-east-1
+      PGBACKREST_REPO1_S3_KEY: uplink
+      PGBACKREST_REPO1_S3_KEY_SECRET: uplink-local
+      PGBACKREST_REPO1_CIPHER_PASS: uplink-local-backups
+    ports:
+      - '127.0.0.1:${UPLINK_DB_PORT:-55432}:5432'
+    volumes:
+      - postgres:/var/lib/postgresql
+      # Creates the API's own login, which owns nothing (see the file).
+      - ./postgres/roles.sql:/docker-entrypoint-initdb.d/10-roles.sql:ro
+    depends_on:
+      s3-tls:
+        condition: service_healthy
+    healthcheck:
+      # Over TCP: on first start the init server listens on the socket only, then restarts.
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U uplink -d uplink']
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  minio:
+    # MinIO no longer publishes images on Docker Hub; Chainguard builds it from source.
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    command: ['server', '/data', '--console-address', ':9001']
+    environment:
+      MINIO_ROOT_USER: uplink
+      MINIO_ROOT_PASSWORD: uplink-local
+    ports:
+      - '127.0.0.1:${UPLINK_S3_PORT:-59000}:9000'
+      - '127.0.0.1:${UPLINK_S3_CONSOLE_PORT:-59001}:9001'
+    volumes:
+      - minio:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Creates the buckets on every start (a no-op once they exist), then exits.
+  minio-buckets:
+    image: cgr.dev/chainguard/minio:latest@sha256:bfa661bc333439608b9b8c84e97db9c9129345c03f200de971f75ab80f97f01b
+    entrypoint: ['/bin/sh', '-ec']
+    command:
+      - |
+        mc mb --ignore-existing local/uplink-media-public local/uplink-media-private local/uplink-backups
+        mc anonymous set-json /policies/public-read.json local/uplink-media-public
+    environment:
+      MC_HOST_local: http://uplink:uplink-local@minio:9000
+    volumes:
+      # Anyone may read a file by its exact key, like the public R2 bucket; nobody may list it.
+      - ./minio/public-read.json:/policies/public-read.json:ro
+    depends_on:
+      minio:
+        condition: service_healthy
+    restart: 'no'
+
+  # HTTPS in front of MinIO for pgBackRest only (see the Caddyfile). No port on this computer.
+  s3-tls:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    volumes:
+      - ./caddy/s3-tls.Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      minio-buckets:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'wget -q -O /dev/null --no-check-certificate https://s3-tls:9443/minio/health/live',
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports:
+      - '127.0.0.1:${UPLINK_SMTP_PORT:-51025}:1025'
+      - '127.0.0.1:${UPLINK_MAIL_UI_PORT:-58025}:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:
+  minio:

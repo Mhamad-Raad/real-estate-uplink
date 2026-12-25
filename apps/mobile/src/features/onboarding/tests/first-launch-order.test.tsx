@@ -1,0 +1,99 @@
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
+import { Text } from 'react-native';
+import RootLayout from '../../../../app/_layout';
+import { storage } from '@/lib/storage';
+import { markIntroSeen } from '../first-launch';
+import { CityScreen } from '../screens/city-screen';
+
+jest.mock('react-native-gesture-handler', () => ({
+  GestureHandlerRootView: ({ children }: { readonly children: ReactNode }) => children,
+}));
+jest.mock('expo-location', () => ({ Accuracy: { Lowest: 1 } }));
+const mockBuild = { version: '0.1.0' };
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return mockBuild;
+    },
+  },
+}));
+
+const stub = (name: string) => () => <Text>{name}</Text>;
+const blank = () => null;
+/** Every other route the root stack names, so it finds them all. */
+const OTHER_ROUTES = [
+  'search',
+  'results',
+  'house/[code]/index',
+  'house/[code]/tour',
+  'contact',
+  'submission/[reference]',
+  'about',
+  'privacy',
+  'terms',
+  'kit/index',
+  'kit/glass',
+  'kit/sheet',
+  'kit/tour',
+  'kit/map',
+];
+const routes = {
+  ...Object.fromEntries(OTHER_ROUTES.map((name) => [name, blank])),
+  _layout: RootLayout,
+  language: stub('language screen'),
+  intro: stub('intro screen'),
+  city: CityScreen,
+  'city-sheet': stub('city sheet'),
+  '(tabs)/index': stub('home screen'),
+  'update-required': stub('update screen'),
+};
+
+beforeEach(() => {
+  storage.clearAll();
+  mockBuild.version = '0.1.0';
+});
+
+it('opens language, the intro, the city, then Home, each once', async () => {
+  await renderRouter(routes);
+  expect(screen).toHavePathname('/language');
+  await act(() => {
+    storage.set('locale', 'en');
+  });
+  expect(screen).toHavePathname('/intro');
+  await act(() => {
+    markIntroSeen();
+  });
+  expect(screen).toHavePathname('/city');
+  await fireEvent.press(await screen.findByText('Slemani'));
+  expect(await screen.findByText('home screen')).toBeTruthy();
+  expect(screen).toHavePathname('/');
+});
+
+it('keeps finished first-launch steps closed to links', async () => {
+  storage.set('locale', 'en');
+  storage.set('introSeen', true);
+  storage.set('cityId', 'any-city');
+  await renderRouter(routes, { initialUrl: '/intro' });
+  expect(screen).toHavePathname('/');
+});
+
+it('sends a city change opened by a link with nothing behind it back to Home', async () => {
+  storage.set('locale', 'en');
+  storage.set('introSeen', true);
+  storage.set('cityId', 'any-city');
+  await renderRouter(routes, { initialUrl: '/city' });
+  await fireEvent.press(await screen.findByText('Erbil'));
+  expect(await screen.findByText('home screen')).toBeTruthy();
+});
+
+it('shows only the update screen to a build below the minimum', async () => {
+  mockBuild.version = '0.0.9';
+  storage.set('locale', 'en');
+  storage.set('introSeen', true);
+  storage.set('cityId', 'any-city');
+  await renderRouter(routes);
+  expect(await screen.findByText('update screen')).toBeTruthy();
+  expect(screen).toHavePathname('/update-required');
+});

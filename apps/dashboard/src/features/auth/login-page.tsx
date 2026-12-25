@@ -1,14 +1,12 @@
-import Link from 'next/link';
 import { getTranslate } from '@/lib/translate';
-import { buttonStyles, ComingSoon } from '@/ui';
+import { AuthStep } from './auth-step';
+import { PasswordStep } from './password-form';
 
 export const LoginPage = async () => {
   const t = await getTranslate();
   return (
-    <ComingSoon title={t('dashboardAuth.title')}>
-      <Link href="/login/code" className={buttonStyles({ variant: 'secondary' })}>
-        {t('dashboardAuth.next')}
-      </Link>
-    </ComingSoon>
+    <AuthStep title={t('dashboardAuth.title')} intro={t('dashboardAuth.intro')}>
+      <PasswordStep />
+    </AuthStep>
   );
 };

@@ -53,7 +53,7 @@ const updateSubmission = (store: SampleStore, id: string, request: UpdateSubmiss
   );
   const current = findSubmission(store, id);
   checkVersion(current, version);
-  checkAssignee(store, assignedTo);
+  checkAssignee(store, assignedTo, current.assignedTo);
   if (listingId !== null && !store.state.listings.some((listing) => listing.id === listingId)) {
     throw notFound('The house');
   }
@@ -105,7 +105,7 @@ const updateLead = (store: SampleStore, id: string, request: UpdateLeadRequest) 
   const { version, status, assignedTo, notes } = parseInput(updateLeadRequestSchema, request);
   const current = findLead(store, id);
   checkVersion(current, version);
-  checkAssignee(store, assignedTo);
+  checkAssignee(store, assignedTo, current.assignedTo);
   const saved: StaffLead = parseInput(staffLeadSchema, {
     ...current,
     status,

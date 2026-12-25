@@ -20,6 +20,13 @@ allowBuilds:
   '@parcel/watcher': false
   # The prepare script already installs the hooks.
   lefthook: false
+  # Optional native speed-ups for ssh in the Docker client; plain JavaScript works.
+  cpu-features: false
+  ssh2: false
+  # Ships its binary as an optional platform package; the script only checks it.
+  esbuild: false
+  # The script only prints a notice.
+  protobufjs: false
 
 # Patched versions of packages that only tools pull in (see DECISIONS.md).
 overrides:

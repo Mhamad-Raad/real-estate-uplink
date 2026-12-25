@@ -1,7 +1,13 @@
 import { getTranslate } from '@/lib/translate';
-import { ComingSoon } from '@/ui';
+import { PageHeader } from '@/ui';
+import { SubmissionsBoard } from './submissions-board';
 
 export const SubmissionsPage = async () => {
   const t = await getTranslate();
-  return <ComingSoon title={t('dashboard.nav.submissions')} />;
+  return (
+    <>
+      <PageHeader title={t('dashboard.nav.submissions')} />
+      <SubmissionsBoard />
+    </>
+  );
 };

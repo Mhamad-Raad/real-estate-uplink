@@ -16,7 +16,7 @@ import {
   pressedFeature,
   type PressedFeature,
 } from './pressed-feature';
-import type { MapPin } from './sample-pins';
+import type { PricePin } from './sample-pins';
 
 /** Past the last cluster zoom every pin stands alone, so this zoom always opens a cluster. */
 const OPENS_EVERY_CLUSTER = CLUSTER_MAX_ZOOM + 1;
@@ -32,7 +32,7 @@ export type ClusterResult = 'opened' | 'none' | 'stale';
 export type CityMapHandle = {
   /** Opens the biggest cluster on screen, if there is one. */
   readonly openLargestCluster: () => Promise<ClusterResult>;
-  readonly showPin: (pin: MapPin) => void;
+  readonly showPin: (pin: PricePin) => void;
 };
 
 type MapActions = {

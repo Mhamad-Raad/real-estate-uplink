@@ -1,16 +1,17 @@
 import {
+  OVERVIEW_DAYS,
   type Overview,
   leadStatusSchema,
   listingStatusSchema,
   overviewSchema,
   submissionStatusSchema,
 } from '@uplink/contracts';
+import { intBetween, seededRandom, seedFrom } from '@uplink/contracts/samples';
 import type { SampleStore } from './store.ts';
 
 const DAY_MS = 86_400_000;
 /** Iraq is UTC+3 all year, so a day there starts at 21:00 UTC the evening before. */
 const BAGHDAD_OFFSET_MS = 3 * 3_600_000;
-const DAYS = 14;
 
 const countBy = <Key extends string>(keys: readonly Key[], values: readonly Key[]) =>
   Object.fromEntries(keys.map((key) => [key, values.filter((value) => value === key).length]));
@@ -18,8 +19,19 @@ const countBy = <Key extends string>(keys: readonly Key[], values: readonly Key[
 const baghdadDay = (instant: number) =>
   new Date(instant + BAGHDAD_OFFSET_MS).toISOString().slice(0, 10);
 
+/**
+ * The samples have no view events, so each day gets a fixed made-up number: about 25 views per
+ * published house, the same for the same day and the same number of houses.
+ */
+const sampleViews = (day: string, published: number) =>
+  published * intBetween(seededRandom(seedFrom(`views:${day}`)), 15, 35);
+
 export const overview = ({ state, now }: SampleStore): Overview => {
   const today = now().getTime();
+  const days = Array.from({ length: OVERVIEW_DAYS }, (_, index) =>
+    baghdadDay(today - (OVERVIEW_DAYS - 1 - index) * DAY_MS),
+  );
+  const published = state.listings.filter(({ status }) => status === 'published').length;
   const leadDays = state.leads.map(({ createdAt }) => baghdadDay(Date.parse(createdAt)));
   return overviewSchema.parse({
     listings: countBy(
@@ -34,9 +46,10 @@ export const overview = ({ state, now }: SampleStore): Overview => {
       submissionStatusSchema.options,
       state.submissions.map(({ status }) => status),
     ),
-    leadsPerDay: Array.from({ length: DAYS }, (_, index) => {
-      const day = baghdadDay(today - (DAYS - 1 - index) * DAY_MS);
-      return { day, count: leadDays.filter((leadDay) => leadDay === day).length };
-    }),
+    leadsPerDay: days.map((day) => ({
+      day,
+      count: leadDays.filter((leadDay) => leadDay === day).length,
+    })),
+    viewsPerDay: days.map((day) => ({ day, count: sampleViews(day, published) })),
   });
 };

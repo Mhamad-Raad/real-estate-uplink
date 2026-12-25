@@ -19,6 +19,7 @@ import {
 } from '@/ui';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
+import { RoleChoice } from './role-choice';
 
 type TopBarProps = { readonly locale: Locale; readonly theme: Scheme };
 
@@ -101,6 +102,8 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
             onChange={changeTheme}
             disabled={saving !== undefined}
           />
+          <MenuSeparator />
+          <RoleChoice />
           <MenuSeparator />
           {/* Sign-in arrives with staff accounts; until then there is nothing to sign out of. */}
           <MenuItem disabled>

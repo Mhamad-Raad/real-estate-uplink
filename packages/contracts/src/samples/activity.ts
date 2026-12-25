@@ -27,7 +27,12 @@ const priceChanges = (listing: StaffListing | undefined, actor: Actor): Activity
           entityId: listing.id,
           entityLabel: listing.code,
           changes: [
-            { field: 'ours', before: listing.price.ours + 500_000, after: listing.price.ours },
+            // Money is logged as "<smallest unit> <currency>", as the sample adapter logs it.
+            {
+              field: 'ours',
+              before: `${String(listing.price.ours + 500_000)} ${listing.price.currency}`,
+              after: `${String(listing.price.ours)} ${listing.price.currency}`,
+            },
           ],
           at: listing.updatedAt,
         }),

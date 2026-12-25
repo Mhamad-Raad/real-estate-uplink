@@ -1,0 +1,8 @@
+# Nightly full backup of the staging database to R2. WAL goes there all day on its own.
+# Install on the VPS as /etc/cron.d/uplink-staging-backup (no dot in that name). Assumes the repo is
+# checked out at /srv/uplink. Cron runs in UTC: 00:30 is 03:30 in Baghdad. Old backups past the
+# 30-day retention are removed by the same command. The log is rotated by
+# infra/staging/backup.logrotate. Nothing alerts on a failed run yet:
+# https://github.com/Mhamad-Raad/real-estate-uplink/issues/84
+SHELL=/bin/sh
+30 0 * * * root cd /srv/uplink && docker compose -f infra/staging/compose.yml exec -T -u postgres postgres pgbackrest --stanza=uplink --type=full backup >> /var/log/uplink-staging-backup.log 2>&1

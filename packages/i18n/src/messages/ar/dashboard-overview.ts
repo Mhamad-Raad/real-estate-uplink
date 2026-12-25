@@ -1,7 +1,64 @@
 import type { LocaleMessages } from '../locale-messages.ts';
 import type { dashboardOverview as source } from '../ckb/dashboard-overview.ts';
 
-export const dashboardOverview = { dashboardOverview: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'ar'
->;
+export const dashboardOverview = {
+  dashboardOverview: {
+    counters: {
+      label: 'الأرقام',
+      newLeads: 'طلبات جديدة',
+      newSubmissions: 'عقارات مرسلة جديدة',
+      publishedHouses: 'عقارات منشورة',
+      views: 'مشاهدات في 14 يوماً',
+    },
+    chart: {
+      title: 'آخر 14 يوماً',
+      series: 'ماذا نعرض',
+      leads: 'الطلبات',
+      views: 'المشاهدات',
+      showTable: 'كجدول',
+      showChart: 'كرسم بياني',
+      day: 'اليوم',
+      count: 'العدد',
+      leadsCount_zero: '{{value}} طلب',
+      leadsCount_one: '{{value}} طلب',
+      leadsCount_two: '{{value}} طلب',
+      leadsCount_few: '{{value}} طلبات',
+      leadsCount_many: '{{value}} طلباً',
+      leadsCount_other: '{{value}} طلب',
+      viewsCount_zero: '{{value}} مشاهدة',
+      viewsCount_one: '{{value}} مشاهدة',
+      viewsCount_two: '{{value}} مشاهدة',
+      viewsCount_few: '{{value}} مشاهدات',
+      viewsCount_many: '{{value}} مشاهدة',
+      viewsCount_other: '{{value}} مشاهدة',
+      emptyLeads: 'لم تصل طلبات في آخر 14 يوماً.',
+      emptyViews: 'لا مشاهدات في آخر 14 يوماً.',
+    },
+    activity: {
+      title: 'آخر النشاطات',
+      seeAll: 'كل النشاطات',
+      empty: 'لا نشاطات بعد.',
+      by: 'بواسطة {{name}}',
+      actions: {
+        create: 'أُضيف',
+        update: 'عُدّل',
+        delete: 'حُذف',
+        change_status: 'تغيّرت الحالة',
+        change_price: 'تغيّر السعر',
+        assign: 'أُسند',
+        publish: 'نُشر',
+        sign_in: 'سجّل الدخول',
+      },
+      entities: {
+        listing: 'عقار',
+        tour: 'جولة 360°',
+        submission: 'عقار مرسل',
+        lead: 'طلب',
+        home_section: 'قسم الرئيسية',
+        area: 'منطقة',
+        staff: 'عضو في الفريق',
+        settings: 'الإعدادات',
+      },
+    },
+  },
+} as const satisfies LocaleMessages<typeof source, 'ar'>;

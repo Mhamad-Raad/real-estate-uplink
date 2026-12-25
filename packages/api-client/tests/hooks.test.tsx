@@ -5,10 +5,13 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import {
   createIdempotencyKey,
+  createQueryClient,
+  FIRST_PAGE,
   isRetryable,
   queryKeys,
   UplinkApiError,
   UplinkApiProvider,
+  useActivity,
   useCreateLead,
   useHome,
   useListing,
@@ -128,6 +131,32 @@ describe('hooks', () => {
     await waitFor(() => {
       expect(client.getQueryState(queryKeys.staff.overview())?.dataUpdateCount).toBe(2);
     });
+  });
+
+  it('starts from data the server already loaded, without loading again', async () => {
+    const server = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [overview, activity] = await Promise.all([
+      server.staff.getOverview(),
+      server.staff.listActivity({}, FIRST_PAGE),
+    ]);
+    // The app's client: data younger than its stale time is not loaded again. The browser's API
+    // fails, so any request would show.
+    const client = createQueryClient();
+    const browser = createSampleApi({ failure: 'NETWORK', now: () => SAMPLE_EPOCH });
+    const wrapper = ({ children }: { readonly children: ReactNode }) => (
+      <UplinkApiProvider api={browser} queryClient={client}>
+        {children}
+      </UplinkApiProvider>
+    );
+    const { result } = renderHook(
+      () => ({ overview: useOverview(overview), activity: useActivity({}, activity) }),
+      { wrapper },
+    );
+    expect(result.current.overview.data).toEqual(overview);
+    expect(result.current.activity.data?.pages).toEqual([activity]);
+    expect(result.current.overview.isFetching).toBe(false);
+    expect(result.current.activity.isFetching).toBe(false);
+    expect(result.current.overview.isError || result.current.activity.isError).toBe(false);
   });
 
   it('needs the provider', () => {

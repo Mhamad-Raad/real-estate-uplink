@@ -1,7 +1,55 @@
-import type { dashboardAreas as source } from '../ckb/dashboard-areas.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
+import type { dashboardAreas as source } from '../ckb/dashboard-areas.ts';
 
-export const dashboardAreas = { dashboardAreas: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'ar'
->;
+export const dashboardAreas = {
+  dashboardAreas: {
+    tree: 'المحافظات والمدن والأحياء',
+    kinds: { governorate: 'محافظة', city: 'مدينة', neighborhood: 'حي' },
+    search: 'البحث عن منطقة',
+    searchHint: 'بأي اسم أو تهجئة أخرى.',
+    noMatch: 'لا توجد منطقة تطابق هذا البحث.',
+    addGovernorate: 'إضافة محافظة',
+    addCity: 'إضافة مدينة في {{name}}',
+    addNeighborhood: 'إضافة حي في {{name}}',
+    edit: 'تعديل {{name}}',
+    show: 'عرض المناطق في {{name}}',
+    hide: 'إخفاء المناطق في {{name}}',
+    inside_zero: 'لا مناطق بداخلها',
+    inside_one: 'منطقة واحدة بداخلها',
+    inside_two: 'منطقتان بداخلها',
+    inside_few: '{{count}} مناطق بداخلها',
+    inside_many: '{{count}} منطقة بداخلها',
+    inside_other: '{{count}} منطقة بداخلها',
+    aliasesCount_zero: 'لا تهجئات أخرى',
+    aliasesCount_one: 'تهجئة أخرى واحدة',
+    aliasesCount_two: 'تهجئتان أخريان',
+    aliasesCount_few: '{{count}} تهجئات أخرى',
+    aliasesCount_many: '{{count}} تهجئة أخرى',
+    aliasesCount_other: '{{count}} تهجئة أخرى',
+    newTitle: {
+      governorate: 'محافظة جديدة',
+      city: 'مدينة جديدة',
+      neighborhood: 'حي جديد',
+    },
+    editTitle: 'تعديل {{name}}',
+    name: 'الاسم',
+    nameIn: 'الاسم بـ{{language}}',
+    parent: 'تقع في',
+    aliases: 'تهجئات أخرى',
+    aliasesHint: 'كل واحدة في سطر، كما يكتبها الناس في البحث. {{limit}} كحد أقصى.',
+    problems: {
+      missingName: 'اكتب الاسم بالكردية.',
+      tooManyAliases: 'لا تزيد عن {{limit}} تهجئة أخرى.',
+      aliasTooLong: 'إحدى التهجئات طويلة جداً.',
+      noParent: 'اختر أين تقع.',
+      invalid: 'بعض القيم غير مسموحة. راجع الحقول.',
+    },
+    save: 'حفظ المنطقة',
+    saved: 'تم حفظ المنطقة',
+    conflict: 'شخص آخر غيّر هذه المنطقة قبلك. صار يعرض نسخته الآن؛ حاول مرة ثانية.',
+    failed: 'ما نجحت العملية. تأكد من الاتصال وحاول مرة ثانية.',
+    emptyTitle: 'لا مناطق بعد',
+    emptyBody: 'أضف محافظة، ثم مدنها وأحياءها.',
+    readOnly: 'دورك يسمح بمشاهدة المناطق فقط، بدون تعديل.',
+  },
+} as const satisfies LocaleMessages<typeof source, 'ar'>;

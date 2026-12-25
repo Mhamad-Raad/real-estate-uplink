@@ -1,1 +1,8 @@
-export const update = { updateRequired: { title: 'تکایە ئەپەکە نوێ بکەرەوە' } } as const;
+export const update = {
+  updateRequired: {
+    title: 'تکایە ئەپەکە نوێ بکەرەوە',
+    body: 'ئەم وەشانە چیتر کار ناکات. بۆ بەردەوامبوون، وەشانە نوێیەکە لە ستۆر دابگرە.',
+    action: 'ئێستا نوێی بکەرەوە',
+    storeFailed: 'ستۆرەکە نەکرایەوە. تکایە لەوێ بەدوای {{app}} بگەڕێ.',
+  },
+} as const;

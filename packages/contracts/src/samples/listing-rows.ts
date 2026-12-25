@@ -78,7 +78,7 @@ const terms = (row: ListingRow): PriceTerms => {
 };
 
 /** A few hundred metres from the neighbourhood centre, the same every time. */
-const placeNear = ({ lat, lng }: Point, key: string): Point => {
+export const placeNear = ({ lat, lng }: Point, key: string): Point => {
   const random = seededRandom(seedFrom(key));
   return {
     lat: Number((lat + (random() - 0.5) * 0.01).toFixed(6)),

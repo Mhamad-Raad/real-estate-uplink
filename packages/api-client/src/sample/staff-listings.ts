@@ -1,22 +1,22 @@
 import {
   type ChangeListingStatusRequest,
+  type ReorderListingPhotosRequest,
   type ListingWrite,
   type SaveListingRequest,
-  type SaveTourRequest,
   type StaffListing,
+  type ListingStatus,
+  type PublishProblem,
   type StaffListingQuery,
   type StaffPrice,
-  type ChangeTourStatusRequest,
-  changeTourStatusRequestSchema,
-  type StaffTour,
   canChangeListingStatus,
   changeListingStatusRequestSchema,
   cityIdOf,
+  dealOf,
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
+  reorderListingPhotosRequestSchema,
   saveListingRequestSchema,
-  saveTourRequestSchema,
   staffListingQuerySchema,
   toUsdCents,
 } from '@uplink/contracts';
@@ -35,31 +35,46 @@ import {
   sampleError,
 } from './store.ts';
 
-const findListing = (store: SampleStore, id: string) => {
+export const findListing = (store: SampleStore, id: string) => {
   const listing = store.state.listings.find((item) => item.id === id);
   if (!listing) throw notFound('The house');
   return listing;
 };
 
-const replaceListing = (store: SampleStore, listing: StaffListing) => {
+export const replaceListing = (store: SampleStore, listing: StaffListing) => {
   store.state.listings = store.state.listings.map((item) =>
     item.id === listing.id ? listing : item,
   );
   return listing;
 };
 
+const SORTERS = {
+  updated: (a: StaffListing, b: StaffListing) => a.updatedAt.localeCompare(b.updatedAt),
+  price: (a: StaffListing, b: StaffListing) => a.priceUsdCents - b.priceUsdCents,
+  code: (a: StaffListing, b: StaffListing) => a.code.localeCompare(b.code),
+} as const;
+
 const listListings = (store: SampleStore, query: StaffListingQuery) => {
-  const { status, cityId, q } = parseInput(staffListingQuerySchema, query);
+  const { status, deal, propertyType, cityId, areaId, code, q, sort } = parseInput(
+    staffListingQuerySchema,
+    query,
+  );
   const areas = new Map(store.state.areas.map((area) => [area.id, area]));
   const words = q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
+  const { by, order } = sort ?? { by: 'updated', order: 'desc' };
+  const direction = order === 'asc' ? 1 : -1;
   return store.state.listings
     .filter((listing) => status === undefined || listing.status === status)
+    .filter((listing) => deal === undefined || dealOf(listing.price.terms) === deal)
+    .filter((listing) => propertyType === undefined || listing.propertyType === propertyType)
     .filter((listing) => cityId === undefined || cityIdOf(listing.areaId, areas) === cityId)
+    .filter((listing) => areaId === undefined || listing.areaId === areaId)
+    .filter((listing) => code === undefined || listing.code === code)
     .filter((listing) => {
       const text = normalizeSearchText(listingSearchWords(listing, areas));
       return words.every((word) => text.includes(word));
     })
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort((a, b) => direction * SORTERS[by](a, b) || a.id.localeCompare(b.id));
 };
 
 /** Fields every write sets: who, when, the next version and the price in US cents. */
@@ -78,9 +93,18 @@ const nextCode = (listings: readonly StaffListing[]) => {
   return `UPL-${String(highest + 1).padStart(4, '0')}`;
 };
 
+/** Only houses customers can find on the market get a Featured place, as in the API. */
+const isOnMarket = (status: ListingStatus) => status === 'published' || status === 'reserved';
+
+const featuredNotOnMarket = () =>
+  sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
+    rule: 'featured_not_on_market',
+  });
+
 const createListing = (store: SampleStore, write: ListingWrite): StaffListing => {
   const fields = parseInput(listingWriteSchema, write);
-  checkPlace(store, fields.areaId);
+  checkPlace(store, fields.areaId, { keep: null, onOffer: false });
+  if (fields.featured !== null) throw featuredNotOnMarket();
   const at = store.now().toISOString();
   const listing = stamped(store, {
     ...fields,
@@ -144,11 +168,36 @@ const priceChanges = (before: StaffPrice, after: StaffPrice) => {
   ].filter((change) => change.before !== change.after);
 };
 
+const isSameFeatured = (a: StaffListing['featured'], b: StaffListing['featured']) =>
+  a?.until === b?.until && a?.rank === b?.rank;
+
+const priceRefusal = (current: StaffListing, price: StaffPrice) => {
+  if (current.status === 'archived') return 'listing_archived';
+  if (current.closedAt !== null && dealOf(price.terms) !== dealOf(current.price.terms)) {
+    return 'deal_locked';
+  }
+  return null;
+};
+
+/** The house rules a save must keep beside the form's own checks, as the API keeps them. */
+const checkSave = (current: StaffListing, fields: ListingWrite) => {
+  const featuring = fields.featured !== null && !isSameFeatured(fields.featured, current.featured);
+  if (featuring && !isOnMarket(current.status)) throw featuredNotOnMarket();
+  if (priceChanges(current.price, fields.price).length === 0) return;
+  const problem = priceRefusal(current, fields.price);
+  if (problem !== null) {
+    throw sampleError('LISTING_PRICE_INVALID', 'That price cannot be set now.', {
+      problems: [problem],
+    });
+  }
+};
+
 const saveListing = (store: SampleStore, id: string, request: SaveListingRequest) => {
   const { version, listing: fields } = parseInput(saveListingRequestSchema, request);
   const current = findListing(store, id);
   checkVersion(current, version);
-  checkPlace(store, fields.areaId);
+  checkPlace(store, fields.areaId, { keep: current.areaId, onOffer: false });
+  checkSave(current, fields);
   const saved = stamped(store, { ...fields, ...systemFields(current), version: version + 1 });
   const changes = priceChanges(current.price, saved.price);
   record(store, {
@@ -161,6 +210,14 @@ const saveListing = (store: SampleStore, id: string, request: SaveListingRequest
   return replaceListing(store, saved);
 };
 
+/** What publishing still needs, the area included: customers no longer see an archived one. */
+const publishMissing = (store: SampleStore, listing: StaffListing): PublishProblem[] => {
+  const area = store.state.areas.find(({ id }) => id === listing.areaId);
+  // A missing area counts as archived: customers cannot see it either.
+  const archived = area?.archivedAt !== null;
+  return [...publishProblems(listing), ...(archived ? (['area_archived'] as const) : [])];
+};
+
 const changeStatus = (store: SampleStore, id: string, request: ChangeListingStatusRequest) => {
   const { version, status } = parseInput(changeListingStatusRequestSchema, request);
   const current = findListing(store, id);
@@ -171,7 +228,7 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
       `A ${current.status} house cannot become ${status}.`,
     );
   }
-  const missing = status === 'published' ? publishProblems(current) : [];
+  const missing = status === 'published' ? publishMissing(store, current) : [];
   if (missing.length > 0) {
     throw sampleError('LISTING_STATUS_INVALID', 'The house is not ready to publish.', { missing });
   }
@@ -183,6 +240,7 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
     version: version + 1,
     publishedAt: current.publishedAt ?? (status === 'published' ? at : null),
     closedAt: closes ? at : current.closedAt,
+    featured: isOnMarket(status) ? current.featured : null,
   });
   record(store, {
     action: 'change_status',
@@ -194,67 +252,24 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
   return replaceListing(store, saved);
 };
 
-const saveTour = (store: SampleStore, listingId: string, request: SaveTourRequest): StaffTour => {
-  const { version, tour } = parseInput(saveTourRequestSchema, request);
-  const listing = findListing(store, listingId);
-  const current = store.state.tours.find((item) => item.listingId === listingId);
-  if (current) checkVersion(current, version);
-  const at = store.now().toISOString();
-  const saved: StaffTour = current
-    ? { ...current, ...tour, version: version + 1, updatedAt: at }
-    : {
-        ...tour,
-        id: store.newId('tour'),
-        listingId,
-        status: 'draft',
-        version: 1,
-        publishedAt: null,
-        updatedAt: at,
-      };
-  store.state.tours = [saved, ...store.state.tours.filter((item) => item.id !== saved.id)];
-  if (listing.tourId !== saved.id) replaceListing(store, { ...listing, tourId: saved.id });
+const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPhotosRequest) => {
+  const { version, photoIds } = parseInput(reorderListingPhotosRequestSchema, request);
+  const current = findListing(store, id);
+  checkVersion(current, version);
+  const byId = new Map(current.photos.map((photo) => [photo.id, photo]));
+  const photos = photoIds.flatMap((photoId) => byId.get(photoId) ?? []);
+  if (photos.length !== current.photos.length || photoIds.length !== photos.length) {
+    throw sampleError('VALIDATION_FAILED', 'Send every photo of the house, each once.');
+  }
+  const saved = stamped(store, { ...current, photos, version: version + 1 });
   record(store, {
     action: 'update',
-    entity: 'tour',
-    entityId: saved.id,
-    entityLabel: listing.code,
-    changes: [],
+    entity: 'listing',
+    entityId: id,
+    entityLabel: saved.code,
+    changes: [{ field: 'photos', before: null, after: null }],
   });
-  return saved;
-};
-
-const findTour = (store: SampleStore, listingId: string) => {
-  const tour = store.state.tours.find((item) => item.listingId === listingId);
-  if (!tour) throw notFound('The tour');
-  return tour;
-};
-
-const changeTourStatus = (
-  store: SampleStore,
-  listingId: string,
-  request: ChangeTourStatusRequest,
-): StaffTour => {
-  const { version, status } = parseInput(changeTourStatusRequestSchema, request);
-  const listing = findListing(store, listingId);
-  const current = findTour(store, listingId);
-  checkVersion(current, version);
-  const at = store.now().toISOString();
-  const saved: StaffTour = {
-    ...current,
-    status,
-    version: version + 1,
-    publishedAt: status === 'published' ? at : current.publishedAt,
-    updatedAt: at,
-  };
-  store.state.tours = store.state.tours.map((item) => (item.id === saved.id ? saved : item));
-  record(store, {
-    action: status === 'published' ? 'publish' : 'change_status',
-    entity: 'tour',
-    entityId: saved.id,
-    entityLabel: listing.code,
-    changes: [{ field: 'status', before: current.status, after: status }],
-  });
-  return saved;
+  return replaceListing(store, saved);
 };
 
 export const sampleListingsApi = (
@@ -267,9 +282,7 @@ export const sampleListingsApi = (
   | 'createListing'
   | 'saveListing'
   | 'changeListingStatus'
-  | 'getTour'
-  | 'saveTour'
-  | 'changeTourStatus'
+  | 'reorderListingPhotos'
 > => ({
   getOverview: (options) => answer(store, options, () => overview(store)),
   listListings: (query, page, options) =>
@@ -280,13 +293,6 @@ export const sampleListingsApi = (
     answer(store, options, () => saveListing(store, id, request)),
   changeListingStatus: (id, request, options) =>
     answer(store, options, () => changeStatus(store, id, request)),
-  getTour: (listingId, options) =>
-    answer(store, options, () => {
-      findListing(store, listingId);
-      return store.state.tours.find((tour) => tour.listingId === listingId) ?? null;
-    }),
-  saveTour: (listingId, request, options) =>
-    answer(store, options, () => saveTour(store, listingId, request)),
-  changeTourStatus: (listingId, request, options) =>
-    answer(store, options, () => changeTourStatus(store, listingId, request)),
+  reorderListingPhotos: (id, request, options) =>
+    answer(store, options, () => reorderPhotos(store, id, request)),
 });

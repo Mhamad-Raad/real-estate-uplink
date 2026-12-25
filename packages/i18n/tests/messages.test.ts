@@ -5,6 +5,7 @@ import { ckbParts } from '../src/messages/ckb/index.ts';
 import { composeMessages } from '../src/messages/compose.ts';
 import { enParts } from '../src/messages/en/index.ts';
 import { createTranslator, messages } from '../src/messages/index.ts';
+import { createTranslatorFrom } from '../src/messages/translator.ts';
 import { pluralForm, pluralForms } from '../src/plural-form.ts';
 
 const PLURAL = /_(zero|one|two|few|many|other)$/;
@@ -129,5 +130,23 @@ describe('composing feature files', () => {
     expect(() =>
       composeMessages({ home: { home: { title: 'a' } }, other: { home: { title: 'b' } } }),
     ).toThrow('The "home" words are in both "home" and "other".');
+  });
+});
+
+describe('createTranslatorFrom', () => {
+  it('works with the words of one language only', () => {
+    const translate = createTranslatorFrom('en', { en: messages.en }).t;
+    expect(translate('states.errorTitle')).toBe(messages.en.states.errorTitle);
+    expect(translate('states.errorTitle')).toBe(createTranslator('en').t('states.errorTitle'));
+  });
+
+  it('keeps the plural rules of the language', () => {
+    const translate = createTranslatorFrom('ar', { ar: messages.ar }).t;
+    const full = createTranslator('ar').t;
+    for (const count of [0, 1, 2, 5, 11, 100]) {
+      expect(translate('dashboardOverview.chart.leadsCount', { count, value: String(count) })).toBe(
+        full('dashboardOverview.chart.leadsCount', { count, value: String(count) }),
+      );
+    }
   });
 });

@@ -3,15 +3,18 @@ import {
   APPROXIMATE_RADIUS_M,
   canChangeListingStatus,
   factProblems,
+  featureListingRequestSchema,
   isPublicStatus,
   listingDetailSchema,
   nextListingStatuses,
   publishProblems,
+  setListingPricesRequestSchema,
   staffListingSchema,
   toListingCard,
   toListingDetail,
   toMapPin,
   type StaffListing,
+  unfeatureListingRequestSchema,
 } from '../src/index.ts';
 import { createListingFactory, createSamples, SAMPLE_EPOCH } from '../src/samples/index.ts';
 
@@ -186,5 +189,36 @@ describe('public presenters', () => {
     const detail = toListingDetail(house(), context);
     expect(listingDetailSchema.safeParse(detail).success).toBe(true);
     expect(listingDetailSchema.safeParse({ ...detail, owner: house().owner }).success).toBe(false);
+  });
+});
+
+describe('price and featured requests', () => {
+  const price = { currency: 'USD', official: 100_00, ours: 90_00, terms: { kind: 'cash' } };
+  const until = '2027-01-01T00:00:00Z';
+
+  it('set prices with the version read, by the price rules', () => {
+    expect(setListingPricesRequestSchema.safeParse({ version: 2, price }).success).toBe(true);
+    const above = { ...price, ours: 110_00 };
+    const issue = setListingPricesRequestSchema.safeParse({ version: 2, price: above }).error
+      ?.issues[0];
+    expect(issue?.path).toEqual(['price', 'ours']);
+    expect(setListingPricesRequestSchema.safeParse({ price }).success).toBe(false);
+  });
+
+  it('feature a house at a rank from 1 to 100', () => {
+    const request = (rank: number) => ({ version: 1, featured: { until, rank } });
+    expect(featureListingRequestSchema.safeParse(request(1)).success).toBe(true);
+    expect(featureListingRequestSchema.safeParse(request(0)).success).toBe(false);
+    expect(featureListingRequestSchema.safeParse(request(101)).success).toBe(false);
+    expect(featureListingRequestSchema.safeParse({ version: 1, featured: null }).success).toBe(
+      false,
+    );
+  });
+
+  it('unfeature with the version only', () => {
+    expect(unfeatureListingRequestSchema.safeParse({ version: 1 }).success).toBe(true);
+    expect(unfeatureListingRequestSchema.safeParse({ version: 1, featured: null }).success).toBe(
+      false,
+    );
   });
 });

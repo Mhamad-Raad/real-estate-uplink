@@ -26,6 +26,8 @@ describe('base rules', () => {
       '@typescript-eslint/switch-exhaustiveness-check',
     ],
     ['export const f = () => { Promise.resolve(1); };', '@typescript-eslint/no-floating-promises'],
+    ["export { db } from '@uplink/db';", 'no-restricted-imports'],
+    ["export { db } from '@uplink/db/testing';", 'no-restricted-imports'],
   ])('rejects %s', async (code, rule) => {
     expect(await check(code)).toContain(rule);
   });

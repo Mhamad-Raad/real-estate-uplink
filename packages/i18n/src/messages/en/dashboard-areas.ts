@@ -1,7 +1,47 @@
-import type { dashboardAreas as source } from '../ckb/dashboard-areas.ts';
 import type { LocaleMessages } from '../locale-messages.ts';
+import type { dashboardAreas as source } from '../ckb/dashboard-areas.ts';
 
-export const dashboardAreas = { dashboardAreas: {} } as const satisfies LocaleMessages<
-  typeof source,
-  'en'
->;
+export const dashboardAreas = {
+  dashboardAreas: {
+    tree: 'Governorates, cities and neighbourhoods',
+    kinds: { governorate: 'Governorate', city: 'City', neighborhood: 'Neighbourhood' },
+    search: 'Find an area',
+    searchHint: 'By any name or other spelling.',
+    noMatch: 'No area matches this search.',
+    addGovernorate: 'Add a governorate',
+    addCity: 'Add a city in {{name}}',
+    addNeighborhood: 'Add a neighbourhood in {{name}}',
+    edit: 'Edit {{name}}',
+    show: 'Show the areas in {{name}}',
+    hide: 'Hide the areas in {{name}}',
+    inside_one: '{{count}} area inside',
+    inside_other: '{{count}} areas inside',
+    aliasesCount_one: '{{count}} other spelling',
+    aliasesCount_other: '{{count}} other spellings',
+    newTitle: {
+      governorate: 'New governorate',
+      city: 'New city',
+      neighborhood: 'New neighbourhood',
+    },
+    editTitle: 'Edit {{name}}',
+    name: 'Name',
+    nameIn: 'Name in {{language}}',
+    parent: 'Inside',
+    aliases: 'Other spellings',
+    aliasesHint: 'One per line, as people type them in a search. At most {{limit}}.',
+    problems: {
+      missingName: 'Write the name in Kurdish.',
+      tooManyAliases: 'Keep it to {{limit}} other spellings.',
+      aliasTooLong: 'An other spelling is too long.',
+      noParent: 'Choose where it sits.',
+      invalid: 'Some values are not allowed. Check the fields.',
+    },
+    save: 'Save the area',
+    saved: 'Area saved',
+    conflict: 'Someone else changed this area first. It now shows their version; try again.',
+    failed: 'That did not work. Check your connection and try again.',
+    emptyTitle: 'No areas yet',
+    emptyBody: 'Add a governorate, then its cities and neighbourhoods.',
+    readOnly: 'Your role can look at the areas but not change them.',
+  },
+} as const satisfies LocaleMessages<typeof source, 'en'>;

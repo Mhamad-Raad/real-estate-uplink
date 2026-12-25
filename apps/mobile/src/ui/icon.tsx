@@ -10,7 +10,10 @@ const ICONS = {
   bath: { ios: 'shower', android: 'shower' },
   bed: { ios: 'bed.double', android: 'bed' },
   call: { ios: 'phone.fill', android: 'call' },
+  callBack: { ios: 'phone.arrow.down.left', android: 'phone_callback' },
+  chat: { ios: 'message.fill', android: 'chat' },
   check: { ios: 'checkmark.circle.fill', android: 'check_circle' },
+  chevronDown: { ios: 'chevron.down', android: 'expand_more' },
   close: { ios: 'xmark', android: 'close' },
   error: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
   gyroscope: { ios: 'gyroscope', android: 'screen_rotation' },
@@ -18,6 +21,7 @@ const ICONS = {
   // Android symbols have no filled style, and colour alone is not enough to tell them apart.
   heartFilled: { ios: 'heart.fill', android: 'heart_check' },
   info: { ios: 'info.circle', android: 'info' },
+  location: { ios: 'location.fill', android: 'near_me' },
   offline: { ios: 'wifi.slash', android: 'wifi_off' },
   rooms: { ios: 'square.grid.2x2', android: 'grid_view' },
   search: { ios: 'magnifyingglass', android: 'search' },

@@ -8,6 +8,7 @@ import {
   matchLocale,
   normalizePhone,
   normalizeSearchText,
+  removeDirectionMarks,
   toLatinDigits,
 } from '../src/index.ts';
 
@@ -118,4 +119,13 @@ describe('search text', () => {
 
 it('converts digits only', () => {
   expect(toLatinDigits('٢٠٢٦ و ۱۲ and 7')).toBe('2026 و 12 and 7');
+});
+
+describe('removeDirectionMarks', () => {
+  it('drops pasted direction marks and keeps joiners', () => {
+    expect(removeDirectionMarks('\u202bهەمە کەریم\u202c')).toBe('هەمە کەریم');
+    expect(removeDirectionMarks('\u200f120,000\u200e\ufeff')).toBe('120,000');
+    expect(removeDirectionMarks('\u2066SUB-0001\u2069')).toBe('SUB-0001');
+    expect(removeDirectionMarks('می\u200cخواهم')).toBe('می\u200cخواهم');
+  });
 });

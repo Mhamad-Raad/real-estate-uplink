@@ -1,4 +1,4 @@
-import type { City, StaffArea } from '../area.ts';
+import type { City, MapView, StaffArea } from '../area.ts';
 import type { I18nText } from '../shared/text.ts';
 import { sampleId } from './random.ts';
 
@@ -68,10 +68,17 @@ export const sampleAreaId = (key: string) => sampleId(`area:${key}`);
 
 const SAMPLE_UPDATED_AT = '2026-12-01T09:00:00.000Z';
 
+/** The map view the map spike settled on for each city. */
+const MAP_VIEWS: Readonly<Record<SampleCityKey, MapView>> = {
+  slemani: { zoom: 12, bounds: { west: 45.25, south: 35.42, east: 45.62, north: 35.7 } },
+  erbil: { zoom: 11.6, bounds: { west: 43.8, south: 36.04, east: 44.22, north: 36.34 } },
+};
+
 const area = (
   [key, name, lat, lng, aliases = []]: PlaceRow,
   kind: StaffArea['kind'],
   parentKey: string | null,
+  mapView: MapView | null = null,
 ): StaffArea => ({
   id: sampleAreaId(key),
   parentId: parentKey === null ? null : sampleAreaId(parentKey),
@@ -79,6 +86,8 @@ const area = (
   name,
   aliases,
   centroid: { lat, lng },
+  mapView,
+  archivedAt: null,
   version: 1,
   updatedAt: SAMPLE_UPDATED_AT,
 });
@@ -101,28 +110,17 @@ export const sampleAreas = (): StaffArea[] =>
     const parent = governorate(city);
     return [
       area(parent, 'governorate', null),
-      area(city, 'city', parent[0]),
+      area(city, 'city', parent[0], MAP_VIEWS[cityKey]),
       ...NEIGHBOURHOODS[cityKey].map((row) => area(row, 'neighborhood', cityKey)),
     ];
   });
 
-/** The cities in the app config, with the map view the map spike settled on. */
-export const sampleCities = (): City[] => [
-  {
-    id: sampleAreaId('slemani'),
-    name: SLEMANI[1],
-    center: { lat: SLEMANI[2], lng: SLEMANI[3] },
-    zoom: 12,
-    bounds: { west: 45.25, south: 35.42, east: 45.62, north: 35.7 },
-  },
-  {
-    id: sampleAreaId('erbil'),
-    name: ERBIL[1],
-    center: { lat: ERBIL[2], lng: ERBIL[3] },
-    zoom: 11.6,
-    bounds: { west: 43.8, south: 36.04, east: 44.22, north: 36.34 },
-  },
-];
+/** The cities in the app config, with their map views. */
+export const sampleCities = (): City[] =>
+  SAMPLE_CITY_KEYS.map((key) => {
+    const [, name, lat, lng] = CITY_ROWS[key];
+    return { id: sampleAreaId(key), name, center: { lat, lng }, ...MAP_VIEWS[key] };
+  });
 
 /** Neighbourhood keys per city, for the listings. */
 export const SAMPLE_NEIGHBOURHOODS: Readonly<Record<SampleCityKey, readonly string[]>> = {

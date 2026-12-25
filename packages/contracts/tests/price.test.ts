@@ -33,6 +33,18 @@ describe('price rules', () => {
     expect(result.error?.issues.map(({ path }) => path)).toEqual([['ours']]);
   });
 
+  it('names each broken rule with a code screens can put in words', () => {
+    const result = staffPriceSchema.safeParse({ ...cash, ours: cash.official + 1 });
+    const [issue] = result.error?.issues ?? [];
+    expect(issue?.code === 'custom' && issue.params).toEqual({ problem: 'ours_above_official' });
+    expect(priceProblems(installments(9_000_000, 1)).map(({ code }) => code)).toEqual([
+      'down_payment_not_below_ours',
+    ]);
+    expect(priceProblems(installments(3_000_000, 99_999)).map(({ code }) => code)).toEqual([
+      'installments_below_ours',
+    ]);
+  });
+
   it.each([0, -100, 1.5])('refuses an amount of %s', (amount) => {
     expect(staffPriceSchema.safeParse({ ...cash, ours: amount }).success).toBe(false);
     expect(staffPriceSchema.safeParse({ ...cash, official: amount }).success).toBe(false);

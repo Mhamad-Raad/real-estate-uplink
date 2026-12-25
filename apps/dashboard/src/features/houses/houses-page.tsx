@@ -1,18 +1,19 @@
-import { isolateLtr } from '@uplink/i18n';
-import Link from 'next/link';
+import { Suspense } from 'react';
+import { readPreferences } from '@/lib/read-preferences';
 import { getTranslate } from '@/lib/translate';
-import { buttonStyles, ComingSoon } from '@/ui';
-import { houseHref } from './editor-tabs';
+import { PageHeader } from '@/ui';
+import { HousesTable } from './table/houses-table';
+import { TableSkeleton } from './table/table-skeleton';
 
-const SAMPLE_CODE = 'UPL-0001';
-
+/** The Houses table. Its filters live in the URL, which the table reads in the browser. */
 export const HousesPage = async () => {
-  const t = await getTranslate();
+  const [t, { locale }] = await Promise.all([getTranslate(), readPreferences()]);
   return (
-    <ComingSoon title={t('dashboard.nav.houses')}>
-      <Link href={houseHref(SAMPLE_CODE)} className={buttonStyles({ variant: 'secondary' })}>
-        {t('dashboardHouses.edit', { code: isolateLtr(SAMPLE_CODE) })}
-      </Link>
-    </ComingSoon>
+    <>
+      <PageHeader title={t('dashboard.nav.houses')} />
+      <Suspense fallback={<TableSkeleton loading={t('states.loading')} />}>
+        <HousesTable locale={locale} />
+      </Suspense>
+    </>
   );
 };

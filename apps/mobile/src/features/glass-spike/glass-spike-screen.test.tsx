@@ -5,6 +5,7 @@ import { scrollTo } from 'react-native-reanimated';
 import type * as Reanimated from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AUTO_SCROLL } from './auto-scroll';
+import type * as AutoScroll from './auto-scroll';
 import { GlassSpikeScreen } from './glass-spike-screen';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: jest.fn() }) }));
@@ -16,6 +17,27 @@ jest.mock('react-native-reanimated', () => {
   const actual = jest.requireActual<typeof Reanimated>('react-native-reanimated');
   return { ...actual, __esModule: true, default: actual.default, scrollTo: jest.fn() };
 });
+
+// The real plan is 21 s of frames; on fake timers each one still costs real work, which went over
+// the test limit on busy machines. A short plan runs the same phases in about a tenth of the frames.
+jest.mock('./auto-scroll', () => {
+  const actual = jest.requireActual<typeof AutoScroll>('./auto-scroll');
+  const plan: AutoScroll.AutoScrollPlan = {
+    ...actual.AUTO_SCROLL,
+    settleMs: 200,
+    durationMs: 2_000,
+  };
+  return {
+    ...actual,
+    AUTO_SCROLL: plan,
+    runPhase: (elapsedMs: number) => {
+      'worklet';
+      return actual.runPhase(elapsedMs, plan);
+    },
+  };
+});
+
+const SECONDS = AUTO_SCROLL.durationMs / 1000;
 
 const metrics = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -38,7 +60,7 @@ describe('GlassSpikeScreen', () => {
   it('shows sample houses under the panel', async () => {
     await show();
     expect(screen.getAllByText('New house with a garden').length).toBeGreaterThan(0);
-    expect(screen.getByText(/Run scrolls the list for 20 s/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Run scrolls the list for ${SECONDS} s`))).toBeTruthy();
   });
 
   it('forces each kind of glass from the panel', async () => {
@@ -53,7 +75,7 @@ describe('GlassSpikeScreen', () => {
     jest.useFakeTimers();
     const { unmount } = await show();
     await fireEvent.press(screen.getByText('Run'));
-    expect(screen.getByText(/Running for 20 s/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Running for ${SECONDS} s`))).toBeTruthy();
     await fireEvent.press(screen.getByText('Solid'));
     expect(lines()).not.toContainEqual(expect.stringContaining('panel: solid'));
 
@@ -68,5 +90,6 @@ describe('GlassSpikeScreen', () => {
     await unmount();
     await act(() => jest.runOnlyPendingTimersAsync());
     jest.useRealTimers();
-  });
+    // Stepping 20 s of frame callbacks one by one is slow on a busy machine.
+  }, 30_000);
 });

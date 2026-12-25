@@ -3,9 +3,10 @@ import {
   overviewSchema,
   staffListingSchema,
   type ListingWrite,
+  type StaffArea,
   type StaffListing,
 } from '@uplink/contracts';
-import { sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { sampleAreaId, sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { isUplinkApiError } from '../src/index.ts';
 import { createSampleApi } from '../src/sample/index.ts';
@@ -20,6 +21,15 @@ const codeOf = async (promise: Promise<unknown>) => {
     return isUplinkApiError(error) ? error.code : 'other';
   }
 };
+
+const writeOfArea = ({ parentId, kind, name, aliases, centroid, mapView }: StaffArea) => ({
+  parentId,
+  kind,
+  name,
+  aliases,
+  centroid,
+  mapView,
+});
 
 const writeOf = (listing: StaffListing): ListingWrite => ({
   propertyType: listing.propertyType,
@@ -40,6 +50,56 @@ describe('sample staff listings', () => {
     const overview = overviewSchema.parse(await fresh().staff.getOverview());
     expect(overview.listings.published).toBe(16);
     expect(overview.leadsPerDay).toHaveLength(14);
+    expect(overview.viewsPerDay.map(({ day }) => day)).toEqual(
+      overview.leadsPerDay.map(({ day }) => day),
+    );
+    expect(overview.viewsPerDay.every(({ count }) => count >= 16 * 15)).toBe(true);
+    expect(await fresh().staff.getOverview()).toEqual(overview);
+  });
+
+  it('filters houses by deal, type, area and exact code', async () => {
+    const api = fresh();
+    const rentals = (await api.staff.listListings({ deal: 'rent' }, {})).items;
+    expect(rentals.length).toBeGreaterThan(0);
+    expect(rentals.every(({ price }) => price.terms.kind === 'rent')).toBe(true);
+    const farms = (await api.staff.listListings({ propertyType: 'farm' }, {})).items;
+    expect(farms.length).toBeGreaterThan(0);
+    expect(farms.every(({ propertyType }) => propertyType === 'farm')).toBe(true);
+    const [first] = (await api.staff.listListings({}, {})).items;
+    const inArea = (await api.staff.listListings({ areaId: first?.areaId ?? '' }, {})).items;
+    expect(inArea.every(({ areaId }) => areaId === first?.areaId)).toBe(true);
+    const byCode = await api.staff.listListings({ code: 'UPL-0003' }, {});
+    expect(byCode.items.map(({ code }) => code)).toEqual(['UPL-0003']);
+    expect((await api.staff.listListings({ code: 'UPL-9999' }, {})).items).toEqual([]);
+  });
+
+  it('puts photos in a new order and refuses a missing or stale one', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const ids = listing.photos.map(({ id }) => id).reverse();
+    const saved = await api.staff.reorderListingPhotos(listing.id, {
+      version: listing.version,
+      photoIds: ids,
+    });
+    expect(saved.photos.map(({ id }) => id)).toEqual(ids);
+    expect(saved.version).toBe(listing.version + 1);
+    const missing = api.staff.reorderListingPhotos(listing.id, {
+      version: saved.version,
+      photoIds: ids.slice(1),
+    });
+    expect(await codeOf(missing)).toBe('VALIDATION_FAILED');
+    const stale = api.staff.reorderListingPhotos(listing.id, { version: 1, photoIds: ids });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+  });
+
+  it('sorts houses by price and code both ways', async () => {
+    const api = fresh();
+    const list = async (by: 'price' | 'code', order: 'asc' | 'desc') =>
+      (await api.staff.listListings({ sort: { by, order } }, {})).items;
+    const cheapest = (await list('price', 'asc')).map(({ priceUsdCents }) => priceUsdCents);
+    expect(cheapest).toEqual([...cheapest].sort((a, b) => a - b));
+    const codes = (await list('code', 'desc')).map(({ code }) => code);
+    expect(codes).toEqual([...codes].sort().reverse());
   });
 
   it('finds houses by status, city and text', async () => {
@@ -99,10 +159,104 @@ describe('sample staff listings', () => {
     expect(await codeOf(api.public.getListing('UPL-0001'))).toBe('resolved');
   });
 
+  it('keeps a house in an area archived later, but puts no house there anew', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const area = (await api.staff.listAreas({})).find(({ id }) => id === listing.areaId);
+    if (area?.kind !== 'neighborhood') throw new Error('Sample house 1 is in a neighbourhood.');
+    await api.staff.setAreaArchived(area.id, { version: area.version, archived: true });
+    const kept = await api.staff.saveListing(listing.id, {
+      version: listing.version,
+      listing: writeOf(listing),
+    });
+    expect(kept.areaId).toBe(area.id);
+    expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
+  });
+
+  it('refuses a house in an area that does not exist, as a broken rule', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    const missing = { ...writeOf(listing), areaId: '00000000-0000-7000-a000-0000000000ff' };
+    const refusal = await api.staff.createListing(missing).catch((error: unknown) => error);
+    expect(refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { rule: 'area_missing' } });
+  });
+
+  it('refuses to put a house back on the market in an archived area', async () => {
+    const api = fresh();
+    const reserved = await api.staff.getListing(sampleListingId(6));
+    const area = (await api.staff.listAreas({})).find(({ id }) => id === reserved.areaId);
+    if (!area) throw new Error('Sample house 6 has an area.');
+    await api.staff.setAreaArchived(area.id, { version: area.version, archived: true });
+    const publish = api.staff.changeListingStatus(reserved.id, {
+      version: reserved.version,
+      status: 'published',
+    });
+    expect(await publish.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_STATUS_INVALID',
+      details: { missing: ['area_archived'] },
+    });
+  });
+
+  it('features only a house on the market', async () => {
+    const api = fresh();
+    const sold = await api.staff.getListing(sampleListingId(8));
+    const featured = { until: '2030-01-01T00:00:00.000Z', rank: 4 };
+    const refusals = await Promise.all([
+      api.staff
+        .saveListing(sold.id, { version: sold.version, listing: { ...writeOf(sold), featured } })
+        .catch((error: unknown) => error),
+      api.staff.createListing({ ...writeOf(sold), featured }).catch((error: unknown) => error),
+    ]);
+    for (const refusal of refusals) {
+      expect(refusal).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        details: { rule: 'featured_not_on_market' },
+      });
+    }
+  });
+
+  it('frees the Featured place when a house leaves the market', async () => {
+    const api = fresh();
+    const listing = await api.staff.getListing(sampleListingId(1));
+    expect(listing.featured).not.toBeNull();
+    const sold = await api.staff.changeListingStatus(listing.id, {
+      version: listing.version,
+      status: 'sold',
+    });
+    expect(sold.featured).toBeNull();
+  });
+
+  it('keeps the deal of a sold house, and the price of an archived one', async () => {
+    const api = fresh();
+    const sold = await api.staff.getListing(sampleListingId(8));
+    const rent = { ...sold.price, terms: { kind: 'rent', period: 'monthly' } } as const;
+    const swap = api.staff.saveListing(sold.id, {
+      version: sold.version,
+      listing: { ...writeOf(sold), price: rent },
+    });
+    expect(await swap.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_PRICE_INVALID',
+      details: { problems: ['deal_locked'] },
+    });
+    const archived = await api.staff.changeListingStatus(sold.id, {
+      version: sold.version,
+      status: 'archived',
+    });
+    const cheaper = { ...sold.price, ours: sold.price.ours - 1 };
+    const change = api.staff.saveListing(sold.id, {
+      version: archived.version,
+      listing: { ...writeOf(archived), price: cheaper },
+    });
+    expect(await change.catch((error: unknown) => error)).toMatchObject({
+      code: 'LISTING_PRICE_INVALID',
+      details: { problems: ['listing_archived'] },
+    });
+  });
+
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
-    const created = await api.staff.createListing(writeOf(listing));
+    const created = await api.staff.createListing({ ...writeOf(listing), featured: null });
     expect(staffListingSchema.parse(created)).toMatchObject({
       code: 'UPL-0021',
       status: 'draft',
@@ -197,6 +351,28 @@ describe('sample staff records', () => {
     expect(await codeOf(toInactive)).toBe('VALIDATION_FAILED');
   });
 
+  it('still moves work whose assignee was switched off', async () => {
+    const api = fresh();
+    const team = await api.staff.listTeam();
+    const agents = new Set(team.filter(({ role }) => role === 'agent').map(({ id }) => id));
+    const leads = (await api.staff.listLeads({}, {})).items;
+    const lead = leads.find(({ assignedTo }) => assignedTo !== null && agents.has(assignedTo));
+    const member = team.find(({ id }) => id === lead?.assignedTo);
+    if (!lead || !member) throw new Error('The samples have an assigned lead.');
+    await api.staff.updateStaff(member.id, {
+      version: member.version,
+      role: member.role,
+      isActive: false,
+    });
+    const moved = await api.staff.updateLead(lead.id, {
+      version: lead.version,
+      status: 'won',
+      assignedTo: lead.assignedTo,
+      notes: null,
+    });
+    expect(moved).toMatchObject({ status: 'won', assignedTo: member.id });
+  });
+
   it('keeps lead notes unless they are cleared', async () => {
     const api = fresh();
     const lead = (await api.staff.listLeads({}, { limit: 50 })).items.find(({ notes }) => notes);
@@ -244,7 +420,7 @@ describe('sample staff records', () => {
 
   it('keeps areas in their place', async () => {
     const api = fresh();
-    const city = (await api.staff.listAreas()).find(({ kind }) => kind === 'city');
+    const city = (await api.staff.listAreas({})).find(({ kind }) => kind === 'city');
     if (!city) throw new Error('The samples have cities.');
     const area = {
       parentId: city.id,
@@ -252,6 +428,7 @@ describe('sample staff records', () => {
       name: { ckb: 'گەڕەکی نوێ' },
       aliases: [],
       centroid: null,
+      mapView: null,
     } satisfies AreaWrite;
     expect((await api.staff.saveArea(null, { area })).version).toBe(1);
     const wrong: AreaWrite = { ...area, kind: 'city' };
@@ -261,11 +438,33 @@ describe('sample staff records', () => {
       area: { ...area, parentId: city.id },
     });
     expect(await codeOf(own)).toBe('VALIDATION_FAILED');
+    const zoom = { zoom: 12, bounds: { west: 45, south: 35, east: 46, north: 36 } };
+    const mapped = api.staff.saveArea(null, { area: { ...area, mapView: zoom } });
+    expect(await codeOf(mapped)).toBe('VALIDATION_FAILED');
+  });
+
+  it('archives an area only once nothing active is inside it', async () => {
+    const api = fresh();
+    const areas = await api.staff.listAreas({ cityId: sampleAreaId('erbil') });
+    const city = areas.find(({ kind }) => kind === 'city');
+    const ankawa = areas.find(({ id }) => id === sampleAreaId('ankawa'));
+    if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
+    expect(areas.every(({ kind }) => kind !== 'governorate')).toBe(true);
+    const busy = api.staff.setAreaArchived(city.id, { version: city.version, archived: true });
+    expect(await codeOf(busy)).toBe('VALIDATION_FAILED');
+    const archived = await api.staff.setAreaArchived(ankawa.id, { version: 1, archived: true });
+    expect(archived.archivedAt).toBe(SAMPLE_EPOCH.toISOString());
+    const shown = await api.public.listAreas(city.id);
+    expect(shown.some(({ id }) => id === ankawa.id)).toBe(false);
+    const back = await api.staff.setAreaArchived(ankawa.id, { version: 2, archived: false });
+    expect(back.archivedAt).toBeNull();
+    const stale = api.staff.setAreaArchived(ankawa.id, { version: 2, archived: true });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
   });
 
   it('puts houses in a city, never straight in a governorate', async () => {
     const api = fresh();
-    const governorate = (await api.staff.listAreas()).find(({ kind }) => kind === 'governorate');
+    const governorate = (await api.staff.listAreas({})).find(({ kind }) => kind === 'governorate');
     const listing = await api.staff.getListing(sampleListingId(1));
     if (!governorate) throw new Error('The samples have governorates.');
     const request = {
@@ -288,16 +487,73 @@ describe('sample staff records', () => {
     expect(entry?.changes).toEqual([{ field: 'isActive', before: true, after: false }]);
     const invite = { name: 'New Sample', email: 'Aram.Sample@example.com', role: 'agent' } as const;
     expect(await codeOf(api.staff.inviteStaff(invite))).toBe('VALIDATION_FAILED');
+    expect(await codeOf(api.staff.sendPasswordLink(agent.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
+    expect(await codeOf(api.staff.sendPasswordLink(owner.id))).toBe('STAFF_CHANGE_NOT_ALLOWED');
+    expect(await codeOf(api.staff.sendPasswordLink('nobody'))).toBe('NOT_FOUND');
+  });
+
+  it('keeps a city on offer ready, and an archived area may stay in its archived parent', async () => {
+    const api = fresh();
+    const areas = await api.staff.listAreas({ cityId: sampleAreaId('erbil') });
+    const city = areas.find(({ kind }) => kind === 'city');
+    const ankawa = areas.find(({ id }) => id === sampleAreaId('ankawa'));
+    if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
+    const { version } = city;
+    const cityWrite = writeOfArea(city);
+    const unmapped = api.staff.saveArea(city.id, {
+      version,
+      area: { ...cityWrite, mapView: null },
+    });
+    expect(await codeOf(unmapped)).toBe('VALIDATION_FAILED');
+    const town = await api.staff.saveArea(null, {
+      area: { ...cityWrite, name: { ckb: 'شارۆچکە' } },
+    });
+    const { id: townId } = town;
+    const inTown = await api.staff.saveArea(null, {
+      area: { ...writeOfArea(ankawa), parentId: townId },
+    });
+    await api.staff.setAreaArchived(inTown.id, { version: 1, archived: true });
+    await api.staff.setAreaArchived(townId, { version: 1, archived: true });
+    const renamed = await api.staff.saveArea(inTown.id, {
+      version: 2,
+      area: { ...writeOfArea(inTown), name: { ckb: 'ناوی نوێ' } },
+    });
+    expect(renamed.version).toBe(3);
+  });
+
+  it('changes nothing when an area is already archived or back, and checks the version first', async () => {
+    const api = fresh();
+    const id = sampleAreaId('ankawa');
+    const same = await api.staff.setAreaArchived(id, { version: 1, archived: false });
+    expect(same.version).toBe(1);
+    expect((await api.staff.listActivity({ entity: 'area' }, {})).items).toEqual([]);
+    const city = sampleAreaId('erbil');
+    const stale = api.staff.setAreaArchived(city, { version: 9, archived: true });
+    expect(await codeOf(stale)).toBe('VERSION_CONFLICT');
+  });
+
+  it('saves settings that did not change as they are', async () => {
+    const api = fresh();
+    const settings = await api.staff.getSettings();
+    const { contact, minSupportedVersion, featureFlags, cityIds, usdToIqd, version } = settings;
+    const request = { contact, minSupportedVersion, featureFlags, cityIds, usdToIqd, version };
+    const logged = (await api.staff.listActivity({ entity: 'settings' }, {})).items.length;
+    expect(await api.staff.updateSettings(request)).toEqual(settings);
+    expect((await api.staff.listActivity({ entity: 'settings' }, {})).items).toHaveLength(logged);
+    const neighbourhood = sampleAreaId('ankawa');
+    const notReady = api.staff.updateSettings({ ...request, cityIds: [...cityIds, neighbourhood] });
+    expect(await codeOf(notReady)).toBe('VALIDATION_FAILED');
   });
 
   it('moves US prices when the exchange rate changes', async () => {
     const api = fresh();
     const settings = await api.staff.getSettings();
-    const { contact, minSupportedVersion, featureFlags } = settings;
+    const { contact, minSupportedVersion, featureFlags, cityIds } = settings;
     await api.staff.updateSettings({
       contact,
       minSupportedVersion,
       featureFlags,
+      cityIds,
       usdToIqd: 1_000,
       version: 1,
     });

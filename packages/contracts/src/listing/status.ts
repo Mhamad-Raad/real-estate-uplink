@@ -32,8 +32,19 @@ export const nextListingStatuses = ({ status, price }: StatusSubject): ListingSt
 export const canChangeListingStatus = (listing: StatusSubject, to: ListingStatus) =>
   nextListingStatuses(listing).includes(to);
 
-/** What is still missing before a listing may be published. Empty when it is ready. */
-export type PublishProblem = 'photos' | 'owner_agreement';
+/**
+ * What the API says is still missing when it refuses to publish (`details.missing`). The form
+ * checks photos and the agreement itself; the title, the price and an archived area only the API
+ * sees, from data the form may not have.
+ */
+export const publishProblemCodes = [
+  'title',
+  'price',
+  'photos',
+  'owner_agreement',
+  'area_archived',
+] as const;
+export type PublishProblem = (typeof publishProblemCodes)[number];
 
 /**
  * What is still missing before a listing may be published, as codes the screens put in words.

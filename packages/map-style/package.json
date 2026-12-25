@@ -1,0 +1,26 @@
+{
+  "name": "@uplink/map-style",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@maplibre/maplibre-gl-style-spec": "^27.6.0",
+    "@uplink/design-tokens": "workspace:*",
+    "@uplink/i18n": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@uplink/config": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

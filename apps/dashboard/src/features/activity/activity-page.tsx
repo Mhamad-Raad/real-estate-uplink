@@ -1,7 +1,13 @@
 import { getTranslate } from '@/lib/translate';
-import { ComingSoon } from '@/ui';
+import { PageHeader } from '@/ui';
+import { ActivityLog } from './activity-log';
 
 export const ActivityPage = async () => {
   const t = await getTranslate();
-  return <ComingSoon title={t('dashboard.nav.activity')} />;
+  return (
+    <>
+      <PageHeader title={t('dashboard.nav.activity')} />
+      <ActivityLog />
+    </>
+  );
 };

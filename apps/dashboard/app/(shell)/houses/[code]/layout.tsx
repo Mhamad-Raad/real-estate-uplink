@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { HouseEditor, houseEditorMetadata } from '@/features/houses';
+import { HouseEditor, houseEditorMetadata } from '@/features/houses/editor-pages';
 
 type Props = { readonly params: Promise<{ readonly code: string }> };
 

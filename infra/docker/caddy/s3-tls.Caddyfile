@@ -1,0 +1,13 @@
+# Local only. pgBackRest talks to S3 over HTTPS only, while local MinIO serves plain HTTP so the
+# apps and the browser reach it without a certificate. This puts HTTPS (Caddy's own local
+# certificate) in front of MinIO for the backups. On the servers pgBackRest talks to R2 directly.
+{
+	admin off
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+https://s3-tls:9443 {
+	reverse_proxy minio:9000
+}

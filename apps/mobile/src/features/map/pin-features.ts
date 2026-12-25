@@ -1,5 +1,5 @@
 import { formatMoneyShort, type Locale } from '@uplink/i18n';
-import type { MapPin } from './sample-pins';
+import type { PricePin } from './sample-pins';
 
 /** What each point on the map carries. The map draws `label`; a tap reads `id`. */
 export type PinProperties = { readonly id: string; readonly label: string };
@@ -13,7 +13,7 @@ const DIRECTION_MARKS = /[\u2066-\u2069]/g;
 export const mapLabel = (text: string) => text.replace(DIRECTION_MARKS, '');
 
 export const pinFeatures = (
-  pins: readonly MapPin[],
+  pins: readonly PricePin[],
   locale: Locale,
 ): GeoJSON.FeatureCollection<GeoJSON.Point, PinProperties> => ({
   type: 'FeatureCollection',

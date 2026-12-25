@@ -1,0 +1,64 @@
+# Home, search and filters, results as a list and on the map, in Kurdish then English.
+# Pins are drawn by the map, so the flow checks the map and its count, not single pins.
+appId: com.uplinkstudio.realestate
+---
+# A fresh install with location refused, so the city step needs a tap.
+- runFlow: parts/fresh-launch-no-location.yaml
+- tapOn: 'کوردی'
+- runFlow: parts/first-launch-ckb.yaml
+- assertVisible: { id: 'city-switcher' }
+- takeScreenshot: ckb-home
+# A quick chip opens the results with its filter as a removable chip.
+- tapOn: { id: 'home-quick-rent' }
+- extendedWaitUntil:
+    visible: { id: 'results-chip-deal' }
+    timeout: 10000
+- takeScreenshot: ckb-results-rent
+- tapOn: { id: 'results-chip-deal' }
+- assertNotVisible: { id: 'results-chip-deal' }
+# The sheet: search text, a filter, the live count, then Show.
+- tapOn: { id: 'results-filters' }
+- tapOn: { id: 'search-text' }
+- inputText: 'سەرچنار'
+- hideKeyboard
+- takeScreenshot: ckb-search-sheet
+- tapOn: '.*پیشان بدە'
+- extendedWaitUntil:
+    visible: { id: 'results-chip-q' }
+    timeout: 10000
+- tapOn: { id: 'results-sort' }
+- tapOn: { id: 'results-sort-option-1' }
+- takeScreenshot: ckb-results-sorted
+# The map, then back to the list.
+- tapOn: 'نەخشە'
+- extendedWaitUntil:
+    visible: { id: 'city-map' }
+    timeout: 20000
+- takeScreenshot: ckb-results-map
+- tapOn: 'لیست'
+- tapOn: { id: 'results-back' }
+- extendedWaitUntil:
+    visible: { id: 'home-search' }
+    timeout: 10000
+# English, left to right.
+- tapOn: 'ڕێکخستن'
+- tapOn: 'English'
+- extendedWaitUntil:
+    visible: 'Settings'
+    timeout: 20000
+- tapOn: 'Home'
+- tapOn: { id: 'home-search' }
+- assertVisible: 'Search and filters'
+# Search from Home opens with the keyboard up, over the filters below.
+- hideKeyboard
+- scrollUntilVisible:
+    element: { id: 'filter-type-0' }
+    direction: DOWN
+    centerElement: true
+- tapOn: { id: 'filter-type-0' }
+- takeScreenshot: en-search-sheet
+- tapOn: 'Show.*'
+- extendedWaitUntil:
+    visible: { id: 'results-chip-type-house' }
+    timeout: 10000
+- takeScreenshot: en-results

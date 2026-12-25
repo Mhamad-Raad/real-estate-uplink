@@ -86,13 +86,19 @@ export const activityQuerySchema = z.strictObject({
   actorId: idSchema.optional(),
 });
 
+/** How many days the Overview's daily numbers cover. */
+export const OVERVIEW_DAYS = 14;
+const dayCountSchema = z.strictObject({ day: z.iso.date(), count: z.int().min(0) });
+
 /** The numbers on the dashboard's Overview. */
 export const overviewSchema = z.strictObject({
   listings: z.record(listingStatusSchema, z.int().min(0)),
   leads: z.record(leadStatusSchema, z.int().min(0)),
   submissions: z.record(submissionStatusSchema, z.int().min(0)),
   /** Leads per day for the last 14 days, oldest first; days in Asia/Baghdad. */
-  leadsPerDay: z.array(z.strictObject({ day: z.iso.date(), count: z.int().min(0) })).max(14),
+  leadsPerDay: z.array(dayCountSchema).max(OVERVIEW_DAYS),
+  /** House page views per day, the same 14 days. */
+  viewsPerDay: z.array(dayCountSchema).max(OVERVIEW_DAYS),
 });
 
 export type StaffMember = z.infer<typeof staffMemberSchema>;

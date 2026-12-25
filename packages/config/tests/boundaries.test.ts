@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { apiBoundaries, appBoundaries } from '../eslint/index.js';
+import apiClientConfig from '../../api-client/eslint.config.mjs';
+import { apiBoundaries, appBoundaries, base } from '../eslint/index.js';
 import { createLinter } from './lint.ts';
 
 const LAYER = 'boundaries/dependencies';
@@ -60,6 +61,8 @@ describe('API layers', () => {
     const path = './modules/listings/infrastructure/value';
     expect(await lint('src/main.ts', using(path))).toEqual([]);
     expect(await lint('src/worker.ts', using(path))).toEqual([]);
+    expect(await lint('src/app.ts', using(path))).toEqual([]);
+    expect(await lint('src/main.ts', using('./app'))).toEqual([]);
   });
 
   it('keeps the kernel independent', async () => {
@@ -70,6 +73,44 @@ describe('API layers', () => {
   it('rejects files outside the known layers', async () => {
     const code = 'export const value = 1;\n';
     expect(await lint('src/helpers/value.ts', code)).toEqual(['boundaries/no-unknown-files']);
+  });
+});
+
+describe('database package in the API', () => {
+  const lint = createLinter('api', [...base, ...apiBoundaries]);
+  const code = "import { value } from '@uplink/db';\nexport const copy = value;\n";
+
+  it.each([
+    'src/modules/listings/infrastructure/value.ts',
+    'src/shared/infrastructure/value.ts',
+    'src/main.ts',
+  ])('is allowed in %s', async (file) => {
+    expect(await lint(file, code)).not.toContain(PACKAGE);
+  });
+
+  it.each([
+    'src/modules/listings/domain/value.ts',
+    'src/modules/listings/application/value.ts',
+    'src/modules/listings/interface/value.ts',
+    'src/shared/http/value.ts',
+    'src/shared/kernel/value.ts',
+    'src/config/value.ts',
+  ])('is refused in %s', async (file) => {
+    expect(await lint(file, code)).toContain(PACKAGE);
+  });
+
+  it('keeps its test helpers out of adapters', async () => {
+    const helpers = "import { value } from '@uplink/db/testing';\nexport const copy = value;\n";
+    expect(await lint('src/shared/infrastructure/value.ts', helpers)).toContain(PACKAGE);
+  });
+
+  it('lets the kernel import zod and the contracts, nothing else', async () => {
+    const file = 'src/shared/kernel/value.ts';
+    expect(await lint(file, using('zod'))).not.toContain(PACKAGE);
+    expect(await lint(file, using('@uplink/contracts'))).not.toContain(PACKAGE);
+    expect(await lint(file, using('@uplink/contracts/samples'))).toContain(PACKAGE);
+    expect(await lint(file, using('hono'))).toContain(PACKAGE);
+    expect(await lint(file, using('node:crypto'))).toContain(PACKAGE);
   });
 });
 
@@ -102,4 +143,31 @@ describe('app layers', () => {
       expect(await lint('app/value.ts', using(path))).toEqual([PACKAGE]);
     },
   );
+});
+
+describe('database package outside the API', () => {
+  const app = createLinter('app', [...base, ...appBoundaries({ routes: 'app' })]);
+  const apiClient = createLinter('api-client', apiClientConfig);
+
+  it.each(['app/value.ts', 'src/features/home/value.ts', 'src/mocks/value.ts', 'src/ui/value.ts'])(
+    'is refused in the app file %s, next to the sample rule',
+    async (file) => {
+      expect(await app(file, using('@uplink/db'))).toContain(PACKAGE);
+      expect(await app(file, using('@uplink/db/testing'))).toContain(PACKAGE);
+    },
+  );
+
+  it.each(['src/value.ts', 'src/sample/value.ts'])(
+    'is refused in the api client file %s',
+    async (file) => {
+      expect(await apiClient(file, using('@uplink/db'))).toContain(PACKAGE);
+    },
+  );
+
+  it('still keeps sample data in the sample adapter of the api client', async () => {
+    expect(await apiClient('src/value.ts', using('@uplink/contracts/samples'))).toContain(PACKAGE);
+    expect(
+      await apiClient('src/sample/value.ts', using('@uplink/contracts/samples')),
+    ).not.toContain(PACKAGE);
+  });
 });

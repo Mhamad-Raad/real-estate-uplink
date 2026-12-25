@@ -29,8 +29,15 @@ const config: ExpoConfig = {
   },
   android: {
     package: APP_ID,
+    // The update-required screen opens it.
+    playStoreUrl: `https://play.google.com/store/apps/details?id=${APP_ID}`,
     // The map library asks for exact location. We only ever use the approximate one.
-    blockedPermissions: ['android.permission.ACCESS_FINE_LOCATION'],
+    // The image picker's library asks for storage; the system photo picker does not need it.
+    blockedPermissions: [
+      'android.permission.ACCESS_FINE_LOCATION',
+      'android.permission.READ_EXTERNAL_STORAGE',
+      'android.permission.WRITE_EXTERNAL_STORAGE',
+    ],
     adaptiveIcon: {
       foregroundImage: `${BRAND}/adaptive-foreground.png`,
       monochromeImage: `${BRAND}/adaptive-monochrome.png`,
@@ -47,6 +54,22 @@ const config: ExpoConfig = {
     'expo-status-bar',
     ['expo-font', fontPlugin],
     '@maplibre/maplibre-react-native',
+    // The app only uses the system photo picker: no camera, no microphone.
+    ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
+    [
+      'expo-location',
+      {
+        // The owner words this reason in ckb, ar and en before the first TestFlight upload (MEMORY).
+        locationWhenInUsePermission:
+          'Your approximate location picks the city nearest you. It stays on your phone.',
+        // Only "while using the app", only approximate, and no motion data.
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
+      },
+    ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 };

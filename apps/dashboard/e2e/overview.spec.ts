@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { expectAccessible, LOCALES, setPreferenceCookies, THEMES } from './helpers';
+
+test('the dashboard opens on the Overview', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+});
+
+test('numbers, the chart and the latest activity', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/overview');
+  const numbers = page.getByRole('list', { name: 'Numbers' });
+  await expect(numbers.getByRole('link', { name: /Published houses/ })).toBeVisible();
+  const chart = page.getByRole('group', { name: 'Leads' });
+  await expect(chart.getByRole('img')).toHaveCount(14);
+  // One tab stop for the whole chart; arrows move between days and show the tooltip.
+  await chart.getByRole('img').last().focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+  await page.getByRole('button', { name: 'Views' }).click();
+  await page.getByRole('button', { name: 'As a table' }).click();
+  await expect(page.getByRole('region', { name: 'Views' }).getByRole('row')).toHaveCount(15);
+  await expect(page.getByRole('heading', { name: 'Latest activity' })).toBeVisible();
+  await page.getByRole('link', { name: 'All activity' }).click();
+  await expect(page).toHaveURL(/\/activity$/);
+});
+
+for (const locale of LOCALES) {
+  for (const theme of THEMES) {
+    test(`overview in ${locale}, ${theme}: accessible, with the tooltip open`, async ({
+      page,
+      context,
+    }) => {
+      await setPreferenceCookies(context, { locale, theme });
+      await page.goto('/overview');
+      const columns = page.getByRole('group').getByRole('img');
+      await expect(columns).toHaveCount(14);
+      await columns.last().hover();
+      await expect(page.getByTestId('chart-tooltip')).toBeVisible();
+      await expectAccessible(page);
+    });
+  }
+}

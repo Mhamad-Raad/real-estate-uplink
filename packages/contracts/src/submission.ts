@@ -38,6 +38,18 @@ export const createSubmissionRequestSchema = z.strictObject({
   consent: z.literal(true),
 });
 
+/**
+ * The place rules the API names in `details.rule` when it refuses a submission with
+ * `VALIDATION_FAILED`. The app then asks the owner to pick the area again.
+ */
+export const submissionPlaceRuleCodes = [
+  'area_missing',
+  'area_archived',
+  'area_not_in_city',
+  'city_not_offered',
+] as const;
+export type SubmissionPlaceRuleCode = (typeof submissionPlaceRuleCodes)[number];
+
 export const createSubmissionResponseSchema = z.strictObject({
   reference: submissionReferenceSchema,
 });

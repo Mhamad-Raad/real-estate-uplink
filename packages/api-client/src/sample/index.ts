@@ -1,10 +1,11 @@
 import type { ApiErrorCode } from '@uplink/contracts';
-import { createSamples } from '@uplink/contracts/samples';
+import { type PrivateSampleHouse, createSamples } from '@uplink/contracts/samples';
 import type { UplinkApi } from '../port.ts';
 import { samplePublicApi } from './public-api.ts';
 import { sampleAdminApi } from './staff-admin.ts';
 import { sampleInboxApi } from './staff-inbox.ts';
 import { sampleListingsApi } from './staff-listings.ts';
+import { sampleToursApi } from './staff-tours.ts';
 import { createStore } from './store.ts';
 
 export type SampleApiOptions = {
@@ -14,6 +15,8 @@ export type SampleApiOptions = {
   readonly failure?: ApiErrorCode | null;
   /** The clock; sample dates are counted back from it. */
   readonly now?: () => Date;
+  /** Real houses from outside the repo, on a team computer in development only. */
+  readonly privateHouses?: readonly PrivateSampleHouse[];
 };
 
 export type SampleApiControls = {
@@ -31,12 +34,18 @@ export const createSampleApi = ({
   latencyMs = 0,
   failure = null,
   now = () => new Date(),
+  privateHouses = [],
 }: SampleApiOptions = {}): SampleApi => {
   const runtime = { latencyMs, failure };
-  const store = createStore(createSamples(now()), runtime, now);
+  const store = createStore(createSamples(now(), { privateHouses }), runtime, now);
   return {
     public: samplePublicApi(store),
-    staff: { ...sampleListingsApi(store), ...sampleInboxApi(store), ...sampleAdminApi(store) },
+    staff: {
+      ...sampleListingsApi(store),
+      ...sampleToursApi(store),
+      ...sampleInboxApi(store),
+      ...sampleAdminApi(store),
+    },
     controls: {
       setLatency: (ms) => {
         runtime.latencyMs = Math.max(0, ms);
@@ -48,4 +57,9 @@ export const createSampleApi = ({
   };
 };
 
-export { SAMPLE_MEDIA_ORIGIN, samplePhotoFile } from '@uplink/contracts/samples';
+export {
+  type PrivateSampleHouse,
+  SAMPLE_MEDIA_ORIGIN,
+  privatePhotoPath,
+  samplePhotoFile,
+} from '@uplink/contracts/samples';

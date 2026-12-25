@@ -7,6 +7,12 @@ import { NO_DOUBLE_CAST } from './restricted-syntax.js';
 
 const TESTS = ['**/*.test.{ts,tsx,js}', '**/tests/**'];
 
+/** The database package is for the API only; `apiBoundaries` lifts this where the API needs it. */
+export const NO_DATABASE_PACKAGE = {
+  regex: '^@uplink/db(/|$)',
+  message: 'Only the API uses @uplink/db. Apps and packages go through the API.',
+};
+
 /** @returns {import('eslint').Linter.RuleEntry} */
 const sizeLimit = (/** @type {number} */ max) => [
   'error',
@@ -47,6 +53,7 @@ export const base = defineConfig(
       'max-lines-per-function': sizeLimit(50),
       'no-console': 'error',
       'no-empty': ['error', { allowEmptyCatch: false }],
+      'no-restricted-imports': ['error', { patterns: [NO_DATABASE_PACKAGE] }],
     },
   },
   // Markup is longer than logic, so components get more room.

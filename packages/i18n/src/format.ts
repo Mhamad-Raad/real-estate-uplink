@@ -112,3 +112,14 @@ export const formatDate = (date: Date, locale: Locale) => {
   const [day, year] = [read('day'), read('year')];
   return locale === 'ckb' ? `${day}ی ${month}ی ${year}` : `${day} ${month} ${year}`;
 };
+
+const timeParts = new Intl.DateTimeFormat(NUMBER_LOCALE, {
+  timeZone: TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** The day and the 24-hour time in Iraq, such as 20 December 2026, 14:05. Times stay left to right. */
+export const formatDateTime = (date: Date, locale: Locale) =>
+  `${formatDate(date, locale)}${locale === 'en' ? ', ' : '، '}${isolate(timeParts.format(date))}`;

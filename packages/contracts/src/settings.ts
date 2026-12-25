@@ -26,13 +26,15 @@ export const featureFlagsSchema = z.record(
   z.boolean(),
 );
 
+export const MAX_OFFERED_CITIES = 20;
+
 /** `GET /v1/public/app-config`: what the app needs before its first screen. */
 export const appConfigSchema = z.strictObject({
   contact: contactSchema,
   /** Builds below this show the "please update" screen. */
   minSupportedVersion: z.record(platformSchema, appVersionSchema),
   exchangeRate: exchangeRateSchema,
-  cities: z.array(citySchema).min(1).max(20),
+  cities: z.array(citySchema).min(1).max(MAX_OFFERED_CITIES),
   featureFlags: featureFlagsSchema,
 });
 
@@ -41,15 +43,25 @@ const settingsWriteShape = {
   minSupportedVersion: z.record(platformSchema, appVersionSchema),
   usdToIqd: usdToIqdSchema,
   featureFlags: featureFlagsSchema,
+  /** The cities the app offers, in the order it lists them. */
+  cityIds: z
+    .array(idSchema)
+    .min(1)
+    .max(MAX_OFFERED_CITIES)
+    .refine((ids) => new Set(ids).size === ids.length, 'A city is listed twice.'),
 };
 
-/** The Settings screen. The dashboard warns when the exchange rate is older than 7 days. */
+/**
+ * The Settings screen. The dashboard warns when the exchange rate is older than 7 days. Who
+ * changed something is null once that team member's account is gone.
+ */
 export const staffSettingsSchema = z.strictObject({
   ...settingsWriteShape,
   usdToIqdUpdatedAt: instantSchema,
+  usdToIqdUpdatedBy: idSchema.nullable(),
   version: versionSchema,
   updatedAt: instantSchema,
-  updatedBy: idSchema,
+  updatedBy: idSchema.nullable(),
 });
 
 export const updateSettingsRequestSchema = z.strictObject({

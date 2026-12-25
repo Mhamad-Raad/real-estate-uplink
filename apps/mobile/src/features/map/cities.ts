@@ -4,7 +4,7 @@ export const CITY_IDS = ['slemani', 'erbil'] as const;
 export type CityId = (typeof CITY_IDS)[number];
 
 export type City = {
-  readonly id: CityId;
+  readonly id: string;
   readonly center: LngLat;
   /** Shows the whole built-up area on a phone screen. */
   readonly zoom: number;

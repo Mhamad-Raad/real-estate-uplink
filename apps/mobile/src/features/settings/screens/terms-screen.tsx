@@ -1,16 +1,27 @@
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { BuildingScreen } from '@/ui';
+import { LegalPage } from '../legal-page';
+
+const SECTIONS = [
+  'service',
+  'prices',
+  'details',
+  'listing',
+  'use',
+  'liability',
+  'changes',
+  'questions',
+] as const;
 
 export const TermsScreen = () => {
   const { t } = useTranslation();
-  const router = useRouter();
   return (
-    <BuildingScreen
+    <LegalPage
       title={t('settings.terms')}
-      onBack={() => {
-        router.back();
-      }}
+      lead={t('legal.terms.lead')}
+      sections={SECTIONS.map((key) => ({
+        title: t(`legal.terms.${key}.title`),
+        body: t(`legal.terms.${key}.body`),
+      }))}
     />
   );
 };

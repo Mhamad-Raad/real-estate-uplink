@@ -15,7 +15,8 @@ export type TourViewerEvents = {
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped: (sceneId: string, hotspotId: string) => void;
   readonly onError: (code: TourErrorCode, detail: string) => void;
-  readonly onGyroscope: (state: GyroscopeState) => void;
+  /** Only for a page that offers the gyroscope; the dashboard preview does not. */
+  readonly onGyroscope?: (state: GyroscopeState) => void;
 };
 
 export type TourViewerSetup = {
@@ -129,7 +130,7 @@ const gyroscopeFor = (
   const gyroscope = followGyroscope(
     viewer.getPlugin<GyroscopePlugin>(GyroscopePlugin),
     isChangingRoom,
-    onGyroscope,
+    (state) => onGyroscope?.(state),
   );
   viewer
     .getPlugin<VirtualTourPlugin>(VirtualTourPlugin)

@@ -25,7 +25,20 @@ export const factsSchema = z.strictObject({
 
 export type Facts = z.infer<typeof factsSchema>;
 
-export type FactProblem = { readonly path: readonly string[]; readonly message: string };
+/** Fact rule codes, which screens put in words; the message is English, for logs. */
+export const factProblemCodes = [
+  'floor_number_not_apartment',
+  'land_on_apartment',
+  'bedrooms_missing',
+  'bathrooms_missing',
+] as const;
+export type FactProblemCode = (typeof factProblemCodes)[number];
+
+export type FactProblem = {
+  readonly code: FactProblemCode;
+  readonly path: readonly string[];
+  readonly message: string;
+};
 
 /**
  * Facts follow the type (PLAN §9): a floor number only for apartments, land only for houses and
@@ -35,16 +48,32 @@ export const factProblems = (propertyType: PropertyType, facts: Facts): FactProb
   const problems: FactProblem[] = [];
   const isFarm = propertyType === 'farm';
   if (propertyType !== 'apartment' && facts.floorNumber !== undefined) {
-    problems.push({ path: ['floorNumber'], message: 'Only apartments have a floor number.' });
+    problems.push({
+      code: 'floor_number_not_apartment',
+      path: ['floorNumber'],
+      message: 'Only apartments have a floor number.',
+    });
   }
   if (propertyType === 'apartment' && facts.landM2 !== undefined) {
-    problems.push({ path: ['landM2'], message: 'Apartments have no land of their own.' });
+    problems.push({
+      code: 'land_on_apartment',
+      path: ['landM2'],
+      message: 'Apartments have no land of their own.',
+    });
   }
   if (!isFarm && facts.bedrooms === undefined) {
-    problems.push({ path: ['bedrooms'], message: 'Houses and apartments need bedrooms.' });
+    problems.push({
+      code: 'bedrooms_missing',
+      path: ['bedrooms'],
+      message: 'Houses and apartments need bedrooms.',
+    });
   }
   if (!isFarm && facts.bathrooms === undefined) {
-    problems.push({ path: ['bathrooms'], message: 'Houses and apartments need bathrooms.' });
+    problems.push({
+      code: 'bathrooms_missing',
+      path: ['bathrooms'],
+      message: 'Houses and apartments need bathrooms.',
+    });
   }
   return problems;
 };

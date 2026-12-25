@@ -1,0 +1,17 @@
+# A fresh install with location refused. iOS names the refusal "never", Android "deny".
+appId: com.uplinkstudio.realestate
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          clearState: true
+          permissions: { location: never }
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          clearState: true
+          permissions: { location: deny }

@@ -1,0 +1,5 @@
+/* Everything a web page needs to show the viewer or the editor: the viewer's own styles and ours. */
+@import '@photo-sphere-viewer/core/index.css';
+@import '@photo-sphere-viewer/markers-plugin/index.css';
+@import '@photo-sphere-viewer/virtual-tour-plugin/index.css';
+@import './markers.css';

@@ -1,7 +1,13 @@
 import { getTranslate } from '@/lib/translate';
-import { ComingSoon } from '@/ui';
+import { PageHeader } from '@/ui';
+import { LeadsBoard } from './leads-board';
 
 export const LeadsPage = async () => {
   const t = await getTranslate();
-  return <ComingSoon title={t('dashboard.nav.leads')} />;
+  return (
+    <>
+      <PageHeader title={t('dashboard.nav.leads')} />
+      <LeadsBoard />
+    </>
+  );
 };

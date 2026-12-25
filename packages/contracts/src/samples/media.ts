@@ -124,6 +124,7 @@ const scene = (
         : [],
   };
 };
+
 /** A published walk-through: hall, kitchen, bedroom, and the garden when there is one. */
 export const sampleTour = (
   owner: string,

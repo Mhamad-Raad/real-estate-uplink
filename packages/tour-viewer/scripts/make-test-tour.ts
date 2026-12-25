@@ -5,20 +5,12 @@
  */
 import { mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import sharp, { type OutputInfo, type Sharp } from 'sharp';
-import { tilePath } from '../src/tiles.ts';
-import {
-  BASE_WIDTH,
-  LEVEL_WIDTHS,
-  ROOM_COUNT,
-  TEST_TOUR_DIR,
-  TILE_SIZE,
-  roomId,
-} from './test-tour-layout.ts';
+import sharp from 'sharp';
+import { LEVEL_WIDTHS, ROOM_COUNT, TEST_TOUR_DIR, roomId } from './test-tour-layout.ts';
+import { BASE_WIDTH, JPEG, TILE_SIZE, writeTileLevel } from './tile-cutter.ts';
 
 const FULL_WIDTH = LEVEL_WIDTHS[LEVEL_WIDTHS.length - 1] ?? 8192;
 const FULL_HEIGHT = FULL_WIDTH / 2;
-const JPEG = { quality: 82, mozjpeg: true } as const;
 
 const gridLines = () => {
   const lines: string[] = [];
@@ -74,38 +66,6 @@ const levelMark = (level: number) =>
     </svg>`,
   );
 
-const writeLevel = async (image: Sharp, folder: string, level: number, width: number) => {
-  await mkdir(join(folder, String(level)), { recursive: true });
-  const { data, info } = await image
-    .clone()
-    .resize(width, width / 2)
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const raw = { raw: { width: info.width, height: info.height, channels: info.channels } };
-  const mark = levelMark(level);
-  const jobs: Promise<OutputInfo>[] = [];
-  for (let col = 0; col < width / TILE_SIZE; col++) {
-    for (let row = 0; row < width / 2 / TILE_SIZE; row++) {
-      const file = join(folder, tilePath(level, col, row));
-      const region = {
-        left: col * TILE_SIZE,
-        top: row * TILE_SIZE,
-        width: TILE_SIZE,
-        height: TILE_SIZE,
-      };
-      jobs.push(
-        sharp(data, raw)
-          .extract(region)
-          .composite([{ input: mark }])
-          .jpeg(JPEG)
-          .toFile(file),
-      );
-    }
-  }
-  await Promise.all(jobs);
-  return jobs.length;
-};
-
 const makeRoom = async (index: number) => {
   const folder = join(TEST_TOUR_DIR, roomId(index));
   await mkdir(join(folder, 'tiles'), { recursive: true });
@@ -121,7 +81,7 @@ const makeRoom = async (index: number) => {
     .toFile(join(folder, 'base.jpg'));
   let tiles = 0;
   for (const [level, width] of LEVEL_WIDTHS.entries()) {
-    tiles += await writeLevel(full, join(folder, 'tiles'), level, width);
+    tiles += await writeTileLevel(full, join(folder, 'tiles'), level, width, levelMark(level));
   }
   console.log(`${roomId(index)}: base and ${tiles} tiles`);
 };

@@ -1,0 +1,52 @@
+/** The Houses table: search, filters, columns, paging and row actions. */
+export const dashboardHousesTable = {
+  dashboardHousesTable: {
+    label: 'خانووەکان',
+    search: { label: 'گەڕان بە کۆد یان ناونیشان', placeholder: 'بۆ نموونە UPL-0012' },
+    filters: {
+      label: 'پاڵاوتن',
+      status: 'دۆخ',
+      deal: 'مامەڵە',
+      type: 'جۆر',
+      city: 'شار',
+      area: 'گەڕەک',
+      all: 'هەموو',
+      areaNeedsCity: 'سەرەتا شارێک هەڵبژێرە',
+      clear: 'لابردنی پاڵاوتن',
+    },
+    deal: { sale: 'بۆ فرۆشتن', rent: 'بۆ کرێ', installments: 'بە قیست' },
+    columns: {
+      photo: 'وێنە',
+      code: 'کۆد',
+      title: 'ناونیشان',
+      place: 'شوێن',
+      type: 'جۆر',
+      deal: 'مامەڵە',
+      price: 'نرخی لای ئێمە',
+      status: 'دۆخ',
+      updated: 'دوایین گۆڕان',
+      actions: 'کردارەکان',
+    },
+    place: '{{area}}، {{city}}',
+    sortBy: 'ڕیزکردن بە {{column}}',
+    actions: {
+      open: 'کردارەکانی {{code}}',
+      copy: 'کۆپیکردنی کۆد',
+      copied: '{{code}} کۆپی کرا',
+      copyFailed: 'کۆدەکە کۆپی نەکرا',
+    },
+    pager: {
+      label: 'لاپەڕەکان',
+      previous: 'لاپەڕەی پێشوو',
+      next: 'لاپەڕەی دواتر',
+      showing: 'خانووی {{from}} تا {{to}}',
+      nextFailed: 'خانووی زیاتر بار نەبوو.',
+    },
+    empty: {
+      title: 'هێشتا هیچ خانوویەک نییە',
+      body: 'کاتێک خانوو زیاد دەکرێت لێرە دەردەکەوێت.',
+      filteredTitle: 'هیچ خانوویەک لەگەڵ ئەم پاڵاوتنە ناگونجێت',
+      filteredBody: 'پاڵاوتنێکی تر تاقی بکەرەوە یان لایان ببە.',
+    },
+  },
+} as const;

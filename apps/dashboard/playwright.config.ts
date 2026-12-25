@@ -5,8 +5,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3100);
 
 export default defineConfig({
   testDir: 'e2e',
-  // The build without the kit has its own config (playwright.store.config.ts).
-  testIgnore: 'store/**',
+  // The build without the kit and the speed check have their own configs (playwright.*.config.ts).
+  testIgnore: ['store/**', 'perf/**'],
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
@@ -25,7 +25,8 @@ export default defineConfig({
       ? `pnpm start --port ${PORT}`
       : `pnpm build && pnpm start --port ${PORT}`,
     port: PORT,
-    reuseExistingServer: !process.env.CI,
+    // Always a fresh production server: a dev server left running may show private sample houses.
+    reuseExistingServer: false,
     timeout: 240_000,
     env: { NEXT_PUBLIC_SHOW_KIT: '1' },
   },
