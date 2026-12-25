@@ -60,8 +60,8 @@ Facts only. No secrets, keys, passwords or personal data.
      only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
      Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
      client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that
-     turns compression off for the API name (compressed answers that mix secrets with what a client sent
-     can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
+     turns compression off for the API name, and for `/v1/*` on the dashboard name, which serves the staff
+     API (compressed answers that mix secrets with what a client sent can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
      Cloudflare's client certificate (needs Caddy `client_auth` with Cloudflare's origin-pull CA).
   3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups and an R2 API
      token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
@@ -241,6 +241,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: the auth library deleted every verification row its own clock called expired on each read;
   that is off now (`disableCleanup`), and the worker's prune does it. Integration test files share one
   database, so a file with a faked clock used to end other files' sign-ins at random.
+- 2026-12-25: a query that loaded once keeps its `data` when a later refetch fails, with `isError` true. Show
+  `ErrorState` only when `data === undefined`, or a window focus while offline wipes the screen and what
+  was typed (`src/features/failed-refetch.test.tsx` checks every screen; add new ones there).
 - 2026-12-25: Tailwind's own colours do not exist in our theme, so `bg-white` or `fill-black` silently does
   nothing (the two-factor QR code was black on dark). Look at a screenshot in both themes.
 - 2026-12-24: production session cookies are `__Host-uplink.*`; only the known-device cookie is

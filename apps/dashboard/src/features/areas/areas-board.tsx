@@ -68,7 +68,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
   };
   const body = () => {
     if (areas.isPending) return <LoadingRows />;
-    if (areas.isError) return <ErrorState onRetry={() => void areas.refetch()} />;
+    if (areas.data === undefined) return <ErrorState onRetry={() => void areas.refetch()} />;
     if (areas.data.length === 0) {
       return (
         <EmptyState title={t('dashboardAreas.emptyTitle')} body={t('dashboardAreas.emptyBody')} />
