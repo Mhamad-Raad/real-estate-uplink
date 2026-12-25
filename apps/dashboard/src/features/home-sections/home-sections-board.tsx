@@ -26,7 +26,7 @@ export const HomeSectionsBoard = () => {
   };
   const body = () => {
     if (sections.isPending) return <LoadingRows />;
-    if (sections.isError) return <ErrorState onRetry={() => void sections.refetch()} />;
+    if (sections.data === undefined) return <ErrorState onRetry={() => void sections.refetch()} />;
     if (sections.data.length === 0) {
       return (
         <EmptyState

@@ -30,7 +30,7 @@ export const TeamBoard = () => {
   const [isInviting, setIsInviting] = useState(false);
   const body = () => {
     if (team.isPending) return <LoadingRows />;
-    if (team.isError) return <ErrorState onRetry={() => void team.refetch()} />;
+    if (team.data === undefined) return <ErrorState onRetry={() => void team.refetch()} />;
     if (team.data.length === 0) {
       return (
         <EmptyState title={t('dashboardTeam.emptyTitle')} body={t('dashboardTeam.emptyBody')} />

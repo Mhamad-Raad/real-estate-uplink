@@ -12,6 +12,8 @@ const contentSecurityPolicy = (privateOrigin: string) =>
     "base-uri 'self'",
     "form-action 'self'",
     "object-src 'none'",
+    // The staff API is served from this origin (`/v1/staff/*`, passed on to the API by the server),
+    // so 'self' covers it and the API host is never listed.
     // The house map loads its tiles, style and fonts from OpenFreeMap and draws in blob workers. The
     // tour viewer fetches panoramas, for now from the sample media origin (`SAMPLE_MEDIA_ORIGIN` in
     // packages/contracts); the real media origin replaces it with uploads (Iteration 3).

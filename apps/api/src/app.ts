@@ -156,7 +156,7 @@ export const createApp = (dependencies: AppDependencies) => {
   const app = createRouter();
   app.use(requestContext({ logger, proxyHops: env.TRUST_PROXY, socketAddress }));
   app.use(securityHeaders());
-  app.use('/v1/*', allowOrigins({ public: env.CORS_ORIGINS, dashboard: env.DASHBOARD_ORIGIN }));
+  app.use('/v1/*', allowOrigins(env.CORS_ORIGINS));
   app.use('/v1/*', limitBody());
   app.use('/v1/*', requireJson());
   app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));

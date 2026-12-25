@@ -17,8 +17,9 @@ import type {
 import type { CallOptions } from './port.ts';
 
 /**
- * Staff sign-in, under `/v1/staff/auth`. No adapter implements it yet: the HTTP adapter and the
- * dashboard's real sign-in come with the dashboard login task. The session and the code step live in httpOnly cookies,
+ * Staff sign-in, under `/v1/staff/auth`: `httpStaffAuth` (`./http`) and `createSampleStaffAuth`
+ * (`./sample`), both checked by `describeStaffAuthContract` (`./testing`). The session and the
+ * code step live in httpOnly cookies,
  * so no call takes or returns a token. Errors carry `triesLeft` (wrong password or code),
  * `retryAfterSeconds` (paused; `SIGN_IN_LOCKED` means only a password reset helps) and `reason`
  * (an expired code step) in their details. The API also sets a known-device cookie after a full

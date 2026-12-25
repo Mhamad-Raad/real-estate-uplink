@@ -1,11 +1,13 @@
 import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ArchiveAreaRequest,
+  CreateAreaRequest,
   InviteStaffRequest,
   ReorderHomeSectionsRequest,
-  SaveAreaRequest,
   SaveHomeSectionRequest,
+  StaffArea,
   StaffAreaQuery,
+  UpdateAreaRequest,
   UpdateLeadRequest,
   UpdateSettingsRequest,
   UpdateStaffRequest,
@@ -76,20 +78,29 @@ export const useReorderHomeSections = () => {
   );
 };
 
-export const useStaffAreas = (query: StaffAreaQuery = {}) => {
+/** `initial` is a list the server already loaded for this page, so the first paint shows it. */
+export const useStaffAreas = (query: StaffAreaQuery = {}, initial?: readonly StaffArea[]) => {
   const api = useUplinkApi();
   return useQuery({
     queryKey: queryKeys.staff.areas(query),
     queryFn: ({ signal }) => api.staff.listAreas(query, { signal }),
+    ...(initial === undefined ? {} : { initialData: initial }),
   });
 };
 
-/** Pass `id: null` to add an area. */
-export const useSaveArea = () => {
+export const useCreateArea = () => {
   const api = useUplinkApi();
   return useStaffWrite(
-    ({ id, request }: { readonly id: string | null; readonly request: SaveAreaRequest }) =>
-      api.staff.saveArea(id, request),
+    (request: CreateAreaRequest) => api.staff.createArea(request),
+    [queryKeys.staff.areas(), queryKeys.public.all()],
+  );
+};
+
+export const useUpdateArea = () => {
+  const api = useUplinkApi();
+  return useStaffWrite(
+    ({ id, request }: { readonly id: string; readonly request: UpdateAreaRequest }) =>
+      api.staff.updateArea(id, request),
     [queryKeys.staff.areas(), queryKeys.public.all()],
   );
 };

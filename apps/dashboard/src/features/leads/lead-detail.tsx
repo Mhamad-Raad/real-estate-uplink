@@ -219,6 +219,6 @@ const Loaded = ({
 export const LeadDetail = ({ id }: { readonly id: string }) => {
   const lead = useStaffLead(id);
   if (lead.isPending) return <LoadingRows rows={8} />;
-  if (lead.isError) return <ErrorState onRetry={() => void lead.refetch()} />;
+  if (lead.data === undefined) return <ErrorState onRetry={() => void lead.refetch()} />;
   return <Loaded lead={lead.data} refetch={lead.refetch} />;
 };
