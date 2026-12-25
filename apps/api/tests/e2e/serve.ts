@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { startTestDatabase } from '@uplink/db/testing';
+import { randomBytes } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { createApp, createUseCases } from '../../src/app.ts';
@@ -38,7 +39,8 @@ const env = {
   // The dashboard passes on the address its own server saw.
   TRUST_PROXY: 1,
   DASHBOARD_ORIGIN: dashboard,
-  AUTH_SECRET: 'e2e-secret-of-at-least-32-characters-long',
+  // New for each run: the database is thrown away with it.
+  AUTH_SECRET: randomBytes(48).toString('base64'),
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
 };
