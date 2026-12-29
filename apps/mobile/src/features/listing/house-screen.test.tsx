@@ -1,13 +1,16 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { createTranslator } from '@uplink/i18n/messages';
 import { setStringAsync } from 'expo-clipboard';
+import { useEffect as mockUseEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useReduceMotion } from '@/lib/reduce-motion';
 import { storage } from '@/lib/storage';
 import { ToastProvider } from '@/ui';
+import { startFlight, useFlightStore } from '../photo-flight/flight-store';
 import { HouseScreen } from './screens/house-screen';
 
 const mockRouter = {
@@ -22,7 +25,12 @@ const mockParams: { code: string } = { code: 'UPL-0002' };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  // The page is in front once, when it opens.
+  useFocusEffect: (effect: () => void) => {
+    mockUseEffect(effect, [effect]);
+  },
 }));
+jest.mock('@/lib/reduce-motion', () => ({ useReduceMotion: jest.fn(() => false) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(() => Promise.resolve(true)) }));
 // The gesture library binds to a UI thread as soon as it loads, and tests have none.
 jest.mock('react-native-gesture-handler', () => ({}));
@@ -78,10 +86,54 @@ const readAgain = (client: ReturnType<typeof testClient>) =>
 beforeEach(() => {
   storage.clearAll();
   jest.clearAllMocks();
+  jest.mocked(useReduceMotion).mockReturnValue(false);
   mockParams.code = 'UPL-0002';
 });
 
 describe('HouseScreen', () => {
+  it('opens the door before the tour, once, and goes straight in with Reduce Motion', async () => {
+    const view = await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    expect(screen.getByTestId('tour-door', { includeHiddenElements: true })).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    });
+    await view.unmount();
+
+    jest.clearAllMocks();
+    jest.mocked(useReduceMotion).mockReturnValue(true);
+    await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    expect(screen.queryByTestId('tour-door', { includeHiddenElements: true })).toBeNull();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('takes over the photo that flew in from the card', async () => {
+    const photo = (await createSampleApi().public.getListing('UPL-0002')).coverPhoto;
+    startFlight({
+      code: 'UPL-0002',
+      photo,
+      corner: 16,
+      from: { x: 20, y: 300, width: 112, height: 112 },
+    });
+    await show(createSampleApi());
+    await screen.findByTestId('house-page');
+    await waitFor(() => {
+      expect(useFlightStore.getState().flight?.hasLanded).toBe(true);
+    });
+  });
+
+  it('never opens the tour once the visitor went back', async () => {
+    const view = await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    await view.unmount();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 600);
+    });
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
   it('shows a skeleton, then the house with prices, plan, facts and the contact bar', async () => {
     await show(createSampleApi({ latencyMs: 20 }));
     expect(screen.getByTestId('house-loading')).toBeTruthy();
@@ -119,9 +171,11 @@ describe('HouseScreen', () => {
     expect(setStringAsync).toHaveBeenCalledWith('UPL-0002');
     expect(await screen.findByText('Code copied')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('walk-inside'));
-    expect(mockRouter.push).toHaveBeenCalledWith({
-      pathname: '/house/[code]/tour',
-      params: { code: 'UPL-0002' },
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/house/[code]/tour',
+        params: { code: 'UPL-0002' },
+      });
     });
     await fireEvent.press(screen.getByTestId('contact-bar-more'));
     expect(mockRouter.push).toHaveBeenCalledWith({
