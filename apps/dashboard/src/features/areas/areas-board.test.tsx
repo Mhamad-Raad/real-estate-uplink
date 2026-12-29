@@ -7,7 +7,16 @@ import { messages } from '@uplink/i18n/messages';
 import { describe, expect, it, vi } from 'vitest';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import type * as Ui from '@/ui';
+import { toast } from '@/ui';
 import { AreasBoard } from './areas-board';
+
+type UiModule = typeof Ui;
+
+vi.mock('@/ui', async (original) => ({
+  ...(await original<UiModule>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 const TREE = { name: 'Governorates, cities and neighbourhoods' };
 const now = () => SAMPLE_EPOCH;
@@ -107,6 +116,74 @@ describe('archiving areas', () => {
     answer('Archive');
     await button('Bring back Sarchnar');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('editing an area someone else changed first', () => {
+  const CONFLICT = 'Someone else changed this area first';
+  const nameField = () => screen.getByLabelText<HTMLInputElement>('Name in English');
+
+  const conflicting = async () => {
+    const api = createSampleApi({ now });
+    show(api);
+    await press('Edit Slemani');
+    const { id, version, kind, parentId, name, aliases, centroid, mapView } = await areaNamed(
+      api,
+      'Slemani',
+    );
+    const area = { kind, parentId, name: { ...name, en: 'Theirs' }, aliases, centroid, mapView };
+    await api.staff.updateArea(id, { version, area });
+    fireEvent.change(nameField(), { target: { value: 'Mine' } });
+    answer('Save the area');
+    await screen.findByText(CONFLICT);
+    return api;
+  };
+
+  it('keeps the sheet and what was typed, and starts over from theirs on Reload', async () => {
+    const api = await conflicting();
+    expect(nameField().value).toBe('Mine');
+    const reload = screen.getByRole('button', { name: 'Reload' });
+    reload.focus();
+    fireEvent.click(reload);
+    await waitFor(() => {
+      expect(nameField().value).toBe('Theirs');
+    });
+    expect(screen.queryByText(CONFLICT)).toBeNull();
+    expect(document.activeElement).toBe(screen.getByLabelText('Name in کوردی'));
+    fireEvent.change(nameField(), { target: { value: 'Mine' } });
+    answer('Save the area');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await areaNamed(api, 'Mine');
+  });
+
+  it('switches every field off while a save runs', async () => {
+    const api = createSampleApi({ now });
+    show(api);
+    await press('Show the areas in Slemani');
+    await press('Edit Sarchnar');
+    api.controls.setLatency(60);
+    answer('Save the area');
+    const parent = screen.getByRole('combobox', { name: 'Inside' });
+    await waitFor(() => {
+      expect(parent.matches(':disabled')).toBe(true);
+    });
+    expect(nameField().disabled).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  it('keeps what was typed when the reload fails', async () => {
+    const api = await conflicting();
+    api.controls.setFailure('FORBIDDEN');
+    answer('Reload');
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(messages.en.dashboardAreas.failed);
+    });
+    expect(nameField().value).toBe('Mine');
+    expect(screen.getByText(CONFLICT)).toBeTruthy();
   });
 });
 

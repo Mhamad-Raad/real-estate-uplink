@@ -86,6 +86,42 @@ test('areas: archives an area, marks it, and brings it back', async ({ page, con
   await expect(tree.getByText('Archived', { exact: true })).toHaveCount(0);
 });
 
+test('areas: keeps what was typed when someone else changes the area first', async ({
+  page,
+  context,
+}) => {
+  await openInEnglish(page, context);
+  await page.getByRole('button', { name: 'Edit Slemani', exact: true }).click();
+  const sheet = page.getByRole('dialog');
+  const name = sheet.getByLabel('Name in English');
+  await name.fill('Mine');
+  await page.evaluate(async () => {
+    const areas = await window.uplinkSampleStaff?.listAreas({});
+    const slemani = areas?.find((area) => area.name.en === 'Slemani');
+    if (!slemani) throw new Error('No sample area Slemani.');
+    const { id, version, kind, parentId, aliases, centroid, mapView } = slemani;
+    const area = { kind, parentId, aliases, centroid, mapView };
+    await window.uplinkSampleStaff?.updateArea(id, {
+      version,
+      area: { ...area, name: { ...slemani.name, en: 'Theirs' } },
+    });
+  });
+  await sheet.getByRole('button', { name: 'Save the area' }).click();
+  const conflict = sheet.getByRole('alert').filter({ hasText: 'Someone else changed' });
+  await expect(conflict).toBeVisible();
+  await expect(name).toHaveValue('Mine');
+  await expectAccessible(page);
+
+  await conflict.getByRole('button', { name: 'Reload' }).press('Enter');
+  await expect(conflict).toBeHidden();
+  await expect(name).toHaveValue('Theirs');
+  await expect(sheet.getByLabel('Name in کوردی')).toBeFocused();
+  await name.fill('Mine');
+  await sheet.getByRole('button', { name: 'Save the area' }).click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('region', { name: TREE }).getByText('Mine')).toBeVisible();
+});
+
 test('areas: an agent can look but not change', async ({ page, context }) => {
   await openInEnglish(page, context);
   await page.getByRole('button', { name: 'Your account' }).click();

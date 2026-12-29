@@ -66,6 +66,10 @@ export const dashboardAreas = {
     save: 'Save the area',
     saved: 'Area saved',
     conflict: 'Someone else changed this area first. It now shows their version; try again.',
+    conflictTitle: 'Someone else changed this area first',
+    conflictBody:
+      'What you typed is still here. Reload to see their version, then make your changes again.',
+    reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
     emptyTitle: 'No areas yet',
     emptyBody: 'Add a governorate, then its cities and neighbourhoods.',

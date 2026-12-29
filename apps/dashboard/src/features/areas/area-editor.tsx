@@ -14,8 +14,14 @@ import { useTranslation } from 'react-i18next';
 import { withText } from '@/lib/i18n-text';
 import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
-import { Button, Field, LanguageFields, Select, Textarea, toast } from '@/ui';
-import { aliasesOf, type AreaProblem, areaProblems, parentChoices } from './area-tree';
+import { Button, Field, LanguageFields, ReloadNote, Select, Textarea, toast } from '@/ui';
+import {
+  aliasesOf,
+  type AreaProblem,
+  areaProblems,
+  parentChoices,
+  writableArea,
+} from './area-tree';
 import { useRefusalWords } from './use-refusal-words';
 
 type AreaEditorProps = {
@@ -23,6 +29,8 @@ type AreaEditorProps = {
   readonly area: StaffArea | undefined;
   readonly start: AreaWrite;
   readonly areas: readonly StaffArea[];
+  /** Their version of the area, read again after a conflict. */
+  readonly onReloaded: (fresh: StaffArea) => void;
   readonly onDone: () => void;
 };
 
@@ -32,12 +40,14 @@ const ParentField = ({
   draft,
   areas,
   keepId,
+  disabled,
   onChange,
 }: {
   readonly draft: AreaWrite;
   readonly areas: readonly StaffArea[];
   /** The parent the saved area has now, offered even when archived. */
   readonly keepId: string | null;
+  readonly disabled: boolean;
   readonly onChange: (parentId: string) => void;
 }) => {
   const { t } = useTranslation();
@@ -47,16 +57,18 @@ const ParentField = ({
   return (
     <Field label={t('dashboardAreas.parent')}>
       {(control) => (
-        <Select
-          {...control}
-          placeholder={t('dashboardAreas.parent')}
-          {...(draft.parentId !== null && { value: draft.parentId })}
-          options={choices.map((choice) => ({
-            value: choice.id,
-            label: pickText(choice.name, locale),
-          }))}
-          onValueChange={onChange}
-        />
+        <fieldset disabled={disabled}>
+          <Select
+            {...control}
+            placeholder={t('dashboardAreas.parent')}
+            {...(draft.parentId !== null && { value: draft.parentId })}
+            options={choices.map((choice) => ({
+              value: choice.id,
+              label: pickText(choice.name, locale),
+            }))}
+            onValueChange={onChange}
+          />
+        </fieldset>
       )}
     </Field>
   );
@@ -84,6 +96,8 @@ const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
   const areas = useStaffAreas();
   const refusalOf = useRefusalWords();
   const [refusal, setRefusal] = useState<string>();
+  const [hasConflict, setHasConflict] = useState(false);
+  const [isReloading, setIsReloading] = useState(false);
   const handlers = {
     onSuccess: () => {
       toast.success(t('dashboardAreas.saved'));
@@ -93,12 +107,13 @@ const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
       const why = refusalOf(error);
       setRefusal(why);
       if (why !== undefined) return;
-      const isConflict = writeErrorOf(error) === 'conflict';
-      toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
-      // Read the areas again and close, so the next try starts from the newest version.
-      if (!isConflict) return;
+      if (writeErrorOf(error) !== 'conflict') {
+        toast.error(t('dashboardAreas.failed'));
+        return;
+      }
+      setHasConflict(true);
+      // The list behind the sheet is old too, also when the sheet is closed without Reload.
       void areas.refetch();
-      onDone();
     },
   };
   const save = (written: AreaWrite) => {
@@ -110,18 +125,51 @@ const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
       create.mutate({ area: written }, handlers);
     }
   };
-  return { save, isSaving: create.isPending || update.isPending, refusal };
+  /** Reads the areas again; resolves with this one, or undefined when that failed. */
+  const reload = async () => {
+    setIsReloading(true);
+    const fresh = await areas.refetch();
+    setIsReloading(false);
+    // After a failed read the old areas are still there; they are not a fresh answer.
+    const found = fresh.isSuccess ? fresh.data.find(({ id }) => id === area?.id) : undefined;
+    if (found === undefined) toast.error(t('dashboardAreas.failed'));
+    else {
+      setHasConflict(false);
+      setRefusal(undefined);
+    }
+    return found;
+  };
+  return {
+    save,
+    isSaving: create.isPending || update.isPending,
+    refusal,
+    hasConflict,
+    reload,
+    isReloading,
+  };
 };
 
-/** Adds an area, or edits one, with the version read. Closes once it is saved. */
-export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
+/**
+ * Adds an area, or edits one, with the version read. Closes once it is saved. When someone else
+ * changed the area first, what was typed stays until the member reloads.
+ */
+export const AreaEditor = ({ area, start, areas, onReloaded, onDone }: AreaEditorProps) => {
   const { t } = useTranslation();
-  const { save, isSaving, refusal } = useAreaSave(area, onDone);
+  const { save, isSaving, refusal, hasConflict, reload, isReloading } = useAreaSave(area, onDone);
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
   const [showProblems, setShowProblems] = useState(false);
   const written = { ...draft, aliases: aliasesOf(aliases) };
   const problems = areaProblems(written);
+  const startOver = async () => {
+    const fresh = await reload();
+    if (fresh === undefined) return;
+    const next = writableArea(fresh);
+    setDraft(next);
+    setAliases(next.aliases.join('\n'));
+    setShowProblems(false);
+    onReloaded(fresh);
+  };
   return (
     <form
       noValidate
@@ -154,6 +202,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
         draft={draft}
         areas={areas.filter(({ id }) => id !== area?.id)}
         keepId={area?.parentId ?? null}
+        disabled={isSaving}
         onChange={(parentId) => {
           setDraft({ ...draft, parentId });
         }}
@@ -178,6 +227,17 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
         <p role="alert" className="text-body text-danger">
           {refusal}
         </p>
+      )}
+      {hasConflict && (
+        <ReloadNote
+          title={t('dashboardAreas.conflictTitle')}
+          body={t('dashboardAreas.conflictBody')}
+          reloadLabel={t('dashboardAreas.reload')}
+          isReloading={isReloading}
+          onReload={() => {
+            void startOver();
+          }}
+        />
       )}
       <Button type="submit" isLoading={isSaving} className="self-start">
         {t('dashboardAreas.save')}
