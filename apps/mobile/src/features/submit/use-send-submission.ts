@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { haptics } from '@/lib/haptics';
 import { submitForm } from './form-store';
 import { isPlaceRefusal } from './place-refusal';
-import { sendErrorOf } from './send-error';
+import { sendErrorOf } from '@/lib/send-error';
 
 /**
  * Sends the form with a key that stays the same for the same request, so "try again" after a lost
