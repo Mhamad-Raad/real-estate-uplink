@@ -76,8 +76,11 @@ export const answerLeaveQuestion = async (
   expect(await asked).toBe('Leave without saving your changes?');
 };
 
-/** The browser's Back button. Not `page.goBack`, which waits for a page that "stay" never opens. */
-export const pressBack = (page: Page) =>
-  page.evaluate(() => {
-    window.history.back();
-  });
+/**
+ * The browser's Back (-1), Forward (1) or a jump over several pages. Not `page.goBack`, which waits
+ * for a page that "stay" never opens.
+ */
+export const moveInHistory = (page: Page, steps: number) =>
+  page.evaluate((by) => {
+    window.history.go(by);
+  }, steps);

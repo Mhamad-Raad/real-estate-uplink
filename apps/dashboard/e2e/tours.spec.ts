@@ -4,7 +4,7 @@ import {
   answerLeaveQuestion,
   expectAccessible,
   isPhone,
-  pressBack,
+  moveInHistory,
   setPreferenceCookies,
   setSampleFailure,
   setUpSample,
@@ -140,10 +140,10 @@ inEnglish('leaving', () => {
     await page.goto('/tours');
     await page.getByRole('link', { name: `Edit the tour of ${SHOWN_CODE}` }).click();
     await page.getByRole('button', { name: 'Move Hall down' }).click();
-    await answerLeaveQuestion(page, 'stay', () => pressBack(page));
+    await answerLeaveQuestion(page, 'stay', () => moveInHistory(page, -1));
     await expect(page).toHaveURL(/\/tours\/UPL-0001$/);
     await expect(page.getByText('Unsaved changes')).toBeVisible();
-    await answerLeaveQuestion(page, 'leave', () => pressBack(page));
+    await answerLeaveQuestion(page, 'leave', () => moveInHistory(page, -1));
     await expect(page).toHaveURL(/\/tours$/);
     await expect(page.getByRole('region', { name: 'Houses and their tours' })).toBeVisible();
   });

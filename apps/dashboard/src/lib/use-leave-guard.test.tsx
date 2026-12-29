@@ -29,10 +29,11 @@ const confirm = vi.fn<(question?: string) => boolean>();
 
 /** jsdom moves through its history a moment later, as browsers do. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
-const goBack = async () => {
-  window.history.back();
+const move = async (steps: number) => {
+  window.history.go(steps);
   await settle();
 };
+const goBack = () => move(-1);
 
 const clickLink = (href: string) => {
   const link = document.createElement('a');
@@ -74,6 +75,28 @@ describe('useLeaveGuard', () => {
     expect(router).not.toHaveBeenCalled();
     await goBack();
     expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('stays on the page after Forward, and still asks for links to that other page', async () => {
+    await goBack();
+    router.mockReset();
+    guard(true);
+    confirm.mockReturnValue(false);
+    await move(1);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(window.location.pathname).toBe('/houses');
+    expect(router).not.toHaveBeenCalled();
+    expect(clickLink('/houses/UPL-0001')).toBe(true);
+  });
+
+  it('stays on the page after going back several pages at once', async () => {
+    window.history.pushState(null, '', '/houses/UPL-0001/prices');
+    guard(true);
+    confirm.mockReturnValue(false);
+    await move(-2);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(window.location.pathname).toBe('/houses/UPL-0001/prices');
+    expect(router).not.toHaveBeenCalled();
   });
 
   it('goes back when the answer is yes', async () => {

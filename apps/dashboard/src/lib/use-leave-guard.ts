@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { setHistoryGuard } from './history-guard';
+import { historyPosition, setHistoryGuard } from './history-guard';
 
 /** A click on a link to another page of the dashboard, in this tab. */
 const isInAppLeave = (event: MouseEvent) => {
@@ -36,10 +36,6 @@ const guardLinks = (mayLeave: () => boolean) => {
   };
 };
 
-/** Where the tab stands in its history; undefined in browsers without the Navigation API. */
-const historyIndex = () =>
-  'navigation' in window ? window.navigation.currentEntry?.index : undefined;
-
 /**
  * Back and Forward inside the dashboard. The browser has already moved when it tells us, but the
  * router has not drawn the other page yet: a "stay" keeps the event from the router and moves the
@@ -47,7 +43,7 @@ const historyIndex = () =>
  */
 const guardHistory = (mayLeave: () => boolean) => {
   const { pathname } = window.location;
-  let index = historyIndex();
+  let position = historyPosition();
   let isReturning = false;
   let isLeaving = false;
   const ask = (event: PopStateEvent) => {
@@ -56,7 +52,7 @@ const guardHistory = (mayLeave: () => boolean) => {
       if (isReturning) event.stopImmediatePropagation();
       isReturning = false;
       isLeaving = false;
-      index = historyIndex();
+      position = historyPosition();
       return;
     }
     // Asked once: more presses while the other page loads go through.
@@ -66,9 +62,9 @@ const guardHistory = (mayLeave: () => boolean) => {
     }
     event.stopImmediatePropagation();
     isReturning = true;
-    const now = historyIndex();
-    // Without the index, take it for Back, the usual press.
-    window.history.go(index === undefined || now === undefined ? 1 : index - now);
+    const now = historyPosition();
+    // An entry without a position was not written by the router; take it for Back, the usual press.
+    window.history.go(position === undefined || now === undefined ? 1 : position - now);
   };
   return setHistoryGuard(ask);
 };
