@@ -59,6 +59,7 @@ export const listingPriceField = pgEnum('listing_price_field', [
   'our_price',
   'down_payment',
   'monthly_payment',
+  'installment_months',
   'deposit',
 ]);
 export const mediaKind = pgEnum('media_kind', valuesOf(mediaKindSchema));

@@ -3,7 +3,7 @@ import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import type { Media } from '../domain/media.ts';
-import { ensureCompleteOrder } from '../domain/media-rules.ts';
+import { ensureCompleteOrder, isShownPhoto } from '../domain/media-rules.ts';
 import { ensureCanWork } from './media-access.ts';
 import type { MediaListings, MediaRepository } from './ports.ts';
 
@@ -26,11 +26,8 @@ export type PhotoOrderResult = {
   readonly photos: readonly Media[];
 };
 
-const readyPhotosOf = (files: readonly Media[]) =>
-  files.filter((file) => file.kind === 'photo' && file.status === 'ready');
-
 /**
- * Puts the house's ready photos in a new order; the first is the cover. Sends the house version
+ * Puts the photos apps can show in a new order; the first is the cover. Sends the house version
  * read, like every house write: the media trigger moves it on with each change of a photo.
  */
 export const createReorderPhotos =
@@ -43,7 +40,7 @@ export const createReorderPhotos =
       if ((await listings.versionOf(input.listingId)) !== input.version) {
         throw new VersionConflictError('listing');
       }
-      const before = readyPhotosOf(await media.listByListing(input.listingId));
+      const before = (await media.listByListing(input.listingId)).filter(isShownPhoto);
       ensureCompleteOrder(
         input.photoIds,
         before.map((photo) => photo.id),
@@ -62,6 +59,6 @@ export const createReorderPhotos =
       return {
         listingId: input.listingId,
         version: await listings.versionOf(input.listingId),
-        photos: readyPhotosOf(await media.listByListing(input.listingId)),
+        photos: (await media.listByListing(input.listingId)).filter(isShownPhoto),
       };
     });

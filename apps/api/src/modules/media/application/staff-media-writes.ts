@@ -4,7 +4,12 @@ import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { privatePrefixOf, publicPrefixOf } from '../domain/image-plan.ts';
 import { isPrivateKind, mediaSnapshot, type Media } from '../domain/media.ts';
-import { ensureRemovable, ensureRetryable, ensureUploading } from '../domain/media-rules.ts';
+import {
+  ensureRemovable,
+  ensureRetryable,
+  ensureUploading,
+  isShownPhoto,
+} from '../domain/media-rules.ts';
 import { ensureUploadComplete } from '../domain/upload-rules.ts';
 import { ensureCanWork, loadLocked } from './media-access.ts';
 import type {
@@ -141,8 +146,7 @@ export const createRemoveMedia =
         listingStatus: locked.listing.status,
         isCurrentAgreement: locked.listing.ownerAgreementMediaId === mediaId,
         isInTour: await media.isInTour(mediaId),
-        readyPhotos: files.filter((file) => file.kind === 'photo' && file.status === 'ready')
-          .length,
+        shownPhotos: files.filter(isShownPhoto).length,
       });
       await media.remove(mediaId);
       await purgeRemoved(jobs, locked.media);

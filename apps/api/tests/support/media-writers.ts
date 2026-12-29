@@ -1,11 +1,17 @@
-import { media, type Database } from '@uplink/db';
+import { createDatabase, media, type Database } from '@uplink/db';
+import { createScratchDatabase } from '@uplink/db/testing';
 import type { PgBoss } from 'pg-boss';
+import { inject } from 'vitest';
 import {
   createMediaUseCases,
   createMediaWorkerJobs,
 } from '../../src/modules/media/application/media-use-cases.ts';
+import {
+  createJobQueue,
+  ensureMediaQueues,
+} from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
-import { wireMediaDependencies } from '../../src/wiring.ts';
+import { wireMediaDependencies } from '../../src/media-wiring.ts';
 import {
   inMemoryBackground,
   InMemoryMediaFiles,
@@ -14,7 +20,7 @@ import {
 import { memoryLogger } from './logger.ts';
 import { addHouse } from './media-database.ts';
 import { bodyOf, FakeImageProcessor, JPEG_HEAD, PDF_HEAD } from './media-use-cases.ts';
-import { OWNER } from './route-database.ts';
+import { addFixtures, OWNER } from './route-database.ts';
 
 const NO_STORAGE = {
   S3_ENDPOINT: 'http://storage.invalid',
@@ -26,7 +32,7 @@ const NO_STORAGE = {
 };
 
 /** Every media write there is, on real rows and jobs; only the stored files are in memory. */
-export const mediaWriters = (db: Database, boss: PgBoss) => {
+const mediaWriters = (db: Database, boss: PgBoss) => {
   const storage = new InMemoryUploadStorage();
   const files = new InMemoryMediaFiles();
   const { background } = inMemoryBackground();
@@ -113,5 +119,36 @@ export const mediaWriters = (db: Database, boss: PgBoss) => {
     ];
     return { listingId, writes };
   };
-  return { houseWithWrites };
+  return { houseWithWrites, addFile, useCases, context };
+};
+
+/** `mediaWriters` on a database of the file's own, and a second connection to watch it from. */
+export const mediaWriterDatabase = async (name: string) => {
+  const { appUrl: url } = await createScratchDatabase(inject('ownerUrl'), name);
+  const connect = (applicationName: string, maxConnections: number) =>
+    createDatabase({
+      url,
+      maxConnections,
+      applicationName,
+      onConnectionError: (error) => {
+        throw error;
+      },
+    });
+  const application = `${name}-writers`;
+  const writers = connect(application, 12);
+  const observer = connect(`${name}-observer`, 2);
+  await addFixtures(observer.db);
+  const boss = createJobQueue({ url, service: 'api', logger: memoryLogger().logger });
+  await boss.start();
+  await ensureMediaQueues(boss);
+  return {
+    ...mediaWriters(writers.db, boss),
+    db: observer.db,
+    application,
+    close: async () => {
+      await boss.stop({ graceful: false });
+      await writers.close();
+      await observer.close();
+    },
+  };
 };

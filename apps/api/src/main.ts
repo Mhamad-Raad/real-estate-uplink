@@ -15,7 +15,8 @@ import { createLogger } from './shared/infrastructure/logger.ts';
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { createSmtpMailer } from './shared/infrastructure/smtp-mailer.ts';
 import { systemClock } from './shared/kernel/clock.ts';
-import { wireAuth, wireMedia } from './wiring.ts';
+import { wireMedia } from './media-wiring.ts';
+import { wireAuth } from './wiring.ts';
 
 const READINESS_TIMEOUT_MS = 2000;
 

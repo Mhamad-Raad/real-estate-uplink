@@ -36,6 +36,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/nodemailer": "^8.0.2",
+    "@uplink/api-client": "workspace:*",
     "@uplink/config": "workspace:*",
     "@uplink/tour-viewer": "workspace:*",
     "eslint": "catalog:",

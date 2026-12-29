@@ -44,7 +44,7 @@ const TabContent = ({ tab, listing, onReload }: TabProps) => {
 const LoadedHouse = ({ id, tab }: { readonly id: string; readonly tab: EditorTab }) => {
   const house = useStaffListing(id);
   if (house.isPending) return <EditorSkeleton />;
-  if (house.isError) {
+  if (house.data === undefined) {
     if (isUplinkApiError(house.error) && house.error.code === 'NOT_FOUND') {
       return <HouseNotFound />;
     }

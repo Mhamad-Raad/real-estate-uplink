@@ -6,7 +6,7 @@ import { staffContextOf, type ResolvedSession } from '../../application/staff-se
 import type { AuthUseCases } from '../../application/use-cases.ts';
 import { TwoFactorSetupRequiredError } from '../../domain/auth-errors.ts';
 import { toActor } from '../../domain/staff-account.ts';
-import { cookiesOf, sendCookies } from './cookies.ts';
+import { cookiesOf, sendCookies, sessionReadOf } from './cookies.ts';
 
 export type SignedInEnv = {
   Variables: StaffEnv['Variables'] & { signedIn: ResolvedSession };
@@ -29,7 +29,7 @@ const resolveFor = async <E extends AppEnv>(
   beforeTwoFactorSetup: boolean,
 ) => {
   c.header('Cache-Control', 'private, no-store');
-  const resolved = await useCases.resolveSession(cookiesOf(c));
+  const resolved = await useCases.resolveSession(cookiesOf(c), sessionReadOf(c));
   if (resolved === null) return null;
   sendCookies(c, resolved.cookies);
   if (resolved.twoFactorSetupRequired && !beforeTwoFactorSetup) {

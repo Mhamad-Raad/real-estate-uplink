@@ -1,7 +1,9 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { MOBILE_DEVICE, throttle } from './throttling';
 
 export type PageLoad = { readonly lcpMs: number; readonly jsBytes: number };
+
+export type StorageState = Exclude<BrowserContextOptions['storageState'], undefined>;
 
 /** How long a page may take to report a largest contentful paint before the run counts as broken. */
 const LCP_WAIT_MS = 10_000;
@@ -40,9 +42,19 @@ const readJsBytes = (page: Page) =>
       .reduce((total, entry) => total + entry.encodedBodySize, 0),
   );
 
-/** Loads the page once in a new, empty browser profile (no cache) on the throttled phone profile. */
-export const measurePageLoad = async (browser: Browser, url: string): Promise<PageLoad> => {
-  const context = await browser.newContext(MOBILE_DEVICE);
+/**
+ * Loads the page once in a new, empty browser profile (no cache) on the throttled phone profile,
+ * with only the given cookies (a signed-in session, for the run against the real API).
+ */
+export const measurePageLoad = async (
+  browser: Browser,
+  url: string,
+  storageState?: StorageState,
+): Promise<PageLoad> => {
+  const context = await browser.newContext({
+    ...MOBILE_DEVICE,
+    ...(storageState !== undefined && { storageState }),
+  });
   try {
     const page = await context.newPage();
     const outsideRequests: string[] = [];

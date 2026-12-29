@@ -14,7 +14,7 @@ import { pruneIdempotencyKeys } from './shared/infrastructure/postgres-idempoten
 import { pruneRateLimits } from './shared/infrastructure/postgres-rate-limit-store.ts';
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { systemClock } from './shared/kernel/clock.ts';
-import { wireMediaWorker } from './wiring.ts';
+import { wireMediaWorker } from './media-wiring.ts';
 
 const TICK_MS = 60_000;
 // A job still running when the process stops is tried again once it expires (PLAN §5).

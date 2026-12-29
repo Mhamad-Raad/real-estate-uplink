@@ -1,5 +1,28 @@
 import type { Database } from '@uplink/db';
-import type { PgBoss } from 'pg-boss';
+import { createChangeListingStatus } from './modules/listings/application/change-listing-status.ts';
+import { createCreateListing } from './modules/listings/application/create-listing.ts';
+import {
+  createFeatureListing,
+  createUnfeatureListing,
+} from './modules/listings/application/feature-listing.ts';
+import {
+  createGetStaffListing,
+  createListingViews,
+  createListPriceHistory,
+  createListStaffListings,
+} from './modules/listings/application/read-listings.ts';
+import { createSetListingPrices } from './modules/listings/application/set-listing-prices.ts';
+import { createUpdateListing } from './modules/listings/application/update-listing.ts';
+import { createDrizzleListingAreas } from './modules/listings/infrastructure/drizzle-listing-areas.ts';
+import { createDrizzleListingPhotos } from './modules/listings/infrastructure/drizzle-listing-photos.ts';
+import { createDrizzleListingRepository } from './modules/listings/infrastructure/drizzle-listing-repository.ts';
+import { createDrizzleListingSearch } from './modules/listings/infrastructure/drizzle-listing-search.ts';
+import { createDrizzlePriceHistory } from './modules/listings/infrastructure/drizzle-price-history.ts';
+import { createSettingsExchangeRate } from './modules/listings/infrastructure/settings-exchange-rate.ts';
+import type { AuditTrail } from './modules/audit/application/audit-trail.ts';
+import type { Transactions } from './shared/kernel/transactions.ts';
+import type { Executor } from './shared/infrastructure/drizzle-transactions.ts';
+import type { ListingUseCases } from './modules/listings/interface/http/listing-routes.ts';
 import type { Env } from './config/env.ts';
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
@@ -35,21 +58,6 @@ import { createDrizzleStaffRepository } from './modules/auth/infrastructure/driz
 import { createKnownDeviceCookies } from './modules/auth/infrastructure/known-device-cookie.ts';
 import { createPostgresAttemptStore } from './modules/auth/infrastructure/postgres-attempt-store.ts';
 import { createPostgresOneUseMarks } from './modules/auth/infrastructure/postgres-one-use-marks.ts';
-import {
-  type MediaDependencies,
-  createMediaUseCases,
-  createMediaWorkerJobs,
-} from './modules/media/application/media-use-cases.ts';
-import { createDrizzleMediaListings } from './modules/media/infrastructure/drizzle-media-listings.ts';
-import { createDrizzleMediaRepository } from './modules/media/infrastructure/drizzle-media-repository.ts';
-import { createPgBossMediaJobs } from './modules/media/infrastructure/pg-boss-media-jobs.ts';
-import { createSharpImageProcessor } from './modules/media/infrastructure/sharp-image-processor.ts';
-import {
-  createS3Client,
-  createS3MediaFiles,
-  createS3UploadStorage,
-  type S3Settings,
-} from './modules/media/infrastructure/s3-media-storage.ts';
 import { createDrizzleTransactions } from './shared/infrastructure/drizzle-transactions.ts';
 import { createPostgresRateLimitStore } from './shared/infrastructure/postgres-rate-limit-store.ts';
 import type { Background } from './shared/kernel/background.ts';
@@ -60,7 +68,7 @@ import { createRateLimiter } from './shared/kernel/rate-limit.ts';
 
 export type WiringOptions = {
   readonly db: Database;
-  readonly env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'API_ORIGIN' | 'DASHBOARD_ORIGIN'>;
+  readonly env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'DASHBOARD_ORIGIN'>;
   readonly logger: Logger;
   readonly mailer: Mailer;
   readonly background: Background;
@@ -72,7 +80,7 @@ const wireGateway = ({ db, env, logger }: WiringOptions) =>
     createStaffAuth({
       db,
       secret: env.AUTH_SECRET,
-      baseUrl: env.API_ORIGIN,
+      baseUrl: env.DASHBOARD_ORIGIN,
       secureCookies: env.NODE_ENV === 'production',
       logger,
     }),
@@ -125,62 +133,37 @@ export const wireAuth = (options: WiringOptions) => {
   return { useCases, limiter, owner };
 };
 
-export type MediaStorageEnv = Pick<
-  Env,
-  | 'S3_ENDPOINT'
-  | 'S3_REGION'
-  | 'S3_ACCESS_KEY_ID'
-  | 'S3_SECRET_ACCESS_KEY'
-  | 'MEDIA_PUBLIC_BUCKET'
-  | 'MEDIA_PRIVATE_BUCKET'
->;
-
-export const s3SettingsOf = (env: MediaStorageEnv): S3Settings => ({
-  endpoint: env.S3_ENDPOINT,
-  region: env.S3_REGION,
-  accessKeyId: env.S3_ACCESS_KEY_ID,
-  secretAccessKey: env.S3_SECRET_ACCESS_KEY,
-  publicBucket: env.MEDIA_PUBLIC_BUCKET,
-  privateBucket: env.MEDIA_PRIVATE_BUCKET,
-});
-
-export type MediaWiringOptions = {
-  readonly db: Database;
-  readonly env: MediaStorageEnv;
-  readonly boss: PgBoss;
-  readonly background: Background;
+export type ModuleWiring = {
+  readonly executor: () => Executor;
+  readonly transactions: Transactions;
+  readonly audit: AuditTrail;
   readonly clock: Clock;
 };
 
-/**
- * The media module's adapters on one database: rows, audit entries and queued jobs share the
- * open transaction, so a job is sent only when its write commits.
- */
-export const wireMediaDependencies = (options: MediaWiringOptions): MediaDependencies => {
-  const { db, env, boss, background, clock } = options;
-  const { transactions, executor } = createDrizzleTransactions(db);
-  const settings = s3SettingsOf(env);
-  const client = createS3Client(settings);
+/** The listings use cases: writes lock the area, then write the house, history and audit. */
+export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => {
+  const { executor } = wiring;
+  const listings = createDrizzleListingRepository(executor);
+  const priceHistory = createDrizzlePriceHistory(executor);
+  const writes = {
+    ...wiring,
+    listings,
+    areas: createDrizzleListingAreas(executor),
+    priceHistory,
+    exchangeRate: createSettingsExchangeRate(executor),
+  };
+  const photos = createDrizzleListingPhotos(executor);
+  const reads = { listings, search: createDrizzleListingSearch(executor), priceHistory };
   return {
-    media: createDrizzleMediaRepository(executor),
-    listings: createDrizzleMediaListings(executor),
-    storage: createS3UploadStorage(client, settings),
-    files: createS3MediaFiles(client, settings),
-    jobs: createPgBossMediaJobs(boss, executor),
-    audit: createAuditTrail(createDrizzleAuditLog(executor), clock),
-    transactions,
-    clock,
-    background,
+    listListings: createListStaffListings(reads),
+    getListing: createGetStaffListing(reads),
+    listingViews: createListingViews(photos),
+    listPriceHistory: createListPriceHistory(reads),
+    createListing: createCreateListing(writes),
+    updateListing: createUpdateListing(writes),
+    setListingPrices: createSetListingPrices(writes),
+    changeListingStatus: createChangeListingStatus(writes),
+    featureListing: createFeatureListing(writes),
+    unfeatureListing: createUnfeatureListing(writes),
   };
 };
-
-export const wireMedia = (options: MediaWiringOptions) =>
-  createMediaUseCases(wireMediaDependencies(options));
-
-/** The worker's media jobs: the same adapters, and sharp for the images. */
-export const wireMediaWorker = (options: MediaWiringOptions & { readonly logger: Logger }) =>
-  createMediaWorkerJobs({
-    ...wireMediaDependencies(options),
-    images: createSharpImageProcessor(),
-    logger: options.logger,
-  });

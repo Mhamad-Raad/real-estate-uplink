@@ -1,6 +1,6 @@
 import { staff, staffSessions, staffVerifications } from '@uplink/db';
 import { eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { pruneStaffAuth } from '../../src/modules/auth/infrastructure/prune-staff-auth.ts';
 import { errorOf, staffAuthApp } from '../support/staff-auth-app.ts';
 import { DASHBOARD, staffBrowser, tokenIn, totpCode } from '../support/staff-browser.ts';
@@ -21,6 +21,32 @@ describe('sessions', () => {
       .set({ expiresAt: sql`now() - interval '1 minute'` })
       .where(eq(staffSessions.staffId, member.id));
     expect((await browser.get('/v1/staff/auth/session')).status).toBe(401);
+  });
+
+  it('move their end on use, except for a read that asks not to (the server renders)', async () => {
+    const member = await t.addMember('refresh', 'agent', PASSWORD);
+    const { browser } = await t.signIn(member.email, PASSWORD);
+    await t.db
+      .update(staffSessions)
+      .set({ expiresAt: sql`now() + interval '5 days'` })
+      .where(eq(staffSessions.staffId, member.id));
+    const endOf = async () => (await sessionsOf(member.id))[0]?.expiresAt.getTime() ?? 0;
+    const before = await endOf();
+    const quiet = await t.app.request('/v1/staff/auth/session', {
+      headers: {
+        Cookie: browser.cookieHeader(),
+        'X-Session-Refresh': 'off',
+        'X-Test-Ip': '10.8.0.1',
+      },
+    });
+    expect(quiet.status).toBe(200);
+    expect(quiet.headers.getSetCookie()).toEqual([]);
+    expect(await endOf()).toBe(before);
+    const used = await browser.get('/v1/staff/auth/session');
+    expect(
+      used.headers.getSetCookie().some((write) => write.startsWith('uplink.session_token=')),
+    ).toBe(true);
+    expect(await endOf()).toBeGreaterThan(before + 24 * 60 * 60 * 1000);
   });
 
   it('end 30 days after sign-in, however recently used, and the worker prunes them', async () => {
@@ -184,12 +210,12 @@ describe('browsers on other sites', () => {
     expect(crossSite.status).toBe(403);
   });
 
-  it('get cookies only on staff routes, and only from the dashboard', async () => {
+  it('are never readable from another page: staff routes have no CORS', async () => {
     const staffRoute = await t.app.request('/v1/staff/auth/session', {
       headers: { Origin: DASHBOARD },
     });
-    expect(staffRoute.headers.get('Access-Control-Allow-Origin')).toBe(DASHBOARD);
-    expect(staffRoute.headers.get('Access-Control-Allow-Credentials')).toBe('true');
+    expect(staffRoute.headers.get('Access-Control-Allow-Origin')).toBeNull();
+    expect(staffRoute.headers.get('Access-Control-Allow-Credentials')).toBeNull();
     const fromSite = await t.app.request('/v1/staff/auth/session', {
       headers: { Origin: 'https://www.example.com' },
     });
@@ -215,6 +241,54 @@ describe('the API docs in production', () => {
     const agent = await production.addMember('agent', 'agent', PASSWORD);
     const signedIn = await production.signIn(agent.email, PASSWORD);
     expect((await signedIn.browser.get('/v1/docs')).status).toBe(200);
+  });
+});
+
+/** The attributes of the cookie with this name among the answer's Set-Cookie lines. */
+const cookieWrite = (res: Response, name: string) => {
+  const write = res.headers.getSetCookie().find((line) => line.startsWith(`${name}=`)) ?? '';
+  return write.split(';').map((part) => part.trim().toLowerCase());
+};
+
+describe('cookies in production', () => {
+  const production = staffAuthApp('hostcookie', 'production');
+
+  it('are __Host- cookies (Secure, path /, no Domain) that sign-in reads back', async () => {
+    const member = await production.addMember('cookies', 'agent', PASSWORD);
+    const { browser, res } = await production.signIn(member.email, PASSWORD);
+    const session = cookieWrite(res, '__Host-uplink.session_token');
+    expect(session).toEqual(
+      expect.arrayContaining(['path=/', 'secure', 'httponly', 'samesite=lax']),
+    );
+    expect(session.some((part) => part.startsWith('domain='))).toBe(false);
+    const device = cookieWrite(res, '__Secure-uplink.known_device');
+    expect(device).toEqual(
+      expect.arrayContaining(['path=/v1/staff/auth', 'secure', 'samesite=strict']),
+    );
+    expect((await browser.get('/v1/staff/auth/session')).status).toBe(200);
+    const setup = await browser.post('/v1/staff/auth/two-factor/setup', { password: PASSWORD });
+    const { totpUri, manualKey } = (await setup.json()) as { totpUri: string; manualKey: string };
+    production.secrets.push(manualKey);
+    const first = totpCode(totpUri);
+    expect((await browser.post('/v1/staff/auth/two-factor/confirm', { code: first })).status).toBe(
+      200,
+    );
+    await browser.post('/v1/staff/auth/sign-out');
+    const again = await browser.post('/v1/staff/auth/sign-in', {
+      email: member.email,
+      password: PASSWORD,
+    });
+    expect(cookieWrite(again, '__Host-uplink.two_factor')).toEqual(
+      expect.arrayContaining(['path=/', 'secure']),
+    );
+    // A code works once, so the next one comes from the next 30 seconds.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 30_000 });
+    try {
+      const code = { method: 'totp', code: totpCode(totpUri) };
+      expect((await browser.post('/v1/staff/auth/two-factor/verify', code)).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

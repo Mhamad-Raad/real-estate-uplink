@@ -11,8 +11,10 @@ import {
 } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { createSharpImageProcessor } from '../../src/modules/media/infrastructure/sharp-image-processor.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
-import { wireMediaDependencies } from '../../src/wiring.ts';
+import { wireMediaDependencies } from '../../src/media-wiring.ts';
+import { NEIGHBOURHOOD_ID } from './area-fixtures.ts';
 import { inMemoryBackground } from './in-memory-media-storage.ts';
+import { houseRow } from './listing-rows.ts';
 import { memoryLogger } from './logger.ts';
 import type { Minio } from './minio.ts';
 import { OWNER, routeDatabase } from './route-database.ts';
@@ -27,16 +29,14 @@ export const addHouse = async (
   houses += 1;
   const [row] = await db
     .insert(listings)
-    .values({
-      code: `UPL-${String(8000 + houses)}`,
-      propertyType: 'house',
-      deal: 'sale',
-      currency: 'USD',
-      titleI18n: { ckb: 'خانووی نموونە' },
-      createdBy: OWNER.id,
-      isSample: true,
-      ...changes,
-    })
+    .values(
+      houseRow({
+        code: `UPL-${String(8000 + houses)}`,
+        areaId: NEIGHBOURHOOD_ID,
+        createdBy: OWNER.id,
+        ...changes,
+      }),
+    )
     .returning({ id: listings.id });
   if (row === undefined) throw new Error('No house written');
   return row.id;

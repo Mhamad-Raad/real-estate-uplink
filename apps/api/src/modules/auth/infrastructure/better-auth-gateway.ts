@@ -32,11 +32,11 @@ const TOO_MANY_TRIES = new Set([
   'ACCOUNT_TEMPORARILY_LOCKED',
 ]);
 
-// `__Secure-uplink.two_factor` with secure cookies (production), else `uplink.two_factor`; the
+// `__Host-uplink.two_factor` with secure cookies (production), else `uplink.two_factor`; the
 // other name is never read, so a cookie set without the prefix cannot stand in for it.
 const challengeCookie = (secure: boolean) =>
   secure
-    ? /(?:^|;\s*)(__Secure-uplink\.two_factor)=([^;]+)/
+    ? /(?:^|;\s*)(__Host-uplink\.two_factor)=([^;]+)/
     : /(?:^|;\s*)(uplink\.two_factor)=([^;]+)/;
 
 const decoded = (value: string) => {
@@ -138,7 +138,7 @@ export const createBetterAuthGateway = (staffAuth: StaffAuth, db: Database): Aut
     await context.internalAdapter.deleteVerificationByIdentifier(challenge.key);
   },
   verifyTwoFactor: verifyTwoFactorWith(staffAuth),
-  session: async (cookies) => readSession(staffAuth, cookies),
+  session: async (cookies, read) => readSession(staffAuth, cookies, read),
   signOut: async (cookies) => {
     const { headers } = await staffAuth.auth.api.signOut({
       headers: headersOf(cookies),

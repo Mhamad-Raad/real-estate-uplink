@@ -13,7 +13,6 @@ import { useAreaNames, useMembers } from '@/lib/directory';
 import { useLocale } from '@/lib/use-locale';
 import {
   Badge,
-  Button,
   EmptyState,
   ErrorState,
   Field,
@@ -28,6 +27,7 @@ import {
   TableRow,
   focusRing,
   cn,
+  LoadMore,
 } from '@/ui';
 import { STATUS_TONE } from './submission-status';
 import { SubmissionDetail } from './submission-detail';
@@ -139,7 +139,8 @@ export const SubmissionsBoard = () => {
   const rows = submissions.data?.pages.flatMap(({ items }) => items) ?? [];
   const body = () => {
     if (submissions.isPending) return <LoadingRows />;
-    if (submissions.isError) return <ErrorState onRetry={() => void submissions.refetch()} />;
+    if (submissions.data === undefined)
+      return <ErrorState onRetry={() => void submissions.refetch()} />;
     if (rows.length === 0) {
       return filter === ALL ? (
         <EmptyState
@@ -182,16 +183,7 @@ export const SubmissionsBoard = () => {
     <div className="flex flex-col gap-6">
       <StatusFilter value={filter} onChange={setFilter} />
       {body()}
-      {submissions.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="self-center"
-          isLoading={submissions.isFetchingNextPage}
-          onClick={() => void submissions.fetchNextPage()}
-        >
-          {t('dashboardSubmissions.more')}
-        </Button>
-      )}
+      <LoadMore list={submissions} label={t('dashboardSubmissions.more')} />
       <Sheet
         open={open !== undefined}
         onOpenChange={(isOpen) => {

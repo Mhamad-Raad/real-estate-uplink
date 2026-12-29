@@ -1,6 +1,6 @@
 {
-  "id": "762a7c8a-d67b-45d8-b1c1-d5cdf26c80ee",
-  "prevId": "0dec7abb-666a-432f-a1cb-99bbed3013c2",
+  "id": "8200ca70-269f-4c12-a331-568085b32a18",
+  "prevId": "d61041ff-1d7c-4d5b-a3cc-5f2710e18ee7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -983,6 +983,20 @@
           "primaryKey": false,
           "notNull": true
         },
+        "deal": {
+          "name": "deal",
+          "type": "deal_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rent_period": {
+          "name": "rent_period",
+          "type": "rent_period",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "changed_by": {
           "name": "changed_by",
           "type": "uuid",
@@ -1066,7 +1080,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "listing_prices_period_only_rent": {
+          "name": "listing_prices_period_only_rent",
+          "value": "(\"listing_prices\".\"deal\" = 'rent') = (\"listing_prices\".\"rent_period\" is not null)"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.listing_scores": {
@@ -1173,19 +1192,19 @@
           "name": "official_price",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "our_price": {
           "name": "our_price",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "price_usd_cents": {
           "name": "price_usd_cents",
           "type": "bigint",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "down_payment": {
           "name": "down_payment",
@@ -1234,7 +1253,7 @@
           "name": "size_m2",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "land_m2": {
           "name": "land_m2",
@@ -1264,7 +1283,7 @@
           "name": "furnished",
           "type": "boolean",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "features": {
           "name": "features",
@@ -1285,19 +1304,19 @@
           "name": "area_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "location": {
           "name": "location",
           "type": "geography(Point, 4326)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "public_location": {
           "name": "public_location",
           "type": "geography(Point, 4326)",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "location_precision": {
           "name": "location_precision",
@@ -1323,7 +1342,7 @@
           "name": "description_i18n",
           "type": "jsonb",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "search_text": {
           "name": "search_text",
@@ -1336,13 +1355,13 @@
           "name": "owner_name",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "owner_phone": {
           "name": "owner_phone",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "internal_notes": {
           "name": "internal_notes",
@@ -1396,7 +1415,7 @@
           "name": "updated_by",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "is_sample": {
           "name": "is_sample",
@@ -1657,6 +1676,78 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "listings_staff_updated_idx": {
+          "name": "listings_staff_updated_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "deleted_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listings_staff_status_updated_idx": {
+          "name": "listings_staff_status_updated_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "deleted_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listings_staff_price_idx": {
+          "name": "listings_staff_price_idx",
+          "columns": [
+            {
+              "expression": "price_usd_cents",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "deleted_at is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1683,7 +1774,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "listings_photographer_id_staff_id_fk": {
@@ -1754,9 +1845,29 @@
           "name": "listings_amounts_not_negative",
           "value": "\"listings\".\"down_payment\" >= 0 and \"listings\".\"monthly_payment\" >= 0 and \"listings\".\"deposit\" >= 0"
         },
-        "listings_public_location_with_location": {
-          "name": "listings_public_location_with_location",
-          "value": "(\"listings\".\"location\" is null) = (\"listings\".\"public_location\" is null)"
+        "listings_terms_match_deal": {
+          "name": "listings_terms_match_deal",
+          "value": "(\"listings\".\"deal\" = 'rent') = (\"listings\".\"rent_period\" is not null) and (\"listings\".\"deal\" = 'rent') = (\"listings\".\"payment\" is null)"
+        },
+        "listings_installments_complete": {
+          "name": "listings_installments_complete",
+          "value": "(\"listings\".\"payment\" is not distinct from 'installments') = (\"listings\".\"down_payment\" is not null and \"listings\".\"monthly_payment\" is not null and \"listings\".\"installment_months\" is not null)"
+        },
+        "listings_deposit_only_rent": {
+          "name": "listings_deposit_only_rent",
+          "value": "\"listings\".\"deposit\" is null or \"listings\".\"deal\" = 'rent'"
+        },
+        "listings_installment_months_max": {
+          "name": "listings_installment_months_max",
+          "value": "\"listings\".\"installment_months\" <= 360"
+        },
+        "listings_featured_complete": {
+          "name": "listings_featured_complete",
+          "value": "(\"listings\".\"featured_until\" is null) = (\"listings\".\"featured_rank\" is null)"
+        },
+        "listings_public_location_exact": {
+          "name": "listings_public_location_exact",
+          "value": "\"listings\".\"location_precision\" = 'approximate' or ST_Equals(\"listings\".\"location\"::geometry, \"listings\".\"public_location\"::geometry)"
         },
         "listings_owner_phone_e164": {
           "name": "listings_owner_phone_e164",
@@ -3666,6 +3777,7 @@
         "our_price",
         "down_payment",
         "monthly_payment",
+        "installment_months",
         "deposit"
       ]
     },

@@ -31,6 +31,13 @@ const writeOfArea = ({ parentId, kind, name, aliases, centroid, mapView }: Staff
   mapView,
 });
 
+const ownerOf = (listing: StaffListing) => {
+  if (listing.owner === undefined) throw new Error('The sample acts as the owner, who sees it.');
+  return listing.owner;
+};
+
+const key = { idempotencyKey: 'sample-create-key-0001' };
+
 const writeOf = (listing: StaffListing): ListingWrite => ({
   propertyType: listing.propertyType,
   price: listing.price,
@@ -41,7 +48,7 @@ const writeOf = (listing: StaffListing): ListingWrite => ({
   locationPrecision: listing.locationPrecision,
   title: listing.title,
   description: listing.description,
-  owner: listing.owner,
+  owner: ownerOf(listing),
   featured: listing.featured,
 });
 
@@ -170,14 +177,14 @@ describe('sample staff listings', () => {
       listing: writeOf(listing),
     });
     expect(kept.areaId).toBe(area.id);
-    expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
+    expect(await codeOf(api.staff.createListing(writeOf(listing), key))).toBe('VALIDATION_FAILED');
   });
 
   it('refuses a house in an area that does not exist, as a broken rule', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
     const missing = { ...writeOf(listing), areaId: '00000000-0000-7000-a000-0000000000ff' };
-    const refusal = await api.staff.createListing(missing).catch((error: unknown) => error);
+    const refusal = await api.staff.createListing(missing, key).catch((error: unknown) => error);
     expect(refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { rule: 'area_missing' } });
   });
 
@@ -205,7 +212,7 @@ describe('sample staff listings', () => {
       api.staff
         .saveListing(sold.id, { version: sold.version, listing: { ...writeOf(sold), featured } })
         .catch((error: unknown) => error),
-      api.staff.createListing({ ...writeOf(sold), featured }).catch((error: unknown) => error),
+      api.staff.createListing({ ...writeOf(sold), featured }, key).catch((error: unknown) => error),
     ]);
     for (const refusal of refusals) {
       expect(refusal).toMatchObject({
@@ -256,7 +263,7 @@ describe('sample staff listings', () => {
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
-    const created = await api.staff.createListing({ ...writeOf(listing), featured: null });
+    const created = await api.staff.createListing({ ...writeOf(listing), featured: null }, key);
     expect(staffListingSchema.parse(created)).toMatchObject({
       code: 'UPL-0021',
       status: 'draft',
@@ -430,16 +437,16 @@ describe('sample staff records', () => {
       centroid: null,
       mapView: null,
     } satisfies AreaWrite;
-    expect((await api.staff.saveArea(null, { area })).version).toBe(1);
+    expect((await api.staff.createArea({ area })).version).toBe(1);
     const wrong: AreaWrite = { ...area, kind: 'city' };
-    expect(await codeOf(api.staff.saveArea(null, { area: wrong }))).toBe('VALIDATION_FAILED');
-    const own = api.staff.saveArea(city.id, {
+    expect(await codeOf(api.staff.createArea({ area: wrong }))).toBe('VALIDATION_FAILED');
+    const own = api.staff.updateArea(city.id, {
       version: city.version,
       area: { ...area, parentId: city.id },
     });
     expect(await codeOf(own)).toBe('VALIDATION_FAILED');
     const zoom = { zoom: 12, bounds: { west: 45, south: 35, east: 46, north: 36 } };
-    const mapped = api.staff.saveArea(null, { area: { ...area, mapView: zoom } });
+    const mapped = api.staff.createArea({ area: { ...area, mapView: zoom } });
     expect(await codeOf(mapped)).toBe('VALIDATION_FAILED');
   });
 
@@ -500,21 +507,21 @@ describe('sample staff records', () => {
     if (!city || !ankawa) throw new Error('The samples have Erbil and Ankawa.');
     const { version } = city;
     const cityWrite = writeOfArea(city);
-    const unmapped = api.staff.saveArea(city.id, {
+    const unmapped = api.staff.updateArea(city.id, {
       version,
       area: { ...cityWrite, mapView: null },
     });
     expect(await codeOf(unmapped)).toBe('VALIDATION_FAILED');
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { ...cityWrite, name: { ckb: 'شارۆچکە' } },
     });
     const { id: townId } = town;
-    const inTown = await api.staff.saveArea(null, {
+    const inTown = await api.staff.createArea({
       area: { ...writeOfArea(ankawa), parentId: townId },
     });
     await api.staff.setAreaArchived(inTown.id, { version: 1, archived: true });
     await api.staff.setAreaArchived(townId, { version: 1, archived: true });
-    const renamed = await api.staff.saveArea(inTown.id, {
+    const renamed = await api.staff.updateArea(inTown.id, {
       version: 2,
       area: { ...writeOfArea(inTown), name: { ckb: 'ناوی نوێ' } },
     });

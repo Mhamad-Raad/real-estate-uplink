@@ -44,7 +44,7 @@ export const expectAccessible = async (page: Page, { isMenuOpen = false } = {}) 
 
 type SampleSetup = NonNullable<Window['uplinkSampleSetup']>;
 
-/** Starts the page's sample API slow or failing (see `src/mocks/sample-api-provider.tsx`). */
+/** Starts the page's sample API slow or failing (see `src/mocks/api-provider.tsx`). */
 export const setUpSample = async (page: Page, setup: SampleSetup) => {
   await page.addInitScript((value: SampleSetup) => {
     window.uplinkSampleSetup = value;

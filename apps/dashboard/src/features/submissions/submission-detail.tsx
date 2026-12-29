@@ -157,6 +157,7 @@ const Loaded = ({
 export const SubmissionDetail = ({ id }: { readonly id: string }) => {
   const submission = useStaffSubmission(id);
   if (submission.isPending) return <LoadingRows rows={8} />;
-  if (submission.isError) return <ErrorState onRetry={() => void submission.refetch()} />;
+  if (submission.data === undefined)
+    return <ErrorState onRetry={() => void submission.refetch()} />;
   return <Loaded submission={submission.data} refetch={submission.refetch} />;
 };

@@ -22,6 +22,9 @@ const SECTIONS = [
 const PAGES = [
   '/login',
   '/login/code',
+  '/login/two-factor',
+  '/login/forgot',
+  '/login/password',
   ...SECTIONS,
   `/houses/${CODE}`,
   ...EDITOR_TABS.map((tab) => `/houses/${CODE}/${tab}`),

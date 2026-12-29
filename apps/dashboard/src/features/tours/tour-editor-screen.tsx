@@ -54,7 +54,7 @@ const ListingTour = ({
   const { t } = useTranslation();
   const tour = useStaffTour(listing.id);
   if (tour.isPending) return <Loading title={title} />;
-  if (tour.isError) {
+  if (tour.data === undefined) {
     return (
       <>
         <PageHeader title={title} />
@@ -101,7 +101,7 @@ const NotFound = ({ title }: { readonly title: string }) => {
 const FindListing = ({ code, title }: { readonly code: string; readonly title: string }) => {
   const listings = useStaffListings({ q: code });
   if (listings.isPending) return <Loading title={title} />;
-  if (listings.isError) {
+  if (listings.data === undefined) {
     return (
       <>
         <PageHeader title={title} />

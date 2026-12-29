@@ -2,24 +2,32 @@
 
 import type { Scheme } from '@uplink/design-tokens';
 import type { Locale } from '@uplink/i18n';
-import { CircleUserRound, Languages, LogOut, Menu as MenuIcon } from 'lucide-react';
+import { CircleUserRound, Languages, Menu as MenuIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LANGUAGE_OPTIONS, useThemeOptions } from '@/lib/preference-options';
 import { usePreferences } from '@/lib/use-preferences';
-import {
-  Button,
-  LogoGrid,
-  Menu,
-  MenuChoice,
-  MenuItem,
-  MenuLabel,
-  MenuSeparator,
-  Sheet,
-} from '@/ui';
+import { Button, LogoGrid, Menu, MenuChoice, MenuLabel, MenuSeparator, Sheet } from '@/ui';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
 import { RoleChoice } from './role-choice';
+import { SignOutItem } from './sign-out';
+import { useStaffRole } from '@/lib/staff-role';
+
+/** Who is signed in, or "Staff" on sample data. */
+const AccountLabel = () => {
+  const { t } = useTranslation();
+  const { staff } = useStaffRole();
+  if (staff === undefined) return <MenuLabel>{t('dashboard.account.staff')}</MenuLabel>;
+  return (
+    <MenuLabel>
+      <span className="block text-body-strong text-text">{staff.name}</span>
+      <span className="block">
+        <bdi dir="ltr">{staff.email}</bdi>
+      </span>
+    </MenuLabel>
+  );
+};
 
 type TopBarProps = { readonly locale: Locale; readonly theme: Scheme };
 
@@ -93,7 +101,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
             </Button>
           }
         >
-          <MenuLabel>{t('dashboard.account.staff')}</MenuLabel>
+          <AccountLabel />
           <MenuSeparator />
           <MenuChoice
             label={t('appearance.label')}
@@ -104,12 +112,7 @@ export const TopBar = ({ locale, theme }: TopBarProps) => {
           />
           <MenuSeparator />
           <RoleChoice />
-          <MenuSeparator />
-          {/* Sign-in arrives with staff accounts; until then there is nothing to sign out of. */}
-          <MenuItem disabled>
-            <LogOut aria-hidden className="size-4 rtl:-scale-x-100" />
-            {t('dashboard.account.signOut')}
-          </MenuItem>
+          <SignOutItem />
         </Menu>
       </div>
     </header>

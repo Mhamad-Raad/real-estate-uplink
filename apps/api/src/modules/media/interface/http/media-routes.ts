@@ -13,6 +13,7 @@ import {
 } from '@uplink/contracts';
 import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../../../../shared/http/app-env.ts';
+import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import {
   createRouter,
   errorContent,
@@ -22,7 +23,6 @@ import {
 import { staffContextOf } from '../../../../shared/http/staff-auth.ts';
 import type { MediaUseCases } from '../../application/media-use-cases.ts';
 import {
-  type MediaUrlOf,
   presentDocumentLink,
   presentMediaUpload,
   presentPhotoOrder,
@@ -140,16 +140,16 @@ const openDocument = createRoute({
 const WRITES = [startUpload, startAgreementUpload, reorder, renewLinks, complete, retry, remove];
 
 /** The files of one house: list, start sending, put in order. */
-const houseRoutes = (useCases: MediaUseCases, urlOf: MediaUrlOf) =>
+const houseRoutes = (useCases: MediaUseCases, mediaUrl: MediaUrl) =>
   createRouter()
     .openapi(list, async (c) => {
       const files = await useCases.listMedia(staffContextOf(c), c.req.valid('param').id);
-      return c.json(files.map(presentStaffMedia(urlOf)), 200);
+      return c.json(files.map(presentStaffMedia(mediaUrl)), 200);
     })
     .openapi(startUpload, async (c) => {
       const input = { listingId: c.req.valid('param').id, ...c.req.valid('json') };
       const started = await useCases.startUpload(staffContextOf(c), input);
-      return c.json(presentMediaUpload(urlOf, started), 201);
+      return c.json(presentMediaUpload(mediaUrl, started), 201);
     })
     .openapi(startAgreementUpload, async (c) => {
       const input = { listingId: c.req.valid('param').id, kind: 'document' as const };
@@ -157,16 +157,16 @@ const houseRoutes = (useCases: MediaUseCases, urlOf: MediaUrlOf) =>
         ...input,
         ...c.req.valid('json'),
       });
-      return c.json(presentMediaUpload(urlOf, started), 201);
+      return c.json(presentMediaUpload(mediaUrl, started), 201);
     })
     .openapi(reorder, async (c) => {
       const input = { listingId: c.req.valid('param').id, ...c.req.valid('json') };
       const order = await useCases.reorderPhotos(staffContextOf(c), input);
-      return c.json(presentPhotoOrder(urlOf, order), 200);
+      return c.json(presentPhotoOrder(mediaUrl, order), 200);
     });
 
 /** One file: finish or renew its upload, retry, remove, open. */
-const fileRoutes = (useCases: MediaUseCases, urlOf: MediaUrlOf) =>
+const fileRoutes = (useCases: MediaUseCases, mediaUrl: MediaUrl) =>
   createRouter()
     .openapi(renewLinks, async (c) => {
       const renewed = await useCases.renewUpload(staffContextOf(c), c.req.valid('param').id);
@@ -174,11 +174,11 @@ const fileRoutes = (useCases: MediaUseCases, urlOf: MediaUrlOf) =>
     })
     .openapi(complete, async (c) => {
       const done = await useCases.completeUpload(staffContextOf(c), c.req.valid('param').id);
-      return c.json(presentStaffMedia(urlOf)(done), 200);
+      return c.json(presentStaffMedia(mediaUrl)(done), 200);
     })
     .openapi(retry, async (c) => {
       const retried = await useCases.retryMedia(staffContextOf(c), c.req.valid('param').id);
-      return c.json(presentStaffMedia(urlOf)(retried), 200);
+      return c.json(presentStaffMedia(mediaUrl)(retried), 200);
     })
     .openapi(remove, async (c) => {
       await useCases.removeMedia(staffContextOf(c), c.req.valid('param').id);
@@ -192,10 +192,12 @@ const fileRoutes = (useCases: MediaUseCases, urlOf: MediaUrlOf) =>
 /** `limitWrites` runs before every write: the per-member rate limit. */
 export const createStaffMediaRoutes = (
   useCases: MediaUseCases,
-  urlOf: MediaUrlOf,
+  mediaUrl: MediaUrl,
   limitWrites: MiddlewareHandler<AppEnv>,
 ) => {
   const router = createRouter();
   for (const route of WRITES) router.on(route.method, route.getRoutingPath(), limitWrites);
-  return router.route('/', houseRoutes(useCases, urlOf)).route('/', fileRoutes(useCases, urlOf));
+  return router
+    .route('/', houseRoutes(useCases, mediaUrl))
+    .route('/', fileRoutes(useCases, mediaUrl));
 };

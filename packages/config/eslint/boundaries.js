@@ -34,7 +34,12 @@ const layers = (elements, policies) => ({
   settings: {
     'boundaries/elements': elements,
     'boundaries/files': [
-      { pattern: '**/src/{main,worker,app,wiring,bootstrap-owner}.ts', category: 'composition' },
+      {
+        pattern: '**/src/{main,worker,app,wiring,media-wiring,bootstrap-owner}.ts',
+        category: 'composition',
+      },
+      // Next.js runs it once when a server starts.
+      { pattern: '**/instrumentation.ts', category: 'composition' },
     ],
     'boundaries/dependency-nodes': ['import', 'export', 'dynamic-import', 'require'],
     'import/resolver': { typescript: { alwaysTryTypes: true } },
@@ -68,7 +73,7 @@ export const apiBoundaries = defineConfig(
     files: [
       '**/src/modules/*/infrastructure/**/*.ts',
       '**/src/shared/infrastructure/**/*.ts',
-      '**/src/{main,worker,wiring,bootstrap-owner}.ts',
+      '**/src/{main,worker,wiring,media-wiring,bootstrap-owner}.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -178,6 +183,7 @@ export const appBoundaries = ({ routes }) =>
         { type: 'mocks', pattern: 'src/mocks' },
       ],
       [
+        { from: { file: { categories: 'composition' } }, allow: { to: any('lib') } },
         allow('routes', any('routes', 'feature', 'ui', 'lib', 'mocks')),
         allow('feature', [
           ...own('feature'),

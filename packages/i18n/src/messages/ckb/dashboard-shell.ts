@@ -16,7 +16,12 @@ export const dashboardShell = {
       team: 'تیم',
       activity: 'تۆماری چالاکی',
     },
-    account: { label: 'هەژمارەکەت', staff: 'کارمەند', signOut: 'چوونەدەرەوە' },
+    account: {
+      label: 'هەژمارەکەت',
+      staff: 'کارمەند',
+      signOut: 'چوونەدەرەوە',
+      signOutFailed: 'نەتوانرا بچیتە دەرەوە. هێڵەکەت بپشکنە و دووبارە هەوڵ بدەوە.',
+    },
     soon: { title: 'ئەم بەشە بەم زووانە دێت', body: 'لە هەنگاوی داهاتوودا دروستی دەکەین.' },
     notFound: {
       title: 'ئەم پەڕەیە نییە',

@@ -32,9 +32,9 @@ const verdict = (result: PageResult) => {
 };
 
 /** A Markdown table for the CI job summary and the local terminal. */
-export const formatReport = (results: readonly PageResult[]) =>
+export const formatReport = (results: readonly PageResult[], data = 'sample data') =>
   [
-    '## Dashboard speed (mobile lab run)',
+    `## Dashboard speed (mobile lab run, ${data})`,
     '',
     `Largest contentful paint must stay under ${seconds(LCP_LIMIT_MS)} (median of the runs). ` +
       'JavaScript is the gzip size sent on the first visit.',

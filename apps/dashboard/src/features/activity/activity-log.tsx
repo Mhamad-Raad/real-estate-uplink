@@ -12,7 +12,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMembers } from '@/lib/directory';
 import { useLocale } from '@/lib/use-locale';
-import { Button, EmptyState, ErrorState, Field, LoadingRows, Select } from '@/ui';
+import { EmptyState, ErrorState, Field, LoadingRows, Select, LoadMore } from '@/ui';
 import { isChangeOnly, isKnownField, valueText } from './change-words';
 import { useValueWords } from './use-value-words';
 
@@ -126,7 +126,7 @@ export const ActivityLog = () => {
   const isFiltered = query.entity !== undefined || query.actorId !== undefined;
   const body = () => {
     if (activity.isPending) return <LoadingRows />;
-    if (activity.isError) return <ErrorState onRetry={() => void activity.refetch()} />;
+    if (activity.data === undefined) return <ErrorState onRetry={() => void activity.refetch()} />;
     if (entries.length === 0) {
       return isFiltered ? (
         <EmptyState
@@ -157,16 +157,7 @@ export const ActivityLog = () => {
     <div className="flex flex-col gap-6">
       <Filters query={query} onChange={setQuery} />
       {body()}
-      {activity.hasNextPage && (
-        <Button
-          variant="secondary"
-          className="self-center"
-          isLoading={activity.isFetchingNextPage}
-          onClick={() => void activity.fetchNextPage()}
-        >
-          {t('dashboardActivity.more')}
-        </Button>
-      )}
+      <LoadMore list={activity} label={t('dashboardActivity.more')} />
     </div>
   );
 };

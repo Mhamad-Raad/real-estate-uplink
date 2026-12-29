@@ -98,7 +98,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | --- | --- |
 | Framework | Next.js 16 App Router, React 19, TypeScript strict |
 | Styling | Tailwind (preset from `design-tokens`), shadcn/ui restyled; logical CSS only |
-| Data | `packages/api-client` (TanStack Query) in client components; server components render the shell only (see API access) |
+| Data | `packages/api-client` (TanStack Query) in client components; server components may read too, with the browser's cookies (see API access) |
 | Forms | React Hook Form + Zod resolvers from `contracts` |
 | Tables | TanStack Table (server-side paging, sorting, filters) |
 | Ordering | dnd-kit (featured order, tour rooms, photo order) |
@@ -106,9 +106,9 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
 | Tour editor | `packages/tour-viewer` in editor mode |
 | Charts | small, for the overview only (follow `dataviz` guidance) |
-| API access | the browser calls the API straight, with credentials: dashboard on `admin.<domain>`, API on `api.<domain>` (same site, so the `SameSite=Lax`, `HttpOnly`, `Secure` cookie is sent). The cookie belongs to the API host only, so staff data is fetched in client components; server components never call staff routes |
+| API access | same origin: the dashboard serves the staff API under its own host (`admin.<domain>/v1/staff/*` and `/v1/docs`). A route handler passes each call on to the API on the private network (`API_PRIVATE_ORIGIN`, read at run time; unset means sample data and no API routes), unchanged: same path, the API's own cookies, Origin and idempotency key, and `X-Forwarded-For` as Caddy wrote it. The session cookie is a `__Host-` cookie of the dashboard host. Server components call the API the same way with the browser's cookies (GET only), so the shell checks the session on the server and pages can render data there. The browser never calls `api.<domain>` for staff data |
 | Tests | Vitest + Testing Library; Playwright for flows |
-| Mocks (Iteration 1) | the in-memory sample adapter from `packages/api-client` (`createSampleApi`), built from the `contracts` samples, the same one the mobile app uses |
+| Mocks | the in-memory sample adapter from `packages/api-client` (`createSampleApi`, `createSampleStaffAuth`), built from the `contracts` samples, the same one the mobile app uses. With the API configured, what it serves (sign-in, areas, settings) comes from it and the rest stays on samples until its routes exist; both adapters pass the same contract suites (`@uplink/api-client/testing`) |
 
 Screens: Login (+ TOTP), Overview, Houses (table + editor: Details, Prices, Location, Photos,
 360° tour, Translations, History), Tour editor, Submissions, Leads, Home sections, Areas, Team, Settings,
@@ -159,14 +159,15 @@ apps/api/src/
 - Optimistic concurrency: staff writes send `version`; mismatch → `409 VERSION_CONFLICT`.
 - Idempotency key header on public writes (submissions, call-backs, events batch).
 - Rate limits (Postgres-backed store): public writes per install id and per IP; login per account and IP.
-- CORS: only the dashboard and web origins; the mobile app does not need CORS.
+- CORS: only our web origins, on public routes, without credentials; staff routes send no CORS headers
+  (the dashboard serves them same-origin). The mobile app does not need CORS.
 
 ## 6. Data model (main tables)
 
 | Table | Fields (main) |
 | --- | --- |
 | `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), public_location (the same point, snapped when hidden; map search uses only this), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, closed_at (sold or rented), owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
-| `listing_prices` | listing_id, field, old_value, new_value, currency, changed_by, changed_at |
+| `listing_prices` | listing_id, field, old_value, new_value, currency, deal, rent_period (the basis the change was made in), changed_by, changed_at |
 | `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
 | `tours` | id, listing_id, status, start_scene_id, version, published_at |
 | `tour_scenes` | id, tour_id, media_id, name_i18n, floor, sort_order, initial_yaw, initial_pitch, tiles (jsonb: width, cols, rows, levels, base url) |
@@ -184,7 +185,15 @@ apps/api/src/
 
 Indexes: GIST on `listings.location` and `listings.public_location`; partial indexes on `status = 'published'`; composite for common
 filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
+staff list orders (updated, status and updated, USD price) on houses not deleted;
 `events (listing_id, created_at)`.
+
+Listings rows are whole: prices, size, place, description, owner and `updated_by` are NOT NULL, and
+checks back up the domain (deal, payment and terms agree; Featured has both until and rank; the public
+point equals the exact point unless the place is approximate). A trigger on `media` bumps
+`listings.version` and `updated_at` when a change to a house's files is one its reads or publishing
+can see (a ready file added, deleted, moved, reordered, made private or changed; a file becoming ready or leaving
+ready), so a save over an older read is a conflict. Upload progress and checksums do not bump it. A house's owner agreement file cannot be deleted while the house names it (RESTRICT).
 
 **Listing status machine** (enforced in the domain):
 `draft → in_review → published → (reserved ↔ published) → sold | rented → archived`;
@@ -212,6 +221,7 @@ listing's own currency.
 | --- | --- | --- | --- | --- | --- |
 | View everything in dashboard | ✓ | ✓ | ✓ | ✓ (own tasks) | ✓ |
 | Create/edit houses | ✓ | ✓ | ✓ | – | – |
+| See a house's owner (name, phone) and internal notes | ✓ | ✓ | ✓ | – | – |
 | Set prices | ✓ | ✓ | ✓ | – | – |
 | Publish / archive | ✓ | ✓ | – | – | – |
 | Upload media, build tours | ✓ | ✓ | ✓ | ✓ | – |
@@ -316,8 +326,13 @@ farms; bedrooms and bathrooms are optional for farms.
     at most once a day. A password reset lifts the member's pauses.
   - Sign-in writes with no client address are refused (`CLIENT_ADDRESS_UNKNOWN`, 503), never pooled;
     production logs one warning. Caddy is the one proxy the API trusts (`TRUST_PROXY=1`): it
-    overwrites `X-Forwarded-For` with the client address. With Cloudflare in front, Caddy lists
-    Cloudflare's ranges in `trusted_proxies` and reads the client from `CF-Connecting-IP`.
+    overwrites `X-Forwarded-For` with the client address (it trusts no incoming one). With Cloudflare
+    in front, Caddy lists Cloudflare's ranges in `trusted_proxies` and reads the client from
+    `CF-Connecting-IP`. Staff calls come through the dashboard (Caddy → Next → API): Next only fills
+    `X-Forwarded-For` in when it is missing, and the dashboard passes it on exactly as Caddy wrote
+    it, so the API reads the same chain on both ways in and one `TRUST_PROXY` fits both. The Next
+    and API ports are reachable only on the private network, never from outside, or a caller could
+    write the header itself.
   - Backup codes and link tokens are stored hashed; the TOTP secret is encrypted, with keys derived
     from `AUTH_SECRET`. An authenticator code works once (90 s). Reset and invite links last 1 hour
     and 3 days and work once; a reset, a password change or turning a member off ends every other
@@ -340,8 +355,14 @@ farms; bedrooms and bathrooms are optional for farms.
     fails). Failed sends are logged with the SMTP
     codes only, never the server's reply (it repeats the address).
   - Cookie writes to `/v1/staff/*` must come from the dashboard origin (Origin and Sec-Fetch-Site
-    checks). Cookies are httpOnly, SameSite Lax, Secure in production, set by the API host only.
-    CORS allows credentials only for the dashboard origin on staff routes.
+    checks). The staff API is served same-origin under the dashboard host (§4), so the browser
+    needs no credentialed CORS and staff routes send none. Session, sign-in step and trusted-device
+    cookies are `__Host-uplink.*` in production: httpOnly, Secure, path `/`, no Domain, so a sibling
+    subdomain can neither set nor shadow them. SameSite stays Lax so a link from an email or a chat
+    opens signed in. The known-device cookie is `__Secure-uplink.known_device`, SameSite Strict, path
+    `/v1/staff/auth`, which matches through the dashboard because paths are passed on unchanged.
+    `DASHBOARD_ORIGIN` is where browsers reach both the dashboard and staff sign-in: the Origin
+    check, the auth library's base address and the links in emails all use it.
 - RBAC in use cases; audit log on every staff write.
 - Separate public/staff presenters + automated tests for private fields.
 - Zod validation on every input; body size limits; strict content types.
@@ -378,6 +399,8 @@ SSH on merge to `main` (staging) and on tag `v*` (production). Migrations run as
 before the new version starts; they are backward compatible (expand → migrate → contract).
 
 Domains (to confirm): `api.<domain>`, `admin.<domain>`, `media.<domain>`, later `<domain>` for web.
+`api.<domain>` serves the public routes (mobile app, web); staff use only `admin.<domain>`, whose
+dashboard reaches the API over the Compose network (`API_PRIVATE_ORIGIN`, e.g. `http://api:4000`).
 
 ## 12. CI (GitHub Actions)
 

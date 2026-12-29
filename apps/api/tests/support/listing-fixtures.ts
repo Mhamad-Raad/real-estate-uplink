@@ -70,7 +70,7 @@ export const listingWrite = (overrides: Partial<ListingWrite> = {}): ListingWrit
 export const PHOTO_IDS = [1, 2, 3, 4, 5].map(
   (n) => `00000000-0000-7000-b000-00000000000${String(n)}`,
 );
-export const AGREEMENT_ID = '00000000-0000-7000-c000-000000000001';
+export const AGREEMENT_ID = '00000000-0000-7000-9000-000000000001';
 
 /** A saved house, by default a draft at version 3 that is ready to publish. */
 export const savedListing = (overrides: Partial<Listing> = {}): Listing => ({

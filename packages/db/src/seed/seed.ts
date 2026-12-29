@@ -1,4 +1,4 @@
-import { listingSearchWords } from '@uplink/contracts';
+import { listingOwnSearchWords } from '@uplink/contracts';
 import type { Samples } from '@uplink/contracts/samples';
 import { normalizeSearchText } from '@uplink/i18n';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -79,7 +79,7 @@ export const assertSeedAllowed = (target: SeedTarget, samples: Samples) => {
   const phones = [
     samples.settings.contact.phone,
     samples.settings.contact.whatsapp,
-    ...samples.listings.map(({ owner }) => owner.phone),
+    ...samples.listings.map(({ owner }) => owner?.phone ?? ''),
     ...samples.leads.flatMap(({ phone }) => (phone === undefined ? [] : [phone])),
     ...samples.submissions.map(({ ownerPhone }) => ownerPhone),
   ];
@@ -93,12 +93,6 @@ export const assertSeedAllowed = (target: SeedTarget, samples: Samples) => {
     ...samples.submissions,
   ].filter(({ isSample }) => !isSample);
   if (unmarked.length > 0) throw new SeedRefusedError('Every sample row must be marked isSample.');
-};
-
-const searchTextOf = (samples: Samples) => {
-  const byId = new Map(samples.areas.map((area) => [area.id, area]));
-  return (listing: Samples['listings'][number]) =>
-    normalizeSearchText(listingSearchWords(listing, byId));
 };
 
 /** Moves a code sequence past the numbers the samples used, so new codes never collide. */
@@ -127,11 +121,13 @@ const insertNew = async <T extends PgTable>(
 };
 
 const seedListings = async (tx: Transaction, samples: Samples, tourSets: readonly TourRows[]) => {
-  const searchText = searchTextOf(samples);
+  // The same search text the API writes: title and code (areas are found by their own).
   await insertNew(
     tx,
     listings,
-    samples.listings.map((listing) => listingRow(listing, searchText(listing))),
+    samples.listings.map((listing) =>
+      listingRow(listing, normalizeSearchText(listingOwnSearchWords(listing))),
+    ),
   );
   await insertNew(
     tx,

@@ -10,6 +10,10 @@ export const ON_MARKET_STATUSES = ['published', 'reserved'] as const;
 const isOnMarket = (listingStatus: string) =>
   (ON_MARKET_STATUSES as readonly string[]).includes(listingStatus);
 
+/** A photo apps can show: ready and not private, the same photos a house is published with. */
+export const isShownPhoto = ({ kind, status, isPrivate }: Media) =>
+  kind === 'photo' && status === 'ready' && !isPrivate;
+
 /** Archived is final: an archived house takes no new files. */
 export const ensureListingTakesFiles = (listingStatus: string) => {
   if (listingStatus === 'archived') throw new MediaRuleError('listing_archived');
@@ -34,39 +38,38 @@ export type RemovalFacts = {
   readonly listingStatus: string;
   readonly isCurrentAgreement: boolean;
   readonly isInTour: boolean;
-  /** Ready photos of the house, this one included. */
-  readonly readyPhotos: number;
+  /** Photos of the house apps can show, this one included. */
+  readonly shownPhotos: number;
 };
 
 /**
  * A file can go unless something depends on it: the house's current agreement is replaced by a
  * new one first, a room used in the tour is taken out of the tour first, and a house on the
- * market keeps its minimum of ready photos.
+ * market keeps its minimum of photos apps can show.
  */
 export const ensureRemovable = (media: Media, facts: RemovalFacts) => {
   if (facts.isCurrentAgreement) throw new MediaRuleError('agreement_in_use');
   if (facts.isInTour) throw new MediaRuleError('panorama_in_tour');
-  const countsForMinimum = media.kind === 'photo' && media.status === 'ready';
   if (
-    countsForMinimum &&
+    isShownPhoto(media) &&
     isOnMarket(facts.listingStatus) &&
-    facts.readyPhotos - 1 < MIN_PHOTOS_ON_MARKET
+    facts.shownPhotos - 1 < MIN_PHOTOS_ON_MARKET
   ) {
     throw new MediaRuleError('photos_below_minimum');
   }
 };
 
-/** A new order names every ready photo of the house, each once, and nothing else. */
+/** A new order names every photo of the house apps can show, each once, and nothing else. */
 export const ensureCompleteOrder = (
   photoIds: readonly string[],
-  readyPhotoIds: readonly string[],
+  shownPhotoIds: readonly string[],
 ) => {
-  const ready = new Set(readyPhotoIds);
+  const shown = new Set(shownPhotoIds);
   const named = new Set(photoIds);
   const complete =
     named.size === photoIds.length &&
-    named.size === ready.size &&
-    photoIds.every((id) => ready.has(id));
+    named.size === shown.size &&
+    photoIds.every((id) => shown.has(id));
   if (!complete) throw new MediaRuleError('photo_order_incomplete');
 };
 

@@ -25,7 +25,7 @@ const facts = (changes: Partial<RemovalFacts> = {}): RemovalFacts => ({
   listingStatus: 'draft',
   isCurrentAgreement: false,
   isInTour: false,
-  readyPhotos: 3,
+  shownPhotos: 3,
   ...changes,
 });
 
@@ -103,24 +103,24 @@ describe('media rules', () => {
     for (const listingStatus of ['published', 'reserved']) {
       expect(
         ruleOf(() => {
-          ensureRemovable(photo, facts({ listingStatus, readyPhotos: 5 }));
+          ensureRemovable(photo, facts({ listingStatus, shownPhotos: 5 }));
         }),
       ).toBe('photos_below_minimum');
       expect(
         ruleOf(() => {
-          ensureRemovable(photo, facts({ listingStatus, readyPhotos: 6 }));
+          ensureRemovable(photo, facts({ listingStatus, shownPhotos: 6 }));
         }),
       ).toBeNull();
     }
     expect(
       ruleOf(() => {
-        ensureRemovable(photo, facts({ readyPhotos: 1 }));
+        ensureRemovable(photo, facts({ shownPhotos: 1 }));
       }),
     ).toBeNull();
     const failed = mediaOf({ status: 'failed', failure: 'image_unreadable' });
     expect(
       ruleOf(() => {
-        ensureRemovable(failed, facts({ listingStatus: 'published', readyPhotos: 5 }));
+        ensureRemovable(failed, facts({ listingStatus: 'published', shownPhotos: 5 }));
       }),
     ).toBeNull();
   });

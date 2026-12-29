@@ -8,7 +8,7 @@ import {
   MEDIA_QUEUES,
   workMediaQueues,
 } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
-import { wireMediaDependencies } from '../../src/wiring.ts';
+import { wireMediaDependencies } from '../../src/media-wiring.ts';
 import { memoryLogger } from '../support/logger.ts';
 import { mediaCalls } from '../support/media-calls.ts';
 import { addHouse, mediaDatabase } from '../support/media-database.ts';

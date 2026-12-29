@@ -4,7 +4,7 @@ import { useActivity } from '@uplink/api-client';
 import type { ActivityEntry, Currency, StaffListing } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
-import { Button, EmptyState, ErrorState, Skeleton } from '@/ui';
+import { EmptyState, ErrorState, Skeleton, LoadMore } from '@/ui';
 import { FormSection } from '../form-section';
 import { useUiLocale } from '@/lib/use-ui-locale';
 import { changeText } from './history-change';
@@ -61,7 +61,7 @@ export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
       </div>
     );
   }
-  if (history.isError) {
+  if (history.data === undefined) {
     return (
       <ErrorState
         onRetry={() => {
@@ -86,19 +86,7 @@ export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
           <Entry key={entry.id} entry={entry} currency={listing.price.currency} />
         ))}
       </ol>
-      {history.hasNextPage && (
-        <div>
-          <Button
-            variant="secondary"
-            isLoading={history.isFetchingNextPage}
-            onClick={() => {
-              void history.fetchNextPage();
-            }}
-          >
-            {t('dashboardHouses.history.more')}
-          </Button>
-        </div>
-      )}
+      <LoadMore list={history} label={t('dashboardHouses.history.more')} />
     </FormSection>
   );
 };
