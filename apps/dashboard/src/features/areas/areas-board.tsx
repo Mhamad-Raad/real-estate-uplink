@@ -83,6 +83,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
           setEditing({ area, start: writableArea(area) });
         }}
         onAdd={onAdd}
+        onConflict={() => void areas.refetch()}
       />
     );
   };

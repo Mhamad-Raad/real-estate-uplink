@@ -16,6 +16,7 @@ import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
 import { Button, Field, LanguageFields, Select, Textarea, toast } from '@/ui';
 import { aliasesOf, type AreaProblem, areaProblems, parentChoices } from './area-tree';
+import { useRefusalWords } from './use-refusal-words';
 
 type AreaEditorProps = {
   /** The area being edited, or undefined for a new one. */
@@ -75,13 +76,47 @@ const Problems = ({ problems }: { readonly problems: readonly AreaProblem[] }) =
   );
 };
 
-/** Adds an area, or edits one, with the version read. Closes once it is saved. */
-export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
+/** Sends a new area, or a changed one with the version read; `refusal` says why it was refused. */
+const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
   const { t } = useTranslation();
   const create = useCreateArea();
   const update = useUpdateArea();
-  const isSaving = create.isPending || update.isPending;
-  const areasQuery = useStaffAreas();
+  const areas = useStaffAreas();
+  const refusalOf = useRefusalWords();
+  const [refusal, setRefusal] = useState<string>();
+  const handlers = {
+    onSuccess: () => {
+      toast.success(t('dashboardAreas.saved'));
+      onDone();
+    },
+    onError: (error: unknown) => {
+      const why = refusalOf(error);
+      setRefusal(why);
+      if (why !== undefined) return;
+      const isConflict = writeErrorOf(error) === 'conflict';
+      toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
+      // Read the areas again and close, so the next try starts from the newest version.
+      if (!isConflict) return;
+      void areas.refetch();
+      onDone();
+    },
+  };
+  const save = (written: AreaWrite) => {
+    setRefusal(undefined);
+    if (area) {
+      const request = { version: area.version, area: written };
+      update.mutate({ id: area.id, request }, handlers);
+    } else {
+      create.mutate({ area: written }, handlers);
+    }
+  };
+  return { save, isSaving: create.isPending || update.isPending, refusal };
+};
+
+/** Adds an area, or edits one, with the version read. Closes once it is saved. */
+export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
+  const { t } = useTranslation();
+  const { save, isSaving, refusal } = useAreaSave(area, onDone);
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
   const [showProblems, setShowProblems] = useState(false);
@@ -97,28 +132,7 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
           setShowProblems(true);
           return;
         }
-        const handlers = {
-          onSuccess: () => {
-            toast.success(t('dashboardAreas.saved'));
-            onDone();
-          },
-          onError: (error: unknown) => {
-            const isConflict = writeErrorOf(error) === 'conflict';
-            toast.error(t(isConflict ? 'dashboardAreas.conflict' : 'dashboardAreas.failed'));
-            // Read the areas again and close, so the next try starts from the newest version.
-            if (!isConflict) return;
-            void areasQuery.refetch();
-            onDone();
-          },
-        };
-        if (area) {
-          update.mutate(
-            { id: area.id, request: { version: area.version, area: written } },
-            handlers,
-          );
-        } else {
-          create.mutate({ area: written }, handlers);
-        }
+        save(written);
       }}
     >
       <LanguageFields
@@ -160,6 +174,11 @@ export const AreaEditor = ({ area, start, areas, onDone }: AreaEditorProps) => {
       </Field>
       {/* The missing name is said at its field. */}
       {showProblems && <Problems problems={problems.filter((item) => item !== 'missingName')} />}
+      {refusal !== undefined && (
+        <p role="alert" className="text-body text-danger">
+          {refusal}
+        </p>
+      )}
       <Button type="submit" isLoading={isSaving} className="self-start">
         {t('dashboardAreas.save')}
       </Button>

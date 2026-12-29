@@ -4,8 +4,9 @@ import type { AreaKind, StaffArea } from '@uplink/contracts';
 import { ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, focusRing } from '@/ui';
+import { Badge, Button, cn, focusRing } from '@/ui';
 import { type AreaNode, CHILD_KIND } from './area-tree';
+import { ArchiveArea } from './archive-area';
 
 export type AreaActions = {
   readonly canEdit: boolean;
@@ -13,6 +14,8 @@ export type AreaActions = {
   readonly isSearching: boolean;
   readonly onEdit: (area: StaffArea) => void;
   readonly onAdd: (kind: AreaKind, parent: StaffArea) => void;
+  /** Someone else changed an area first: the areas must be read again. */
+  readonly onConflict: () => void;
 };
 
 const ADD_WORD = { city: 'addCity', neighborhood: 'addNeighborhood' } as const;
@@ -22,9 +25,11 @@ const RowActions = ({
   canEdit,
   onEdit,
   onAdd,
+  onConflict,
 }: { readonly node: AreaNode } & AreaActions) => {
   const { t } = useTranslation();
-  const child = CHILD_KIND[node.area.kind];
+  // An archived area takes no new areas.
+  const child = node.area.archivedAt === null ? CHILD_KIND[node.area.kind] : null;
   if (!canEdit) return null;
   return (
     <>
@@ -50,6 +55,7 @@ const RowActions = ({
       >
         <Pencil aria-hidden className="size-4" />
       </Button>
+      <ArchiveArea area={node.area} name={node.name} onConflict={onConflict} />
     </>
   );
 };
@@ -101,6 +107,7 @@ export const AreaRow = ({ node, ...actions }: { readonly node: AreaNode } & Area
               ` · ${t('dashboardAreas.aliasesCount', { count: node.area.aliases.length })}`}
           </span>
         </div>
+        {node.area.archivedAt !== null && <Badge>{t('dashboardAreas.archived')}</Badge>}
         <RowActions node={node} {...actions} />
       </div>
       {showChildren && (
