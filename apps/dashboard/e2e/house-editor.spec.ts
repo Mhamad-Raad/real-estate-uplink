@@ -3,7 +3,7 @@ import { writeOf } from '../src/features/houses/editor/form/listing-write';
 import {
   answerLeaveQuestion,
   expectAccessible,
-  pressBack,
+  moveInHistory,
   setPreferenceCookies,
   THEMES,
 } from './helpers';
@@ -166,14 +166,54 @@ test('asks before another tab or Back drops unsaved edits', async ({ page }) => 
   await expect(page).toHaveURL(new RegExp(`/houses/${CODE}/prices$`));
   await expect(ours).toHaveValue('1000');
 
-  await answerLeaveQuestion(page, 'stay', () => pressBack(page));
+  await answerLeaveQuestion(page, 'stay', () => moveInHistory(page, -1));
   await expect(page).toHaveURL(new RegExp(`/houses/${CODE}/prices$`));
   await expect(ours).toHaveValue('1000');
 
-  await answerLeaveQuestion(page, 'leave', () => pressBack(page));
+  await answerLeaveQuestion(page, 'leave', () => moveInHistory(page, -1));
   await expect(page).toHaveURL(new RegExp(`/houses/${CODE}$`));
   await expect(page.getByRole('heading', { level: 2, name: 'About the house' })).toBeVisible();
 });
+
+for (const browser of ['with the Navigation API', 'without it, as in older browsers'] as const) {
+  test(`"stay" after Forward or a jump back keeps the page in step, ${browser}`, async ({
+    page,
+  }) => {
+    if (browser !== 'with the Navigation API') {
+      await page.addInitScript(() => {
+        Reflect.deleteProperty(window, 'navigation');
+      });
+    }
+    const at = (tab: string) => expect(page).toHaveURL(new RegExp(`/houses/${CODE}${tab}$`));
+    await page.goto(`/houses/${CODE}`);
+    const hasApi = await page.evaluate(() => 'navigation' in window);
+    expect(hasApi).toBe(browser === 'with the Navigation API');
+    await tabLink(page, 'Prices').click();
+    const ours = page.getByRole('textbox', { name: 'Price through us' });
+    await expect(ours).toBeVisible();
+    await tabLink(page, 'Translations').click();
+    await expect(page.getByRole('region', { name: 'Kurdish' })).toBeVisible();
+
+    await moveInHistory(page, -1);
+    await at('/prices');
+    await ours.fill('1000');
+    await answerLeaveQuestion(page, 'stay', () => moveInHistory(page, 1));
+    await at('/prices');
+    await expect(ours).toHaveValue('1000');
+    // The address and the page agree, so a link to the refused page still asks.
+    await answerLeaveQuestion(page, 'leave', () => tabLink(page, 'Translations').click());
+    await at('/translations');
+
+    const title = page.getByRole('region', { name: 'Kurdish' }).getByLabel('Title');
+    await title.fill('ناوی من');
+    await answerLeaveQuestion(page, 'stay', () => moveInHistory(page, -2));
+    await at('/translations');
+    await expect(title).toHaveValue('ناوی من');
+    await answerLeaveQuestion(page, 'leave', () => moveInHistory(page, -2));
+    await at('');
+    await expect(page.getByRole('heading', { level: 2, name: 'About the house' })).toBeVisible();
+  });
+}
 
 test('says when someone else saved first, and Reload recovers', async ({ page }) => {
   await page.goto(`/houses/${CODE}/translations`);
@@ -187,8 +227,9 @@ test('says when someone else saved first, and Reload recovers', async ({ page })
   await expect(title).toHaveValue('ناوی من');
   await expectAccessible(page);
 
-  await conflict.getByRole('button', { name: 'Reload' }).click();
+  await conflict.getByRole('button', { name: 'Reload' }).press('Enter');
   await expect(conflict).toBeHidden();
+  await expect(title).toBeFocused();
   await expect(title).toHaveValue('ناوی کەسێکی تر');
   await title.fill('ناوی من');
   await saveButton(page).click();
