@@ -20,6 +20,9 @@ type LoadCommand = Extract<TourCommand, { type: 'load' }>;
 
 /** What the viewer reports, passed on to the app as it is. */
 const viewerEvents: TourViewerEvents = {
+  onSceneChanging: (sceneId) => {
+    post({ type: 'sceneChanging', sceneId });
+  },
   onSceneChanged: (sceneId) => {
     post({ type: 'sceneChanged', sceneId });
   },

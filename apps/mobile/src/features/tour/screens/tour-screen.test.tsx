@@ -163,6 +163,27 @@ describe('TourScreen', () => {
     expect(screen.queryByTestId('tour-room-loading')).toBeNull();
   });
 
+  it('shows a loader after a door tap, and the room list can take it back', async () => {
+    await showFirstRoom();
+    await page({ type: 'sceneChanging', sceneId: 'kitchen' });
+    expect(screen.getByTestId('tour-room-loading')).toBeTruthy();
+    mockPage.scripts = [];
+    await fireEvent.press(screen.getByTestId('tour-rooms'));
+    await fireEvent.press(screen.getByTestId('tour-room-hall'));
+    expect(sent()).toEqual([{ type: 'goToScene', sceneId: 'hall' }]);
+    await page({ type: 'sceneChanging', sceneId: 'hall' });
+    await page({ type: 'sceneChanged', sceneId: 'hall' });
+    expect(screen.queryByTestId('tour-room-loading')).toBeNull();
+  });
+
+  it('takes the loader away when the room behind a door fails', async () => {
+    await showFirstRoom();
+    await page({ type: 'sceneChanging', sceneId: 'kitchen' });
+    await page({ type: 'error', code: 'panorama', detail: 'Tile 0_0' });
+    expect(screen.queryByTestId('tour-room-loading')).toBeNull();
+    expect(screen.getByText('That did not work')).toBeTruthy();
+  });
+
   it('goes back to the room on screen while a picked one loads', async () => {
     await showFirstRoom();
     mockPage.scripts = [];

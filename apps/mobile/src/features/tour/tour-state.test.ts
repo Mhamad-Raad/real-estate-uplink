@@ -60,6 +60,15 @@ describe('tourReducer', () => {
     expect(state).toEqual(INITIAL_TOUR_STATE);
   });
 
+  it('waits for a room the page is going to, and leaves an open panel alone', () => {
+    const state = run(
+      { type: 'sceneChanged', sceneId: 'hall' },
+      { type: 'openPanel', panel: 'rooms' },
+      { type: 'sceneChanging', sceneId: 'kitchen' },
+    );
+    expect(state).toMatchObject({ sceneId: 'hall', pendingSceneId: 'kitchen', panel: 'rooms' });
+  });
+
   it('remembers a picked room until something arrives, fails or starts again', () => {
     const picked = [
       { type: 'sceneChanged', sceneId: 'hall' },

@@ -100,6 +100,11 @@ export const tourErrorCodeSchema = z.enum([
 /** From the viewer to the app. */
 export const tourEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('ready') }),
+  /**
+   * A room is on its way, by a door or because the app asked. Always followed by `sceneChanged`, by
+   * another `sceneChanging` that takes its place, or by an `error`.
+   */
+  z.object({ type: z.literal('sceneChanging'), sceneId: sceneIdSchema }),
   z.object({ type: z.literal('sceneChanged'), sceneId: sceneIdSchema }),
   z.object({
     type: z.literal('hotspotTapped'),

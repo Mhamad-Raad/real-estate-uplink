@@ -32,6 +32,8 @@ type TourViewProps = {
   /** Keep it the same object between renders; a new one is loaded into the page. */
   readonly tour: Tour;
   readonly options: Pick<ViewerOptions, 'reduceMotion'>;
+  /** A room is on its way; `onSceneChanged` or `onError` ends the wait. */
+  readonly onSceneChanging?: (sceneId: string) => void;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped?: (hotspotId: string) => void;
   readonly onGyroscope?: (state: GyroscopeState) => void;

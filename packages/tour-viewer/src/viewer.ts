@@ -5,13 +5,15 @@ import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { VirtualTourPlugin, type VirtualTourNode } from '@photo-sphere-viewer/virtual-tour-plugin';
 import type { GyroscopeState, Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
 import { PANORAMA_COLOR } from './colors.ts';
-import { doorElement, doorSize, hotspotElement } from './elements.ts';
+import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.ts';
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
 import { transitionFor } from './transition.ts';
 
 export type TourViewerEvents = {
+  /** A room is on its way. Only for a page that shows a loader; the dashboard preview does not. */
+  readonly onSceneChanging?: (sceneId: string) => void;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped: (sceneId: string, hotspotId: string) => void;
   readonly onError: (code: TourErrorCode, detail: string) => void;
@@ -100,11 +102,10 @@ const createViewer = (
         preload: true,
         showLinkTooltip: false,
         arrowStyle: {
-          element: ({ nodeId }) => doorElement(names.get(nodeId) ?? ''),
+          element: ({ nodeId }) => doorElement(names.get(nodeId) ?? '', nodeId),
           size: doorSize,
         },
-        // Asked for every change (door, app or new nodes) just before the room loads. A listener
-        // on the door would miss taps: the viewer cancels a touch, so no click follows it.
+        // Asked for every change (door, app or new nodes) just before the room loads.
         transitionOptions: (to, from, link) => {
           onRoomChange(to.id);
           return transition(to, from, link);
@@ -132,6 +133,7 @@ const gyroscopeFor = (
     isChangingRoom,
     (state) => onGyroscope?.(state),
   );
+  viewer.addEventListener('panorama-loaded', gyroscope.onPictureArrived);
   viewer
     .getPlugin<VirtualTourPlugin>(VirtualTourPlugin)
     .addEventListener('node-changed', gyroscope.onRoomChanged);
@@ -147,6 +149,35 @@ type Rooms = {
   currentId: string;
   /** The room on its way, or null when none is. */
   pendingId: string | null;
+  /** Notes the room on its way and tells the app. */
+  readonly setOff: (sceneId: string) => void;
+};
+
+const createRooms = (
+  startId: string,
+  { onSceneChanging }: Pick<TourViewerEvents, 'onSceneChanging'>,
+) => {
+  const rooms: Rooms = {
+    currentId: startId,
+    pendingId: startId,
+    setOff: (sceneId) => {
+      rooms.pendingId = sceneId;
+      onSceneChanging?.(sceneId);
+    },
+  };
+  return rooms;
+};
+
+/**
+ * A door tap is known here at once. The plugin first waits for the next room's first image, which on
+ * a slow network is most of the change. The viewer's own `click` is used because it cancels a touch,
+ * so the door itself gets no click from a finger.
+ */
+const onDoorTap = (viewer: Viewer, setOff: Rooms['setOff']) => {
+  viewer.addEventListener('click', ({ data }) => {
+    const sceneId = data.rightclick ? undefined : doorSceneId(data.target);
+    if (sceneId !== undefined) setOff(sceneId);
+  });
 };
 
 /** Takes the visitor to a room the app asked for. The app always hears where they ended up. */
@@ -165,7 +196,7 @@ const roomChanger = (
       onSceneChanged(sceneId);
       return;
     }
-    rooms.pendingId = sceneId;
+    rooms.setOff(sceneId);
     // Back to the open room while another one loads: the plugin ignores its current room and would
     // go on to the other one, so this room is loaded again, looking the same way.
     const options = isOpen ? { forceUpdate: true, rotateTo: viewer.getPosition() } : undefined;
@@ -182,7 +213,7 @@ export const mountTourViewer = (
   prepare(container, setup.options);
   let isLowMemory = setup.options.lowMemory;
   const startId = setup.sceneId ?? setup.tour.startSceneId;
-  const rooms: Rooms = { currentId: startId, pendingId: startId };
+  const rooms = createRooms(startId, events);
   const viewer = createViewer(container, setup, (sceneId) => {
     rooms.pendingId = sceneId;
   });
@@ -195,6 +226,7 @@ export const mountTourViewer = (
     if (!isFirstReport(error)) return;
     events.onError('panorama', describeError(error));
   };
+  onDoorTap(viewer, rooms.setOff);
   tour.addEventListener('node-changed', ({ node }) => {
     rooms.currentId = node.id;
     rooms.pendingId = null;

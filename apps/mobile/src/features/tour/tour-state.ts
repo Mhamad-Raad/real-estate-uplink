@@ -16,7 +16,7 @@ export type TourState = {
   readonly phase: TourPhase;
   /** The room on screen. Null until the page has it, and again while a new page opens. */
   readonly sceneId: string | null;
-  /** A room picked from the list that is still on its way. */
+  /** A room on its way, picked from the list or behind a tapped door. */
   readonly pendingSceneId: string | null;
   readonly panel: TourPanel | null;
   readonly hotspotId: string | null;
@@ -33,6 +33,7 @@ export const INITIAL_TOUR_STATE: TourState = {
 };
 
 export type TourAction =
+  | { readonly type: 'sceneChanging'; readonly sceneId: string }
   | { readonly type: 'sceneChanged'; readonly sceneId: string }
   | { readonly type: 'roomPicked'; readonly sceneId: string }
   | { readonly type: 'problem'; readonly problem: TourProblem }
@@ -64,6 +65,8 @@ const gyroscopeModeFor = (state: GyroscopeState): GyroscopeMode => (state === 'o
 
 export const tourReducer = (state: TourState, action: TourAction): TourState => {
   switch (action.type) {
+    case 'sceneChanging':
+      return { ...state, pendingSceneId: action.sceneId };
     case 'sceneChanged':
       // A room arrived, so an earlier problem is over, and an info card of the last room goes.
       return {

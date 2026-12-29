@@ -13,6 +13,9 @@ const useViewerEvents = (
 ) => {
   const lastRoom = useRef<string | null>(null);
   return {
+    onSceneChanging: (sceneId: string) => {
+      dispatch({ type: 'sceneChanging', sceneId });
+    },
     onSceneChanged: (sceneId: string) => {
       // A door walked through, not the first room or the same room after a restart.
       if (lastRoom.current !== null && lastRoom.current !== sceneId) haptics.light();

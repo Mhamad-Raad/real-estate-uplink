@@ -31,6 +31,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const mount = () => {
   const heard = {
+    changing: [] as string[],
     scenes: [] as string[],
     errors: [] as string[],
     gyroscope: [] as GyroscopeState[],
@@ -41,6 +42,7 @@ const mount = () => {
     container,
     { tour: sampleTour, options: { lowMemory: false, reduceMotion: false } },
     {
+      onSceneChanging: (id) => heard.changing.push(id),
       onSceneChanged: (id) => heard.scenes.push(id),
       onHotspotTapped: () => undefined,
       onError: (code) => heard.errors.push(code),
@@ -71,7 +73,7 @@ const mountFollowing = async () => {
   await tour.arrive();
   tour.viewer.setGyroscope(true);
   await settle();
-  expect(tour.heard).toEqual({ scenes: ['hall'], errors: [], gyroscope: ['on'] });
+  expect(tour.heard).toMatchObject({ scenes: ['hall'], errors: [], gyroscope: ['on'] });
   return tour;
 };
 
@@ -89,7 +91,11 @@ describe('mountTourViewer following the phone', () => {
     const { heard, arrive, tapDoor } = await mountFollowing();
     await tapDoor();
     await arrive();
-    expect(heard).toEqual({ scenes: ['hall', 'kitchen'], errors: [], gyroscope: ['on', 'on'] });
+    expect(heard).toMatchObject({
+      scenes: ['hall', 'kitchen'],
+      errors: [],
+      gyroscope: ['on', 'on'],
+    });
   });
 
   it('keeps following when the room is loaded again with small tiles', async () => {
@@ -105,6 +111,16 @@ describe('mountTourViewer following the phone', () => {
     expect(heard.gyroscope).toEqual(['on', 'off']);
   });
 
+  it('stops after a drag while the next room loads', async () => {
+    const { page, heard, arrive, tapDoor } = await mountFollowing();
+    await tapDoor();
+    await page.stopAll();
+    await settle();
+    expect(heard.gyroscope).toEqual(['on', 'off']);
+    await arrive();
+    expect(heard).toMatchObject({ scenes: ['hall', 'kitchen'], gyroscope: ['on', 'off'] });
+  });
+
   it('stops after a drag that follows a failed room', async () => {
     const { page, heard, tapDoor } = await mountFollowing();
     // The library leaves this rejection to the page, which reports each failure once.
@@ -117,6 +133,54 @@ describe('mountTourViewer following the phone', () => {
     expect(heard.errors).toEqual(['panorama']);
     await page.stopAll();
     expect(heard.gyroscope).toEqual(['on', 'off']);
+  });
+});
+
+describe('mountTourViewer while the first image of the next room is still on its way', () => {
+  /** In the hall, with the kitchen's door tapped and its first image not here yet. */
+  const mountWaiting = async () => {
+    const tour = mount();
+    let finish: () => void = () => undefined;
+    tour.page.preloading = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await tour.arrive();
+    await tour.tapDoor();
+    expect(tour.page.loads).toHaveLength(1);
+    const finishPreload = async () => {
+      finish();
+      await settle();
+    };
+    return { ...tour, finishPreload };
+  };
+
+  it('tells the app at the tap which room is coming', async () => {
+    const { heard, loading, arrive, finishPreload } = await mountWaiting();
+    expect(heard).toMatchObject({ changing: ['kitchen'], scenes: ['hall'] });
+    await finishPreload();
+    expect(loading()).toBe('kitchen');
+    await arrive();
+    expect(heard).toMatchObject({ changing: ['kitchen'], scenes: ['hall', 'kitchen'] });
+  });
+
+  it('goes back to the room on screen', async () => {
+    const { viewer, page, heard, loading, arrive, finishPreload } = await mountWaiting();
+    viewer.goToScene('hall');
+    await settle();
+    expect(loading()).toBe('hall');
+    await finishPreload();
+    await arrive();
+    expect(page.loads).toHaveLength(2);
+    expect(heard).toMatchObject({ changing: ['kitchen', 'hall'], scenes: ['hall', 'hall'] });
+  });
+
+  it('keeps the tap through a memory warning', async () => {
+    const { viewer, heard, loading, arrive, finishPreload } = await mountWaiting();
+    viewer.switchToLowMemory();
+    await finishPreload();
+    expect(loading()).toBe('kitchen');
+    await arrive();
+    expect(heard).toMatchObject({ scenes: ['hall', 'kitchen'], errors: [] });
   });
 });
 
@@ -143,7 +207,7 @@ describe('mountTourViewer changing rooms', () => {
     expect(loading()).toBe('hall');
     expect(page.loads.at(-1)?.options.position).toEqual(page.position);
     await arrive();
-    expect(heard).toEqual({ scenes: ['hall', 'hall'], errors: [], gyroscope: [] });
+    expect(heard).toMatchObject({ scenes: ['hall', 'hall'], errors: [], gyroscope: [] });
   });
 
   it('answers at once when asked for the room already open', async () => {

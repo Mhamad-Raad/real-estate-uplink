@@ -58,7 +58,9 @@ export class FakeViewer extends EventTarget {
     cleanPosition: (position: object) => ({ ...position }),
     sphericalCoordsToVector3: () => undefined,
   };
-  readonly textureLoader = { preloadPanorama: () => Promise.resolve() };
+  /** How long the first images of the rooms next door take. Set before a room arrives. */
+  preloading: Promise<void> = Promise.resolve();
+  readonly textureLoader = { preloadPanorama: () => this.preloading };
   readonly position = { yaw: 0.5, pitch: 0.25 };
   readonly loads: Load[] = [];
   private readonly plugins = new Map<string, AbstractPlugin>();
@@ -114,7 +116,10 @@ export class FakeViewer extends EventTarget {
         options,
         arrive: () => {
           if (options.position ?? options.zoom) void this.stopAll();
-          resolve(true);
+          queueMicrotask(() => {
+            emit(this, events.PanoramaLoadedEvent, {});
+            resolve(true);
+          });
         },
         fail: (error) => {
           emit(this, events.PanoramaErrorEvent, panorama, error);

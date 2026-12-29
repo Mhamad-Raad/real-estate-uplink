@@ -30,6 +30,8 @@ export type ViewerBridgeInput = {
   readonly tour: Tour;
   readonly locale: ViewerLocale;
   readonly reduceMotion: boolean;
+  /** A room is on its way, by a door or because it was asked for. */
+  readonly onSceneChanging?: ((sceneId: string) => void) | undefined;
   readonly onSceneChanged: (sceneId: string) => void;
   readonly onHotspotTapped?: ((hotspotId: string) => void) | undefined;
   readonly onGyroscope?: ((state: GyroscopeState) => void) | undefined;
@@ -129,11 +131,17 @@ const useRestarts = (
   return { generation, hasStopped, restart, startOver };
 };
 
-type ScreenReaction = Extract<ViewerReaction, { kind: 'hotspotTapped' | 'gyroscope' | 'error' }>;
+type ScreenReaction = Extract<
+  ViewerReaction,
+  { kind: 'sceneChanging' | 'hotspotTapped' | 'gyroscope' | 'error' }
+>;
 
 /** What the page reports that only the screen acts on. */
 const tellScreen = (reaction: ScreenReaction, on: Omit<ViewerBridgeInput, keyof LoadInput>) => {
   switch (reaction.kind) {
+    case 'sceneChanging':
+      on.onSceneChanging?.(reaction.sceneId);
+      break;
     case 'hotspotTapped':
       on.onHotspotTapped?.(reaction.hotspotId);
       break;
@@ -166,6 +174,7 @@ const react = (reaction: ViewerReaction, { page, session, restart, on }: Reactor
     case 'restart':
       restart(reaction.reason);
       break;
+    case 'sceneChanging':
     case 'hotspotTapped':
     case 'gyroscope':
     case 'error':

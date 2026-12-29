@@ -38,6 +38,7 @@ export type RestartReason = 'processGone' | 'contextLost';
 
 export type ViewerReaction =
   | { readonly kind: 'load' }
+  | { readonly kind: 'sceneChanging'; readonly sceneId: string }
   | { readonly kind: 'sceneChanged'; readonly sceneId: string }
   | { readonly kind: 'hotspotTapped'; readonly hotspotId: string }
   | { readonly kind: 'gyroscope'; readonly state: GyroscopeState }
@@ -52,6 +53,8 @@ export const reactionTo = (raw: string): ViewerReaction => {
   switch (event.type) {
     case 'ready':
       return { kind: 'load' };
+    case 'sceneChanging':
+      return { kind: 'sceneChanging', sceneId: event.sceneId };
     case 'sceneChanged':
       return { kind: 'sceneChanged', sceneId: event.sceneId };
     case 'hotspotTapped':

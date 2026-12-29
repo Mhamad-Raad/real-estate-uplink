@@ -320,7 +320,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-25: the dashboard preview and editor share the tour viewer's code and `src/markers.css` with the
   app's page. After changing the viewer, check the dashboard too (`e2e/tours.spec.ts`).
 - 2026-12-29: in the tour page a tap on a door makes no DOM `click` (the viewer cancels the touch). Learn
-  about room changes from the viewer (`transitionOptions`, `node-changed`), never from the door element.
+  about room changes from the viewer (its `click`, `transitionOptions`, `node-changed`), never from the
+  door element. The page tells the app with `sceneChanging`, then `sceneChanged` or `error`.
   `tests/fake-viewer.ts` runs the real tour and gyroscope plugins without WebGL.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).

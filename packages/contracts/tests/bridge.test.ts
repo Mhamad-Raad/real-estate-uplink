@@ -106,6 +106,7 @@ describe('local files', () => {
 describe('tour events', () => {
   const events: TourEvent[] = [
     { type: 'ready' },
+    { type: 'sceneChanging', sceneId: 'kitchen' },
     { type: 'sceneChanged', sceneId: 'hall' },
     { type: 'hotspotTapped', sceneId: 'hall', hotspotId: 'heater' },
     { type: 'error', code: 'noWebgl' },
