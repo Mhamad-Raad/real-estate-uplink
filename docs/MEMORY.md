@@ -35,7 +35,7 @@ Facts only. No secrets, keys, passwords or personal data.
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain and its write use cases (create, update, set prices,
   change status, feature, unfeature) are built on in-memory adapters (`apps/api/src/modules/listings`).
@@ -57,7 +57,7 @@ Facts only. No secrets, keys, passwords or personal data.
      token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
   4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
      without it no backup can be restored.
-  These go in `infra/staging/.env` on the server only. Then:
+     These go in `infra/staging/.env` on the server only. Then:
   - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
     Not ufw: Docker writes its own iptables rules and published ports skip ufw;
   - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
@@ -142,6 +142,7 @@ Facts only. No secrets, keys, passwords or personal data.
   aborts the first panorama request and the new viewer does not ask again. Opening another room loads
   it; production builds are fine (#89).
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
+
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
@@ -364,8 +365,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the editor
-  drops unsaved edits when leaving a tab without a warning; the dashboard CSP `connect-src` must add the
+- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the dashboard CSP `connect-src` must add the
   API origin in Iteration 2 and the media origin in place of the sample one (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
   `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
@@ -482,28 +482,28 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
   the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
-  | File                                                                                                    | Namespaces                                                                                                    |
-  | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units           |
-  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                   |
-  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                |
-  | `map`                                                                                                   | map (only words customers see)                                                                                |
-  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                           |
-  | `update`                                                                                                | updateRequired                                                                                                |
-  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                              |
-  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | File                                                                                                    | Namespaces                                                                                                              |
+  | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
+  | `map`                                                                                                   | map (only words customers see)                                                                                          |
+  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                                     |
+  | `update`                                                                                                | updateRequired                                                                                                          |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                                        |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity           |
   | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
-  | File | Namespaces |
-  | --- | --- |
-  | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
-  | `onboarding` | language, intro, cityPicker |
-  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
-  | `map` | map (only words customers see) |
-  | `settings` | appearance, settings |
-  | `update` | updateRequired |
-  | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
-  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
-  A new feature file is added to all three `index.ts` files in one small pull request before work starts.
+  | File                                                                                                    | Namespaces                                                                                                              |
+  | ---                                                                                                     | ---                                                                                                                     |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
+  | `map`                                                                                                   | map (only words customers see)                                                                                          |
+  | `settings`                                                                                              | appearance, settings                                                                                                    |
+  | `update`                                                                                                | updateRequired                                                                                                          |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                                        |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
+  | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
 - **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
@@ -628,6 +628,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 - Dashboard roles: `useCan(action)` (`src/lib/staff-role.tsx`) hides what a role may not do; the account
   menu has "Act as (sample)" to switch roles until real sign-in. The API use cases still decide.
+- Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
+  on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
+  listener before the router's). It does not see `router.push`; ask before calling that.
+- Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
+  on a conflict; what was typed stays until Reload (house editor, company settings).
+- A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
+  `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
+  `dashboardSettings.rules`.
+- Dashboard Playwright: `window.uplinkSampleStaff` is the page's own sample API, for saving as someone else
+  while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
   explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
   read again and the editor closes. The activity log stores money as `"<smallest unit> <currency>"`.
