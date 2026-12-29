@@ -104,6 +104,7 @@ export const HousePage = ({
         contentContainerStyle={{ paddingBottom: barHeight + space[6] }}
       >
         <PhotoGallery
+          code={house.code}
           photos={house.photos}
           status={house.status}
           isSample={house.isSample}

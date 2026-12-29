@@ -19,7 +19,9 @@ export const FeaturedCarousel = ({ section }: SectionProps) => {
     <CardRow
       cards={section.items}
       width={Math.min(width * 0.8, LARGE_MAX)}
-      renderCard={(card, index) => <ResultCard card={card} isGlowing={index === 0} />}
+      renderCard={(card, index, cell) => (
+        <ResultCard card={card} isGlowing={index === 0} cell={cell} />
+      )}
       testID={`home-carousel-${section.id}`}
     />
   );
@@ -33,7 +35,7 @@ export const RankedRow = ({ section }: SectionProps) => {
     <CardRow
       cards={section.items}
       width={Math.min(width * 0.85, COMPACT_MAX)}
-      renderCard={(card, index) => (
+      renderCard={(card, index, cell) => (
         <View style={styles.ranked}>
           <AppText
             variant="monoPrice"
@@ -44,7 +46,7 @@ export const RankedRow = ({ section }: SectionProps) => {
             {formatNumber(index + 1)}
           </AppText>
           <View style={styles.card}>
-            <ResultCard card={card} size="compact" />
+            <ResultCard card={card} size="compact" cell={cell} />
           </View>
         </View>
       )}

@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEndFlight } from '@/features/photo-flight';
 import { createStyles } from '@/lib/theme';
 import { Button, EmptyState, ErrorState, OfflineBanner } from '@/ui';
 import { HousePage, type HouseNavigation } from '../house-page';
@@ -56,6 +57,7 @@ const HouseLoader = ({
   readonly navigation: HouseNavigation & { readonly onBrowse: () => void };
 }) => {
   const house = useListing(code);
+  useEndFlight(code, house.isError);
   if (house.isPending) return <HouseSkeleton />;
   // A house already on screen stays when reading it again fails, unless it is gone.
   if (house.isError && (!house.data || failureKind(house.error) === 'missing')) {
