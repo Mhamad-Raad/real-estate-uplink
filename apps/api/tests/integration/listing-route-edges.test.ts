@@ -106,19 +106,15 @@ describe('a photographer', () => {
   });
 });
 
-describe('photos without a media origin', () => {
-  it('leaves out an uploaded photo instead of failing the answer', async () => {
+describe('photos of a house', () => {
+  it('come from the sample host or the media address, by their storage key', async () => {
     const house = await create(uniqueWord());
-    const sample = await addPhoto(house.id);
+    await addPhoto(house.id);
     await addPhoto(house.id, 'ready', 'listings/variants');
     const res = await send('GET', `${LIST}/${house.id}`, 'owner');
     expect(res.status).toBe(200);
-    const shown = staffListingSchema.parse(await res.json());
-    expect(shown.photos.map(({ id }) => id)).toEqual([sample]);
-    const page = await list({ code: house.code });
-    expect(page.status).toBe(200);
-    expect(pageSchema(staffListingSchema).parse(await page.json()).items[0]?.photos).toHaveLength(
-      1,
-    );
+    const { photos } = staffListingSchema.parse(await res.json());
+    const hosts = photos.flatMap(({ variants }) => variants.map(({ url }) => new URL(url).host));
+    expect(hosts.sort()).toEqual(['media.example.com', 'samples.uplink.invalid']);
   });
 });

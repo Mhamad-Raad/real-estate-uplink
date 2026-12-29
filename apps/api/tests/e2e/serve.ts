@@ -11,6 +11,7 @@ import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { createLogger } from '../../src/shared/infrastructure/logger.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import type { Mailer } from '../../src/shared/kernel/mailer.ts';
+import { inMemoryMedia } from '../support/media-use-cases.ts';
 import { wireAuth } from '../../src/wiring.ts';
 
 // The real API on a throwaway database, for the dashboard's end-to-end run against it
@@ -41,6 +42,7 @@ const env = {
   DASHBOARD_ORIGIN: dashboard,
   // New for each run: the database is thrown away with it.
   AUTH_SECRET: randomBytes(48).toString('base64'),
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
 };
@@ -90,7 +92,8 @@ const app = createApp({
   logger,
   socketAddress: (c) => getConnInfo(c).remote.address,
   checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-  useCases: createUseCases(api.db, systemClock),
+  // The run sends no files yet, so it needs no storage.
+  useCases: createUseCases(api.db, systemClock, inMemoryMedia().useCases),
   auth: auth.useCases,
   rateLimiter: auth.limiter,
   resolveActor: createResolveActor(auth.useCases),

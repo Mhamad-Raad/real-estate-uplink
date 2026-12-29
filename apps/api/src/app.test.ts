@@ -21,6 +21,7 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
       DASHBOARD_ORIGIN: 'https://admin.example.com',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
       RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
     },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
@@ -188,6 +189,7 @@ describe('API docs', () => {
         DASHBOARD_ORIGIN: 'https://admin.example.com',
         RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
         RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+        MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
       },
     });
     const res = await app.request('/v1/docs');
@@ -239,6 +241,7 @@ describe('client address', () => {
     DASHBOARD_ORIGIN: 'https://admin.example.com',
     RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
     RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+    MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   };
   const signIn = (app: ReturnType<typeof build>['app'], headers: Record<string, string> = {}) =>
     app.request('/v1/staff/auth/sign-in', {

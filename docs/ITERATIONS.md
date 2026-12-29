@@ -142,9 +142,10 @@ Estimates are working days for one developer with coding agents.
 - [x] Use cases: create, update (with version), set prices (history), change status, feature/unfeature.
       Postgres adapters (migration 0006) and staff routes under `/v1/staff/listings` are in too; the
       dashboard still runs on sample data (next item).
-- [ ] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
+- [x] Media: multipart signed uploads, completion, worker jobs (photos: variants + thumbhash;
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
-- [ ] Owner agreement document upload (private).
+      API and worker; the dashboard upload comes with the dashboard task.
+- [x] Owner agreement document upload (private).
 - [ ] Dashboard: Houses table and editor on real data; photo upload and ordering.
 - [ ] Public endpoints: list (one city, filters, sort, cursor), map pins (bbox), detail, similar; normalized text
       search; approximate location handling.

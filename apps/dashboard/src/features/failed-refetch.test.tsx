@@ -65,12 +65,25 @@ const SCREENS: Record<string, (api: Sample) => ReactNode | Promise<ReactNode>> =
   tours: () => <TourList />,
 };
 
+/** Loading a screen's modules and data can take seconds on a busy machine. */
+const SLOW_MACHINE_MS = 20_000;
+vi.setConfig({ testTimeout: 2 * SLOW_MACHINE_MS });
+
+/** A skeleton or a "Loading" for screen readers: data or a lazily loaded part is still on its way. */
+const isLoadingShown = () =>
+  document.querySelector('.animate-pulse') !== null ||
+  screen
+    .queryAllByRole('status')
+    .some((status) =>
+      [status.textContent, status.getAttribute('aria-label')].includes(messages.en.states.loading),
+    );
+
 /** Shows a screen with its data loaded; `failRefetch` is a window focus while the API is down. */
 const showLoaded = async (screenOf: (api: Sample) => ReactNode | Promise<ReactNode>) => {
   const api = createSampleApi({ now: () => SAMPLE_EPOCH });
   const queryClient = createQueryClient();
   const content = await screenOf(api);
-  render(
+  const { container } = render(
     <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api} queryClient={queryClient}>
         <StaffRoleProvider staff={undefined}>{content}</StaffRoleProvider>
@@ -79,14 +92,21 @@ const showLoaded = async (screenOf: (api: Sample) => ReactNode | Promise<ReactNo
   );
   const queries = () => queryClient.getQueryCache().getAll();
   const nextTick = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-  // One query can start another (a house by its code, then by its id), so look twice.
-  for (let look = 0; look < 3; look += 1) {
-    await waitFor(() => {
-      expect(queries().length).toBeGreaterThan(0);
-      expect(queries().every(({ state }) => state.status === 'success')).toBe(true);
-    });
+  const isSettled = () =>
+    queries().length > 0 &&
+    queries().every(({ state }) => state.status === 'success' && state.fetchStatus === 'idle') &&
+    !isLoadingShown();
+  // One query can start another (a house by its code, then by its id), so it must stay settled
+  // once the last answer is drawn.
+  do {
+    await waitFor(
+      () => {
+        expect(isSettled()).toBe(true);
+      },
+      { timeout: SLOW_MACHINE_MS },
+    );
     await nextTick();
-  }
+  } while (!isSettled());
   const failRefetch = async () => {
     // A final error, so the hooks do not retry on their own first.
     api.controls.setFailure('FORBIDDEN');
@@ -94,17 +114,18 @@ const showLoaded = async (screenOf: (api: Sample) => ReactNode | Promise<ReactNo
     await nextTick();
     expect(queries().some(({ state }) => state.status === 'error')).toBe(true);
   };
-  return { failRefetch };
+  return { container, failRefetch };
 };
 
 describe('a refetch that fails after the first load', () => {
   it.each(Object.entries(SCREENS))('keeps the content of: %s', async (_name, screenOf) => {
-    const { failRefetch } = await showLoaded(screenOf);
-    const before = document.body.textContent;
+    // The screen itself: the drag library adds its help text beside it, whenever it is ready.
+    const { container, failRefetch } = await showLoaded(screenOf);
+    const before = container.textContent;
     expect(before).not.toBe('');
     await failRefetch();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
-    expect(document.body.textContent).toBe(before);
+    expect(container.textContent).toBe(before);
   });
 
   it('keeps what was typed in the settings and not saved', async () => {
@@ -131,15 +152,24 @@ describe('a refetch that fails after the first load', () => {
         </UplinkApiProvider>
       </TranslatorProvider>,
     );
-    const more = await screen.findByRole('button', { name: messages.en.dashboardActivity.more });
+    const more = await screen.findByRole(
+      'button',
+      { name: messages.en.dashboardActivity.more },
+      { timeout: SLOW_MACHINE_MS },
+    );
     const times = () => document.querySelectorAll('time').length;
     fireEvent.click(more);
-    expect((await screen.findByRole('alert')).textContent).toBe('That did not work');
+    expect((await screen.findByRole('alert', {}, { timeout: SLOW_MACHINE_MS })).textContent).toBe(
+      'That did not work',
+    );
     expect(times()).toBe(1);
     fireEvent.click(more);
-    await waitFor(() => {
-      expect(times()).toBe(2);
-    });
+    await waitFor(
+      () => {
+        expect(times()).toBe(2);
+      },
+      { timeout: SLOW_MACHINE_MS },
+    );
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

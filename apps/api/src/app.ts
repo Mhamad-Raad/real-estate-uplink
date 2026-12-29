@@ -31,6 +31,8 @@ import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
+import type { MediaUseCases } from './modules/media/application/media-use-cases.ts';
+import { createStaffMediaRoutes } from './modules/media/interface/http/media-routes.ts';
 import { createGetAppConfig } from './modules/settings/application/get-app-config.ts';
 import {
   createGetStaffSettings,
@@ -92,11 +94,15 @@ export type UseCases = {
   readonly areas: AreaUseCases;
   readonly settings: SettingsUseCases;
   readonly listings: ListingUseCases;
+  readonly media: MediaUseCases;
   readonly idempotency: StaffIdempotency;
 };
 
-/** The use cases on Postgres. Every write and its audit entry share one transaction. */
-export const createUseCases = (db: Database, clock: Clock): UseCases => {
+/**
+ * The use cases on Postgres. Every write and its audit entry share one transaction. The media use
+ * cases also need storage and the job queue, so they are wired apart and passed in.
+ */
+export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases): UseCases => {
   const { transactions, executor } = createDrizzleTransactions(db);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
   const areas = createDrizzleAreaRepository(executor);
@@ -122,6 +128,7 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
       updateSettings: createUpdateSettings({ settings, cities, audit, transactions, clock }),
       getAppConfig: createGetAppConfig(settings, cities),
     },
+    media,
     listings: createListingUseCases({ executor, transactions, audit, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
   };
@@ -189,6 +196,9 @@ const listingGuards = (
 // The member's own browsers skip it; the use cases add the per-account and per-device limits.
 const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 };
 
+// Media writes per member: a photographer sending 40 photos makes 80 (start and finish each).
+const STAFF_MEDIA_WRITES = { name: 'staffMedia.member', limit: 240, windowSeconds: 60 };
+
 // The auth module's own routes check the session themselves (sign-in has to work signed out).
 const AUTH_MODULE_PATHS = /^\/v1\/staff\/(auth|team)(\/|$)/;
 
@@ -215,6 +225,21 @@ const docsRouter = (
     ),
   );
   return docs;
+};
+
+/** The staff routes outside the auth module, behind `requireStaff`. */
+const mountStaffRoutes = (
+  app: ReturnType<typeof createRouter>,
+  { env, useCases, rateLimiter }: AppDependencies,
+) => {
+  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN);
+  app.route('/', createStaffSettingsRoutes(useCases.settings));
+  app.route('/', createStaffAreaRoutes(useCases.areas));
+  const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
+  const guards = listingGuards(useCases.idempotency, rateLimiter, answers);
+  app.route('/', createStaffListingRoutes(useCases.listings, guards, mediaUrl));
+  const limitMediaWrites = rateLimitWrites(rateLimiter, STAFF_MEDIA_WRITES, byStaffMember);
+  app.route('/', createStaffMediaRoutes(useCases.media, mediaUrl, limitMediaWrites));
 };
 
 /** The HTTP app with every route and the shared middleware. */
@@ -251,17 +276,7 @@ export const createApp = (dependencies: AppDependencies) => {
   app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead(rules.appConfig)));
   app.route('/', createPublicAreaRoutes(useCases.areas, publicRead(rules.areas)));
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
-  app.route('/', createStaffSettingsRoutes(useCases.settings));
-  app.route('/', createStaffAreaRoutes(useCases.areas));
-  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger);
-  const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
-  const listingRoutes = createStaffListingRoutes(
-    useCases.listings,
-    listingGuards(useCases.idempotency, rateLimiter, answers),
-    mediaUrl,
-  );
-  app.route('/', listingRoutes);
-
+  mountStaffRoutes(app, dependencies);
   app.route('/v1/docs', docsRouter(app, env, guard));
   return app;
 };

@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createApp, createUseCases } from '../../src/app.ts';
+import { inMemoryMedia } from '../support/media-use-cases.ts';
 import { createCheckReadiness } from '../../src/modules/health/application/check-readiness.ts';
 import { createDatabaseProbe } from '../../src/modules/health/infrastructure/database-probe.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
@@ -13,6 +14,7 @@ const env = {
   DASHBOARD_ORIGIN: 'http://localhost:3000',
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
 };
 
 const appWith = (url: string) => {
@@ -23,7 +25,7 @@ const appWith = (url: string) => {
     logger,
     socketAddress: () => undefined,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], 2000),
-    useCases: createUseCases(database.db, { now: () => new Date() }),
+    useCases: createUseCases(database.db, { now: () => new Date() }, inMemoryMedia().useCases),
     auth: inMemoryAuth().useCases,
     rateLimiter: inMemoryAuth().limiter,
     resolveActor: () => Promise.resolve(null),

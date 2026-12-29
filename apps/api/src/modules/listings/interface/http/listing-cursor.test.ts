@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { memoryLogger } from '../../../../../tests/support/logger.ts';
 import { createMediaUrl } from '../../../../shared/http/media-url.ts';
 import { decodeCursor, encodeCursor, InvalidCursorError } from './listing-cursor.ts';
 
@@ -28,20 +27,10 @@ describe('listing cursors', () => {
 
 describe('media URLs', () => {
   it('sends sample files to the sample host and the rest to the media origin', () => {
-    const { logger } = memoryLogger();
-    const url = createMediaUrl('https://media.example.com', logger);
+    const url = createMediaUrl('https://media.example.com');
     expect(url('samples/photos/house-1.jpg')).toBe(
       'https://samples.uplink.invalid/photos/house-1.jpg',
     );
     expect(url('listings/abc.jpg')).toBe('https://media.example.com/listings/abc.jpg');
-  });
-
-  it('serves no uploaded file without an origin, and says so once', () => {
-    const { logger, lines } = memoryLogger();
-    const url = createMediaUrl(undefined, logger);
-    expect(url('listings/a.jpg')).toBeNull();
-    expect(url('listings/b.jpg')).toBeNull();
-    expect(url('samples/photos/house-1.jpg')).not.toBeNull();
-    expect(lines.filter(({ level }) => level === 'warn')).toHaveLength(1);
   });
 });
