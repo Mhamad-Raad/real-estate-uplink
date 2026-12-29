@@ -57,3 +57,27 @@ export const setSampleFailure = async (page: Page, failure: SampleSetup['failure
     window.uplinkSampleControls?.setFailure(code ?? null);
   }, failure);
 };
+
+/**
+ * Answers the page's next question about unsaved changes, and checks that it was asked. `leave` is
+ * what the person does to go.
+ */
+export const answerLeaveQuestion = async (
+  page: Page,
+  answer: 'stay' | 'leave',
+  leave: () => Promise<void>,
+) => {
+  const asked = page.waitForEvent('dialog').then(async (dialog) => {
+    const words = dialog.message();
+    await (answer === 'stay' ? dialog.dismiss() : dialog.accept());
+    return words;
+  });
+  await leave();
+  expect(await asked).toBe('Leave without saving your changes?');
+};
+
+/** The browser's Back button. Not `page.goBack`, which waits for a page that "stay" never opens. */
+export const pressBack = (page: Page) =>
+  page.evaluate(() => {
+    window.history.back();
+  });

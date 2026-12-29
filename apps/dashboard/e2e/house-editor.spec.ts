@@ -1,5 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+import { writeOf } from '../src/features/houses/editor/form/listing-write';
+import {
+  answerLeaveQuestion,
+  expectAccessible,
+  pressBack,
+  setPreferenceCookies,
+  THEMES,
+} from './helpers';
 
 const CODE = 'UPL-0001';
 /** Codes are shown wrapped in direction marks, so they never flip in Kurdish or Arabic. */
@@ -125,4 +132,66 @@ test('an unknown code says so', async ({ page }) => {
   await page.goto('/houses/UPL-9999');
   await expect(page.getByText('We could not find this house')).toBeVisible();
   await expectAccessible(page);
+});
+
+const tabLink = (page: Page, name: string) =>
+  page.getByRole('navigation', { name: 'House sections' }).getByRole('link', { name });
+
+/** Someone else saves the house's Kurdish title while this page is open. */
+const saveTitleElsewhere = async (page: Page, title: string) => {
+  const house = await page.evaluate(
+    async (code) => (await window.uplinkSampleStaff?.listListings({ code }, {}))?.items[0],
+    CODE,
+  );
+  if (!house) throw new Error(`The samples have no ${CODE}.`);
+  const request = {
+    version: house.version,
+    listing: { ...writeOf(house), title: { ...house.title, ckb: title } },
+  };
+  await page.evaluate(({ id, body }) => window.uplinkSampleStaff?.saveListing(id, body), {
+    id: house.id,
+    body: request,
+  });
+};
+
+test('asks before another tab or Back drops unsaved edits', async ({ page }) => {
+  await page.goto(`/houses/${CODE}`);
+  await expect(page.getByRole('heading', { level: 2, name: 'About the house' })).toBeVisible();
+  // Nothing typed, nothing asked.
+  await tabLink(page, 'Prices').click();
+  const ours = page.getByRole('textbox', { name: 'Price through us' });
+  await ours.fill('1000');
+
+  await answerLeaveQuestion(page, 'stay', () => tabLink(page, 'Translations').click());
+  await expect(page).toHaveURL(new RegExp(`/houses/${CODE}/prices$`));
+  await expect(ours).toHaveValue('1000');
+
+  await answerLeaveQuestion(page, 'stay', () => pressBack(page));
+  await expect(page).toHaveURL(new RegExp(`/houses/${CODE}/prices$`));
+  await expect(ours).toHaveValue('1000');
+
+  await answerLeaveQuestion(page, 'leave', () => pressBack(page));
+  await expect(page).toHaveURL(new RegExp(`/houses/${CODE}$`));
+  await expect(page.getByRole('heading', { level: 2, name: 'About the house' })).toBeVisible();
+});
+
+test('says when someone else saved first, and Reload recovers', async ({ page }) => {
+  await page.goto(`/houses/${CODE}/translations`);
+  const title = page.getByRole('region', { name: 'Kurdish' }).getByLabel('Title');
+  await expect(title).toBeVisible();
+  await saveTitleElsewhere(page, 'ناوی کەسێکی تر');
+  await title.fill('ناوی من');
+  await saveButton(page).click();
+  const conflict = page.getByRole('alert').filter({ hasText: 'Someone else saved this house' });
+  await expect(conflict).toBeVisible();
+  await expect(title).toHaveValue('ناوی من');
+  await expectAccessible(page);
+
+  await conflict.getByRole('button', { name: 'Reload' }).click();
+  await expect(conflict).toBeHidden();
+  await expect(title).toHaveValue('ناوی کەسێکی تر');
+  await title.fill('ناوی من');
+  await saveButton(page).click();
+  await expect(page.getByText('Changes saved')).toBeVisible();
+  await expect(title).toHaveValue('ناوی من');
 });
