@@ -99,6 +99,17 @@ describe('samples', () => {
     }
   });
 
+  it('opens every sample room with a door in full view on a narrow phone', () => {
+    // The viewer shows 90 degrees from top to bottom; this is what fits across 390 x 844 points,
+    // less half a door marker (96 points) so that its ring and name are not cut off.
+    const across = (points: number) => Math.atan(points / (844 / 2));
+    const reach = across(390 / 2 - 96 / 2);
+    for (const { initialView, links } of samples.tours.flatMap(({ scenes }) => scenes)) {
+      const distances = links.map(({ yaw }) => Math.abs(yaw - initialView.yaw));
+      expect(Math.min(...distances)).toBeLessThan(reach);
+    }
+  });
+
   it('uses only sample photos that exist in the repo', () => {
     const urls = samples.listings.flatMap(({ photos }) =>
       photos.flatMap(({ variants }) => variants),

@@ -102,7 +102,8 @@ const scene = (
     id: key,
     name,
     floor: key === 'bedroom' ? 1 : 0,
-    initialView: { yaw: 0, pitch: 0 },
+    // Facing the way on (in the last room, the way back), or its marker is off a narrow phone.
+    initialView: { yaw: (next ? SAMPLE_DOORS.next : SAMPLE_DOORS.previous).yaw, pitch: 0 },
     tiles: {
       baseUrl: `${TOURS_PATH}${owner}/${key}/base.jpg`,
       tilesUrl: `${TOURS_PATH}${owner}/${key}/tiles`,
