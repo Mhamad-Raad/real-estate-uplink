@@ -42,7 +42,9 @@ https://claude.ai/artifact/WsuCKo6rh3J8uKFSJ1nBzB. Do not copy their code; reuse
 
 Check every text/background pair for 4.5:1 (3:1 for 24 px+ bold). On glass, assume the worst photo
 behind it (white in dark mode, black in light mode): glass carrying text always has a `scrim`-tinted
-layer. Never put `accent` text on `glass.clear`; it is not readable there even with the scrim.
+layer. System clear glass has no tint of its own, so there the scrim is stronger: `rgba(11,10,16,0.7)`
+in dark mode, `rgba(248,246,241,0.7)` in light mode. Never put `accent` text on `glass.clear`; it is
+not readable there even with the scrim.
 
 ### Glass levels
 
@@ -148,9 +150,10 @@ Support Dynamic Type up to XXL: layouts wrap, never clip.
    glass bar with **Call** and **WhatsApp** and a "Call me back" link. Sold/rented badge when relevant.
 9. **Tour:** opens with a circular reveal from the Walk inside button; full screen; top glass bar with
    close and room name; door markers (pulsing rings with an arrow and the next room name); tapping a
-   door zooms toward it and crossfades into the next room; bottom glass room strip (thumbnails, current
-   highlighted); gyroscope toggle with first-time hint "Move your phone to look around"; info points
-   open a small glass card. Loading shows the blurred base instantly.
+   door zooms toward it and crossfades into the next room; an info button in the top bar (the house, how
+   the tour works, ask us); at the bottom a glass "Rooms" button that opens a room list (current marked)
+   and a gyroscope toggle with first-time hint "Move your phone to look around"; info points open a small
+   glass card. Loading shows the blurred base instantly.
 10. **Contact sheet:** Call (dials our number), WhatsApp (opens chat with "Hi, I'm interested in
     UPL-0123 …" in the app language), Call me back (name, phone, best time; success state).
 11. **Saved:** grid of saved houses; empty state with a CTA to Home.

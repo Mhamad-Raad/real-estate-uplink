@@ -9,9 +9,11 @@ type LogoGridLoaderProps = {
   readonly size?: number;
   /** Short waits show nothing, so the screen does not flicker. */
   readonly delay?: number;
+  /** What is loading, for screen readers, when it is more than "loading". */
+  readonly label?: string;
 };
 
-export const LogoGridLoader = ({ size = 40, delay = PATIENCE }: LogoGridLoaderProps) => {
+export const LogoGridLoader = ({ size = 40, delay = PATIENCE, label }: LogoGridLoaderProps) => {
   const { t } = useTranslation();
   const [isShown, setIsShown] = useState(delay === 0);
   useEffect(() => {
@@ -26,7 +28,7 @@ export const LogoGridLoader = ({ size = 40, delay = PATIENCE }: LogoGridLoaderPr
     <View
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel={t('states.loading')}
+      accessibilityLabel={label ?? t('states.loading')}
       style={{ width: size, height: size }}
     >
       {isShown && <LogoGrid size={size} isBlinking />}

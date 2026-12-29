@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { leave } from '@/lib/leave';
 import { createStyles } from '@/lib/theme';
 import { AppText, ErrorState, IconButton, LogoGridLoader, OfflineBanner } from '@/ui';
 import { FilterBar } from '../components/filter-bar';
@@ -36,8 +37,7 @@ const ResultsTop = ({ cityId, count, filters, onChange }: ResultsTopProps) => {
           label={t('actions.back')}
           onPress={() => {
             // Opened from a link there is nothing to go back to, so Home is the way out.
-            if (router.canGoBack()) router.back();
-            else router.replace('/');
+            leave(router, '/');
           }}
           testID="results-back"
         />

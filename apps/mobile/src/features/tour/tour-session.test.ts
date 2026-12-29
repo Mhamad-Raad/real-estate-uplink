@@ -44,6 +44,8 @@ describe('reactionTo', () => {
   it('passes on scene changes and info point taps', () => {
     const changed = encodeTourMessage({ type: 'sceneChanged', sceneId: 'kitchen' });
     expect(reactionTo(changed)).toEqual({ kind: 'sceneChanged', sceneId: 'kitchen' });
+    const changing = encodeTourMessage({ type: 'sceneChanging', sceneId: 'kitchen' });
+    expect(reactionTo(changing)).toEqual({ kind: 'sceneChanging', sceneId: 'kitchen' });
     const tapped = encodeTourMessage({
       type: 'hotspotTapped',
       sceneId: 'hall',

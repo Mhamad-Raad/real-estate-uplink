@@ -62,7 +62,7 @@ export const mediaOrigin = (url: string): string | undefined => mediaUrlParts(ur
 
 // The API serves https; plain http is only for test servers on this computer. Media URLs are
 // printable ASCII (the API percent-encodes the rest).
-const mediaUrlSchema = z
+export const mediaUrlSchema = z
   .url({ protocol: /^https?$/ })
   .max(TOUR_LIMITS.urlLength)
   .regex(/^[!#-[\]-~]+$/, { error: 'Media URLs are printable ASCII without quotes.' })
@@ -76,6 +76,13 @@ const tilesFolderSchema = mediaUrlSchema.refine(
   (url) => mediaUrlParts(url)?.hasExtra === false,
   'The tiles folder URL has no query or hash.',
 );
+
+/**
+ * The one layout of tile files, shared by the viewer, the app and the media worker:
+ * `<tilesUrl>/<level>/<col>_<row>.jpg`.
+ */
+export const tilePath = (level: number, col: number, row: number) =>
+  `${String(level)}/${String(col)}_${String(row)}.jpg`;
 
 /** A direction on the sphere in radians. Yaw turns from the panorama's centre, pitch looks up. */
 export const viewDirectionSchema = z.object({

@@ -165,11 +165,10 @@ inEnglish('preview and panoramas', () => {
     await page.getByRole('button', { name: 'Preview' }).click();
     const preview = page.getByRole('dialog', { name: 'Preview, as customers will see it' });
     await expect(preview).toBeVisible();
-    await preview.getByRole('button', { name: 'Kitchen' }).click();
-    await expect(preview.getByRole('button', { name: 'Kitchen' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    // The room list; the door to the kitchen, inside the panorama, has the same name.
+    const kitchen = preview.getByRole('list').getByRole('button', { name: 'Kitchen' });
+    await kitchen.click();
+    await expect(kitchen).toHaveAttribute('aria-current', 'true');
     await expectAccessible(page);
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
