@@ -76,6 +76,10 @@ describe('house search params', () => {
     ['a box with an empty edge', { cityId, bbox: '1,,3,4' }],
     ['a box that is not numbers', { cityId, bbox: 'a,b,c,d' }],
     ['a box that is inside out', { cityId, bbox: '3,2,1,4' }],
+    ['a box edge in hex', { cityId, bbox: '0x2d,35,46,36' }],
+    ['a box with spaces', { cityId, bbox: '45, 35, 46, 36' }],
+    ['a limit in hex', { cityId, limit: '0x10' }],
+    ['an empty limit', { cityId, limit: '' }],
     ['an endless box edge', { cityId, bbox: '1,2,Infinity,4' }],
     ['too large a page', { cityId, limit: '51' }],
   ])('refuse %s', (_, params) => {

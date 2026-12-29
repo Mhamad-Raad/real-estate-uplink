@@ -6,6 +6,7 @@ import {
   featureCodeSchema,
   rentPeriodSchema,
 } from '../shared/enums.ts';
+import { decimalOf } from '../shared/decimal.ts';
 import type { Bbox } from '../shared/geo.ts';
 import { idSchema } from '../shared/ids.ts';
 import {
@@ -58,18 +59,14 @@ const filterParams = z.object({
 
 type FilterParams = z.infer<typeof filterParams>;
 
-/** An empty part is no number, although `Number('')` says 0. */
-const degreesOf = (part: string | undefined) =>
-  part === undefined || part.trim() === '' ? Number.NaN : Number(part);
-
 const bboxOf = (text: string): Bbox => {
   const parts = text.split(',');
-  const [west, south, east, north] = parts.length === 4 ? parts : [];
+  const [west = '', south = '', east = '', north = ''] = parts.length === 4 ? parts : [];
   return {
-    west: degreesOf(west),
-    south: degreesOf(south),
-    east: degreesOf(east),
-    north: degreesOf(north),
+    west: decimalOf(west),
+    south: decimalOf(south),
+    east: decimalOf(east),
+    north: decimalOf(north),
   };
 };
 
