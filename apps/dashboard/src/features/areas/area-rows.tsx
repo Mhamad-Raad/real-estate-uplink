@@ -96,18 +96,21 @@ export const AreaRow = ({ node, ...actions }: { readonly node: AreaNode } & Area
         ) : (
           <span aria-hidden className="size-11 shrink-0" />
         )}
-        <div className="flex min-w-0 flex-1 flex-col px-1">
-          <span className="truncate text-body-strong" dir="auto">
-            {node.name}
-          </span>
-          <span className="text-caption text-text-3">
-            {t(`dashboardAreas.kinds.${node.area.kind}`)}
-            {hasChildren && ` · ${t('dashboardAreas.inside', { count: node.children.length })}`}
-            {node.area.aliases.length > 0 &&
-              ` · ${t('dashboardAreas.aliasesCount', { count: node.area.aliases.length })}`}
-          </span>
+        {/* On a phone the badge goes under the words: there is no room beside them. */}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 px-1 sm:flex-row sm:items-center">
+          <div className="flex w-full min-w-0 flex-col sm:w-auto sm:flex-1">
+            <span className="truncate text-body-strong" dir="auto">
+              {node.name}
+            </span>
+            <span className="text-caption text-text-3">
+              {t(`dashboardAreas.kinds.${node.area.kind}`)}
+              {hasChildren && ` · ${t('dashboardAreas.inside', { count: node.children.length })}`}
+              {node.area.aliases.length > 0 &&
+                ` · ${t('dashboardAreas.aliasesCount', { count: node.area.aliases.length })}`}
+            </span>
+          </div>
+          {node.area.archivedAt !== null && <Badge>{t('dashboardAreas.archived')}</Badge>}
         </div>
-        {node.area.archivedAt !== null && <Badge>{t('dashboardAreas.archived')}</Badge>}
         <RowActions node={node} {...actions} />
       </div>
       {showChildren && (
