@@ -29,13 +29,20 @@ const nameSchema = z
   .max(TOUR_LIMITS.nameLength)
   .regex(/^[^\p{Cc}\p{Cs}]*$/u);
 
-const tourUrlSchema = mediaUrlSchema.max(TOUR_LIMITS.urlLength);
+export const tourUrlSchema = mediaUrlSchema.max(TOUR_LIMITS.urlLength);
 
 // Tile names are added to the folder's path, so a query or hash would be lost.
 const tilesFolderSchema = tourUrlSchema.refine(
   (url) => mediaUrlParts(url)?.hasExtra === false,
   'The tiles folder URL has no query or hash.',
 );
+
+/**
+ * The one layout of tile files, shared by the viewer, the app and the media worker:
+ * `<tilesUrl>/<level>/<col>_<row>.jpg`.
+ */
+export const tilePath = (level: number, col: number, row: number) =>
+  `${String(level)}/${String(col)}_${String(row)}.jpg`;
 
 /** A direction on the sphere in radians. Yaw turns from the panorama's centre, pitch looks up. */
 export const viewDirectionSchema = z.object({

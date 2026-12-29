@@ -14,9 +14,10 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
   launch (#64); every dashboard page (#44, #45) and its speed check in CI (#49, job "Dashboard speed", a
   required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
-  and saved houses (#40), List your house, Settings, About, Privacy and Terms (#42)
-- **Next task:** the tour screen (#41, branch `feat/i1-tour-screen`, built, needs `main` merged in and both
-  simulators), then motion and haptics (#43), preview builds (#46) and the real-phone checks (#47)
+  and saved houses (#40), the 360° tour (#41), List your house, Settings, About, Privacy and Terms (#42)
+- **Next task:** motion and haptics (#43), then preview builds (#46) and the real-phone checks (#47)
+- **Tours come as Pano2VR output folders (owner, 2026-12-25), not as loose 360° photos:** Iteration 4 builds
+  the dashboard import around that folder (#101, changes PLAN §8)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home, search, the house
   page, contact sheet and saved tab (`packages/i18n/src/messages/{ckb,ar}/{home,search,listing,contact,saved}.ts`;
@@ -328,9 +329,25 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (port 8790 or `TEST_TOUR_PORT`; app reads `EXPO_PUBLIC_TOUR_SPIKE_URL`); on Android also
   `adb reverse tcp:8790 tcp:8790`. A real iPhone needs them on https first. Recovery test on Android:
   `adb shell su 0 kill` the app's `sandboxed_process` (record ends `u0a<id>i<n>`).
-- 2026-12-21: open for later: measure the 820 KB page string's cold-start cost on the mid-range Android;
-  after a reload the room opens at its start direction; the door arrow (DESIGN §3.9) is not drawn yet,
-  Iteration 1.
+- 2026-12-21: open for later: measure the 830 KB page string's cold-start cost on the mid-range Android;
+  after a reload the room opens at its start direction.
+- 2026-12-23: tour screen checks for the real-phone run: the iOS motion prompt when the gyroscope is
+  first turned on (it names the media host), gyroscope feel on both, and door taps on the sample rooms.
+  The circular reveal from Walk inside comes with motion and haptics (#43).
+- 2026-12-25: the dashboard preview and editor share the tour viewer's code and `src/markers.css` with the
+  app's page. After changing the viewer, check the dashboard too (`e2e/tours.spec.ts`).
+- 2026-12-29: in the tour page a tap on a door makes no DOM `click` (the viewer cancels the touch). Learn
+  about room changes from the viewer (its `click`, `transitionOptions`, `node-changed`), never from the
+  door element. The page tells the app with `sceneChanging`, then `sceneChanged` or `error`.
+  `tests/fake-viewer.ts` runs the real tour and gyroscope plugins without WebGL.
+- 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
+  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
+- 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
+  `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
+  in `packages/tour-viewer/.sample-tour/`.
+- 2026-12-23: a Jest test that renders `OfflineBanner` must mock `expo-network`'s `useNetworkState`
+  (`src/features/tour/screens/tour-screen.test.tsx`).
+- 2026-12-23: owner to review the Kurdish and Arabic tour words (`packages/i18n/src/messages/*/tour.ts`).
 - 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
   (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
 - 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
@@ -481,6 +498,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   mocked (`src/features/listing/house-screen.test.tsx`).
 - 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
+  VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
+  (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
 - 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
 
 - 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
@@ -632,7 +652,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Words in contracts follow PLAN: deal `sale`/`rent`, payment `cash`/`installments`, rent period
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
-  (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+  (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
+  (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
+  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
 - Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
   `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
   `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.

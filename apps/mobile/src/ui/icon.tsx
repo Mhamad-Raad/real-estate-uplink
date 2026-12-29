@@ -21,14 +21,17 @@ const ICONS = {
   error: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
   floors: { ios: 'square.stack.3d.up', android: 'layers' },
   furnished: { ios: 'sofa', android: 'chair' },
+  gyroscope: { ios: 'gyroscope', android: 'screen_rotation' },
   heart: { ios: 'heart', android: 'favorite' },
   // Android symbols have no filled style, and colour alone is not enough to tell them apart.
   heartFilled: { ios: 'heart.fill', android: 'heart_check' },
   house: { ios: 'house', android: 'home' },
+  info: { ios: 'info.circle', android: 'info' },
   land: { ios: 'leaf', android: 'landscape' },
-  more: { ios: 'ellipsis.circle', android: 'more_horiz' },
   location: { ios: 'location.fill', android: 'near_me' },
+  more: { ios: 'ellipsis.circle', android: 'more_horiz' },
   offline: { ios: 'wifi.slash', android: 'wifi_off' },
+  rooms: { ios: 'square.grid.2x2', android: 'grid_view' },
   search: { ios: 'magnifyingglass', android: 'search' },
   size: { ios: 'square.dashed', android: 'square_foot' },
 } as const satisfies Record<string, SymbolNames>;

@@ -45,6 +45,12 @@ describe.each(Object.values(themes))('contrast in $scheme mode', ({ scheme, colo
     expect(contrast(paint(color.text2), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
   });
 
+  it('text is readable on system clear glass, which has no tint, over the worst photo', () => {
+    const background = paint(glass.clear.nativeScrim ?? color.scrim, photo);
+    expect(contrast(paint(color.text), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    expect(contrast(paint(color.text2), background)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+  });
+
   // Prices use the accent. Clear glass is left out on purpose: the accent is not readable there.
   it.each(['bar', 'pill', 'sheet'] as const)(
     'accent is readable on %s glass with a scrim over the worst photo',
