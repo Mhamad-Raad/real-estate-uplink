@@ -123,6 +123,7 @@ describe('followGyroscope', () => {
     await settle();
     await settle();
     expect(plugin.isEnabled()).toBe(false);
+    expect(states).not.toContain('on');
     expect(states.at(-1)).toBe('off');
   });
 

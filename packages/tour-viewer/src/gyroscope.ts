@@ -54,8 +54,10 @@ export const followGyroscope = (
     startFollowing(plugin, () => isWanted, giveUp);
   };
   plugin.addEventListener('gyroscope-updated', ({ gyroscopeEnabled }) => {
-    if (gyroscopeEnabled) report('on');
-    else if (!isWanted || !isChangingRoom()) {
+    if (gyroscopeEnabled) {
+      // Switched off while the phone was asking: it is about to stop again, so say nothing.
+      if (isWanted) report('on');
+    } else if (!isWanted || !isChangingRoom()) {
       isWanted = false;
       report('off');
     }

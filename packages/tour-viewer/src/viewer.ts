@@ -2,7 +2,7 @@ import { Viewer } from '@photo-sphere-viewer/core';
 import { EquirectangularTilesAdapter } from '@photo-sphere-viewer/equirectangular-tiles-adapter';
 import { GyroscopePlugin } from '@photo-sphere-viewer/gyroscope-plugin';
 import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
-import { VirtualTourPlugin } from '@photo-sphere-viewer/virtual-tour-plugin';
+import { VirtualTourPlugin, type VirtualTourNode } from '@photo-sphere-viewer/virtual-tour-plugin';
 import type { GyroscopeState, Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
 import { PANORAMA_COLOR } from './colors.ts';
 import { doorElement, doorSize, hotspotElement } from './elements.ts';
@@ -71,8 +71,9 @@ export const describeError = (error: unknown) =>
 const createViewer = (
   container: HTMLElement,
   { tour, sceneId, options, files = NO_LOCAL_FILES }: TourViewerSetup,
-  onDoor: (sceneId: string) => void,
+  onRoomChange: (sceneId: string) => void,
 ) => {
+  const transition = transitionFor(tour, options);
   const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
   const nodes = toNodes(tour, options.lowMemory, hotspotElement, files);
   return new Viewer({
@@ -99,16 +100,15 @@ const createViewer = (
         preload: true,
         showLinkTooltip: false,
         arrowStyle: {
-          element: ({ nodeId }) => {
-            const door = doorElement(names.get(nodeId) ?? '');
-            door.addEventListener('click', () => {
-              onDoor(nodeId);
-            });
-            return door;
-          },
+          element: ({ nodeId }) => doorElement(names.get(nodeId) ?? ''),
           size: doorSize,
         },
-        transitionOptions: transitionFor(tour, options),
+        // Asked for every change (door, app or new nodes) just before the room loads. A listener
+        // on the door would miss taps: the viewer cancels a touch, so no click follows it.
+        transitionOptions: (to, from, link) => {
+          onRoomChange(to.id);
+          return transition(to, from, link);
+        },
       }),
     ],
   });
@@ -138,6 +138,41 @@ const gyroscopeFor = (
   return gyroscope.set;
 };
 
+/**
+ * Where the visitor is and where they are going. The plugin has no current room before the first
+ * one loads or after new nodes are set, so both are kept here.
+ */
+type Rooms = {
+  /** The room last reached. */
+  currentId: string;
+  /** The room on its way, or null when none is. */
+  pendingId: string | null;
+};
+
+/** Takes the visitor to a room the app asked for. The app always hears where they ended up. */
+const roomChanger = (
+  viewer: Viewer,
+  rooms: Rooms,
+  { onSceneChanged }: Pick<TourViewerEvents, 'onSceneChanged'>,
+  onFailure: (error: unknown) => void,
+) => {
+  const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
+  return (sceneId: string) => {
+    // The types leave out that there is no node while new nodes load.
+    const open = tour.getCurrentNode() as VirtualTourNode | null;
+    const isOpen = open?.id === sceneId;
+    if (isOpen && rooms.pendingId === null) {
+      onSceneChanged(sceneId);
+      return;
+    }
+    rooms.pendingId = sceneId;
+    // Back to the open room while another one loads: the plugin ignores its current room and would
+    // go on to the other one, so this room is loaded again, looking the same way.
+    const options = isOpen ? { forceUpdate: true, rotateTo: viewer.getPosition() } : undefined;
+    tour.setCurrentNode(sceneId, options).catch(onFailure);
+  };
+};
+
 /** Shows a tour in `container`. Errors go to `onError`; nothing is thrown after this returns. */
 export const mountTourViewer = (
   container: HTMLElement,
@@ -146,44 +181,40 @@ export const mountTourViewer = (
 ): TourViewer => {
   prepare(container, setup.options);
   let isLowMemory = setup.options.lowMemory;
-  // The plugin has no current room before the first one loads or after new nodes are set, so the
-  // room last reached, and the one asked for (by the app or a door), are kept here.
-  let currentSceneId = setup.sceneId ?? setup.tour.startSceneId;
-  let requestedSceneId = currentSceneId;
+  const startId = setup.sceneId ?? setup.tour.startSceneId;
+  const rooms: Rooms = { currentId: startId, pendingId: startId };
   const viewer = createViewer(container, setup, (sceneId) => {
-    requestedSceneId = sceneId;
+    rooms.pendingId = sceneId;
   });
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   const onFailure = (error: unknown) => {
     if (isAbortError(error)) return;
     // The room asked for did not open, so the visitor is still where they were.
-    requestedSceneId = currentSceneId;
+    rooms.pendingId = null;
     if (!isFirstReport(error)) return;
     events.onError('panorama', describeError(error));
   };
   tour.addEventListener('node-changed', ({ node }) => {
-    currentSceneId = node.id;
-    requestedSceneId = node.id;
+    rooms.currentId = node.id;
+    rooms.pendingId = null;
     events.onSceneChanged(node.id);
   });
   markers.addEventListener('select-marker', ({ marker }) => {
-    events.onHotspotTapped(currentSceneId, marker.id);
+    events.onHotspotTapped(rooms.currentId, marker.id);
   });
   viewer.addEventListener('panorama-error', ({ error }) => {
     onFailure(error);
   });
   return {
-    setGyroscope: gyroscopeFor(viewer, () => requestedSceneId !== currentSceneId, events),
-    goToScene: (sceneId) => {
-      requestedSceneId = sceneId;
-      tour.setCurrentNode(sceneId).catch(onFailure);
-    },
+    setGyroscope: gyroscopeFor(viewer, () => rooms.pendingId !== null, events),
+    goToScene: roomChanger(viewer, rooms, events, onFailure),
     switchToLowMemory: () => {
       if (isLowMemory) return;
-      // Mid-change, the room asked for is the one to open, not the one being left.
-      tour.setNodes(toNodes(setup.tour, true, hotspotElement, setup.files), requestedSceneId);
       isLowMemory = true;
+      // Mid-change, the room on its way is the one to open, not the one being left.
+      rooms.pendingId ??= rooms.currentId;
+      tour.setNodes(toNodes(setup.tour, true, hotspotElement, setup.files), rooms.pendingId);
     },
     destroy: () => {
       viewer.destroy();
