@@ -30,3 +30,4 @@ export * from './tour/bridge.ts';
 export * from './tour/staff-tour.ts';
 export * from './tour/tour-graph.ts';
 export * from './tour/tour.ts';
+export { mediaOrigin } from './shared/media-url.ts';

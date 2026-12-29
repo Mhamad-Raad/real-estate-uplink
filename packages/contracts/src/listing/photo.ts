@@ -1,18 +1,23 @@
 import { z } from 'zod';
 import { idSchema } from '../shared/ids.ts';
+import { mediaUrlParts, mediaUrlSchema } from '../shared/media-url.ts';
 
 export const PHOTO_LIMITS = { perListing: 40, variants: 8, urlLength: 512 } as const;
 
-/** Public media is served over https from the media host, as printable ASCII. */
-export const httpsUrlSchema = z
-  .url({ protocol: /^https$/, hostname: z.regexes.domain })
+/** On servers photos come from the media domain, never from a bare address. */
+const isDomainOrLocal = (url: string) => {
+  const parts = mediaUrlParts(url);
+  return parts !== undefined && (!parts.isHttps || z.regexes.domain.test(parts.host));
+};
+
+const photoUrlSchema = mediaUrlSchema
   .max(PHOTO_LIMITS.urlLength)
-  .regex(/^[!#-[\]-~]+$/, { error: 'Media URLs are printable ASCII without quotes.' });
+  .refine(isDomainOrLocal, 'Photos come from a domain, or from this computer.');
 
 /** One size of a photo; apps pick the smallest one that fills the screen. */
 export const photoVariantSchema = z.strictObject({
   width: z.int().min(1).max(8192),
-  url: httpsUrlSchema,
+  url: photoUrlSchema,
 });
 
 export const photoSchema = z.strictObject({

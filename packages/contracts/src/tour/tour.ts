@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaUrlParts, mediaUrlSchema } from '../shared/media-url.ts';
 import { tourGraphProblems } from './tour-graph.ts';
 
 const TWO_PI = 2 * Math.PI;
@@ -28,51 +29,10 @@ const nameSchema = z
   .max(TOUR_LIMITS.nameLength)
   .regex(/^[^\p{Cc}\p{Cs}]*$/u);
 
-/** Test servers on this computer, as the phone, the simulator and the Android emulator reach it. */
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '10.0.2.2']);
-
-// Read with a pattern, not `URL`, which React Native implements only in part. The host allows no
-// `@`, so a URL with a user name or password does not match.
-const MEDIA_URL = /^(https?):\/\/([^/?#@:]+)(:\d{1,5})?(?:\/[^?#]*)?(\?[^#]*)?(#.*)?$/;
-
-type MediaUrlParts = {
-  readonly isHttps: boolean;
-  readonly host: string;
-  readonly origin: string;
-  readonly hasExtra: boolean;
-};
-
-const mediaUrlParts = (url: string): MediaUrlParts | undefined => {
-  const match = MEDIA_URL.exec(url);
-  if (!match) return undefined;
-  const [, scheme = '', host = '', port = '', query, hash] = match;
-  return {
-    isHttps: scheme === 'https',
-    host,
-    origin: `${scheme}://${host}${port}`,
-    hasExtra: query !== undefined || hash !== undefined,
-  };
-};
-
-/**
- * The scheme, host and port of a media URL, as in `https://media.example.com`. Anything that is not
- * an http(s) URL, such as `about:blank`, has none.
- */
-export const mediaOrigin = (url: string): string | undefined => mediaUrlParts(url)?.origin;
-
-// The API serves https; plain http is only for test servers on this computer. Media URLs are
-// printable ASCII (the API percent-encodes the rest).
-const mediaUrlSchema = z
-  .url({ protocol: /^https?$/ })
-  .max(TOUR_LIMITS.urlLength)
-  .regex(/^[!#-[\]-~]+$/, { error: 'Media URLs are printable ASCII without quotes.' })
-  .refine((url) => {
-    const parts = mediaUrlParts(url);
-    return parts !== undefined && (parts.isHttps || LOCAL_HOSTS.has(parts.host));
-  }, 'Media URLs use https, except for test servers on this computer, and hold no login.');
+const tourUrlSchema = mediaUrlSchema.max(TOUR_LIMITS.urlLength);
 
 // Tile names are added to the folder's path, so a query or hash would be lost.
-const tilesFolderSchema = mediaUrlSchema.refine(
+const tilesFolderSchema = tourUrlSchema.refine(
   (url) => mediaUrlParts(url)?.hasExtra === false,
   'The tiles folder URL has no query or hash.',
 );
@@ -102,7 +62,7 @@ export const tileLevelSchema = z
 
 /** Where a scene's images are: a small base image shown at once, and tiles per level. */
 export const sceneTilesSchema = z.object({
-  baseUrl: mediaUrlSchema,
+  baseUrl: tourUrlSchema,
   tilesUrl: tilesFolderSchema,
   levels: z
     .array(tileLevelSchema)

@@ -609,9 +609,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Public queries must repeat the partial indexes' condition word for word (`PUBLIC` in the listings schema),
   written in and not as parameters. Areas are left joins and the photo check is a scalar subquery on purpose:
   with inner joins or `exists` Postgres sorted the whole city (`public-listings-plans.test.ts`, 5,000 houses).
-- `photoSchema` takes https photo URLs on a domain only. On the local stack uploaded photos are
-  `http://127.0.0.1:59000/…`, so the HTTP adapter refuses an answer that holds one (staff and public).
-  Samples and servers are fine. Tours already allow plain http on this computer.
+- Photo and tour URLs share one rule (`packages/contracts/src/shared/media-url.ts`): https, and plain http only
+  on this computer (`localhost`, `127.0.0.1`, `10.0.2.2` for the Android emulator), so uploads on the local
+  stack show. Production still refuses to start unless `MEDIA_PUBLIC_ORIGIN` is https.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).

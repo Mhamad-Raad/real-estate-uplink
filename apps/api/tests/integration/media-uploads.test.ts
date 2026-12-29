@@ -1,7 +1,11 @@
 import {
   documentLinkSchema,
+  listingCardSchema,
+  listingDetailSchema,
+  mapPinSchema,
   mediaUploadLinksSchema,
   mediaUploadSchema,
+  pageSchema,
   staffMediaSchema,
 } from '@uplink/contracts';
 import { listings } from '@uplink/db';
@@ -9,7 +13,6 @@ import { eq } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
 import { MEDIA_QUEUES } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { CITY_ID } from '../support/area-fixtures.ts';
@@ -36,10 +39,6 @@ const { startUpload, sendParts, complete, nextJob, expectNoJob } = mediaCalls(()
 
 const publicGet = (key: string) => fetch(`${minio.publicOrigin}/${key}`);
 
-// Not the contract's schemas: they want https photos, and this storage is on plain http.
-const seenPhoto = z.object({ variants: z.array(z.object({ url: z.string() })) });
-const seenCards = z.array(z.object({ code: z.string(), coverPhoto: seenPhoto }));
-
 /** The house as customers find it: its code, and what the list and the map (which agree) hold. */
 const customerView = async (id: string) => {
   const [row] = await env.db
@@ -47,9 +46,9 @@ const customerView = async (id: string) => {
     .from(listings)
     .where(eq(listings.id, id));
   const list = await env.send('GET', `/v1/public/listings?cityId=${CITY_ID}`);
-  const cards = z.object({ items: seenCards }).parse(await list.json()).items;
+  const cards = pageSchema(listingCardSchema).parse(await list.json()).items;
   const map = await env.send('GET', `/v1/public/map-pins?cityId=${CITY_ID}`);
-  const pins = z.array(z.object({ code: z.string() })).parse(await map.json());
+  const pins = mapPinSchema.array().parse(await map.json());
   const code = row?.code ?? '';
   const codes = cards.map((card) => card.code).filter((found) => found === code);
   expect(pins.map((pin) => pin.code)).toEqual(cards.map((card) => card.code));
@@ -112,13 +111,11 @@ describe('uploads to storage', () => {
     const { code, codes, cards } = await customerView(house);
     expect(codes).toContain(code);
     const res = await env.send('GET', `/v1/public/listings/${code}`);
-    const detail = z
-      .object({ coverPhoto: seenPhoto, photos: z.array(seenPhoto) })
-      .parse(await res.json());
+    const detail = listingDetailSchema.parse(await res.json());
     expect(detail.photos).toHaveLength(1);
     expect(cards.find((card) => card.code === code)?.coverPhoto).toEqual(detail.coverPhoto);
     const similar = await env.send('GET', `/v1/public/listings/${code}/similar`);
-    const [other] = seenCards.parse(await similar.json());
+    const [other] = listingCardSchema.array().parse(await similar.json());
     for (const photo of [detail.coverPhoto, other?.coverPhoto]) {
       expect((await fetch(photo?.variants.at(-1)?.url ?? '')).status).toBe(200);
     }
