@@ -1,4 +1,5 @@
 import {
+  type SettingsRuleCode,
   type StaffSettings,
   type UpdateSettingsRequest,
   toUsdCents,
@@ -52,8 +53,9 @@ const updateSettings = (store: SampleStore, request: UpdateSettingsRequest): Sta
     return current;
   }
   if (!same(fields.cityIds, cityIds) && !fields.cityIds.every(isReadyCity(store))) {
+    const rule: SettingsRuleCode = 'city_not_ready';
     throw sampleError('VALIDATION_FAILED', 'Only active cities with a map view can be offered.', {
-      rule: 'city_not_ready',
+      rule,
     });
   }
   const at = store.now().toISOString();
