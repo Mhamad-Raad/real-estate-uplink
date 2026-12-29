@@ -16,7 +16,10 @@ Facts only. No secrets, keys, passwords or personal data.
   required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
   and saved houses (#40), List your house, Settings, About, Privacy and Terms (#42)
 - **Next task:** the tour screen (#41, branch `feat/i1-tour-screen`, built, needs `main` merged in and both
-  simulators), then motion and haptics (#43), preview builds (#46) and the real-phone checks (#47)
+  simulators), then preview builds (#46) and the real-phone checks (#47)
+- **Motion and haptics (#43):** built on `feat/i1-motion-haptics` for everything outside the tour (carousel
+  parallax, card photo to house page, pull to stretch, the door into the tour); needs both simulators. Left:
+  the room-to-room zoom in `packages/tour-viewer/src/transition.ts`, once #41 is merged
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
   (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home, search, the house
   page, contact sheet and saved tab (`packages/i18n/src/messages/{ckb,ar}/{home,search,listing,contact,saved}.ts`;
@@ -474,6 +477,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   under a half-height sheet's edge closes it. Swipe the sheet up first and close the keyboard with
   `pressKey: Enter` or a tap beside the fields (`e2e/house.yaml`).
 
+- 2026-12-29: on iOS, measuring a view inside a sideways list in right-to-left gives a wrong x: the scroll
+  state is mirrored and the layout is not. Work the x out from the row (`src/features/home/row-motion.ts`) and
+  use measuring only for places inside a cell. Scroll events are right: from the left edge on both platforms.
+- 2026-12-29: no scroll event comes before the first scroll, so in right-to-left a sideways list's offset must
+  start at its longest value, not 0 (`card-row.tsx`).
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -636,6 +645,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
+
+- Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
+  card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
+  tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into
+  the tour is `TourDoor` in `src/features/listing`; it relies on the tour being dark and fading in.
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
