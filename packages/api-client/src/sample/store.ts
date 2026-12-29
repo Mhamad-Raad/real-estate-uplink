@@ -6,11 +6,13 @@ import {
   type Page,
   type PageRequest,
   type PresentContext,
+  type PriceChange,
   type StaffArea,
   type StaffHomeSection,
   type StaffLead,
   type StaffListing,
   type StaffMember,
+  type StaffRole,
   type StaffSettings,
   type StaffSubmission,
   type StaffTour,
@@ -33,9 +35,13 @@ export type SampleState = {
   leads: StaffLead[];
   submissions: StaffSubmission[];
   activity: ActivityEntry[];
+  /** Newest change first, every house together. */
+  priceHistory: { readonly listingId: string; readonly change: PriceChange }[];
   settings: StaffSettings;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
+  /** Ids of new houses by the key they were sent with: a retry gets the house as it is now. */
+  readonly listingKeys: Map<string, string>;
 };
 
 export type SampleRuntime = { latencyMs: number; failure: ApiErrorCode | null };
@@ -55,15 +61,18 @@ export const createStore = (
   samples: Samples,
   runtime: SampleRuntime,
   now: () => Date,
+  actAs: StaffRole = 'owner',
 ): SampleStore => {
-  const [actor] = samples.team;
-  if (!actor) throw new Error('The samples have a team.');
+  const actor = samples.team.find(({ role }) => role === actAs);
+  if (!actor) throw new Error(`The samples have no ${actAs}.`);
   let created = 0;
   return {
     state: {
       ...samples,
+      priceHistory: [],
       leadKeys: new Map(),
       submissionKeys: new Map(),
+      listingKeys: new Map(),
     },
     runtime,
     now,

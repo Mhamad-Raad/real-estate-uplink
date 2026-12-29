@@ -53,6 +53,12 @@ const termsColumns = ({ terms }: StaffListing['price']) => {
   }
 };
 
+/** Every sample house has its owner; staff answers may leave it out, the seed never does. */
+const ownerOf = ({ owner, code }: StaffListing) => {
+  if (owner === undefined) throw new Error(`Sample house ${code} has no owner.`);
+  return owner;
+};
+
 export const listingRow = (listing: StaffListing, searchText: string): Insert<typeof listings> => ({
   id: listing.id,
   code: listing.code,
@@ -87,8 +93,8 @@ export const listingRow = (listing: StaffListing, searchText: string): Insert<ty
   titleI18n: listing.title,
   descriptionI18n: listing.description,
   searchText,
-  ownerName: listing.owner.name,
-  ownerPhone: listing.owner.phone,
+  ownerName: ownerOf(listing).name,
+  ownerPhone: ownerOf(listing).phone,
   internalNotes: listing.internalNotes ?? null,
   featuredUntil: date(listing.featured?.until ?? null),
   featuredRank: listing.featured?.rank ?? null,

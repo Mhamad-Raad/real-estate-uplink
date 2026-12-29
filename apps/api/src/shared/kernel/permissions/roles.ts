@@ -12,6 +12,7 @@ export const STAFF_ACTIONS = [
   'listing.setPrices',
   'listing.publish',
   'listing.archive',
+  'listing.viewPrivate',
   'media.upload',
   'tour.build',
   'submission.manage',

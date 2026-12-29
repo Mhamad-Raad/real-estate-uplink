@@ -92,7 +92,7 @@ describe('sample API with private houses', () => {
     const tour = tourSchema.parse(await sample.public.getTour('UPL-0101', 'en'));
     expect(tour.scenes[0]?.tiles.baseUrl).toBe(`${MEDIA}/rooms/room-1/base.jpg`);
     const listing = await sample.staff.getListing((await sample.public.getListing('UPL-0101')).id);
-    expect(listing.owner.name).toBe('Hidden Owner');
+    expect(listing.owner?.name).toBe('Hidden Owner');
     expect((await sample.staff.getTour(listing.id))?.scenes).toHaveLength(1);
   });
 });
