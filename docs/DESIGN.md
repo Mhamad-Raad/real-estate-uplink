@@ -42,7 +42,9 @@ https://claude.ai/artifact/WsuCKo6rh3J8uKFSJ1nBzB. Do not copy their code; reuse
 
 Check every text/background pair for 4.5:1 (3:1 for 24 px+ bold). On glass, assume the worst photo
 behind it (white in dark mode, black in light mode): glass carrying text always has a `scrim`-tinted
-layer. Never put `accent` text on `glass.clear`; it is not readable there even with the scrim.
+layer. System clear glass has no tint of its own, so there the scrim is stronger: `rgba(11,10,16,0.7)`
+in dark mode, `rgba(248,246,241,0.7)` in light mode. Never put `accent` text on `glass.clear`; it is
+not readable there even with the scrim.
 
 ### Glass levels
 
