@@ -6,7 +6,7 @@ import {
 } from '@uplink/contracts';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
 import { MEDIA_QUEUES } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { mediaCalls } from '../support/media-calls.ts';
@@ -28,7 +28,7 @@ afterAll(async () => {
   await minio.stop();
 });
 
-const { startUpload, sendParts, complete, nextJob } = mediaCalls(() => env);
+const { startUpload, sendParts, complete, nextJob, expectNoJob } = mediaCalls(() => env);
 
 const publicGet = (key: string) => fetch(`${minio.publicOrigin}/${key}`);
 
@@ -50,7 +50,7 @@ describe('uploads to storage', () => {
     expect(staffMediaSchema.parse(await done.json()).status).toBe('processing');
 
     const job = await nextJob(MEDIA_QUEUES.process);
-    expect(job?.data).toEqual({ mediaId: upload.media.id });
+    expect(job).toEqual({ mediaId: upload.media.id });
     await env.worker.processMedia(upload.media.id);
 
     const listed = await env.send('GET', `/v1/staff/listings/${house}/media`, 'owner');
@@ -64,13 +64,10 @@ describe('uploads to storage', () => {
     expect(largest.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
 
     // The raw upload, which held the GPS position, goes once the purge job runs.
-    const purge = await env.boss.fetch<StoredObjects>(MEDIA_QUEUES.purge);
+    const purge = await nextJob<StoredObjects>(MEDIA_QUEUES.purge);
     const rawKey = `raw/${house}/${upload.media.id}`;
-    expect(purge.flatMap((each) => each.data.privateKeys)).toContain(rawKey);
-    for (const each of purge) {
-      await env.worker.purgeStoredObjects(each.data);
-      await env.boss.complete(MEDIA_QUEUES.purge, each.id);
-    }
+    expect(purge.privateKeys).toContain(rawKey);
+    await env.worker.purgeStoredObjects(purge);
     await expect(env.dependencies.files.readRaw(rawKey, 1e9)).rejects.toThrow();
   });
 
@@ -83,7 +80,7 @@ describe('uploads to storage', () => {
     await env.dependencies.storage.complete(row?.storageKey ?? '', row?.uploadId ?? '');
     const done = await complete(upload.media.id);
     expect(done.status).toBe(200);
-    expect((await nextJob(MEDIA_QUEUES.process))?.data).toEqual({ mediaId: upload.media.id });
+    expect(await nextJob(MEDIA_QUEUES.process)).toEqual({ mediaId: upload.media.id });
   });
 
   it('signs only the missing part again, and storage takes it', async () => {
@@ -108,8 +105,8 @@ describe('uploads to storage', () => {
     await sendParts(upload, body);
     const both = await Promise.all([complete(upload.media.id), complete(upload.media.id)]);
     expect(both.map(({ status }) => status).sort()).toEqual([200, 422]);
-    expect((await nextJob(MEDIA_QUEUES.process))?.data).toEqual({ mediaId: upload.media.id });
-    expect(await nextJob(MEDIA_QUEUES.process)).toBeUndefined();
+    expect(await nextJob(MEDIA_QUEUES.process)).toEqual({ mediaId: upload.media.id });
+    await expectNoJob(MEDIA_QUEUES.process);
   });
 
   it('refuses a part of another size than the one signed', async () => {
@@ -125,7 +122,7 @@ describe('uploads to storage', () => {
     const early = await complete(upload.media.id);
     expect(early.status).toBe(422);
     expect((await errorOf(early)).details).toEqual({ rule: 'upload_incomplete' });
-    expect(await nextJob(MEDIA_QUEUES.process)).toBeUndefined();
+    await expectNoJob(MEDIA_QUEUES.process);
   });
 
   it('refuses for good a file whose bytes are not the declared type', async () => {
@@ -155,14 +152,17 @@ describe('uploads to storage', () => {
     await env.boss.updateQueue(MEDIA_QUEUES.process, { retryLimit: 0 });
     try {
       await complete(upload.media.id);
-      const [job] = await env.boss.fetch(MEDIA_QUEUES.process);
-      if (job === undefined) throw new Error('No job queued');
+      const job = await vi.waitFor(async () => {
+        const [queued] = await env.boss.fetch(MEDIA_QUEUES.process);
+        if (queued === undefined) throw new Error('No job queued');
+        return queued;
+      });
       await env.boss.fail(MEDIA_QUEUES.process, job.id, { message: 'storage is down' });
     } finally {
       await env.boss.updateQueue(MEDIA_QUEUES.process, { retryLimit: 4 });
     }
     const dead = await nextJob(MEDIA_QUEUES.processFailed);
-    expect(dead?.data).toEqual({ mediaId: upload.media.id });
+    expect(dead).toEqual({ mediaId: upload.media.id });
     await env.worker.failMedia(upload.media.id);
     const listed = await env.send('GET', `/v1/staff/listings/${house}/media`, 'owner');
     const [file] = staffMediaSchema.array().parse(await listed.json());
@@ -183,7 +183,7 @@ describe('uploads to storage', () => {
       throw new Error('undo');
     });
     await expect(undone).rejects.toThrow('undo');
-    expect(await nextJob(MEDIA_QUEUES.process)).toBeUndefined();
+    await expectNoJob(MEDIA_QUEUES.process);
   });
 
   it('cuts a room into tiles the tour viewer reads', async () => {

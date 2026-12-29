@@ -44,8 +44,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
-  counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS rule on the private bucket that
-  lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
+  counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
+  rule on the private bucket that lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
   (Uppy) and the api-client calls come with #94; the CDN may keep a removed photo for up to a year until we
   clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
@@ -154,8 +154,8 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-25: never call storage (or anything on the network) inside `transactions.run`: Postgres ends a
   transaction that waits 30 s. The in-memory upload storage throws when a use case does it.
 - 2026-12-24: pg-boss refuses to send to a queue that does not exist, so the API and the worker both run
-  `ensureMediaQueues` at start. Media tests that read a queue (`boss.fetch`) must settle every job they
-  take, or the next test gets it (`tests/integration/media-uploads.test.ts`).
+  `ensureMediaQueues` at start. Media tests read a queue with `nextJob`
+  (`tests/support/media-calls.ts`), which waits for the job and settles it, or the next test gets it.
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
