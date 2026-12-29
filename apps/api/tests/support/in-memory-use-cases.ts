@@ -19,6 +19,7 @@ import { InMemoryAreaRepository } from './in-memory-areas.ts';
 import { InMemoryAuditLog } from './in-memory-audit-log.ts';
 import { cityDirectory, InMemorySettingsRepository } from './in-memory-settings.ts';
 import { inMemoryTransactions } from './in-memory-transactions.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 import { InMemoryIdempotencyStore } from './in-memory-idempotency-store.ts';
 import { InMemoryListingStore } from './in-memory-listings.ts';
 import { AREAS as LISTING_AREAS } from './listing-fixtures.ts';
@@ -75,6 +76,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   for (const area of Object.values(LISTING_AREAS)) listingStore.areas.set(area.id, area);
   const usage = { isInUse: (id: string) => Promise.resolve(inUse.has(id)) };
   const writes = { areas, offeredCities: offered, usage, audit, transactions };
+  const media = inMemoryMedia();
   const useCases: UseCases = {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
@@ -90,6 +92,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
     },
     listings: listingUseCases(listingStore, clock.now),
     idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
+    media: media.useCases,
   };
-  return { useCases, areas, settings, log, inUse, listingStore };
+  return { useCases, areas, settings, log, inUse, listingStore, media };
 };

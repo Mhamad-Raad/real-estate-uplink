@@ -34,7 +34,10 @@ const layers = (elements, policies) => ({
   settings: {
     'boundaries/elements': elements,
     'boundaries/files': [
-      { pattern: '**/src/{main,worker,app,wiring,bootstrap-owner}.ts', category: 'composition' },
+      {
+        pattern: '**/src/{main,worker,app,wiring,media-wiring,bootstrap-owner}.ts',
+        category: 'composition',
+      },
       // Next.js runs it once when a server starts.
       { pattern: '**/instrumentation.ts', category: 'composition' },
       // Next.js runs it in the browser before the page is interactive.
@@ -72,7 +75,7 @@ export const apiBoundaries = defineConfig(
     files: [
       '**/src/modules/*/infrastructure/**/*.ts',
       '**/src/shared/infrastructure/**/*.ts',
-      '**/src/{main,worker,wiring,bootstrap-owner}.ts',
+      '**/src/{main,worker,wiring,media-wiring,bootstrap-owner}.ts',
     ],
     rules: {
       'no-restricted-imports': [
