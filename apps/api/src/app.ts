@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Env } from './config/env.ts';
+import { publicReadRules, type PublicReadLimits } from './config/public-read-rules.ts';
 import type { AuthUseCases } from './modules/auth/application/use-cases.ts';
 import { createAccountRoutes } from './modules/auth/interface/http/account-routes.ts';
 import {
@@ -31,6 +32,8 @@ import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
+import type { MediaUseCases } from './modules/media/application/media-use-cases.ts';
+import { createStaffMediaRoutes } from './modules/media/interface/http/media-routes.ts';
 import { createGetAppConfig } from './modules/settings/application/get-app-config.ts';
 import {
   createGetStaffSettings,
@@ -47,7 +50,6 @@ import {
   createStaffListingRoutes,
   type ListingUseCases,
 } from './modules/listings/interface/http/listing-routes.ts';
-import { publicListingGuards } from './modules/listings/interface/http/public-listing-limits.ts';
 import {
   createPublicListingRoutes,
   type PublicListingUseCases,
@@ -98,11 +100,15 @@ export type UseCases = {
   readonly settings: SettingsUseCases;
   readonly listings: ListingUseCases;
   readonly publicListings: PublicListingUseCases;
+  readonly media: MediaUseCases;
   readonly idempotency: StaffIdempotency;
 };
 
-/** The use cases on Postgres. Every write and its audit entry share one transaction. */
-export const createUseCases = (db: Database, clock: Clock): UseCases => {
+/**
+ * The use cases on Postgres. Every write and its audit entry share one transaction. The media use
+ * cases also need storage and the job queue, so they are wired apart and passed in.
+ */
+export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases): UseCases => {
   const { transactions, executor } = createDrizzleTransactions(db);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
   const areas = createDrizzleAreaRepository(executor);
@@ -128,39 +134,19 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
       updateSettings: createUpdateSettings({ settings, cities, audit, transactions, clock }),
       getAppConfig: createGetAppConfig(settings, cities),
     },
+    media,
     listings: createListingUseCases({ executor, transactions, audit, clock }),
     publicListings: createPublicListingUseCases({ executor, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
   };
 };
 
-/** One limit per public read, so a flood of one cannot use up the other's. */
-export const publicReadRules = (
-  env: Pick<Env, 'RATE_LIMIT_APP_CONFIG_PER_MINUTE' | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'>,
-) => ({
-  appConfig: {
-    name: 'public-app-config',
-    limit: env.RATE_LIMIT_APP_CONFIG_PER_MINUTE,
-    windowSeconds: 60,
-  } satisfies RateLimitRule,
-  areas: {
-    name: 'public-areas',
-    limit: env.RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE,
-    windowSeconds: 60,
-  } satisfies RateLimitRule,
-});
-
 export type AppDependencies = {
-  readonly env: Pick<
-    Env,
-    | 'NODE_ENV'
-    | 'CORS_ORIGINS'
-    | 'TRUST_PROXY'
-    | 'DASHBOARD_ORIGIN'
-    | 'MEDIA_PUBLIC_ORIGIN'
-    | 'RATE_LIMIT_APP_CONFIG_PER_MINUTE'
-    | 'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE'
-  >;
+  readonly env: PublicReadLimits &
+    Pick<
+      Env,
+      'NODE_ENV' | 'CORS_ORIGINS' | 'TRUST_PROXY' | 'DASHBOARD_ORIGIN' | 'MEDIA_PUBLIC_ORIGIN'
+    >;
   readonly logger: Logger;
   readonly socketAddress: (c: Context) => string | undefined;
   readonly checkReadiness: CheckReadiness;
@@ -196,6 +182,9 @@ const listingGuards = (
 // The member's own browsers skip it; the use cases add the per-account and per-device limits.
 const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 };
 
+// Media writes per member: a photographer sending 40 photos makes 80 (start and finish each).
+const STAFF_MEDIA_WRITES = { name: 'staffMedia.member', limit: 240, windowSeconds: 60 };
+
 // The auth module's own routes check the session themselves (sign-in has to work signed out).
 const AUTH_MODULE_PATHS = /^\/v1\/staff\/(auth|team)(\/|$)/;
 
@@ -224,9 +213,43 @@ const docsRouter = (
   return docs;
 };
 
+/** What the app reads without sign-in: each read with its own limit, for caches to keep. */
+const mountPublicRoutes = (
+  app: ReturnType<typeof createRouter>,
+  { env, useCases, rateLimiter }: AppDependencies,
+) => {
+  const rules = publicReadRules(env);
+  const guard = (rule: RateLimitRule) => [rateLimit(rateLimiter, rule, byClientIp), publicCache()];
+  app.route('/', createPublicSettingsRoutes(useCases.settings, guard(rules.appConfig)));
+  app.route('/', createPublicAreaRoutes(useCases.areas, guard(rules.areas)));
+  const houseGuards = {
+    search: guard(rules.search),
+    mapPins: guard(rules.mapPins),
+    detail: guard(rules.detail),
+    similar: guard(rules.similar),
+  };
+  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN);
+  app.route('/', createPublicListingRoutes(useCases.publicListings, houseGuards, mediaUrl));
+};
+
+/** The staff routes outside the auth module, behind `requireStaff`. */
+const mountStaffRoutes = (
+  app: ReturnType<typeof createRouter>,
+  { env, useCases, rateLimiter }: AppDependencies,
+) => {
+  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN);
+  app.route('/', createStaffSettingsRoutes(useCases.settings));
+  app.route('/', createStaffAreaRoutes(useCases.areas));
+  const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
+  const guards = listingGuards(useCases.idempotency, rateLimiter, answers);
+  app.route('/', createStaffListingRoutes(useCases.listings, guards, mediaUrl));
+  const limitMediaWrites = rateLimitWrites(rateLimiter, STAFF_MEDIA_WRITES, byStaffMember);
+  app.route('/', createStaffMediaRoutes(useCases.media, mediaUrl, limitMediaWrites));
+};
+
 /** The HTTP app with every route and the shared middleware. */
 export const createApp = (dependencies: AppDependencies) => {
-  const { env, logger, socketAddress, checkReadiness, useCases, auth, rateLimiter } = dependencies;
+  const { env, logger, socketAddress, checkReadiness, auth, rateLimiter } = dependencies;
   const app = createRouter();
   app.use(requestContext({ logger, proxyHops: env.TRUST_PROXY, socketAddress }));
   app.use(securityHeaders());
@@ -250,27 +273,9 @@ export const createApp = (dependencies: AppDependencies) => {
   app.route('/v1/staff/auth', createTwoFactorRoutes(auth, guard));
   app.route('/v1/staff/auth', createTwoFactorRecoveryRoutes(auth, guard));
   app.route('/v1/staff/team', createTeamRoutes(auth, guard));
-  const rules = publicReadRules(env);
-  const publicRead = (rule: RateLimitRule) => [
-    rateLimit(rateLimiter, rule, byClientIp),
-    publicCache(),
-  ];
-  app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead(rules.appConfig)));
-  app.route('/', createPublicAreaRoutes(useCases.areas, publicRead(rules.areas)));
-  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger);
-  const houseGuards = publicListingGuards(publicRead);
-  app.route('/', createPublicListingRoutes(useCases.publicListings, houseGuards, mediaUrl));
+  mountPublicRoutes(app, dependencies);
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
-  app.route('/', createStaffSettingsRoutes(useCases.settings));
-  app.route('/', createStaffAreaRoutes(useCases.areas));
-  const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
-  const listingRoutes = createStaffListingRoutes(
-    useCases.listings,
-    listingGuards(useCases.idempotency, rateLimiter, answers),
-    mediaUrl,
-  );
-  app.route('/', listingRoutes);
-
+  mountStaffRoutes(app, dependencies);
   app.route('/v1/docs', docsRouter(app, env, guard));
   return app;
 };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_LIMITS } from '../tests/support/in-memory-app.ts';
 import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
 import { testDevices } from '../tests/support/in-memory-auth.ts';
 import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
@@ -19,8 +20,8 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
       CORS_ORIGINS: ['https://www.example.com'],
       TRUST_PROXY: 0,
       DASHBOARD_ORIGIN: 'https://admin.example.com',
-      RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
-      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      ...TEST_LIMITS,
+      MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
     },
     logger: log.logger,
     socketAddress: () => '203.0.113.7',
@@ -186,8 +187,8 @@ describe('API docs', () => {
         CORS_ORIGINS: [],
         TRUST_PROXY: 1,
         DASHBOARD_ORIGIN: 'https://admin.example.com',
-        RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
-        RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+        ...TEST_LIMITS,
+        MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
       },
     });
     const res = await app.request('/v1/docs');
@@ -237,8 +238,8 @@ describe('client address', () => {
     CORS_ORIGINS: [],
     TRUST_PROXY: 1,
     DASHBOARD_ORIGIN: 'https://admin.example.com',
-    RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
-    RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+    ...TEST_LIMITS,
+    MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   };
   const signIn = (app: ReturnType<typeof build>['app'], headers: Record<string, string> = {}) =>
     app.request('/v1/staff/auth/sign-in', {

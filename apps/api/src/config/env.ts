@@ -35,6 +35,13 @@ const origins = z
 
 const perMinute = z.coerce.number().int().min(1).max(1_000_000);
 
+// S3 bucket names: 3 to 63 lower-case letters, digits, dots and dashes.
+const bucket = z.string().regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, 'must be a bucket name');
+
+const baseUrl = z
+  .url({ protocol: /^https?$/ })
+  .refine((value) => !value.endsWith('/'), 'must not end with a slash');
+
 const envShape = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']),
   PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
@@ -61,9 +68,6 @@ const envShape = z.object({
   // lives: the only origin allowed to make cookie-based staff writes, the address the session
   // cookie belongs to, and where the links in password emails point.
   DASHBOARD_ORIGIN: origin.optional(),
-  // Where the public media bucket is read (house photos, panoramas): photo URLs are this plus the
-  // file's storage key. Without it, only the seeded sample photos are shown.
-  MEDIA_PUBLIC_ORIGIN: origin.optional(),
   // smtp://127.0.0.1:51025 locally (Mailpit); the provider's smtps:// address on servers.
   SMTP_URL: z.url({ protocol: /^smtps?$/ }).optional(),
   MAIL_FROM: z.string().min(3).max(200).optional(),
@@ -71,19 +75,48 @@ const envShape = z.object({
   // networks, so the limits are high; they stop a single client flooding the API.
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: perMinute.default(1200),
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE: perMinute.default(600),
+  // Media storage: Cloudflare R2 through its S3 API on servers, MinIO locally (`pnpm db:up`).
+  // The private bucket holds uploads and documents and is never public; the public one (house
+  // photos, panoramas) is read at MEDIA_PUBLIC_ORIGIN: photo URLs are this plus the file's storage
+  // key. It is the media domain on servers and MinIO's bucket address, with a path, locally.
+  S3_ENDPOINT: baseUrl.optional(),
+  S3_REGION: z.string().min(1).max(64).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  MEDIA_PUBLIC_BUCKET: bucket.optional(),
+  MEDIA_PRIVATE_BUCKET: bucket.optional(),
+  MEDIA_PUBLIC_ORIGIN: baseUrl.optional(),
 });
 
 const LOCAL_DEFAULTS = {
   DASHBOARD_ORIGIN: 'http://localhost:3000',
   SMTP_URL: 'smtp://127.0.0.1:51025',
   MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
+  // The local MinIO of `pnpm db:up` (infra/docker/compose.local.yml).
+  S3_ENDPOINT: 'http://127.0.0.1:59000',
+  S3_REGION: 'us-east-1',
+  S3_ACCESS_KEY_ID: 'uplink',
+  S3_SECRET_ACCESS_KEY: 'uplink-local',
+  MEDIA_PUBLIC_BUCKET: 'uplink-media-public',
+  MEDIA_PRIVATE_BUCKET: 'uplink-media-private',
+  MEDIA_PUBLIC_ORIGIN: 'http://127.0.0.1:59000/uplink-media-public',
 } as const;
 
 const REQUIRED_IN_PRODUCTION = [
   'DASHBOARD_ORIGIN',
-  'MEDIA_PUBLIC_ORIGIN',
   'SMTP_URL',
   'MAIL_FROM',
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+  'MEDIA_PUBLIC_BUCKET',
+  'MEDIA_PRIVATE_BUCKET',
+  'MEDIA_PUBLIC_ORIGIN',
 ] as const;
 
 /** Every setting the API reads; `.env.example` lists them all (a test checks it). */
@@ -104,7 +137,7 @@ export const envSchema = envShape
         context.addIssue({ code: 'custom', path: [name], message: 'must be set in production' });
       }
     }
-    for (const name of ['DASHBOARD_ORIGIN', 'MEDIA_PUBLIC_ORIGIN'] as const) {
+    for (const name of ['DASHBOARD_ORIGIN', 'S3_ENDPOINT', 'MEDIA_PUBLIC_ORIGIN'] as const) {
       if (env.NODE_ENV === 'production' && env[name]?.startsWith('https://') === false) {
         context.addIssue({ code: 'custom', path: [name], message: 'must use https in production' });
       }
@@ -123,7 +156,24 @@ export const envSchema = envShape
     DASHBOARD_ORIGIN: env.DASHBOARD_ORIGIN ?? LOCAL_DEFAULTS.DASHBOARD_ORIGIN,
     SMTP_URL: env.SMTP_URL ?? LOCAL_DEFAULTS.SMTP_URL,
     MAIL_FROM: env.MAIL_FROM ?? LOCAL_DEFAULTS.MAIL_FROM,
-  }));
+    S3_ENDPOINT: env.S3_ENDPOINT ?? LOCAL_DEFAULTS.S3_ENDPOINT,
+    S3_REGION: env.S3_REGION ?? LOCAL_DEFAULTS.S3_REGION,
+    S3_ACCESS_KEY_ID: env.S3_ACCESS_KEY_ID ?? LOCAL_DEFAULTS.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: env.S3_SECRET_ACCESS_KEY ?? LOCAL_DEFAULTS.S3_SECRET_ACCESS_KEY,
+    MEDIA_PUBLIC_BUCKET: env.MEDIA_PUBLIC_BUCKET ?? LOCAL_DEFAULTS.MEDIA_PUBLIC_BUCKET,
+    MEDIA_PRIVATE_BUCKET: env.MEDIA_PRIVATE_BUCKET ?? LOCAL_DEFAULTS.MEDIA_PRIVATE_BUCKET,
+    MEDIA_PUBLIC_ORIGIN: env.MEDIA_PUBLIC_ORIGIN ?? LOCAL_DEFAULTS.MEDIA_PUBLIC_ORIGIN,
+  }))
+  .superRefine((env, context) => {
+    // One bucket for both would publish the owner agreements.
+    if (env.MEDIA_PRIVATE_BUCKET === env.MEDIA_PUBLIC_BUCKET) {
+      context.addIssue({
+        code: 'custom',
+        path: ['MEDIA_PRIVATE_BUCKET'],
+        message: 'must not be the public bucket',
+      });
+    }
+  });
 
 export type Env = z.infer<typeof envSchema>;
 

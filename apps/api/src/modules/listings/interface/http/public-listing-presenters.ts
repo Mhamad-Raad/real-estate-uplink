@@ -18,7 +18,7 @@ import type {
   PublicHouseCard,
   PublicHousePageView,
 } from '../../application/read-public-listings.ts';
-import { copyFacts, copyText, presentPhotos } from './presenter-parts.ts';
+import { copyFacts, copyText, presentPhoto } from './presenter-parts.ts';
 
 /*
  * Public presenters. They take only the public read shapes, which have no private field, and copy
@@ -49,13 +49,11 @@ const presentShared = (house: Shared) => ({
   isSample: house.isSample,
 });
 
-const presentCard = (house: PublicHouseCard, mediaUrl: MediaUrl): ListingCard | null => {
-  const [coverPhoto] = presentPhotos([house.cover], mediaUrl);
-  if (coverPhoto === undefined) return null;
+const presentCard = (house: PublicHouseCard, mediaUrl: MediaUrl): ListingCard => {
   const { bedrooms, bathrooms, sizeM2 } = house.facts;
   return {
     ...presentShared(house),
-    coverPhoto,
+    coverPhoto: presentPhoto(mediaUrl)(house.cover),
     facts: {
       ...(bedrooms !== undefined && { bedrooms }),
       ...(bathrooms !== undefined && { bathrooms }),
@@ -64,11 +62,10 @@ const presentCard = (house: PublicHouseCard, mediaUrl: MediaUrl): ListingCard | 
   };
 };
 
-/** Cards of the houses whose cover can be served; the others are left out, never shown broken. */
 export const presentCards = (
   houses: readonly PublicHouseCard[],
   mediaUrl: MediaUrl,
-): ListingCard[] => houses.flatMap((house) => presentCard(house, mediaUrl) ?? []);
+): ListingCard[] => houses.map((house) => presentCard(house, mediaUrl));
 
 const presentPlace = ({ precision, publicPoint }: PublicHouse['place']): PublicLocation => {
   const point = { lat: publicPoint.lat, lng: publicPoint.lng };
@@ -82,18 +79,14 @@ const presentPlace = ({ precision, publicPoint }: PublicHouse['place']): PublicL
   }
 };
 
-/** The house page, or null when none of its photos can be served. */
-export const presentDetail = (
-  house: PublicHousePageView,
-  mediaUrl: MediaUrl,
-): ListingDetail | null => {
-  const photos = presentPhotos(house.photos, mediaUrl).slice(0, PHOTO_LIMITS.perListing);
-  const [coverPhoto] = photos;
-  if (coverPhoto === undefined) return null;
+export const presentDetail = (house: PublicHousePageView, mediaUrl: MediaUrl): ListingDetail => {
+  const [cover, ...others] = house.photos;
+  const coverPhoto = presentPhoto(mediaUrl)(cover);
+  const morePhotos = others.slice(0, PHOTO_LIMITS.perListing - 1).map(presentPhoto(mediaUrl));
   return {
     ...presentShared(house),
     coverPhoto,
-    photos,
+    photos: [coverPhoto, ...morePhotos],
     description: copyText(house.description),
     ...(house.address !== null && { address: copyText(house.address) }),
     facts: copyFacts(house.facts),

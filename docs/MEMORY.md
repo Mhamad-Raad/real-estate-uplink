@@ -42,7 +42,14 @@ Facts only. No secrets, keys, passwords or personal data.
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
   on samples (Iteration 5 connects it). Next for listings: the dashboard
   houses table and editor on the real API through the HTTP adapter (it must add the new port methods and
-  the create key), then photos with a public media origin
+  the create key)
+- **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
+  agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
+  agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
+  counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
+  rule on the private bucket that lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
+  (Uppy) and the api-client calls come with #94; the CDN may keep a removed photo for up to a year until we
+  clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
   proves it restores. Staging files are in `infra/staging` (Caddyfile, compose, backup cron), not deployed;
@@ -144,6 +151,13 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-24: in `next dev` the tour editor's first room can stay on its loader: the strict-mode remount
   aborts the first panorama request and the new viewer does not ask again. Opening another room loads
   it; production builds are fine (#89).
+- 2026-12-24: sharp's `withExif` ignores `Orientation`; a test image turned by the camera needs
+  `.withMetadata({ orientation })` (`apps/api/tests/support/test-images.ts`).
+- 2026-12-25: never call storage (or anything on the network) inside `transactions.run`: Postgres ends a
+  transaction that waits 30 s. The in-memory upload storage throws when a use case does it.
+- 2026-12-24: pg-boss refuses to send to a queue that does not exist, so the API and the worker both run
+  `ensureMediaQueues` at start. Media tests read a queue with `nextJob`
+  (`tests/support/media-calls.ts`), which waits for the job and settles it, or the next test gets it.
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
@@ -583,7 +597,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   which is fine. Use case tests run on `InMemoryListingStore`; Postgres tests use
   `tests/support/listing-database.ts` (a scratch database per file, own rows per test). The owner and
   notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
-  Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (left out without it).
+  Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (MinIO's bucket
+  address locally, so it may have a path). Both modules use `shared/http/media-url.ts`.
 - The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). Only the
   sample adapter runs it so far; the HTTP adapter runs it once it has the house calls.
 - Public house reads have their own port, adapter (`drizzle-public-houses.ts`) and presenters, and never select
@@ -594,6 +609,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Public queries must repeat the partial indexes' condition word for word (`PUBLIC` in the listings schema),
   written in and not as parameters. Areas are left joins and the photo check is a scalar subquery on purpose:
   with inner joins or `exists` Postgres sorted the whole city (`public-listings-plans.test.ts`, 5,000 houses).
+- `photoSchema` takes https photo URLs on a domain only. On the local stack uploaded photos are
+  `http://127.0.0.1:59000/…`, so the HTTP adapter refuses an answer that holds one (staff and public).
+  Samples and servers are fine. Tours already allow plain http on this computer.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).

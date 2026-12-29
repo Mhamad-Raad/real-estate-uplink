@@ -15,7 +15,6 @@ import type { MiddlewareHandler } from 'hono';
 import type { AppEnv } from '../../../../shared/http/app-env.ts';
 import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import { createRouter, errorContent, jsonContent } from '../../../../shared/http/router.ts';
-import { NotFoundError } from '../../../../shared/kernel/errors.ts';
 import type {
   createGetPublicListing,
   createListMapPins,
@@ -128,9 +127,7 @@ export const createPublicListingRoutes = (
     })
     .openapi(detailSpec(guards.detail), async (c) => {
       const house = await useCases.getListing(c.req.valid('param').code);
-      const detail = presentDetail(house, mediaUrl);
-      if (detail === null) throw new NotFoundError('listing');
-      return c.json(detail, 200);
+      return c.json(presentDetail(house, mediaUrl), 200);
     })
     .openapi(similarSpec(guards.similar), async (c) => {
       const houses = await useCases.listSimilar(c.req.valid('param').code);

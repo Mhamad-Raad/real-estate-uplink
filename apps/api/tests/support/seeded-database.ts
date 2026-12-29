@@ -7,6 +7,7 @@ import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import type { StaffRole } from '../../src/shared/kernel/permissions/index.ts';
 import { TEST_ADDRESSES, TEST_LIMITS } from './in-memory-app.ts';
 import { inMemoryAuth } from './in-memory-auth-app.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 import { memoryLogger } from './logger.ts';
 
 const OWNER = { id: '00000000-0000-7000-8000-0000000002f1', role: 'owner' as StaffRole };
@@ -41,7 +42,7 @@ export const seededDatabase = async (
     logger: memoryLogger().logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, { now: () => SAMPLE_EPOCH }),
+    useCases: createUseCases(db, { now: () => SAMPLE_EPOCH }, inMemoryMedia().useCases),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
     resolveActor: (c) => Promise.resolve(c.req.header('X-Test-Staff') === 'owner' ? OWNER : null),

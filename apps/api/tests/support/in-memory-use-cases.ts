@@ -19,6 +19,7 @@ import { InMemoryAreaRepository } from './in-memory-areas.ts';
 import { InMemoryAuditLog } from './in-memory-audit-log.ts';
 import { cityDirectory, InMemorySettingsRepository } from './in-memory-settings.ts';
 import { inMemoryTransactions } from './in-memory-transactions.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 import { InMemoryIdempotencyStore } from './in-memory-idempotency-store.ts';
 import { InMemoryListingStore } from './in-memory-listings.ts';
 import { InMemoryPublicHouses } from './in-memory-public-houses.ts';
@@ -84,6 +85,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   const writes = { areas, offeredCities: offered, usage, audit, transactions };
   const publicHouses = new InMemoryPublicHouses();
   const publicReads = publicHouses.dependencies(clock.now);
+  const media = inMemoryMedia();
   const useCases: UseCases = {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
@@ -105,6 +107,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       listSimilar: createListSimilarListings(publicReads),
     },
     idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
+    media: media.useCases,
   };
-  return { useCases, areas, settings, log, inUse, listingStore, publicHouses };
+  return { useCases, areas, settings, log, inUse, listingStore, publicHouses, media };
 };

@@ -2,7 +2,7 @@ import { areaSchema } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { CITY_ID, NEIGHBOURHOOD_ID } from '../../../../../tests/support/area-fixtures.ts';
 import { inMemoryApp, TEST_LIMITS } from '../../../../../tests/support/in-memory-app.ts';
-import { publicReadRules } from '../../../../app.ts';
+import { publicReadRules } from '../../../../config/public-read-rules.ts';
 
 const PATH = `/v1/public/areas?cityId=${CITY_ID}`;
 

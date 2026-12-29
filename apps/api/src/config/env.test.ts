@@ -11,9 +11,15 @@ const valid = {
 // Everything production needs besides the setting a test is about.
 const PRODUCTION_BASE = {
   DASHBOARD_ORIGIN: 'https://admin.example.com',
-  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   SMTP_URL: 'smtps://user:key@smtp.example.com:465',
   MAIL_FROM: 'Uplink <team@example.com>',
+  S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
+  S3_REGION: 'auto',
+  S3_ACCESS_KEY_ID: 'key-id',
+  S3_SECRET_ACCESS_KEY: 'key-secret',
+  MEDIA_PUBLIC_BUCKET: 'media-public',
+  MEDIA_PRIVATE_BUCKET: 'media-private',
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
 };
 
 const problemsOf = (source: Record<string, string | undefined>) => {
@@ -41,6 +47,17 @@ describe('loadEnv', () => {
       MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
       RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE: 600,
+      S3_ENDPOINT: 'http://127.0.0.1:59000',
+      S3_REGION: 'us-east-1',
+      S3_ACCESS_KEY_ID: 'uplink',
+      S3_SECRET_ACCESS_KEY: 'uplink-local',
+      MEDIA_PUBLIC_BUCKET: 'uplink-media-public',
+      MEDIA_PRIVATE_BUCKET: 'uplink-media-private',
+      MEDIA_PUBLIC_ORIGIN: 'http://127.0.0.1:59000/uplink-media-public',
     });
   });
 
@@ -50,9 +67,18 @@ describe('loadEnv', () => {
         expect.stringContaining('RATE_LIMIT_APP_CONFIG_PER_MINUTE'),
       ]);
     }
-    expect(loadEnv({ ...valid, RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: '90' })).toMatchObject({
-      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 90,
-    });
+  });
+
+  it.each([
+    'RATE_LIMIT_APP_CONFIG_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE',
+  ])('lets %s be set, and the example file name it', (name) => {
+    expect(loadEnv({ ...valid, [name]: '90' })).toMatchObject({ [name]: 90 });
+    expect(ENV_NAMES).toContain(name);
   });
 
   it('needs the auth secret, mail, and the dashboard and media addresses in production', () => {
@@ -65,22 +91,17 @@ describe('loadEnv', () => {
     });
     expect(problems.map((problem) => problem.split(':')[0])).toEqual([
       'AUTH_SECRET',
-      'MEDIA_PUBLIC_ORIGIN',
       'SMTP_URL',
       'MAIL_FROM',
+      'S3_ENDPOINT',
+      'S3_REGION',
+      'S3_ACCESS_KEY_ID',
+      'S3_SECRET_ACCESS_KEY',
+      'MEDIA_PUBLIC_BUCKET',
+      'MEDIA_PRIVATE_BUCKET',
+      'MEDIA_PUBLIC_ORIGIN',
       'DASHBOARD_ORIGIN',
     ]);
-  });
-
-  it('needs https for the media address in production, and no path', () => {
-    const base = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
-    expect(problemsOf(base)).toEqual([]);
-    expect(problemsOf({ ...base, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
-      'MEDIA_PUBLIC_ORIGIN: must use https in production',
-    ]);
-    expect(
-      problemsOf({ ...valid, MEDIA_PUBLIC_ORIGIN: 'https://media.example.com/x/' }),
-    ).toHaveLength(1);
   });
 
   it('reads numbers, flags and origin lists', () => {
@@ -154,6 +175,31 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(0);
   });
 
+  it('checks the media storage settings', () => {
+    expect(problemsOf({ ...valid, MEDIA_PUBLIC_BUCKET: 'Media_Public' })).toEqual([
+      'MEDIA_PUBLIC_BUCKET: must be a bucket name',
+    ]);
+    expect(problemsOf({ ...valid, MEDIA_PUBLIC_ORIGIN: 'https://media.example.com/' })).toEqual([
+      'MEDIA_PUBLIC_ORIGIN: must not end with a slash',
+    ]);
+    expect(loadEnv({ ...valid, ...PRODUCTION_BASE }).MEDIA_PUBLIC_ORIGIN).toBe(
+      'https://media.example.com',
+    );
+    const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
+    expect(problemsOf({ ...production, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
+      'MEDIA_PUBLIC_ORIGIN: must use https in production',
+    ]);
+    expect(problemsOf({ ...production, S3_ENDPOINT: 'http://storage.example.com' })).toEqual([
+      'S3_ENDPOINT: must use https in production',
+    ]);
+  });
+
+  it('never lets private files share the public bucket', () => {
+    expect(problemsOf({ ...valid, MEDIA_PRIVATE_BUCKET: 'uplink-media-public' })).toEqual([
+      'MEDIA_PRIVATE_BUCKET: must not be the public bucket',
+    ]);
+  });
+
   it('wants a random auth secret, not a long phrase', () => {
     const secretProblem = (AUTH_SECRET: string) =>
       problemsOf({ ...valid, AUTH_SECRET }).some((problem) => problem.startsWith('AUTH_SECRET'));
@@ -171,6 +217,7 @@ describe('.env.example', () => {
   it('lists every setting of the API and the migration login', () => {
     const names = lines.map((line) => line.split('=')[0]);
     expect(names).toEqual(expect.arrayContaining([...ENV_NAMES, 'DATABASE_MIGRATION_URL']));
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('holds names only, never a value', () => {

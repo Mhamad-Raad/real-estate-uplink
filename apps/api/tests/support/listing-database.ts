@@ -16,6 +16,7 @@ import type { Actor } from '../../src/shared/kernel/permissions/index.ts';
 import type { StaffContext } from '../../src/shared/kernel/staff-context.ts';
 import { CITY_ID, NEIGHBOURHOOD_ID } from './area-fixtures.ts';
 import { listingWrite } from './listing-fixtures.ts';
+import { inMemoryMedia } from './media-use-cases.ts';
 import { routeDatabase } from './route-database.ts';
 
 export const as = (actor: Actor): StaffContext => ({
@@ -49,7 +50,7 @@ export const listingDatabase = async (name: string) => {
     transactions,
     clock,
   };
-  const useCases = createUseCases(db, clock).listings;
+  const useCases = createUseCases(db, clock, inMemoryMedia().useCases).listings;
 
   /** A neighbourhood of the test's own, named so its search text holds `word`. */
   const addNeighbourhood = async (word: string) => {

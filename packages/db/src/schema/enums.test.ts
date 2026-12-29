@@ -22,6 +22,9 @@ const SHARED = [
   [enums.homeSectionType, contracts.homeSectionTypeSchema],
   [enums.homeSectionLayout, contracts.homeSectionLayoutSchema],
   [enums.areaKind, contracts.areaKindSchema],
+  [enums.mediaKind, contracts.mediaKindSchema],
+  [enums.mediaStatus, contracts.mediaStatusSchema],
+  [enums.mediaFailure, contracts.mediaFailureSchema],
 ] as const;
 
 describe('database enums', () => {
@@ -34,7 +37,7 @@ describe('database enums', () => {
 
   it('covers every enum the schema defines that the apps also use', () => {
     const shared = new Set<unknown>(SHARED.map(([column]) => column));
-    const serverOnly = ['listing_price_field', 'media_kind', 'media_status', 'event_type'];
+    const serverOnly = ['listing_price_field', 'event_type'];
     const unchecked = Object.values(enums)
       .filter((value) => !shared.has(value))
       .map((value) => value.enumName);

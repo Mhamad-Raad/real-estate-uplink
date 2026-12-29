@@ -3,7 +3,11 @@ import { areas, listings, media, tours, tourScenes } from '@uplink/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
-import type { PublicHouse, PublicHouseSummary } from '../application/public-read-ports.ts';
+import type {
+  PublicHouse,
+  PublicHouseSummary,
+  ShownPhotos,
+} from '../application/public-read-ports.ts';
 import type { ListingPhoto } from '../application/read-ports.ts';
 import { isPublicStatus } from '../domain/listing-status.ts';
 import { broken, factsOf, priceOf } from './listing-columns.ts';
@@ -117,7 +121,7 @@ const commonOf = (row: SummaryRow) => ({
   isSample: row.isSample,
 });
 
-export const houseOf = (row: PageRow, photos: readonly ListingPhoto[]): PublicHouse => ({
+export const houseOf = (row: PageRow, photos: ShownPhotos): PublicHouse => ({
   ...commonOf(row),
   facts: factsOf(row),
   photos,

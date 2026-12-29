@@ -41,11 +41,13 @@ export type PublicHouseSummary = {
   readonly isSample: boolean;
 };
 
+export type ShownPhotos = readonly [ListingPhoto, ...ListingPhoto[]];
+
 /** A house as its page shows it. */
 export type PublicHouse = Omit<PublicHouseSummary, 'cover' | 'facts'> & {
   readonly facts: Facts;
-  /** Ready photos in order, the cover first; at least one. */
-  readonly photos: readonly ListingPhoto[];
+  /** Ready photos in order, the cover first. */
+  readonly photos: ShownPhotos;
   readonly description: I18nText;
   /** Null when there is none, and when the exact place is hidden: a street name gives it away. */
   readonly address: I18nText | null;
@@ -129,7 +131,8 @@ export type PublicHouseSearch = {
   /** The house a code names, as `similar` needs it, or null when customers may not see it. */
   readonly findSubject: (code: string) => Promise<SimilarTo | null>;
   /**
-   * Other houses in the city on the same terms (cash, installments or rent), nearest price first.
+   * Other houses in the city on the same terms (cash, installments, or rent for the same period),
+   * nearest price first.
    * The price difference of another type counts `otherTypeWeight` times.
    */
   readonly similar: (

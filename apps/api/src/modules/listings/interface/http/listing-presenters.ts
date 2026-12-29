@@ -5,7 +5,7 @@ import type { ListingView } from '../../application/read-listings.ts';
 import type { PriceHistoryRecord } from '../../application/read-ports.ts';
 import type { Listing } from '../../domain/listing.ts';
 import type { ListingPrice } from '../../domain/listing-price.ts';
-import { copyFacts, copyText, presentPhotos } from './presenter-parts.ts';
+import { copyFacts, copyText, presentPhoto } from './presenter-parts.ts';
 
 /*
  * Staff presenters. Every field is copied by name, so nothing reaches an answer by accident, and
@@ -67,7 +67,7 @@ export const presentStaffListing = (
     listing.featured === null
       ? null
       : { until: listing.featured.until.toISOString(), rank: listing.featured.rank },
-  photos: presentPhotos(photos, mediaUrl),
+  photos: photos.map(presentPhoto(mediaUrl)),
   tourId: listing.tourId,
   ownerAgreementMediaId: listing.ownerAgreementMediaId,
   publishedAt: instant(listing.publishedAt),

@@ -1,6 +1,6 @@
 import type { ListingSort } from '@uplink/contracts';
 import { listings } from '@uplink/db';
-import { and, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type {
   PublicHouseFilter,
@@ -53,14 +53,14 @@ export const publicPinsQuery = (
     .orderBy(...publicOrderOf(sort))
     .limit(limit);
 
-/** On the same terms: rentals with rentals, cash with cash, installments with installments. */
-const onSameTerms = ({ price }: SimilarTo) => {
-  const { kind } = price.terms;
-  return and(
-    eq(listings.deal, dealOf(price.terms)),
-    kind === 'rent' ? isNull(listings.payment) : eq(listings.payment, kind),
+/** Cash with cash, installments with installments, and rent with rent for the same period. */
+const onSameTerms = ({ price: { terms } }: SimilarTo) =>
+  and(
+    eq(listings.deal, dealOf(terms)),
+    terms.kind === 'rent'
+      ? eq(listings.rentPeriod, terms.period)
+      : eq(listings.payment, terms.kind),
   );
-};
 
 export const similarQuery = (
   db: Executor,
@@ -108,8 +108,8 @@ export const createDrizzlePublicHouses = (executor: () => Executor): PublicHouse
     const db = executor();
     const [row] = await pageQuery(db).where(isPublicCode(db, code));
     if (row === undefined) return null;
-    const photos = (await readyPhotosOf(db, [row.id])).get(row.id)?.photos ?? [];
-    return photos.length === 0 ? null : houseOf(row, photos);
+    const [cover, ...others] = (await readyPhotosOf(db, [row.id])).get(row.id)?.photos ?? [];
+    return cover === undefined ? null : houseOf(row, [cover, ...others]);
   },
   findSubject: async (code) => {
     const db = executor();

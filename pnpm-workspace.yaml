@@ -7,6 +7,8 @@ catalog:
   '@types/node': ^24.19.5
   eslint: ^10.17.0
   i18next: ^27.2.15
+  # The API sends jobs and the migration installs the queue schema: one version for both.
+  pg-boss: ^12.43.0
   prettier: ^3.10.3
   react-i18next: ^18.0.4
   # typescript-eslint supports TypeScript below 6.1; move to 7 when it does.
@@ -30,5 +32,6 @@ allowBuilds:
 
 # Patched versions of packages that only tools pull in (see DECISIONS.md).
 overrides:
+  'node-forge@<1.5.0': ^1.5.0
   'parse5@>=7.0.0 <8.1.1': ^8.1.1
   'plist@<5.0.1': ^5.0.1

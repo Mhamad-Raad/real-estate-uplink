@@ -287,5 +287,7 @@ describe('who customers can see', () => {
     const cover = await addPhoto(house.id);
     expect((await detailOf(house.code)).photos.map(({ id }) => id)).toEqual([cover]);
     expect(await isListed(house.code)).toBe(true);
+    const { items } = await search(`/v1/public/listings?${city}&q=${house.code}`);
+    expect(items[0]).toMatchObject({ coverPhoto: { id: cover } });
   });
 });

@@ -22,21 +22,13 @@ export const copyFacts = (facts: Facts): ContractFacts => ({
   furnished: facts.furnished,
 });
 
-/** A photo with a URL for every size, or null when one of them cannot be served. */
-const presentPhoto = (photo: ListingPhoto, mediaUrl: MediaUrl): Photo | null => {
-  const variants: Photo['variants'][number][] = [];
-  for (const { width, key } of photo.variants) {
-    const url = mediaUrl(key);
-    if (url === null) return null;
-    variants.push({ width, url });
-  }
-  const { id, width, height, placeholder } = photo;
-  return { id, width, height, placeholder, variants };
-};
-
-/** The photos that can be served; one that cannot is left out whole, never shown broken. */
-export const presentPhotos = (photos: readonly ListingPhoto[], mediaUrl: MediaUrl): Photo[] =>
-  photos.flatMap((photo) => {
-    const shown = presentPhoto(photo, mediaUrl);
-    return shown === null ? [] : [shown];
+/** A photo with a URL for every size, instead of the storage keys. */
+export const presentPhoto =
+  (mediaUrl: MediaUrl) =>
+  ({ id, width, height, placeholder, variants }: ListingPhoto): Photo => ({
+    id,
+    width,
+    height,
+    placeholder,
+    variants: variants.map((variant) => ({ width: variant.width, url: mediaUrl(variant.key) })),
   });

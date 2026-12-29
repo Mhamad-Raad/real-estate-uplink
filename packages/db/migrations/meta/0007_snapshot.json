@@ -1,5 +1,5 @@
 {
-  "id": "98dc6af0-d796-47bd-af2e-999190463813",
+  "id": "8200ca70-269f-4c12-a331-568085b32a18",
   "prevId": "d61041ff-1d7c-4d5b-a3cc-5f2710e18ee7",
   "version": "7",
   "dialect": "postgresql",
@@ -1468,18 +1468,17 @@
           "method": "gist",
           "with": {}
         },
-        "listings_public_map_idx": {
-          "name": "listings_public_map_idx",
+        "listings_public_location_gist_idx": {
+          "name": "listings_public_location_gist_idx",
           "columns": [
             {
-              "expression": "(public_location::geometry)",
+              "expression": "public_location",
+              "isExpression": false,
               "asc": true,
-              "isExpression": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "status in ('published', 'reserved', 'sold', 'rented') and deleted_at is null",
           "concurrently": false,
           "method": "gist",
           "with": {}
@@ -1500,8 +1499,8 @@
           "method": "gin",
           "with": {}
         },
-        "listings_public_filters_idx": {
-          "name": "listings_public_filters_idx",
+        "listings_published_filters_idx": {
+          "name": "listings_published_filters_idx",
           "columns": [
             {
               "expression": "deal",
@@ -1535,35 +1534,29 @@
             }
           ],
           "isUnique": false,
-          "where": "status in ('published', 'reserved', 'sold', 'rented') and deleted_at is null",
+          "where": "status = 'published' and deleted_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "listings_public_newest_idx": {
-          "name": "listings_public_newest_idx",
+        "listings_published_newest_idx": {
+          "name": "listings_published_newest_idx",
           "columns": [
             {
               "expression": "published_at",
               "isExpression": false,
               "asc": false,
-              "nulls": "first"
-            },
-            {
-              "expression": "code",
-              "isExpression": false,
-              "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "status in ('published', 'reserved', 'sold', 'rented') and deleted_at is null",
+          "where": "status = 'published' and deleted_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
         },
-        "listings_public_price_idx": {
-          "name": "listings_public_price_idx",
+        "listings_published_price_idx": {
+          "name": "listings_published_price_idx",
           "columns": [
             {
               "expression": "price_usd_cents",
@@ -1573,7 +1566,7 @@
             }
           ],
           "isUnique": false,
-          "where": "status in ('published', 'reserved', 'sold', 'rented') and deleted_at is null",
+          "where": "status = 'published' and deleted_at is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1977,6 +1970,37 @@
           "primaryKey": false,
           "notNull": false
         },
+        "content_type": {
+          "name": "content_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "upload_id": {
+          "name": "upload_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failure": {
+          "name": "failure",
+          "type": "media_failure",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tiles": {
+          "name": "tiles",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "document_key": {
+          "name": "document_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2025,6 +2049,22 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "media_uploading_idx": {
+          "name": "media_uploading_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "status = 'uploading'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2077,6 +2117,10 @@
         "media_private_when_personal": {
           "name": "media_private_when_personal",
           "value": "\"media\".\"is_private\" or (\"media\".\"kind\" <> 'document' and \"media\".\"submission_id\" is null)"
+        },
+        "media_failure_when_failed": {
+          "name": "media_failure_when_failed",
+          "value": "(\"media\".\"status\" = 'failed') = (\"media\".\"failure\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -3766,6 +3810,19 @@
       "values": [
         "exact",
         "approximate"
+      ]
+    },
+    "public.media_failure": {
+      "name": "media_failure",
+      "schema": "public",
+      "values": [
+        "type_not_allowed",
+        "upload_incomplete",
+        "image_unreadable",
+        "image_too_large",
+        "not_panorama",
+        "panorama_too_small",
+        "processing_failed"
       ]
     },
     "public.media_kind": {

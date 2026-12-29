@@ -7,10 +7,11 @@ import type {
 } from '../../src/modules/listings/application/public-read-ports.ts';
 import type { PublicReadDependencies } from '../../src/modules/listings/application/read-public-listings.ts';
 
-const summaryOf = ({ photos, facts, ...house }: PublicHouse): PublicHouseSummary[] => {
-  const [cover] = photos;
-  return cover === undefined ? [] : [{ ...house, facts, cover }];
-};
+const summaryOf = ({ photos: [cover], facts, ...house }: PublicHouse): PublicHouseSummary => ({
+  ...house,
+  facts,
+  cover,
+});
 
 /**
  * Public houses in memory, in the order they were added. It records what it was asked for; the
@@ -32,7 +33,7 @@ export class InMemoryPublicHouses {
       const last = page.at(-1);
       const hasMore = start + slice.limit < this.houses.length;
       return Promise.resolve({
-        items: page.flatMap(summaryOf),
+        items: page.map(summaryOf),
         next:
           hasMore && last !== undefined
             ? {
@@ -72,7 +73,7 @@ export class InMemoryPublicHouses {
       Promise.resolve(
         this.houses
           .filter(({ id }) => id !== subject.id)
-          .flatMap(summaryOf)
+          .map(summaryOf)
           .slice(0, limit),
       ),
   };

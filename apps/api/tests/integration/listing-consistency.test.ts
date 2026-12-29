@@ -66,9 +66,10 @@ describe('the media trigger', () => {
     expect(await versionOf(house.id)).toBe(3);
     await db.update(media).set({ bytes: 1234, checksum: 'abc' }).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(3);
-    await db.update(media).set({ status: 'failed' }).where(eq(media.id, photoId));
+    const failed = { status: 'failed', failure: 'processing_failed' } as const;
+    await db.update(media).set(failed).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(4);
-    await db.update(media).set({ status: 'ready' }).where(eq(media.id, photoId));
+    await db.update(media).set({ status: 'ready', failure: null }).where(eq(media.id, photoId));
     await db.delete(media).where(eq(media.id, photoId));
     expect(await versionOf(house.id)).toBe(6);
   });
