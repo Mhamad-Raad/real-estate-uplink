@@ -11,26 +11,16 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
-- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
-  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
-- **Screens done:** List your house, Settings, About, Privacy and Terms on the mobile app (#42)
-- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
-  from `@uplink/api-client` (see "Parallel screen work" below)
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
-  launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
-  in CI (#49, job "Dashboard speed", a required check on `main`)
-  launch (#64); dashboard sign-in, overview, houses table and editor (#44); dashboard tour editor,
-  submissions, leads, home sections, areas, team, settings and activity log (#45)
-- **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
-  home and search, list your house and settings, house page, tour screen
+  launch (#64); every dashboard page (#44, #45) and its speed check in CI (#49, job "Dashboard speed", a
+  required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
+  and saved houses (#40), List your house, Settings, About, Privacy and Terms (#42)
+- **Next task:** the tour screen (#41, branch `feat/i1-tour-screen`, built, needs `main` merged in and both
+  simulators), then motion and haptics (#43), preview builds (#46) and the real-phone checks (#47)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home and search
-  (`packages/i18n/src/messages/{ckb,ar}/home.ts`, `search.ts`)
-- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
-  the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
-  `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
-  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home, search, the house
+  page, contact sheet and saved tab (`packages/i18n/src/messages/{ckb,ar}/{home,search,listing,contact,saved}.ts`;
+  for example the contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
@@ -469,6 +459,21 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
   directory".
 
+- 2026-12-23: a Jest test with its own `QueryClient` must set `gcTime: Infinity` for queries and mutations,
+  or the 5-minute clean-up timers keep Jest from exiting. Screens with `OfflineBanner` need `expo-network`
+  mocked (`src/features/listing/house-screen.test.tsx`).
+- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
+  show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
+
+- 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
+  error state only when there is no `data` (or the thing is gone), or a loaded screen vanishes on weak internet.
+- 2026-12-25: `gcTime: Infinity` in a test client must cover `mutations` too. Their 5-minute timer keeps
+  `jest --runInBand` open.
+- 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
+  under a half-height sheet's edge closes it. Swipe the sheet up first and close the keyboard with
+  `pressKey: Enter` or a tap beside the fields (`e2e/house.yaml`).
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -600,6 +605,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `monthly`/`yearly`, price terms `cash`/`installments`/`rent`. The i18n key `deal.buy` is the word for `sale`.
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tour tiles do not exist, so a sample tour shows the viewer's error state.
+- Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
+  `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
+  `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.
 - Forms show a field's problem only after the step was tried (Next or Send), from the contract schema, with
   words chosen per field (`src/features/submit/submission-form.ts`). `PhoneField` takes an `error` for that;
   `useIsOffline` comes from `src/ui`.
@@ -633,8 +641,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
   areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
-  API cards become kit cards through `toCardData`, or use `ResultCard`. Card hearts use `useSavedHouses`, a
-  stand-in until the Saved feature's hook replaces it.
+  A house card that opens its page and keeps its heart is `ResultCard`.
 
 ## Open questions
 
