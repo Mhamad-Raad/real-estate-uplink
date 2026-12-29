@@ -94,6 +94,25 @@ export class FakeViewer extends EventTarget {
     emit(this, events.StopAllEvent);
     return Promise.resolve();
   }
+  /** Off while a test holds the drawing back, as a phone does while it is busy. */
+  isDrawing = true;
+  private needsDrawing = false;
+  needsUpdate() {
+    this.needsDrawing = true;
+    queueMicrotask(() => {
+      this.draw();
+    });
+  }
+  /** One turn of the drawing loop, which draws only what changed. */
+  private draw() {
+    if (!this.isDrawing || !this.needsDrawing) return;
+    this.needsDrawing = false;
+    emit(this, events.RenderEvent);
+  }
+  resumeDrawing() {
+    this.isDrawing = true;
+    this.draw();
+  }
   resetIdleTimer() {
     return undefined;
   }

@@ -219,3 +219,55 @@ describe('mountTourViewer changing rooms', () => {
     expect(heard.scenes).toEqual(['hall', 'hall']);
   });
 });
+
+describe('mountTourViewer drawing a room', () => {
+  /** The hall's picture is loaded, but the phone has not drawn it yet. */
+  const mountUndrawn = async () => {
+    const tour = mount();
+    tour.page.isDrawing = false;
+    await tour.arrive();
+    return tour;
+  };
+
+  it('says the room is open only once it is drawn', async () => {
+    const { page, heard } = await mountUndrawn();
+    expect(heard.scenes).toEqual([]);
+    page.resumeDrawing();
+    expect(heard.scenes).toEqual(['hall']);
+    page.needsUpdate();
+    await settle();
+    expect(heard.scenes).toEqual(['hall']);
+  });
+
+  it('answers once when asked for a room that is not drawn yet', async () => {
+    const { viewer, page, heard } = await mountUndrawn();
+    viewer.goToScene('hall');
+    expect(heard.scenes).toEqual([]);
+    page.resumeDrawing();
+    await settle();
+    expect(heard.scenes).toEqual(['hall']);
+  });
+
+  it('does not say a room is open when the visitor already left for the next one', async () => {
+    const { page, heard, arrive, tapDoor } = await mountUndrawn();
+    await tapDoor();
+    page.resumeDrawing();
+    await settle();
+    expect(heard).toMatchObject({ changing: ['kitchen'], scenes: [] });
+    await arrive();
+    expect(heard.scenes).toEqual(['kitchen']);
+  });
+
+  it('leaves the failure on screen when the next room fails before the first is drawn', async () => {
+    const { page, heard, tapDoor } = await mountUndrawn();
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    await tapDoor();
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    page.resumeDrawing();
+    await settle();
+    expect(heard).toMatchObject({ scenes: [], errors: ['panorama'] });
+  });
+});
