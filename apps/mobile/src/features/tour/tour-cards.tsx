@@ -12,7 +12,7 @@ import type { TourNote, TourNoteKind } from './use-tour-note';
 import { useFade } from './use-fade';
 
 /** How long a short message stays. */
-export const NOTE_VISIBLE_MS = 4000;
+const NOTE_VISIBLE_MS = 4000;
 
 type HotspotCardProps = { readonly title: string; readonly onClose: () => void };
 

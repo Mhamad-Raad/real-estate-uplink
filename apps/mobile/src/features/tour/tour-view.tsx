@@ -45,8 +45,8 @@ type TourViewProps = {
 
 /**
  * The 360° viewer page in a WebView, spoken to only through the typed bridge. A new tour, language
- * or Reduce Motion setting is loaded into the page as it changes. After a problem, `retry` starts a new
- * page where the visitor was; a new `key` forgets everything.
+ * or Reduce Motion setting is loaded into the page as it changes. After a problem, `retry` starts a
+ * new page where the visitor was; a new `key` forgets everything.
  */
 export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const { t } = useTranslation();
