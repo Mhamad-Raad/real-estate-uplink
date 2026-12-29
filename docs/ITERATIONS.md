@@ -97,7 +97,7 @@ Estimates are working days for one developer with coding agents.
   - [x] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
   - [x] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
-  - [ ] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
+  - [x] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
   - [x] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
   - [x] Saved houses
   - [x] List your house: multi-step form, photo picker, consent, success screen with reference
