@@ -502,6 +502,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-29: no scroll event comes before the first scroll, so in right-to-left a sideways list's offset must
   start at its longest value, not 0 (`card-row.tsx`).
 
+- 2026-12-29: the 360° viewer points at the next room as soon as its load starts, so a movement while a slow
+  room loads can fetch that room's tiles for the room still on screen (library behaviour, 5.15.1, read in its
+  code and not seen on a phone). Move the view from our code only during the crossfade, when it loads no tiles.
+- 2026-12-29: `viewer.animate()` stops following the phone. Our own movements use `zoom()` in animation frames.
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -669,7 +674,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
   card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
   tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into
-  the tour is `TourDoor` in `src/features/listing`; it relies on the tour being dark and fading in.
+  the tour is `TourDoor` in `src/features/listing`; it relies on the tour being dark and fading in. The zoom
+  through a door inside the tour is `createDoorZoom` in `packages/tour-viewer`.
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`

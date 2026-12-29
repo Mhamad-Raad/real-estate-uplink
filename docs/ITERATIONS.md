@@ -102,7 +102,7 @@ Estimates are working days for one developer with coding agents.
   - [x] Saved houses
   - [x] List your house: multi-step form, photo picker, consent, success screen with reference
   - [x] Settings, About, Privacy, Terms
-- [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
+- [x] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
       opening into the tour, room-to-room zoom, haptics.
 - [x] Dashboard screens (sample adapter): Login + TOTP, Overview, Houses table, House editor (all tabs),
       Tour editor (place links and info points, set start view, reorder rooms, preview), Submissions,
