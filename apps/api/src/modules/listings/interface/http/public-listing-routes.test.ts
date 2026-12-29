@@ -62,6 +62,8 @@ describe('public listing routes', () => {
   it.each([
     '',
     '?cityId=slemani',
+    `?cityId=${cityId}&bbox=0x2d,35,46,36`,
+    `?cityId=${cityId}&limit=0x10`,
     `?cityId=${cityId}&deal=rent&payment=cash`,
     `?cityId=${cityId}&bbox=1,2,3`,
     `?cityId=${cityId}&priceMin=9&priceMax=1`,
@@ -82,15 +84,17 @@ describe('public listing routes', () => {
     expect((await get(`${LISTINGS}/house-one`)).status).toBe(400);
   });
 
-  it('leaves out a house whose photos cannot be served', async () => {
+  it('sends the address of an uploaded photo, never its storage key', async () => {
     const { get, memory } = setup();
     const [photo] = publicHouse(4).photos;
-    if (photo === undefined) throw new Error('No photo');
     const uploaded = { ...photo, variants: [{ width: 600, key: 'listings/a.jpg' }] };
     memory.publicHouses.houses.push(publicHouse(4, { photos: [uploaded] }));
-    const res = await get(`${LISTINGS}?cityId=${cityId}`);
-    expect(pageSchema(listingCardSchema).parse(await res.json()).items).toHaveLength(3);
-    expect((await get(`${LISTINGS}/UPL-0004`)).status).toBe(404);
+    const { coverPhoto } = listingDetailSchema.parse(
+      await (await get(`${LISTINGS}/UPL-0004`)).json(),
+    );
+    expect(coverPhoto.variants).toEqual([
+      { width: 600, url: 'https://media.example.com/listings/a.jpg' },
+    ]);
   });
 
   it('shows an address only when the house has one to show', async () => {

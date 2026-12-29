@@ -1,4 +1,10 @@
-import { listingCardSchema, type ListingWrite, pageSchema } from '@uplink/contracts';
+import {
+  listingCardSchema,
+  listingDetailSchema,
+  type ListingWrite,
+  mapPinSchema,
+  pageSchema,
+} from '@uplink/contracts';
 import { listings, listingScores } from '@uplink/db';
 import { eq, inArray } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -85,6 +91,102 @@ describe('paging', () => {
       await db.delete(listingScores).where(inArray(listingScores.listingId, ids));
     },
   );
+});
+
+describe('paging while houses come and go', () => {
+  const setAt = (id: string, hour: number) =>
+    db
+      .update(listings)
+      .set({ status: 'published', publishedAt: new Date(Date.UTC(2026, 11, 1, hour)) })
+      .where(eq(listings.id, id));
+  const archive = (id: string) =>
+    db.update(listings).set({ status: 'archived' }).where(eq(listings.id, id));
+
+  it.each(['newest', 'price_asc'])(
+    'shows every house that stays once in %s, even when the last one shown is archived',
+    async (sort) => {
+      const word = uniqueWord();
+      const houses: { id: string; code: string }[] = [];
+      for (let n = 0; n < 6; n += 1) {
+        const house = await publicHouse(`${word} ${n}`);
+        await setAt(house.id, 12 - n);
+        houses.push(house);
+      }
+      const codes = houses.map(({ code }) => code);
+      const first = await pageOf({ q: word, sort, limit: '2' });
+      expect(first.items.map(({ code }) => code)).toEqual(codes.slice(0, 2));
+
+      await archive(houses[1]?.id ?? '');
+      await archive(houses[3]?.id ?? '');
+      const newcomer = await publicHouse(`${word} new`);
+      await setAt(newcomer.id, 20);
+
+      const rest = await pageOf({ q: word, sort, cursor: first.nextCursor ?? '' });
+      expect(rest.items.map(({ code }) => code)).toEqual([codes[2], codes[4], codes[5]]);
+      expect(rest.nextCursor).toBeNull();
+      const again = await pageOf({ q: word, sort });
+      expect(again.items[0]?.code).toBe(newcomer.code);
+    },
+  );
+});
+
+describe('similar rentals', () => {
+  it('are compared within one rent period, however near the other prices are', async () => {
+    const areaId = await addNeighbourhood(uniqueWord());
+    const rental = (period: 'monthly' | 'yearly', ours: number) =>
+      publicHouse(uniqueWord(), {
+        areaId,
+        price: { currency: 'USD', official: ours, ours, terms: { kind: 'rent', period } },
+      });
+    const monthly = [await rental('monthly', 50_000), await rental('monthly', 90_000)];
+    const yearly = [await rental('yearly', 50_000), await rental('yearly', 600_000)];
+    for (const [house, twin] of [monthly, yearly, monthly.toReversed(), yearly.toReversed()]) {
+      const res = await send('GET', `/v1/public/listings/${house?.code ?? ''}/similar`);
+      const similar = listingCardSchema.array().parse(await res.json());
+      expect(similar.map(({ code }) => code)).toEqual([twin?.code]);
+    }
+  });
+});
+
+describe('an uploaded photo', () => {
+  it('has its address on the media host in the list, the page and similar houses', async () => {
+    const areaId = await addNeighbourhood(uniqueWord());
+    const [first, second] = [uniqueWord(), uniqueWord()];
+    const price = {
+      currency: 'USD',
+      official: 77_000_000,
+      ours: 77_000_000,
+      terms: {
+        kind: 'installments',
+        downPayment: 17_000_000,
+        monthlyPayment: 5_000_000,
+        months: 12,
+      },
+    } as const;
+    const houses = [];
+    for (const word of [first, second]) {
+      const house = await useCases.createListing(as(ADMIN), houseIn(word, { areaId, price }));
+      await addPhoto(house.id, 'ready', 'media');
+      await db
+        .update(listings)
+        .set({ status: 'published', publishedAt: new Date() })
+        .where(eq(listings.id, house.id));
+      houses.push(house);
+    }
+    const code = houses[0]?.code ?? '';
+    const [card] = (await pageOf({ q: first })).items;
+    const detail = listingDetailSchema.parse(
+      await (await send('GET', `/v1/public/listings/${code}`)).json(),
+    );
+    const similar = await send('GET', `/v1/public/listings/${code}/similar`);
+    const [other] = listingCardSchema.array().parse(await similar.json());
+    expect(other?.code).toBe(houses[1]?.code);
+    for (const photo of [card?.coverPhoto, detail.coverPhoto, other?.coverPhoto]) {
+      expect(photo?.variants[0]?.url).toMatch(/^https:\/\/media\.example\.com\/media\//);
+    }
+    const pins = mapPinSchema.array().parse(await (await get({ q: first }, 'map-pins')).json());
+    expect(pins.map((pin) => pin.code)).toEqual([code]);
+  });
 });
 
 describe('installment limits', () => {

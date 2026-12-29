@@ -19,7 +19,7 @@ export type PublicListingsContractWorld = {
   readonly api: PublicListingsApi;
   /** A city with at least three public houses, for sale and for rent, some with a tour. */
   readonly cityId: string;
-  /** Another city with public houses. */
+  /** Another city with public houses; the two have rents by the month and by the year. */
   readonly otherCityId: string;
   /** A public house in `cityId` whose exact place is shown, with others on the same terms there. */
   readonly shownCode: string;
@@ -120,6 +120,25 @@ const hidesTheExactPlace = async (setup: PublicListingsContractSetup) => {
   expect(await found(boxAround(location.point))).toContain(code);
 };
 
+const comparesRentsOfOnePeriod = async (setup: PublicListingsContractSetup) => {
+  const { api, cityId, otherCityId } = await setup();
+  const periods = new Set<string>();
+  let compared = 0;
+  for (const city of [cityId, otherCityId]) {
+    for (const { code, price } of await allPages(api, { cityId: city, deal: 'rent' })) {
+      if (price.terms.kind !== 'rent') throw new Error(`${code} is not for rent`);
+      const { period } = price.terms;
+      periods.add(period);
+      for (const other of await api.listSimilar(code)) {
+        expect(other.price.terms).toMatchObject({ kind: 'rent', period });
+        compared += 1;
+      }
+    }
+  }
+  expect(periods).toEqual(new Set(['monthly', 'yearly']));
+  expect(compared).toBeGreaterThan(0);
+};
+
 const suggestsSimilar = async (setup: PublicListingsContractSetup) => {
   const { api, cityId, shownCode } = await setup();
   const { price } = await api.getListing(shownCode);
@@ -154,6 +173,8 @@ export const describePublicListingsContract = (
     it('shows public houses only', () => showsOnlyPublicHouses(setup));
     it('never gives the exact place of a hidden house away', () => hidesTheExactPlace(setup));
     it('suggests other houses in the city on the same terms', () => suggestsSimilar(setup));
+    it('compares monthly rents with monthly and yearly with yearly', () =>
+      comparesRentsOfOnePeriod(setup));
     it('refuses filters that do not go together and made-up pages', () =>
       refusesBadSearches(setup));
   });
