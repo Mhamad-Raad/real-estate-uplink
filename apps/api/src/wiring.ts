@@ -44,7 +44,7 @@ import { createRateLimiter } from './shared/kernel/rate-limit.ts';
 
 export type WiringOptions = {
   readonly db: Database;
-  readonly env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'API_ORIGIN' | 'DASHBOARD_ORIGIN'>;
+  readonly env: Pick<Env, 'NODE_ENV' | 'AUTH_SECRET' | 'DASHBOARD_ORIGIN'>;
   readonly logger: Logger;
   readonly mailer: Mailer;
   readonly background: Background;
@@ -56,7 +56,7 @@ const wireGateway = ({ db, env, logger }: WiringOptions) =>
     createStaffAuth({
       db,
       secret: env.AUTH_SECRET,
-      baseUrl: env.API_ORIGIN,
+      baseUrl: env.DASHBOARD_ORIGIN,
       secureCookies: env.NODE_ENV === 'production',
       logger,
     }),

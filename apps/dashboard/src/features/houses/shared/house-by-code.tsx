@@ -23,7 +23,7 @@ export const HouseByCode = ({ code, ...props }: HouseByCodeProps) =>
 const Lookup = ({ code, loading, notFound, error, children }: HouseByCodeProps) => {
   const query = useStaffListings({ code });
   if (query.isPending) return loading;
-  if (query.isError) {
+  if (query.data === undefined) {
     return error(() => {
       void query.refetch();
     });

@@ -52,11 +52,11 @@ const Tree = ({
 };
 
 /** Every place we list houses in, as the app's area pickers and search use them. */
-export const AreasBoard = () => {
+export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly StaffArea[] }) => {
   const { t } = useTranslation();
   const locale = useLocale();
   const canEdit = useCan('editAreasAndSettings');
-  const areas = useStaffAreas();
+  const areas = useStaffAreas({}, initialAreas);
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [editing, setEditing] = useState<Editing>();
@@ -68,7 +68,7 @@ export const AreasBoard = () => {
   };
   const body = () => {
     if (areas.isPending) return <LoadingRows />;
-    if (areas.isError) return <ErrorState onRetry={() => void areas.refetch()} />;
+    if (areas.data === undefined) return <ErrorState onRetry={() => void areas.refetch()} />;
     if (areas.data.length === 0) {
       return (
         <EmptyState title={t('dashboardAreas.emptyTitle')} body={t('dashboardAreas.emptyBody')} />

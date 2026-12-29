@@ -11,26 +11,17 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Current iteration:** 1 — Every screen with sample data
 - **Last finished:** Iteration 0 (v0.0.0), closed on the simulators by owner decision; the real-phone spike
   checks and the look approval moved to the end of Iteration 1
-- **Done in Iteration 1:** `packages/contracts` schemas and sample data (20 houses in Slemani and Erbil,
-  people, activity), `packages/api-client` (port, hooks, in-memory sample adapter), both apps wired to it
-- **Screens done:** List your house, Settings, About, Privacy and Terms on the mobile app (#42)
-- **Next task:** the screens, in parallel, one feature per branch, on the skeleton from #37 and the hooks
-  from `@uplink/api-client` (see "Parallel screen work" below)
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
-  launch (#64); dashboard sign-in, overview, houses table and editor (#44); the dashboard speed check
-  in CI (#49, job "Dashboard speed", a required check on `main`)
-  launch (#64); dashboard sign-in, overview, houses table and editor (#44); dashboard tour editor,
-  submissions, leads, home sections, areas, team, settings and activity log (#45)
-- **Next task:** the remaining screen branches, each tested on both simulators and merged one at a time:
-  home and search, list your house and settings, house page, tour screen
+  launch (#64); every dashboard page (#44, #45) and its speed check in CI (#49, job "Dashboard speed", a
+  required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
+  and saved houses (#40), the 360° tour (#41), List your house, Settings, About, Privacy and Terms (#42)
+- **Next task:** motion and haptics (#43), then preview builds (#46) and the real-phone checks (#47)
+- **Tours come as Pano2VR output folders (owner, 2026-12-25), not as loose 360° photos:** Iteration 4 builds
+  the dashboard import around that folder (#101, changes PLAN §8)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home and search
-  (`packages/i18n/src/messages/{ckb,ar}/home.ts`, `search.ts`)
-- **Iteration 2 runs in parallel (owner's choice):** branch `feat/i2-api-foundation` has
-  the API skeleton, `packages/db` (every table, migrations, seed from the contracts samples), local Docker,
-  `can()`, audit trail, rate limits and idempotency keys, all on the contracts error format and enums. Next
-  there: Better Auth (staff login, TOTP), then the staff gate on `/v1/docs`, then areas and settings
-  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`)
+  (`packages/contracts/src/samples/*-listings.ts`, `areas.ts`, `media.ts`), and of Home, search, the house
+  page, contact sheet and saved tab (`packages/i18n/src/messages/{ckb,ar}/{home,search,listing,contact,saved}.ts`;
+  for example the contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
@@ -39,8 +30,11 @@ Facts only. No secrets, keys, passwords or personal data.
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
   password, TOTP with recovery, known-device cookie, pauses, reset email, staff-only
   `/v1/docs`, and the real `ResolveActor` for the areas and settings routes; the first owner comes from
-  `pnpm --filter @uplink/api bootstrap-owner`. Next: the real HTTP adapter in `packages/api-client`
-  (dashboard login task). Open: US prices are not yet recomputed when the exchange rate changes (#67);
+  `pnpm --filter @uplink/api bootstrap-owner`. The HTTP adapter and the dashboard on the real API
+  (#61, #78) are done: with `API_PRIVATE_ORIGIN` set, sign-in (password, code or backup code, two-factor
+  setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
+  dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
+  recomputed when the exchange rate changes (#67);
   the app keeps no cached config when the API is down (#68); production settings rows need a one-time
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
@@ -57,8 +51,8 @@ Facts only. No secrets, keys, passwords or personal data.
      only, no AAAA: Docker without IPv6 set up passes IPv6 connections to Caddy through its own proxy, so
      Caddy would see a Docker address instead of Cloudflare's, ignore CF-Connecting-IP and put every
      client in one rate limit bucket. Proxied, SSL mode "Full (strict)". Add a Compression Rule that
-     turns compression off for the API name (compressed answers that mix secrets with what a client sent
-     can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
+     turns compression off for the API name, and for `/v1/*` on the dashboard name, which serves the staff
+     API (compressed answers that mix secrets with what a client sent can leak them: BREACH). Optional hardening: Authenticated Origin Pulls, so the origin accepts only
      Cloudflare's client certificate (needs Caddy `client_auth` with Cloudflare's origin-pull CA).
   3. Cloudflare R2 turned on (needs a payment card, free tier first): one bucket for backups and an R2 API
      token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
@@ -229,9 +223,22 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
   seed; production needs them written once (#76). The 503 is logged once per process, as a warning: the
   "logged once" mark lasts for the life of the process, so each restart logs it again.
-- 2026-12-23: the API has separate create and update routes for areas; the api-client port still has one
-  `saveArea(id | null, …)` and `saveAreaRequestSchema`. The real HTTP adapter task should split the port
-  into create and update and drop `saveAreaRequestSchema`.
+- 2026-12-24: the dashboard serves the staff API same-origin (`app/v1/staff/[...path]/route.ts` →
+  `src/lib/api-proxy.ts`) and calls the API at `API_PRIVATE_ORIGIN`; unset, it runs on samples and those
+  routes answer 404. Locally, run the API with `TRUST_PROXY=1` and `DASHBOARD_ORIGIN` set to the
+  dashboard's URL, or every staff call counts against the dashboard's own address and writes fail the
+  Origin check. The proxy forwards `X-Forwarded-For` unchanged; never let Next or the API port be
+  reached from outside.
+- 2026-12-24: the auth library deleted every verification row its own clock called expired on each read;
+  that is off now (`disableCleanup`), and the worker's prune does it. Integration test files share one
+  database, so a file with a faked clock used to end other files' sign-ins at random.
+- 2026-12-25: a query that loaded once keeps its `data` when a later refetch fails, with `isError` true. Show
+  `ErrorState` only when `data === undefined`, or a window focus while offline wipes the screen and what
+  was typed (`src/features/failed-refetch.test.tsx` checks every screen; add new ones there).
+- 2026-12-25: Tailwind's own colours do not exist in our theme, so `bg-white` or `fill-black` silently does
+  nothing (the two-factor QR code was black on dark). Look at a screenshot in both themes.
+- 2026-12-24: production session cookies are `__Host-uplink.*`; only the known-device cookie is
+  `__Secure-` (its path is `/v1/staff/auth`). Tests that read cookie names in production mode use those.
 - 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
   `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
 - 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
@@ -286,6 +293,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   houses on a throttled phone (`apps/dashboard/e2e/perf`, CI job "Dashboard speed"): median LCP under
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
+  `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
@@ -462,6 +470,21 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-24: Colima shares only the home folder with containers; a bind mount from `/tmp` fails with "not a
   directory".
 
+- 2026-12-23: a Jest test with its own `QueryClient` must set `gcTime: Infinity` for queries and mutations,
+  or the 5-minute clean-up timers keep Jest from exiting. Screens with `OfflineBanner` need `expo-network`
+  mocked (`src/features/listing/house-screen.test.tsx`).
+- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
+  show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
+
+- 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
+  error state only when there is no `data` (or the thing is gone), or a loaded screen vanishes on weak internet.
+- 2026-12-25: `gcTime: Infinity` in a test client must cover `mutations` too. Their 5-minute timer keeps
+  `jest --runInBand` open.
+- 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
+  under a half-height sheet's edge closes it. Swipe the sheet up first and close the keyboard with
+  `pressKey: Enter` or a tap beside the fields (`e2e/house.yaml`).
+
 ## Parallel screen work (Iteration 1)
 
 - **One feature per branch touches only its own feature folder and its own message files** (all three
@@ -595,13 +618,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
   (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
   (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
+- Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
+  `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
+  `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.
 - Forms show a field's problem only after the step was tried (Next or Send), from the contract schema, with
   words chosen per field (`src/features/submit/submission-form.ts`). `PhoneField` takes an `error` for that;
   `useIsOffline` comes from `src/ui`.
 - A choice that restarts the app (`needsRestartFor` in `src/lib/locale`) asks first when it would lose a
   half-filled form; `LanguageList` awaits its `confirm` prop for it (`ask-before-language-change.ts`).
-- Dashboard sign-in in Iteration 1 is a sample behind `SignInPort` (`src/mocks/sample-auth.ts`):
-  `team.sample@example.com`, `sample-password`, code `123456`. Five wrong tries lock it for 15 minutes.
+- Dashboard sign-in on samples uses `createSampleStaffAuth` (`SAMPLE_STAFF_AUTH` in `packages/api-client`):
+  `team.sample@example.com` (has two-factor) or `setup.sample@example.com` (an owner who must set it up),
+  `sample-password`, code `123456`, backup code `SAMPL-00001`, reset token in `SAMPLE_STAFF_AUTH`. Five
+  wrong passwords pause it for 15 minutes. Both adapters pass `@uplink/api-client/testing`'s suites.
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
   a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
@@ -626,8 +654,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
   areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
-  API cards become kit cards through `toCardData`, or use `ResultCard`. Card hearts use `useSavedHouses`, a
-  stand-in until the Saved feature's hook replaces it.
+  A house card that opens its page and keeps its heart is `ResultCard`.
 
 ## Open questions
 

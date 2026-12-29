@@ -202,7 +202,7 @@ export const CompanySettings = () => {
   const headingId = useId();
   const body = () => {
     if (settings.isPending) return <LoadingRows rows={7} />;
-    if (settings.isError) return <ErrorState onRetry={() => void settings.refetch()} />;
+    if (settings.data === undefined) return <ErrorState onRetry={() => void settings.refetch()} />;
     return (
       <Loaded key={settings.data.version} settings={settings.data} refetch={settings.refetch} />
     );

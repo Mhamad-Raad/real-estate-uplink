@@ -10,7 +10,7 @@ import { OverviewDashboard } from './overview-dashboard';
  * browser and refresh them from there. A failed load here shows the page's error state.
  */
 export const OverviewPage = async () => {
-  const api = getServerApi();
+  const api = await getServerApi();
   const [t, overview, activity] = await Promise.all([
     getTranslate(),
     api.staff.getOverview(),

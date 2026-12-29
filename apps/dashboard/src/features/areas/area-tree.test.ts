@@ -44,7 +44,7 @@ describe('parentChoices', () => {
     const erbil = (await api.staff.listAreas({})).find(({ id }) => id === sampleAreaId('erbil'));
     if (!erbil) throw new Error('The samples have Erbil.');
     const { parentId, kind, aliases, centroid, mapView } = erbil;
-    const town = await api.staff.saveArea(null, {
+    const town = await api.staff.createArea({
       area: { parentId, kind, name: { ckb: 'شارۆچکە' }, aliases, centroid, mapView },
     });
     await api.staff.setAreaArchived(town.id, { version: 1, archived: true });

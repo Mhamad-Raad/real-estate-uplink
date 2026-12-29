@@ -1,6 +1,6 @@
 'use client';
 
-import type { StaffRole } from '@uplink/contracts';
+import type { SignedInStaff, StaffRole } from '@uplink/contracts';
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 
 /** What the dashboard shows or hides by role (PLAN §7). The API checks the same rules itself. */
@@ -27,18 +27,30 @@ export const roleCan = (role: StaffRole, action: StaffAction) => ALLOWED[action]
 
 type StaffRoleValue = {
   readonly role: StaffRole;
-  readonly setRole: (role: StaffRole) => void;
+  /** Who is signed in; undefined on sample data, which has no sign-in. */
+  readonly staff: SignedInStaff | undefined;
+  /** Only on sample data, so every role's view can be checked; a signed-in role is fixed. */
+  readonly setRole: ((role: StaffRole) => void) | undefined;
 };
 
 const StaffRoleContext = createContext<StaffRoleValue | null>(null);
 
-/**
- * The role the dashboard acts as. Until sign-in exists it is a switch in the account menu, so every
- * role's view can be checked; then it comes from the session.
- */
-export const StaffRoleProvider = ({ children }: { readonly children: ReactNode }) => {
-  const [role, setRole] = useState<StaffRole>('owner');
-  const value = useMemo(() => ({ role, setRole }), [role]);
+/** The role the dashboard acts as: the signed-in member's, or on sample data a choice in the menu. */
+export const StaffRoleProvider = ({
+  staff,
+  children,
+}: {
+  readonly staff: SignedInStaff | undefined;
+  readonly children: ReactNode;
+}) => {
+  const [chosen, setChosen] = useState<StaffRole>('owner');
+  const value = useMemo(
+    () =>
+      staff === undefined
+        ? { role: chosen, staff, setRole: setChosen }
+        : { role: staff.role, staff, setRole: undefined },
+    [staff, chosen],
+  );
   return <StaffRoleContext value={value}>{children}</StaffRoleContext>;
 };
 

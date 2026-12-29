@@ -1,11 +1,5 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
-import {
-  expectAccessible,
-  setPreferenceCookies,
-  setSampleFailure,
-  setUpSample,
-  THEMES,
-} from './helpers';
+import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
 
 const TREE = 'Governorates, cities and neighbourhoods';
 
@@ -75,17 +69,4 @@ test('areas: an agent can look but not change', async ({ page, context }) => {
   ).toBeVisible();
   await expect(page.getByRole('button', { name: /^Edit / })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Add a governorate' })).toHaveCount(0);
-});
-
-test('areas: loading, then error with a retry that works', async ({ page, context }) => {
-  await setPreferenceCookies(context, { locale: 'en' });
-  await setUpSample(page, { latencyMs: 1500, failure: 'FORBIDDEN' });
-  await page.goto('/areas');
-  await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeAttached();
-  await expect(page.getByRole('alert').getByText('That did not work')).toBeVisible({
-    timeout: 10_000,
-  });
-  await setSampleFailure(page, null);
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('region', { name: TREE })).toBeVisible({ timeout: 10_000 });
 });

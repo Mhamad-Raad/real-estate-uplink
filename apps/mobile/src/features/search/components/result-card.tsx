@@ -1,10 +1,9 @@
 import type { ListingCard as ListingCardContract } from '@uplink/contracts';
 import { useRouter } from 'expo-router';
 import { memo } from 'react';
+import { useSaved } from '@/features/saved';
 import { useLocale } from '@/lib/locale';
-import { ListingCard } from '@/ui';
-import { toCardData } from '../card-data';
-import { useSavedHouses } from '../saved-houses';
+import { ListingCard, toListingCardData } from '@/ui';
 
 type ResultCardProps = {
   readonly card: ListingCardContract;
@@ -20,19 +19,18 @@ export const ResultCard = memo(function ResultCard({
 }: ResultCardProps) {
   const router = useRouter();
   const locale = useLocale();
-  const isSaved = useSavedHouses((state) => state.ids.has(card.id));
-  const toggle = useSavedHouses((state) => state.toggle);
+  const { isSaved, toggle } = useSaved();
   return (
     <ListingCard
-      listing={toCardData(card, locale)}
+      listing={toListingCardData(card, locale)}
       size={size}
-      isSaved={isSaved}
+      isSaved={isSaved(card.code)}
       isGlowing={isGlowing}
       onPress={() => {
         router.push({ pathname: '/house/[code]', params: { code: card.code } });
       }}
       onToggleSaved={() => {
-        toggle(card.id);
+        toggle(card.code);
       }}
     />
   );

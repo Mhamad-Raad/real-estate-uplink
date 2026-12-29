@@ -63,3 +63,9 @@ export {
   privatePhotoPath,
   samplePhotoFile,
 } from '@uplink/contracts/samples';
+export {
+  createSampleStaffAuth,
+  SAMPLE_STAFF_AUTH,
+  SAMPLE_STAFF_AUTH_RULES,
+  type SampleStaffAuthOptions,
+} from './staff-auth.ts';

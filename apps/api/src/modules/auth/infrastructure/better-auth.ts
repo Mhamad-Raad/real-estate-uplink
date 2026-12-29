@@ -26,7 +26,7 @@ export type StaffAuthOptions = {
   readonly db: Database;
   /** At least 32 random characters; signs cookies and encrypts two-factor secrets. */
   readonly secret: string;
-  /** Where the API is served, so the library knows its own address. */
+  /** Where browsers reach staff sign-in: the dashboard, which serves `/v1/staff/*`. */
   readonly baseUrl: string;
   readonly secureCookies: boolean;
   readonly logger: Logger;
@@ -34,7 +34,12 @@ export type StaffAuthOptions = {
 
 export const STAFF_DISABLED_CODE = 'STAFF_DISABLED';
 
-const COOKIE_PREFIX = 'uplink';
+/**
+ * With secure cookies (production) the library's cookies are `__Host-` cookies: Secure, path `/`
+ * and no Domain, so another subdomain can neither set nor shadow them. The library would only
+ * add `__Secure-`, so its own prefix is turned off and ours names them.
+ */
+export const authCookiePrefix = (secure: boolean) => (secure ? '__Host-uplink' : 'uplink');
 export const TWO_FACTOR_ISSUER = 'Uplink';
 
 /** The library's messages, without the values it adds after them (they can hold secrets). */
@@ -111,7 +116,13 @@ export const createStaffAuth = (options: StaffAuthOptions) => {
       fields: { userId: 'staffId' },
       accountLinking: { enabled: false },
     },
-    verification: { modelName: 'staffVerifications', storeIdentifier: 'hashed' },
+    // Every read checks the expiry itself and the worker removes expired rows, so a read never
+    // deletes rows by this process's clock (a fast clock would end others' links and sign-ins).
+    verification: {
+      modelName: 'staffVerifications',
+      storeIdentifier: 'hashed',
+      disableCleanup: true,
+    },
     emailAndPassword: EMAIL_AND_PASSWORD,
     databaseHooks: { session: { create: { before: refuseDisabledStaff(options.db) } } },
     plugins: [twoFactorPlugin(backupCodes)],
@@ -119,9 +130,14 @@ export const createStaffAuth = (options: StaffAuthOptions) => {
     telemetry: { enabled: false },
     logger: authLogger(options.logger),
     advanced: {
-      cookiePrefix: COOKIE_PREFIX,
-      useSecureCookies: options.secureCookies,
-      defaultCookieAttributes: { httpOnly: true, sameSite: 'lax', path: '/' },
+      cookiePrefix: authCookiePrefix(options.secureCookies),
+      useSecureCookies: false,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        sameSite: 'lax',
+        path: '/',
+        secure: options.secureCookies,
+      },
       ipAddress: { disableIpTracking: true },
       database: { generateId: false },
     },

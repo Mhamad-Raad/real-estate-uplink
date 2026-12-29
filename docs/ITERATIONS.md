@@ -95,11 +95,11 @@ Estimates are working days for one developer with coding agents.
   - [x] Search + filters sheet (deal, payment, area, price, down payment, monthly, rent period,
         type (house, apartment, farm), rooms, baths, size, furnished, features, has tour, sort)
   - [x] Results list ↔ map toggle; map with dark style, solid price pins, clusters, bottom sheet
-  - [ ] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
+  - [x] House page: gallery, Walk inside, prices + savings, installment plan, facts, description,
         features, map, code, similar houses, sticky contact bar
   - [x] 360° tour: full screen, glass controls, room list, door markers, info points, gyro toggle
-  - [ ] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
-  - [ ] Saved houses
+  - [x] Contact sheet: call, WhatsApp (prefilled message with code), call-back form
+  - [x] Saved houses
   - [x] List your house: multi-step form, photo picker, consent, success screen with reference
   - [x] Settings, About, Privacy, Terms
 - [ ] Mobile "oomph": splash, carousel parallax, card → page transition, pull-to-stretch header, door
@@ -128,7 +128,7 @@ Estimates are working days for one developer with coding agents.
 - [x] Areas and settings modules; `GET /v1/public/app-config` (contact numbers, min versions, flags,
       cities).
 - [x] Exchange-rate setting with "last updated".
-- [ ] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
+- [x] `packages/api-client` generated/typed from contracts; dashboard login + areas wired to real API.
 - [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
       restore test (`pnpm db:backup`, `pnpm db:restore-test`).
 - [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for

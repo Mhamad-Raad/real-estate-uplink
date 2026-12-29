@@ -19,6 +19,12 @@ export type SessionInfo = {
  */
 export type AuthCookies = { readonly header: string | null };
 
+/**
+ * How a session read treats a session near its idle end. `refresh: false` reads it as it is, for
+ * callers that cannot pass a new cookie on to the browser (the dashboard's server renders).
+ */
+export type SessionRead = { readonly refresh: boolean };
+
 /** Cookies the gateway wants the browser to set or clear, passed back untouched. */
 export type CookieWrites = readonly string[];
 
@@ -77,6 +83,7 @@ export type AuthGateway = {
   /** The session the cookies belong to, with any refreshed cookie; null when there is none. */
   readonly session: (
     cookies: AuthCookies,
+    read: SessionRead,
   ) => Promise<{ readonly session: SessionInfo; readonly cookies: CookieWrites } | null>;
   readonly signOut: (cookies: AuthCookies) => Promise<CookieWrites>;
   readonly startTwoFactor: (cookies: AuthCookies, password: string) => Promise<TwoFactorStart>;

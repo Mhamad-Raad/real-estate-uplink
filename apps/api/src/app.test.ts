@@ -16,7 +16,7 @@ const build = (overrides: Partial<AppDependencies> = {}) => {
   const app = createApp({
     env: {
       NODE_ENV: 'test',
-      CORS_ORIGINS: ['https://admin.example.com'],
+      CORS_ORIGINS: ['https://www.example.com'],
       TRUST_PROXY: 0,
       DASHBOARD_ORIGIN: 'https://admin.example.com',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
@@ -120,17 +120,36 @@ describe('errors', () => {
 });
 
 describe('CORS', () => {
-  it('allows our web origins only', async () => {
+  it('lets our web origins read public routes, without cookies', async () => {
     const { app } = build();
-    const ours = await app.request('/v1/docs', {
-      headers: { Origin: 'https://admin.example.com' },
+    const ours = await app.request('/v1/public/app-config', {
+      headers: { Origin: 'https://www.example.com' },
     });
-    expect(ours.headers.get('Access-Control-Allow-Origin')).toBe('https://admin.example.com');
+    expect(ours.headers.get('Access-Control-Allow-Origin')).toBe('https://www.example.com');
+    expect(ours.headers.get('Access-Control-Allow-Credentials')).toBeNull();
     expect(ours.headers.get('Access-Control-Expose-Headers')).toBe(
       'X-Request-Id,Retry-After,Idempotent-Replayed',
     );
-    const other = await app.request('/v1/docs', { headers: { Origin: 'https://evil.example' } });
+    const other = await app.request('/v1/public/app-config', {
+      headers: { Origin: 'https://evil.example' },
+    });
     expect(other.headers.get('Access-Control-Allow-Origin')).toBeNull();
+  });
+
+  it('gives staff routes no CORS at all: the dashboard serves them under its own host', async () => {
+    const { app } = build();
+    for (const path of ['/v1/docs', '/v1/staff/areas']) {
+      for (const origin of ['https://admin.example.com', 'https://www.example.com']) {
+        const res = await app.request(path, { headers: { Origin: origin } });
+        expect(res.headers.get('Access-Control-Allow-Origin'), `${path} ${origin}`).toBeNull();
+        const preflight = await app.request(path, {
+          method: 'OPTIONS',
+          headers: { Origin: origin, 'Access-Control-Request-Method': 'POST' },
+        });
+        expect(preflight.headers.get('Access-Control-Allow-Origin')).toBeNull();
+        expect(preflight.headers.get('Access-Control-Allow-Credentials')).toBeNull();
+      }
+    }
   });
 });
 

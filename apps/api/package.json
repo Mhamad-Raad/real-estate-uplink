@@ -31,6 +31,7 @@
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/nodemailer": "^8.0.2",
+    "@uplink/api-client": "workspace:*",
     "@uplink/config": "workspace:*",
     "eslint": "catalog:",
     "pino-pretty": "^13.2.0",
