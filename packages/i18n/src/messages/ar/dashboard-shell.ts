@@ -5,6 +5,7 @@ export const dashboardShell = {
   dashboard: {
     skipToContent: 'انتقل إلى المحتوى',
     notifications: 'الإشعارات',
+    leaveWarning: 'تطلع بدون ما تحفظ تغييراتك؟',
     nav: {
       label: 'الأقسام',
       open: 'فتح الأقسام',

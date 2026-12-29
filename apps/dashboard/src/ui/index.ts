@@ -16,6 +16,7 @@ export { LoadMore } from './load-more';
 export { EmptyState, ErrorState } from './message-state';
 export { PageHeader } from './page-header';
 export { Dialog, OverlayClose, Sheet } from './overlay';
+export { ReloadNote } from './reload-note';
 export { Select } from './select';
 export { Skeleton } from './skeleton';
 export { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table';

@@ -2,6 +2,7 @@ export const dashboardShell = {
   dashboard: {
     skipToContent: 'بازدان بۆ ناوەڕۆک',
     notifications: 'ئاگادارکردنەوەکان',
+    leaveWarning: 'بەبێ هەڵگرتنی گۆڕانکارییەکانت دەڕۆیت؟',
     nav: {
       label: 'بەشەکان',
       open: 'کردنەوەی بەشەکان',

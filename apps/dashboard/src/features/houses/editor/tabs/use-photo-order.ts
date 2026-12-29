@@ -5,6 +5,7 @@ import type { Photo, StaffListing } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveItem } from '@/lib/move-item';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { toast } from '@/ui';
 import { type Reload, type SaveTrouble, saveTroubleOf } from '../form/use-listing-form';
 
@@ -47,6 +48,8 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
   const { t } = useTranslation();
   const reorder = useReorderListingPhotos(listing.id);
   const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(listing);
+  const isChanged = !sameOrder(order, base.photos);
+  useLeaveGuard(isChanged);
 
   const move = (from: number, to: number) => {
     setOrder((photos) => moveItem(photos, from, to));
@@ -82,7 +85,7 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
     undo: () => {
       setOrder(base.photos);
     },
-    isChanged: !sameOrder(order, base.photos),
+    isChanged,
     isSaving: reorder.isPending,
     trouble,
   };
