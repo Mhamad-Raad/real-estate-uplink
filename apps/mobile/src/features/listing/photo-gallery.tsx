@@ -20,7 +20,7 @@ import { AppText, Glass, StatusBadge } from '@/ui';
 import { stretchAt } from './hero-motion';
 import { PhotoCounter } from './photo-counter';
 import { PhotoViewer } from './photo-viewer';
-import { useVisibleIndex, VIEWABILITY } from './use-visible-index';
+import { useStartPosition, useVisibleIndex, VIEWABILITY } from './use-visible-index';
 import { WalkInsideButton } from './walk-inside-button';
 
 const SampleBadge = () => {
@@ -53,8 +53,11 @@ type HeroPhotosProps = {
 
 const HeroPhotos = ({ photos, width, height, onIndex, onOpen, onFirstPhoto }: HeroPhotosProps) => {
   const { t } = useTranslation();
+  const position = useStartPosition();
   return (
     <FlatList
+      {...position}
+      testID="photo-gallery-list"
       data={photos}
       horizontal
       pagingEnabled

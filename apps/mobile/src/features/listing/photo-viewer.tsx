@@ -10,7 +10,7 @@ import { useReduceMotion } from '@/lib/reduce-motion';
 import { AlwaysDark, useTheme } from '@/lib/theme';
 import { IconButton } from '@/ui';
 import { PhotoCounter } from './photo-counter';
-import { useVisibleIndex, VIEWABILITY } from './use-visible-index';
+import { useStartPosition, useVisibleIndex, VIEWABILITY } from './use-visible-index';
 
 type PhotoViewerProps = {
   readonly photos: readonly Photo[];
@@ -24,6 +24,7 @@ const ViewerContent = ({ photos, startIndex, onClose }: PhotoViewerProps) => {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { index, onViewableItemsChanged } = useVisibleIndex(startIndex);
+  const position = useStartPosition(startIndex);
   return (
     <View
       accessibilityViewIsModal
@@ -32,6 +33,8 @@ const ViewerContent = ({ photos, startIndex, onClose }: PhotoViewerProps) => {
       testID="photo-viewer"
     >
       <FlatList
+        {...position}
+        testID="photo-viewer-list"
         data={photos}
         horizontal
         pagingEnabled
