@@ -21,7 +21,8 @@
     "@uplink/contracts": "workspace:*",
     "@uplink/i18n": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-boss": "catalog:"
   },
   "devDependencies": {
     "@testcontainers/postgresql": "^12.2.3",

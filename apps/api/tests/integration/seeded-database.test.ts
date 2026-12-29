@@ -10,6 +10,7 @@ import { hasWord } from '../../src/modules/listings/infrastructure/listing-searc
 import { createApp, createUseCases } from '../../src/app.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { TEST_ADDRESSES, TEST_LIMITS } from '../support/in-memory-app.ts';
+import { inMemoryMedia } from '../support/media-use-cases.ts';
 import { memoryLogger } from '../support/logger.ts';
 import { inMemoryAuth } from '../support/in-memory-auth-app.ts';
 
@@ -38,7 +39,7 @@ const app = createApp({
   logger: memoryLogger().logger,
   socketAddress: () => '203.0.113.7',
   checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-  useCases: createUseCases(db, { now: () => new Date() }),
+  useCases: createUseCases(db, { now: () => new Date() }, inMemoryMedia().useCases),
   auth: inMemoryAuth().useCases,
   rateLimiter: () => Promise.resolve(),
   resolveActor: (c) =>

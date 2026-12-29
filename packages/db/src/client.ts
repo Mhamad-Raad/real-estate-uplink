@@ -9,8 +9,10 @@ export type DatabaseOptions = {
   readonly url: string;
   readonly maxConnections: number;
   readonly applicationName: string;
-  /** Called when an idle connection fails, for example when the server restarts. */
+  /** Called when a connection fails, idle or in use, for example when the server restarts. */
   readonly onConnectionError: (error: Error) => void;
+  /** How long an open transaction may wait between queries before the server ends it. */
+  readonly idleInTransactionMs?: number;
 };
 
 export type DatabaseHandle = {
@@ -27,9 +29,12 @@ export const createDatabase = (options: DatabaseOptions): DatabaseHandle => {
     // Fail fast instead of letting requests pile up behind a database that does not answer.
     connectionTimeoutMillis: 5_000,
     statement_timeout: 15_000,
-    idle_in_transaction_session_timeout: 30_000,
+    idle_in_transaction_session_timeout: options.idleInTransactionMs ?? 30_000,
   });
-  pool.on('error', options.onConnectionError);
+  // The pool stops listening to a client while it is in use, and an `error` nobody listens to ends
+  // the process: each client keeps its own listener. The pool repeats an idle client's error.
+  pool.on('connect', (client) => client.on('error', options.onConnectionError));
+  pool.on('error', () => undefined);
   const db = drizzle({ client: pool, schema, casing: 'snake_case' });
   return { db, close: () => pool.end() };
 };

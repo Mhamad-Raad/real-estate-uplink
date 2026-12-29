@@ -3,6 +3,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import pg from 'pg';
+import { installJobQueue } from './job-queue.ts';
 
 export const MIGRATIONS_FOLDER = fileURLToPath(new URL('../migrations', import.meta.url));
 
@@ -28,8 +29,9 @@ const takeLock = async (client: pg.Client) => {
 };
 
 /**
- * Applies every pending migration, all in one transaction. A session lock makes a second process
- * (another container starting at the same time) wait instead of applying the same migration twice.
+ * Applies every pending migration, all in one transaction, then installs or upgrades the job
+ * queue's own schema. A session lock makes a second process (another container starting at the
+ * same time) wait instead of applying the same migration twice; pg-boss takes its own lock.
  */
 export const migrateDatabase = async (url: string) => {
   const client = new pg.Client({
@@ -49,4 +51,5 @@ export const migrateDatabase = async (url: string) => {
   } finally {
     await client.end();
   }
+  await installJobQueue(url);
 };
