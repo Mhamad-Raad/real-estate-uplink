@@ -24,6 +24,8 @@ export type TourViewHandle = {
   readonly goToScene: (sceneId: string) => void;
   /** The page answers through `onGyroscope`. */
   readonly setGyroscope: (isOn: boolean) => void;
+  /** After a problem: a new page in the same room, with small tiles if they were on. */
+  readonly retry: () => void;
 };
 
 type TourViewProps = {
@@ -36,15 +38,15 @@ type TourViewProps = {
   readonly onError: (problem: TourProblem, detail: string) => void;
   /** The page was started again with small tiles, where the visitor was. */
   readonly onRestarted?: (reason: RestartReason) => void;
-  /** iOS is short of memory; the page switched to small tiles in place. */
-  readonly onMemoryWarning?: () => void;
+  /** The tour changed to small tiles to save memory. Told once. */
+  readonly onLowMemory?: () => void;
   readonly ref?: Ref<TourViewHandle>;
 };
 
 /**
  * The 360° viewer page in a WebView, spoken to only through the typed bridge. A new tour, language
- * or Reduce Motion setting is loaded into the page as it changes. After the tour stopped, give the
- * view a new `key` to start over.
+ * or Reduce Motion setting is loaded into the page as it changes. After a problem, `retry` starts a new
+ * page where the visitor was; a new `key` forgets everything.
  */
 export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const { t } = useTranslation();
@@ -53,13 +55,13 @@ export const TourView = ({ tour, options, ref, ...events }: TourViewProps) => {
   const webView = useRef<WebView<object>>(null);
   // Bundled sample rooms travel to the page as data, so no server and no plain http is needed.
   const localFiles = useMemo(() => localTourFiles(tour), [tour]);
-  const { generation, hasStopped, onMessage, onProcessGone, goToScene, setGyroscope } =
+  const { generation, hasStopped, onMessage, onProcessGone, retry, goToScene, setGyroscope } =
     useViewerBridge(
       { tour, locale, reduceMotion: options.reduceMotion, localFiles, ...events },
       webView,
     );
   const source = useMemo(() => ({ html: viewerPage, baseUrl: viewerPageUrl(tour) }), [tour]);
-  useImperativeHandle(ref, () => ({ goToScene, setGyroscope }));
+  useImperativeHandle(ref, () => ({ goToScene, setGyroscope, retry }));
   // Reported once: callers often pass a new onError on every render.
   const hasReported = useRef(false);
   useEffect(() => {

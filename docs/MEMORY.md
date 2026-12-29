@@ -319,6 +319,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   The circular reveal from Walk inside comes with motion and haptics (#43).
 - 2026-12-25: the dashboard preview and editor share the tour viewer's code and `src/markers.css` with the
   app's page. After changing the viewer, check the dashboard too (`e2e/tours.spec.ts`).
+- 2026-12-29: in the tour page a tap on a door makes no DOM `click` (the viewer cancels the touch). Learn
+  about room changes from the viewer (`transitionOptions`, `node-changed`), never from the door element.
+  `tests/fake-viewer.ts` runs the real tour and gyroscope plugins without WebGL.
+- 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
+  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
   `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
   in `packages/tour-viewer/.sample-tour/`.
@@ -473,7 +478,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: a Jest test with its own `QueryClient` must set `gcTime: Infinity` for queries and mutations,
   or the 5-minute clean-up timers keep Jest from exiting. Screens with `OfflineBanner` need `expo-network`
   mocked (`src/features/listing/house-screen.test.tsx`).
-- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
+- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. The same
+  goes for the full-screen tour, which shows its own short messages (`use-tour-note.ts`). Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
 - 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
 

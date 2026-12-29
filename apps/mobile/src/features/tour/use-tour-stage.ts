@@ -1,52 +1,18 @@
 import type { GyroscopeState } from '@uplink/contracts';
-import {
-  useCallback,
-  useReducer,
-  useRef,
-  useState,
-  type ActionDispatch,
-  type RefObject,
-} from 'react';
-import { useTranslation } from 'react-i18next';
+import { useReducer, useRef, type ActionDispatch, type RefObject } from 'react';
 import { haptics } from '@/lib/haptics';
-import { storage } from '@/lib/storage';
-import { useToast } from '@/ui';
 import type { TourViewHandle } from './tour-view';
 import { INITIAL_TOUR_STATE, tourReducer, type TourAction, type TourPanel } from './tour-state';
+import { useTourNote } from './use-tour-note';
 import type { TourProblem } from './use-viewer-bridge';
 
-/** Set once the visitor has seen the hint to move their phone. */
-export const GYROSCOPE_HINT_KEY = 'tour.gyroscopeHintSeen';
-
-type Hint = { readonly isShown: boolean; readonly showOnce: () => void; readonly hide: () => void };
-
-/** The first time the visitor follows the phone's movement, a hint says what to do. */
-const useGyroscopeHint = (): Hint => {
-  const [isShown, setIsShown] = useState(false);
-  // The same function every render, so the hint's timer is not started again by other changes.
-  const hide = useCallback(() => {
-    setIsShown(false);
-  }, []);
-  return {
-    isShown,
-    showOnce: () => {
-      if (storage.getBoolean(GYROSCOPE_HINT_KEY) === true) return;
-      storage.set(GYROSCOPE_HINT_KEY, true);
-      setIsShown(true);
-    },
-    hide,
-  };
-};
-
-/** What the viewer reports, turned into state, a haptic tap, the hint or a short message. */
-const useViewerEvents = (dispatch: ActionDispatch<[TourAction]>, hint: Hint) => {
-  const { t } = useTranslation();
-  const toast = useToast();
+/** What the viewer reports, turned into state, a haptic tap or a short message. */
+const useViewerEvents = (
+  dispatch: ActionDispatch<[TourAction]>,
+  notes: ReturnType<typeof useTourNote>,
+) => {
   const lastRoom = useRef<string | null>(null);
-  const onLowMemory = () => {
-    toast({ text: t('tour.lowMemory'), tone: 'success' });
-  };
-  const events = {
+  return {
     onSceneChanged: (sceneId: string) => {
       // A door walked through, not the first room or the same room after a restart.
       if (lastRoom.current !== null && lastRoom.current !== sceneId) haptics.light();
@@ -58,46 +24,58 @@ const useViewerEvents = (dispatch: ActionDispatch<[TourAction]>, hint: Hint) => 
     },
     onGyroscope: (answer: GyroscopeState) => {
       dispatch({ type: 'gyroscope', state: answer });
-      if (answer === 'on') hint.showOnce();
-      else hint.hide();
-      if (answer === 'denied') toast({ text: t('tour.gyroscopeDenied'), tone: 'error' });
-      if (answer === 'unavailable') toast({ text: t('tour.gyroscopeUnavailable'), tone: 'error' });
+      switch (answer) {
+        case 'on':
+          notes.showHintOnce();
+          break;
+        case 'off':
+          notes.hideHint();
+          break;
+        case 'denied':
+          notes.show('gyroscopeDenied');
+          break;
+        case 'unavailable':
+          notes.show('gyroscopeUnavailable');
+          break;
+      }
     },
     onError: (problem: TourProblem) => {
       dispatch({ type: 'problem', problem });
     },
     onRestarted: () => {
       dispatch({ type: 'restarted' });
-      hint.hide();
-      onLowMemory();
+      notes.hideHint();
     },
-    onMemoryWarning: onLowMemory,
+    onLowMemory: () => {
+      notes.show('lowMemory');
+    },
   };
-  const forgetRoom = () => {
-    lastRoom.current = null;
-  };
-  return { events, forgetRoom };
 };
 
 /** Everything the tour screen does with the viewer: rooms, panels, info points and the gyroscope. */
 export const useTourStage = (viewer: RefObject<TourViewHandle | null>) => {
   const [state, dispatch] = useReducer(tourReducer, INITIAL_TOUR_STATE);
-  const hint = useGyroscopeHint();
-  const { events, forgetRoom } = useViewerEvents(dispatch, hint);
+  const notes = useTourNote();
+  const viewerEvents = useViewerEvents(dispatch, notes);
   return {
     state,
-    isHintShown: hint.isShown,
-    viewerEvents: events,
+    note: notes.note,
+    viewerEvents,
     goToRoom: (sceneId: string) => {
-      dispatch({ type: 'closePanel' });
-      if (sceneId !== state.sceneId) viewer.current?.goToScene(sceneId);
+      // Picking the room on screen while another one is on its way goes back to it.
+      if (sceneId === (state.pendingSceneId ?? state.sceneId)) {
+        dispatch({ type: 'closePanel' });
+        return;
+      }
+      dispatch({ type: 'roomPicked', sceneId });
+      viewer.current?.goToScene(sceneId);
     },
     toggleGyroscope: () => {
       const isOn = state.gyroscope === 'off';
       dispatch({ type: 'gyroscopeAsked', isOn });
       viewer.current?.setGyroscope(isOn);
     },
-    hideHint: hint.hide,
+    hideNote: notes.hide,
     openPanel: (panel: TourPanel) => {
       dispatch({ type: 'openPanel', panel });
     },
@@ -108,9 +86,9 @@ export const useTourStage = (viewer: RefObject<TourViewHandle | null>) => {
       dispatch({ type: 'closeHotspot' });
     },
     retry: () => {
-      forgetRoom();
-      hint.hide();
+      notes.hide();
       dispatch({ type: 'retry' });
+      viewer.current?.retry();
     },
   };
 };

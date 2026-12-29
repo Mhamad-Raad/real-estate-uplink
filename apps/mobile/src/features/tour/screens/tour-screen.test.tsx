@@ -11,10 +11,10 @@ import { createSamples } from '@uplink/contracts/samples';
 import { createTranslator } from '@uplink/i18n/messages';
 import { useEffect, useImperativeHandle, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { storage } from '@/lib/storage';
-import { ToastProvider } from '@/ui';
-import { GYROSCOPE_HINT_KEY } from '../use-tour-stage';
+import { GYROSCOPE_HINT_KEY } from '../use-tour-note';
 import { TourScreen } from './tour-screen';
 
 // The mocked modules run only at render time, after these exist.
@@ -28,12 +28,18 @@ const mockPage: { props?: PageProps; scripts: string[]; mounts: number } = {
   scripts: [],
   mounts: 0,
 };
-const mockRouter = { back: jest.fn(), push: jest.fn() };
+const mockRouter = {
+  back: jest.fn(),
+  push: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: jest.fn(() => true),
+};
+const mockNetwork = { isConnected: true, isInternetReachable: true };
 const mockParams = { code: '' };
 
 jest.mock('react-native-gesture-handler', () => ({}));
 jest.mock('expo-network', () => ({
-  useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
+  useNetworkState: () => mockNetwork,
 }));
 jest.mock(
   '@uplink/tour-viewer/webview-html',
@@ -84,6 +90,7 @@ const tourCode = () => {
   return code;
 };
 
+// The app's toasts are left out on purpose: iOS draws them behind the tour.
 const show = async (api: SampleApi = createSampleApi()) => {
   const queryClient = createQueryClient();
   // No retries, and no cache timers left running after a test.
@@ -97,9 +104,7 @@ const show = async (api: SampleApi = createSampleApi()) => {
     >
       <UplinkApiProvider api={api} queryClient={queryClient}>
         <I18nextProvider i18n={createTranslator('en')}>
-          <ToastProvider>
-            <TourScreen />
-          </ToastProvider>
+          <TourScreen />
         </I18nextProvider>
       </UplinkApiProvider>
     </SafeAreaProvider>,
@@ -121,6 +126,7 @@ beforeEach(() => {
   mockParams.code = tourCode();
   storage.clearAll();
   jest.clearAllMocks();
+  mockRouter.canGoBack.mockReturnValue(true);
 });
 
 describe('TourScreen', () => {
@@ -144,6 +150,31 @@ describe('TourScreen', () => {
     await fireEvent.press(screen.getByTestId('tour-room-garden'));
     expect(sent()).toEqual([{ type: 'goToScene', sceneId: 'garden' }]);
     expect(screen.queryByText('You are here')).toBeNull();
+  });
+
+  it('shows a loader until the picked room arrives', async () => {
+    await showFirstRoom();
+    expect(screen.queryByTestId('tour-room-loading')).toBeNull();
+    await fireEvent.press(screen.getByTestId('tour-rooms'));
+    await fireEvent.press(screen.getByTestId('tour-room-garden'));
+    expect(screen.getByTestId('tour-room-loading')).toBeTruthy();
+    expect(screen.getByLabelText('Opening the tour')).toBeTruthy();
+    await page({ type: 'sceneChanged', sceneId: 'garden' });
+    expect(screen.queryByTestId('tour-room-loading')).toBeNull();
+  });
+
+  it('goes back to the room on screen while a picked one loads', async () => {
+    await showFirstRoom();
+    mockPage.scripts = [];
+    // The second garden is no new wish, so nothing is sent for it.
+    for (const room of ['garden', 'garden', 'hall']) {
+      await fireEvent.press(screen.getByTestId('tour-rooms'));
+      await fireEvent.press(screen.getByTestId(`tour-room-${room}`));
+    }
+    expect(sent()).toEqual([
+      { type: 'goToScene', sceneId: 'garden' },
+      { type: 'goToScene', sceneId: 'hall' },
+    ]);
   });
 
   it('closes the info panel and opens the contact sheet for this house from Ask', async () => {
@@ -170,7 +201,13 @@ describe('TourScreen', () => {
     await showFirstRoom();
     await fireEvent.press(screen.getByTestId('tour-gyroscope'));
     expect(sent().at(-1)).toEqual({ type: 'gyroscope', isOn: true });
+    expect(screen.getByTestId('tour-gyroscope').props.accessibilityState).toMatchObject({
+      busy: true,
+    });
     await page({ type: 'gyroscope', state: 'on' });
+    expect(screen.getByTestId('tour-gyroscope').props.accessibilityState).toMatchObject({
+      busy: false,
+    });
     expect(screen.getByText('Move your phone to look around')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tour-gyroscope'));
     expect(sent().at(-1)).toEqual({ type: 'gyroscope', isOn: false });
@@ -182,23 +219,40 @@ describe('TourScreen', () => {
     expect(storage.getBoolean(GYROSCOPE_HINT_KEY)).toBe(true);
   });
 
-  it('says so when motion access was refused', async () => {
+  it.each([
+    ['denied', 'Motion access is off. You can still drag to look around.'],
+    ['unavailable', 'This phone cannot follow movement. Drag to look around.'],
+  ] as const)('says so inside the tour when motion access is %s', async (state, words) => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
     await showFirstRoom();
     await fireEvent.press(screen.getByTestId('tour-gyroscope'));
-    await page({ type: 'gyroscope', state: 'denied' });
-    expect(
-      screen.getByText('Motion access is off. You can still drag to look around.'),
-    ).toBeTruthy();
+    await page({ type: 'gyroscope', state });
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith(words);
+    await fireEvent.press(screen.getByTestId('tour-note'));
+    expect(screen.queryByText(words)).toBeNull();
   });
 
-  it('offers to try again after a viewer error, with a new page', async () => {
+  it('tries again after a viewer error with a new page in the same room', async () => {
     await showFirstRoom();
+    await page({ type: 'sceneChanged', sceneId: 'kitchen' });
+    expect(screen.getByTestId('tour-page').props).toMatchObject({
+      accessibilityElementsHidden: false,
+      importantForAccessibility: 'auto',
+    });
     await page({ type: 'error', code: 'panorama', detail: 'Tile 0_0' });
     expect(screen.getByText('That did not work')).toBeTruthy();
+    // Screen readers find the message, not the page under it.
+    expect(screen.getByTestId('tour-page', { includeHiddenElements: true }).props).toMatchObject({
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
     expect(mockPage.mounts).toBe(1);
     await fireEvent.press(screen.getByText('Try again'));
     expect(mockPage.mounts).toBe(2);
     expect(screen.queryByText('That did not work')).toBeNull();
+    await page({ type: 'ready' });
+    expect(sent().at(-1)).toMatchObject({ type: 'load', sceneId: 'kitchen' });
   });
 
   it('shows the house photos when the phone cannot draw the tour', async () => {
@@ -216,12 +270,46 @@ describe('TourScreen', () => {
     expect(mockPage.mounts).toBe(2);
   });
 
-  it('says a house has no tour', async () => {
+  it('goes to the house page on Close when a link opened the tour', async () => {
+    mockRouter.canGoBack.mockReturnValue(false);
+    await showFirstRoom();
+    await fireEvent.press(screen.getByTestId('tour-close'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).toHaveBeenCalledWith({
+      pathname: '/house/[code]',
+      params: { code: tourCode() },
+    });
+  });
+});
+
+describe('TourScreen without a tour', () => {
+  it('says the tour is missing, and closes', async () => {
     mockParams.code = 'UPL-9999';
     await show();
-    expect(await screen.findByText('This house has no tour yet.')).toBeTruthy();
+    expect(await screen.findByText('We could not find this tour')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tour-close'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks the API for a broken code, and closes to Home', async () => {
+    mockRouter.canGoBack.mockReturnValue(false);
+    mockParams.code = 'not-a-code';
+    const api = createSampleApi();
+    const getTour = jest.spyOn(api.public, 'getTour');
+    await show(api);
+    expect(screen.getByText('We could not find this tour')).toBeTruthy();
+    expect(getTour).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('tour-close'));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('says there is no internet, and tries again', async () => {
+    const api = createSampleApi({ failure: 'NETWORK' });
+    await show(api);
+    expect(await screen.findByText(createTranslator('en').t('states.offline'))).toBeTruthy();
+    api.controls.setFailure(null);
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByLabelText('About this tour')).toBeTruthy();
   });
 
   it('offers to try again when the tour did not arrive', async () => {

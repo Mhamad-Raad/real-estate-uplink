@@ -55,9 +55,29 @@ describe('tourReducer', () => {
     expect(state).toMatchObject({ phase: 'opening', sceneId: null, gyroscope: 'off' });
   });
 
-  it('starts afresh on retry with a new attempt', () => {
+  it('starts afresh on retry', () => {
     const state = run({ type: 'problem', problem: 'stopped' }, { type: 'retry' });
-    expect(state).toEqual({ ...INITIAL_TOUR_STATE, attempt: 1 });
+    expect(state).toEqual(INITIAL_TOUR_STATE);
+  });
+
+  it('remembers a picked room until something arrives, fails or starts again', () => {
+    const picked = [
+      { type: 'sceneChanged', sceneId: 'hall' },
+      { type: 'openPanel', panel: 'rooms' },
+      { type: 'roomPicked', sceneId: 'kitchen' },
+    ] as const satisfies TourAction[];
+    expect(run(...picked)).toMatchObject({
+      phase: 'showing',
+      sceneId: 'hall',
+      pendingSceneId: 'kitchen',
+      panel: null,
+    });
+    const endings = [
+      { type: 'sceneChanged', sceneId: 'kitchen' },
+      { type: 'problem', problem: 'panorama' },
+      { type: 'restarted' },
+    ] as const satisfies TourAction[];
+    for (const ending of endings) expect(run(...picked, ending).pendingSceneId).toBeNull();
   });
 
   it('closes panels and cards on a problem', () => {

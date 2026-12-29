@@ -54,7 +54,7 @@ const setUp = async (extra: Partial<ViewerBridgeInput> = {}) => {
     errors: [] as string[][],
     restarts: [] as string[],
     gyroscope: [] as string[],
-    memoryWarnings: 0,
+    lowMemory: 0,
   };
   const events = {
     onSceneChanged: (sceneId: string) => {
@@ -69,8 +69,8 @@ const setUp = async (extra: Partial<ViewerBridgeInput> = {}) => {
     onGyroscope: (state: string) => {
       heard.gyroscope.push(state);
     },
-    onMemoryWarning: () => {
-      heard.memoryWarnings += 1;
+    onLowMemory: () => {
+      heard.lowMemory += 1;
     },
   };
   const initialProps: ViewerBridgeInput = {
@@ -175,7 +175,7 @@ describe('useViewerBridge extras', () => {
 });
 
 describe('useViewerBridge on a memory warning', () => {
-  it('switches the page to small tiles and tells the screen', async () => {
+  it('switches the page to small tiles and tells the screen, the first time only', async () => {
     let warn = () => undefined;
     // Only the next listener: the bridge adds one, and other tests keep the usual one.
     jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, listener) => {
@@ -187,9 +187,10 @@ describe('useViewerBridge on a memory warning', () => {
     const { inject, heard } = await setUp();
     await act(() => {
       warn();
+      warn();
     });
     expect(sentTo(inject)).toEqual([{ type: 'memoryWarning' }]);
-    expect(heard.memoryWarnings).toBe(1);
+    expect(heard.lowMemory).toBe(1);
   });
 });
 
@@ -230,6 +231,35 @@ describe('useViewerBridge after the page died', () => {
     expect(result.current).toMatchObject({ generation: 2, hasStopped: true });
     expect(heard.errors.map(([problem]) => problem)).toEqual(['stopped']);
     expect(heard.restarts).toEqual(['contextLost', 'processGone']);
+    expect(heard.lowMemory).toBe(1);
+  });
+
+  it('tries again in the same room with small tiles, and counts dead pages afresh', async () => {
+    const { result, inject, heard } = await setUp();
+    const die = () =>
+      act(() => {
+        result.current.onProcessGone();
+      });
+    await act(() => {
+      result.current.onMessage(message({ type: 'sceneChanged', sceneId: 'kitchen' }));
+    });
+    await die();
+    await die();
+    await die();
+    expect(result.current.hasStopped).toBe(true);
+    await act(() => {
+      result.current.retry();
+    });
+    expect(result.current).toMatchObject({ generation: 3, hasStopped: false });
+    await act(() => {
+      result.current.onMessage(message({ type: 'ready' }));
+    });
+    expect(sentTo(inject)).toMatchObject([
+      { type: 'load', sceneId: 'kitchen', options: { lowMemory: true } },
+    ]);
+    await die();
+    expect(result.current).toMatchObject({ generation: 4, hasStopped: false });
+    expect(heard.lowMemory).toBe(1);
   });
 
   it('reports page errors and unreadable messages', async () => {

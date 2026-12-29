@@ -35,8 +35,8 @@ export type ViewerBridgeInput = {
   readonly onGyroscope?: ((state: GyroscopeState) => void) | undefined;
   readonly onError: (problem: TourProblem, detail: string) => void;
   readonly onRestarted?: ((reason: RestartReason) => void) | undefined;
-  /** iOS warned that memory is short; the page switched to small tiles in place. */
-  readonly onMemoryWarning?: (() => void) | undefined;
+  /** The tour changed to small tiles, after a warning or a dead page. Told once; they stay on. */
+  readonly onLowMemory?: (() => void) | undefined;
   /** Pictures already on the phone, handed to the page before each load. */
   readonly localFiles?: readonly LocalFile[] | undefined;
 };
@@ -47,16 +47,15 @@ export type LocalFile = { readonly url: string; readonly data: string };
 const NO_FILES: readonly LocalFile[] = [];
 
 /** iOS only: React Native has no memory warning on Android, where a restart does the same. */
-const useMemoryWarning = (onWarning: () => void, tellScreen: (() => void) | undefined) => {
-  // The newest callbacks, so the listener is added once and never reads an old render.
-  const latest = useRef({ onWarning, tellScreen });
+const useMemoryWarning = (onWarning: () => void) => {
+  // The newest callback, so the listener is added once and never reads an old render.
+  const latest = useRef(onWarning);
   useEffect(() => {
-    latest.current = { onWarning, tellScreen };
+    latest.current = onWarning;
   });
   useEffect(() => {
     const subscription = AppState.addEventListener('memoryWarning', () => {
-      latest.current.onWarning();
-      latest.current.tellScreen?.();
+      latest.current();
     });
     return () => {
       subscription.remove();
@@ -122,7 +121,12 @@ const useRestarts = (
     }
     return next.session;
   };
-  return { generation, hasStopped, restart };
+  /** The visitor asked to try again: a new page, also after giving up. */
+  const startOver = () => {
+    setHasStopped(false);
+    setGeneration((count) => count + 1);
+  };
+  return { generation, hasStopped, restart, startOver };
 };
 
 type ScreenReaction = Extract<ViewerReaction, { kind: 'hotspotTapped' | 'gyroscope' | 'error' }>;
@@ -182,13 +186,17 @@ export const useViewerBridge = (
   const page = usePage({ tour, locale, reduceMotion }, localFiles, session, webView);
   const restarts = useRestarts(on.onRestarted, on.onError);
   const restart = (reason: RestartReason) => {
+    const wasLowMemory = session.current.isLowMemory;
     page.forget();
     session.current = restarts.restart(reason, session.current);
+    if (!wasLowMemory) on.onLowMemory?.();
   };
   useMemoryWarning(() => {
+    if (session.current.isLowMemory) return;
     session.current = { ...session.current, isLowMemory: true };
     page.send({ type: 'memoryWarning' });
-  }, on.onMemoryWarning);
+    on.onLowMemory?.();
+  });
   return {
     generation: restarts.generation,
     hasStopped: restarts.hasStopped,
@@ -197,6 +205,12 @@ export const useViewerBridge = (
     },
     onProcessGone: () => {
       restart('processGone');
+    },
+    /** The room and the small tiles stay; only the count of dead pages starts again. */
+    retry: () => {
+      page.forget();
+      session.current = { ...session.current, restartTimes: [] };
+      restarts.startOver();
     },
     goToScene: (sceneId: string) => {
       page.send({ type: 'goToScene', sceneId });

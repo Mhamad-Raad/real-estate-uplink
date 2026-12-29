@@ -1,5 +1,6 @@
 # Opens a sample house's 360° tour in Kurdish: the bundled sample rooms load with no server, the
-# room list jumps to another room, and the info panel opens. Works in any build.
+# room list jumps to another room, and the info panel opens. Ends with a link that starts the app.
+# Works in any build.
 appId: com.uplinkstudio.realestate
 ---
 - runFlow: parts/fresh-launch-no-location.yaml
@@ -13,7 +14,8 @@ appId: com.uplinkstudio.realestate
 - takeScreenshot: ckb-tour-hall
 - tapOn: { id: tour-rooms }
 - assertVisible: 'ژوورێک هەڵبژێرە'
-- assertVisible: 'لێرەیت'
+# iOS reads a row as one label, with the room's name in front.
+- assertVisible: '.*لێرەیت.*'
 - takeScreenshot: ckb-tour-rooms
 - tapOn: { id: tour-room-kitchen }
 - extendedWaitUntil:
@@ -30,6 +32,7 @@ appId: com.uplinkstudio.realestate
     visible: 'سەرەکی'
     timeout: 10000
 # "Ask about this house" closes the info panel and opens the contact sheet over the tour.
+# On iOS the sheet's form starts below its edge, so the heading is the sign that it is open.
 - openLink: uplinkrealestate://house/UPL-0001/tour
 - extendedWaitUntil:
     visible: { id: 'tour-room-name', text: 'هۆڵ' }
@@ -37,6 +40,17 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: tour-info }
 - tapOn: 'پرسیار دەربارەی ئەم خانووە بکە'
 - extendedWaitUntil:
-    visible: { id: callback-form }
+    visible: 'پەیوەندیمان پێوە بکە'
     timeout: 10000
 - takeScreenshot: ckb-tour-ask
+# A link that starts the app has no screen behind the tour: Close still leads to the house.
+- stopApp
+- openLink: uplinkrealestate://house/UPL-0001/tour
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'هۆڵ' }
+    timeout: 60000
+- tapOn: { id: tour-close }
+- extendedWaitUntil:
+    visible: { id: house-page }
+    timeout: 10000
+- takeScreenshot: ckb-tour-closed-to-house

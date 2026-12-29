@@ -16,24 +16,25 @@ export type TourState = {
   readonly phase: TourPhase;
   /** The room on screen. Null until the page has it, and again while a new page opens. */
   readonly sceneId: string | null;
+  /** A room picked from the list that is still on its way. */
+  readonly pendingSceneId: string | null;
   readonly panel: TourPanel | null;
   readonly hotspotId: string | null;
   readonly gyroscope: GyroscopeMode;
-  /** Changes when the viewer must start afresh; the screen uses it as the viewer's key. */
-  readonly attempt: number;
 };
 
 export const INITIAL_TOUR_STATE: TourState = {
   phase: 'opening',
   sceneId: null,
+  pendingSceneId: null,
   panel: null,
   hotspotId: null,
   gyroscope: 'off',
-  attempt: 0,
 };
 
 export type TourAction =
   | { readonly type: 'sceneChanged'; readonly sceneId: string }
+  | { readonly type: 'roomPicked'; readonly sceneId: string }
   | { readonly type: 'problem'; readonly problem: TourProblem }
   | { readonly type: 'restarted' }
   | { readonly type: 'retry' }
@@ -65,14 +66,35 @@ export const tourReducer = (state: TourState, action: TourAction): TourState => 
   switch (action.type) {
     case 'sceneChanged':
       // A room arrived, so an earlier problem is over, and an info card of the last room goes.
-      return { ...state, phase: 'showing', sceneId: action.sceneId, hotspotId: null };
+      return {
+        ...state,
+        phase: 'showing',
+        sceneId: action.sceneId,
+        pendingSceneId: null,
+        hotspotId: null,
+      };
+    case 'roomPicked':
+      return { ...state, pendingSceneId: action.sceneId, panel: null, hotspotId: null };
     case 'problem':
-      return { ...state, phase: phaseFor(action.problem), panel: null, hotspotId: null };
+      return {
+        ...state,
+        phase: phaseFor(action.problem),
+        pendingSceneId: null,
+        panel: null,
+        hotspotId: null,
+      };
     case 'restarted':
       // A new page opens the same room; it does not follow the phone until asked again.
-      return { ...state, phase: 'opening', sceneId: null, hotspotId: null, gyroscope: 'off' };
+      return {
+        ...state,
+        phase: 'opening',
+        sceneId: null,
+        pendingSceneId: null,
+        hotspotId: null,
+        gyroscope: 'off',
+      };
     case 'retry':
-      return { ...INITIAL_TOUR_STATE, attempt: state.attempt + 1 };
+      return INITIAL_TOUR_STATE;
     case 'openPanel':
       return { ...state, panel: action.panel, hotspotId: null };
     case 'closePanel':

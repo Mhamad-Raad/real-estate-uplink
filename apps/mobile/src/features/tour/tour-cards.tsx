@@ -2,16 +2,17 @@ import { useListing } from '@uplink/api-client';
 import { pickText } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
 import { isolateLtr } from '@uplink/i18n';
-import { useEffect } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useLocale } from '@/lib/locale';
-import { AppText, Button, Glass, IconButton, Skeleton } from '@/ui';
+import { AppText, Button, Glass, Icon, IconButton, Skeleton } from '@/ui';
+import type { TourNote, TourNoteKind } from './use-tour-note';
 import { useFade } from './use-fade';
 
-/** How long the hint to move the phone stays. */
-export const HINT_VISIBLE_MS = 4000;
+/** How long a short message stays. */
+export const NOTE_VISIBLE_MS = 4000;
 
 type HotspotCardProps = { readonly title: string; readonly onClose: () => void };
 
@@ -36,24 +37,37 @@ export const HotspotCard = ({ title, onClose }: HotspotCardProps) => {
   );
 };
 
-type HintProps = { readonly onHide: () => void };
+const NOTE_ICONS = {
+  gyroscopeHint: { name: 'gyroscope', tone: 'text' },
+  gyroscopeDenied: { name: 'error', tone: 'danger' },
+  gyroscopeUnavailable: { name: 'error', tone: 'danger' },
+  lowMemory: { name: 'check', tone: 'success' },
+} as const satisfies Record<TourNoteKind, ComponentProps<typeof Icon>>;
 
-/** The first time the tour follows the phone: what to do now. Goes by itself, or on a tap. */
-export const GyroscopeHint = ({ onHide }: HintProps) => {
+type NoteProps = { readonly note: TourNote; readonly onHide: () => void };
+
+/**
+ * One short message over the tour. Goes by itself, or on a tap. The app's toasts cannot be used:
+ * iOS draws them behind a full-screen modal such as this one.
+ */
+export const TourNoteCard = ({ note, onHide }: NoteProps) => {
   const { t } = useTranslation();
+  const text = t(`tour.${note.kind}`);
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(t('tour.gyroscopeHint'));
-    const timer = setTimeout(onHide, HINT_VISIBLE_MS);
+    AccessibilityInfo.announceForAccessibility(text);
+    const timer = setTimeout(onHide, NOTE_VISIBLE_MS);
     return () => {
       clearTimeout(timer);
     };
-  }, [onHide, t]);
+    // A new note with the same words starts the time again.
+  }, [note, onHide, text]);
   return (
     <Animated.View {...useFade()} style={styles.place}>
-      <Pressable accessibilityRole="button" onPress={onHide} testID="tour-gyroscope-hint">
-        <Glass level="sheet" hasText radius={radius.pill} style={styles.hint}>
-          <AppText variant="bodyStrong" style={styles.centered}>
-            {t('tour.gyroscopeHint')}
+      <Pressable accessibilityRole="button" onPress={onHide} testID="tour-note">
+        <Glass level="sheet" hasText radius={radius.card} style={styles.card}>
+          <Icon {...NOTE_ICONS[note.kind]} />
+          <AppText variant="bodyStrong" style={styles.text}>
+            {text}
           </AppText>
         </Glass>
       </Pressable>
@@ -95,8 +109,6 @@ const styles = StyleSheet.create({
   place: { alignSelf: 'stretch' },
   card: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
   text: { flex: 1 },
-  hint: { paddingVertical: space[3], paddingHorizontal: space[5] },
-  centered: { textAlign: 'center' },
   info: { gap: space[3] },
   house: { gap: space[1], paddingBottom: space[2] },
 });

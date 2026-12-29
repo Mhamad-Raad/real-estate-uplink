@@ -112,6 +112,7 @@ export const TourBottomBar = ({ isReady, gyroscope, onRooms, onGyroscope }: Bott
             surface="none"
             tone={gyroscope === 'on' ? 'onAccent' : 'text'}
             isSelected={gyroscope !== 'off'}
+            isBusy={gyroscope === 'starting'}
             isDisabled={!isReady}
             testID="tour-gyroscope"
           />
