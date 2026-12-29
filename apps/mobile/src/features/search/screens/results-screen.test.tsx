@@ -13,9 +13,14 @@ import {
 } from '../tests/mocks';
 import { plain, renderScreen, sampleApiForTests } from '../tests/render';
 import { ResultsScreen } from './results-screen';
+import { mockScreen } from '@/lib/tests/navigation';
 
 const mockRouter = mockRouterCalls();
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockStack = mockScreen();
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockStack.navigation,
+}));
 jest.mock('react-native-gesture-handler', () => mockGestures());
 jest.mock('@/features/map', () => ({ CityMap: MockCityMap }));
 jest.mock('expo-network', () => mockNetworkModule());

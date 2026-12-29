@@ -7,8 +7,10 @@ import { useEffect as mockUseEffect } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { haptics } from '@/lib/haptics';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { storage } from '@/lib/storage';
+import { mockScreen } from '@/lib/tests/navigation';
 import { ToastProvider } from '@/ui';
 import { startFlight, useFlightStore } from '../photo-flight/flight-store';
 import { HouseScreen } from './screens/house-screen';
@@ -22,12 +24,16 @@ const mockRouter = {
 };
 const mockParams: { code: string } = { code: 'UPL-0002' };
 
+let mockStack = mockScreen();
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
-  // The page is in front once, when it opens.
+  useNavigation: () => mockStack.navigation,
   useFocusEffect: (effect: () => void) => {
-    mockUseEffect(effect, [effect]);
+    mockUseEffect(() => {
+      effect();
+      return mockStack.navigation.addListener('focus', effect);
+    }, [effect]);
   },
 }));
 jest.mock('@/lib/reduce-motion', () => ({ useReduceMotion: jest.fn(() => false) }));
@@ -87,8 +93,19 @@ beforeEach(() => {
   storage.clearAll();
   jest.clearAllMocks();
   jest.mocked(useReduceMotion).mockReturnValue(false);
+  mockStack = mockScreen();
   mockParams.code = 'UPL-0002';
 });
+
+const door = () => screen.queryByTestId('tour-door', { includeHiddenElements: true });
+
+/** Longer than the door takes to open. */
+const waitForDoor = () =>
+  act(async () => {
+    await new Promise((resolve) => {
+      setTimeout(resolve, 600);
+    });
+  });
 
 describe('HouseScreen', () => {
   it('opens the door before the tour, once, and goes straight in with Reduce Motion', async () => {
@@ -128,10 +145,68 @@ describe('HouseScreen', () => {
     const view = await show(createSampleApi());
     await fireEvent.press(await screen.findByTestId('walk-inside'));
     await view.unmount();
-    await new Promise((resolve) => {
-      setTimeout(resolve, 600);
-    });
+    await waitForDoor();
     expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'a swipe back begins',
+      () => {
+        mockStack.startSwipeBack();
+      },
+    ],
+    [
+      'another screen covers the page',
+      () => {
+        mockStack.cover();
+      },
+    ],
+  ])('closes the door and stays out of the tour when %s', async (_, leave) => {
+    await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    await act(leave);
+    expect(door()).toBeNull();
+    await waitForDoor();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+  });
+
+  it('does not open the tour over another screen', async () => {
+    await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    mockStack.loseFront();
+    await waitForDoor();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(door()).toBeNull();
+  });
+
+  it('keeps the door under the tour while that fades in, until the visitor is back', async () => {
+    await show(createSampleApi());
+    await fireEvent.press(await screen.findByTestId('walk-inside'));
+    await waitForDoor();
+    await act(() => {
+      mockStack.cover();
+      mockStack.startSwipeBack();
+    });
+    expect(door()).toBeTruthy();
+    await act(() => {
+      mockStack.uncover();
+    });
+    expect(door()).toBeNull();
+    await fireEvent.press(screen.getByTestId('walk-inside'));
+    expect(door()).toBeTruthy();
+  });
+
+  it.each([false, true])('answers two quick taps once (Reduce Motion: %s)', async (isStill) => {
+    jest.mocked(useReduceMotion).mockReturnValue(isStill);
+    const vibrate = jest.spyOn(haptics, 'light');
+    await show(createSampleApi());
+    const button = await screen.findByTestId('walk-inside');
+    await fireEvent.press(button);
+    await fireEvent.press(button);
+    await waitForDoor();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
   });
 
   it('shows a skeleton, then the house with prices, plan, facts and the contact bar', async () => {

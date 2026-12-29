@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from 'react';
+import { useOnLeave } from '@/lib/use-on-leave';
 import { endFlight, landFlight } from './flight-store';
 
 /** A page whose own photo is still loading takes over after this long. */
@@ -18,11 +19,14 @@ export const useLandPhoto = (code: string) => {
   return land;
 };
 
-/** For the house screen: no photo stays behind when it closes or has no house to show. */
+/** For the house screen: no photo stays behind when the visitor leaves or there is no house to show. */
 export const useEndFlight = (code: string, hasFailed: boolean) => {
   useEffect(() => {
     if (hasFailed) endFlight(code);
   }, [code, hasFailed]);
+  useOnLeave(() => {
+    endFlight(code);
+  });
   useEffect(
     () => () => {
       endFlight(code);

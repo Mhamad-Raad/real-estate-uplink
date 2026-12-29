@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useReduceMotion } from '@/lib/reduce-motion';
+import { mockScreen } from '@/lib/tests/navigation';
 import { renderScreen } from '../search/tests/render';
 import { landFlight, useFlightStore } from './flight-store';
 import { PhotoFlight } from './photo-flight';
@@ -12,7 +13,11 @@ import { useEndFlight } from './use-land-photo';
 import { useOpenHouse, type RowCell } from './use-open-house';
 
 const mockPush = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
+let mockStack = mockScreen();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useNavigation: () => mockStack.navigation,
+}));
 jest.mock('@/lib/reduce-motion', () => ({ useReduceMotion: jest.fn(() => false) }));
 
 const CODE = 'UPL-0002';
@@ -65,8 +70,14 @@ const flying = () => screen.queryByTestId('photo-flight', { includeHiddenElement
 
 beforeEach(() => {
   mockPush.mockClear();
+  mockStack = mockScreen();
   useFlightStore.setState({ flight: null });
   jest.mocked(useReduceMotion).mockReturnValue(false);
+});
+
+// Ends the wait for a second tap, whose timer would keep the test run open.
+afterEach(() => {
+  mockStack.cover();
 });
 
 it('flies the photo from the card and removes it once the page shows its own', async () => {
@@ -89,6 +100,46 @@ it('flies the photo from the card and removes it once the page shows its own', a
     { timeout: 2000 },
   );
 });
+
+it('fades a photo that nothing took over, instead of cutting it off', async () => {
+  await renderScreen(<App x={250} />);
+  await screen.findByTestId('card');
+  jest.useFakeTimers();
+  try {
+    await fireEvent.press(screen.getByTestId('card'));
+    await act(() => {
+      jest.advanceTimersByTime(4050);
+    });
+    expect(flying()).toBeTruthy();
+    await act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(flying()).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it.each([
+  ['the same card', false],
+  ['the same card with Reduce Motion', true],
+])(
+  'opens the house once for two quick taps on %s, and again after coming back',
+  async (_, isStill) => {
+    jest.mocked(useReduceMotion).mockReturnValue(isStill);
+    await renderScreen(<App x={250} />);
+    const card = await screen.findByTestId('card');
+    await fireEvent.press(card);
+    await fireEvent.press(card);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    mockStack.cover();
+    await fireEvent.press(card);
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    mockStack.uncover();
+    await fireEvent.press(card);
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  },
+);
 
 it('takes the place on screen from the row, and only the place in the cell from measuring', async () => {
   await renderScreen(<App x={-690} cell={{ measuredX: -700, screenX: 40 }} />);
@@ -144,5 +195,34 @@ it.each(['close', 'fail'])('leaves no photo behind after a %s', async (how) => {
   await fireEvent.press(await screen.findByTestId('card'));
   expect(flying()).toBeTruthy();
   await fireEvent.press(screen.getByTestId(how));
+  expect(flying()).toBeNull();
+});
+
+it.each([
+  [
+    'a swipe back begins',
+    () => {
+      mockStack.startSwipeBack();
+    },
+  ],
+  [
+    'another screen covers the page',
+    () => {
+      mockStack.cover();
+    },
+  ],
+])('leaves no photo behind when %s and the page stays mounted', async (_, leave) => {
+  await renderScreen(
+    <App x={250}>
+      <House />
+    </App>,
+  );
+  await fireEvent.press(await screen.findByTestId('card'));
+  await act(() => {
+    mockStack.startOpening();
+  });
+  expect(flying()).toBeTruthy();
+  await act(leave);
+  expect(screen.getByTestId('fail')).toBeTruthy();
   expect(flying()).toBeNull();
 });

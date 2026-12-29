@@ -124,7 +124,7 @@ export const HousePage = ({
         actions={<SaveButton code={house.code} />}
       />
       <ContactBar code={house.code} onMore={navigation.onContact} onHeight={setBarHeight} />
-      {door.doorY !== null && <TourDoor y={door.doorY} onOpened={navigation.onTour} />}
+      {door.doorY !== null && <TourDoor y={door.doorY} onOpened={door.enter} />}
     </View>
   );
 };

@@ -19,6 +19,7 @@ export const FeaturedCarousel = ({ section }: SectionProps) => {
     <CardRow
       cards={section.items}
       width={Math.min(width * 0.8, LARGE_MAX)}
+      hasParallax
       renderCard={(card, index, cell) => (
         <ResultCard card={card} isGlowing={index === 0} cell={cell} />
       )}

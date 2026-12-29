@@ -18,14 +18,16 @@ import { heroHeight } from './hero-size';
 
 /** The photo blends in over the card in the first part of the way. */
 const BLEND_IN = 0.15;
-/** Nothing took the photo over: the page never opened. */
+/** A page this slow, or one that never opened, has not taken the photo over: show what is below. */
 const LONGEST_FLIGHT = 4000;
 
-/** Fades the photo out once it has arrived and the page shows its own, then removes it. */
+/** Fades the photo out once it has arrived and the page shows its own, or took too long to. */
 const useFlightEnd = ({ id, hasLanded }: Flight, hasArrived: boolean) => {
   const opacity = useSharedValue(1);
+  const [isLate, setIsLate] = useState(false);
+  const isOver = isLate || (hasArrived && hasLanded);
   useEffect(() => {
-    if (!hasArrived || !hasLanded) return;
+    if (!isOver) return;
     // The page's own photo fades in first, or the background would show through both.
     opacity.set(
       withDelay(
@@ -35,15 +37,15 @@ const useFlightEnd = ({ id, hasLanded }: Flight, hasArrived: boolean) => {
         }),
       ),
     );
-  }, [hasArrived, hasLanded, id, opacity]);
+  }, [id, isOver, opacity]);
   useEffect(() => {
     const timer = setTimeout(() => {
-      endFlightById(id);
+      setIsLate(true);
     }, LONGEST_FLIGHT);
     return () => {
       clearTimeout(timer);
     };
-  }, [id]);
+  }, []);
   return opacity;
 };
 

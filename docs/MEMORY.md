@@ -676,6 +676,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into
   the tour is `TourDoor` in `src/features/listing`; it relies on the tour being dark and fading in. The zoom
   through a door inside the tour is `createDoorZoom` in `packages/tour-viewer`.
+  A screen that another one covers, or that a swipe back starts to close, stays mounted: anything drawn over
+  the app or about to open a screen stops with `useOnLeave` (`src/lib/use-on-leave.ts`). The router opens a
+  screen a moment after `push`, so guard double taps with a flag as well as `isFocused()`.
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`

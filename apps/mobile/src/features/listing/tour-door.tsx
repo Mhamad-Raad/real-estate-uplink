@@ -1,16 +1,17 @@
 import { duration, themes } from '@uplink/design-tokens';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { haptics } from '@/lib/haptics';
 import { useReduceMotion } from '@/lib/reduce-motion';
+import { useOnLeave, useScreenNavigation } from '@/lib/use-on-leave';
 import { coverRadius, doorAt } from './hero-motion';
 
 // The tour is dark in both modes, and so is the door into it.
@@ -22,18 +23,35 @@ const { color } = themes.dark;
  */
 export const useTourDoor = (onTour: () => void) => {
   const isStill = useReduceMotion();
+  const navigation = useScreenNavigation();
   const [doorY, setDoorY] = useState<number | null>(null);
-  // Stays open below the tour while that fades in, and is gone when the visitor comes back.
-  useFocusEffect(
-    useCallback(() => {
-      setDoorY(null);
-    }, []),
-  );
+  // Known at once, also to a second tap that comes before the next render.
+  const step = useRef<'outside' | 'opening' | 'inside'>('outside');
+  const close = useCallback(() => {
+    step.current = 'outside';
+    setDoorY(null);
+  }, []);
+  useFocusEffect(close);
+  // Once inside, the door stays open below the tour while that fades in, until the visitor is back.
+  useOnLeave(() => {
+    if (step.current === 'opening') close();
+  });
+  const enter = () => {
+    if (!navigation.isFocused()) {
+      close();
+      return;
+    }
+    step.current = 'inside';
+    onTour();
+  };
   const open = (y: number) => {
-    if (isStill) onTour();
+    if (step.current !== 'outside') return;
+    haptics.light();
+    step.current = 'opening';
+    if (isStill) enter();
     else setDoorY(y);
   };
-  return { doorY, open };
+  return { doorY, open, enter };
 };
 
 type TourDoorProps = { readonly y: number; readonly onOpened: () => void };
@@ -43,21 +61,18 @@ export const TourDoor = ({ y, onOpened }: TourDoorProps) => {
   const { width, height } = useWindowDimensions();
   const radius = coverRadius(y, { width, height });
   const progress = useSharedValue(0);
-  const [isOpen, setIsOpen] = useState(false);
-  useEffect(() => {
-    progress.set(
-      withTiming(1, { duration: duration.slow, easing: Easing.linear }, (hasFinished) => {
-        if (hasFinished) scheduleOnRN(setIsOpen, true);
-      }),
-    );
-    return () => {
-      cancelAnimation(progress);
-    };
-  }, [progress]);
   const enter = useEffectEvent(onOpened);
   useEffect(() => {
-    if (isOpen) enter();
-  }, [isOpen]);
+    const finish = () => {
+      enter();
+    };
+    // Closing the door also stops this: a shared value cancels its animation when it unmounts.
+    progress.set(
+      withTiming(1, { duration: duration.slow, easing: Easing.linear }, (hasFinished) => {
+        if (hasFinished) scheduleOnRN(finish);
+      }),
+    );
+  }, [progress]);
   const light = useAnimatedStyle(() => ({ transform: [{ scale: doorAt(progress.get()).light }] }));
   const room = useAnimatedStyle(() => ({ transform: [{ scale: doorAt(progress.get()).room }] }));
   const circle = {
