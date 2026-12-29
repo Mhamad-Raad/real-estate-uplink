@@ -185,6 +185,8 @@ describe('ContactSheet', () => {
     expect(screen.queryByTestId('callback-form')).toBeNull();
     const staff = await api.staff.listListings({}, { limit: 50 });
     const page = JSON.stringify(toJSON());
-    for (const { owner } of staff.items) expect(page).not.toContain(owner.name);
+    const owners = staff.items.flatMap(({ owner }) => (owner ? [owner.name] : []));
+    expect(owners).toHaveLength(staff.items.length);
+    for (const name of owners) expect(page).not.toContain(name);
   });
 });
