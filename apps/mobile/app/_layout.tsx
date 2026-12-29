@@ -56,7 +56,9 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
         <Stack.Screen
           name="house/[code]/tour"
           options={{
-            presentation: 'fullScreenModal',
+            // Not a modal: on iOS, VoiceOver cannot reach the contact sheet over a modal.
+            // The back swipe is off, since a swipe looks around the room.
+            gestureEnabled: false,
             // The tour is always dark.
             ...(Platform.OS === 'ios' && { statusBarStyle: 'light' as const }),
           }}

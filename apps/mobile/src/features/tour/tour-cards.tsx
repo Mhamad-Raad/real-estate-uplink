@@ -47,8 +47,8 @@ const NOTE_ICONS = {
 type NoteProps = { readonly note: TourNote; readonly onHide: () => void };
 
 /**
- * One short message over the tour. Goes by itself, or on a tap. The app's toasts cannot be used:
- * iOS draws them behind a full-screen modal such as this one.
+ * One short message over the tour. Goes by itself, or on a tap. Not one of the app's toasts: those
+ * follow the phone's light or dark mode, and the tour is always dark.
  */
 export const TourNoteCard = ({ note, onHide }: NoteProps) => {
   const { t } = useTranslation();

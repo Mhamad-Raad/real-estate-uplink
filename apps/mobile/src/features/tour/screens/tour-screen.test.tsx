@@ -90,7 +90,7 @@ const tourCode = () => {
   return code;
 };
 
-// The app's toasts are left out on purpose: iOS draws them behind the tour.
+// The app's toasts are left out on purpose: the tour shows its own messages.
 const show = async (api: SampleApi = createSampleApi()) => {
   const queryClient = createQueryClient();
   // No retries, and no cache timers left running after a test.

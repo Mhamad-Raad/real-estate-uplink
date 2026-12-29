@@ -479,9 +479,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: a Jest test with its own `QueryClient` must set `gcTime: Infinity` for queries and mutations,
   or the 5-minute clean-up timers keep Jest from exiting. Screens with `OfflineBanner` need `expo-network`
   mocked (`src/features/listing/house-screen.test.tsx`).
-- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. The same
-  goes for the full-screen tour, which shows its own short messages (`use-tour-note.ts`). Sheets
+- 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
+  VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
+  (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
 - 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
 
 - 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
