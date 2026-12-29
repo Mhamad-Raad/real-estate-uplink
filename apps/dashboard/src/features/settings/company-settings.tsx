@@ -1,21 +1,20 @@
 'use client';
 
-import { useSettings, useUpdateSettings } from '@uplink/api-client';
+import { useSettings } from '@uplink/api-client';
 import { isExchangeRateStale, STALE_RATE_DAYS, type StaffSettings } from '@uplink/contracts';
 import { formatDate, formatNumber } from '@uplink/i18n';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '@/lib/staff-role';
 import { useLocale } from '@/lib/use-locale';
-import { writeErrorOf } from '@/lib/write-error';
-import { Button, ErrorState, Field, Input, LoadingRows, toast } from '@/ui';
-import {
-  checkSettings,
-  formOf,
-  type SettingsField,
-  type SettingsForm,
-  type SettingsProblem,
+import { Button, ErrorState, Field, Input, LoadingRows, ReloadNote } from '@/ui';
+import type {
+  SettingsField,
+  SettingsForm,
+  SettingsProblem,
+  SettingsProblems,
 } from './settings-form';
+import { type ReloadSettings, useSettingsForm } from './use-settings-form';
 
 const RATE_LIMITS = { min: formatNumber(100), max: formatNumber(100_000) };
 
@@ -49,7 +48,7 @@ const Group = ({
 
 type FormProps = {
   readonly form: SettingsForm;
-  readonly problems: Partial<Record<SettingsField, SettingsProblem>>;
+  readonly problems: SettingsProblems;
   readonly onChange: (field: SettingsField, value: string) => void;
 };
 
@@ -139,36 +138,24 @@ const Fields = (props: FormProps & { readonly settings: StaffSettings }) => {
 
 const Loaded = ({
   settings,
-  refetch,
+  onReload,
 }: {
   readonly settings: StaffSettings;
-  readonly refetch: () => unknown;
+  readonly onReload: ReloadSettings;
 }) => {
   const { t } = useTranslation();
   const canEdit = useCan('editAreasAndSettings');
-  const update = useUpdateSettings();
-  const [form, setForm] = useState(() => formOf(settings));
-  const [problems, setProblems] = useState<FormProps['problems']>({});
+  const { base, form, problems, change, save, reload, ...state } = useSettingsForm(
+    settings,
+    onReload,
+  );
   return (
     <form
       noValidate
       className="flex flex-col gap-8"
       onSubmit={(event) => {
         event.preventDefault();
-        const checked = checkSettings(form, settings);
-        if ('problems' in checked) {
-          setProblems(checked.problems);
-          return;
-        }
-        setProblems({});
-        update.mutate(checked.request, {
-          onSuccess: () => toast.success(t('dashboardSettings.saved')),
-          onError: (error) => {
-            const isConflict = writeErrorOf(error) === 'conflict';
-            toast.error(t(isConflict ? 'dashboardSettings.conflict' : 'dashboardSettings.failed'));
-            if (isConflict) void refetch();
-          },
-        });
+        save();
       }}
     >
       {!canEdit && (
@@ -176,18 +163,22 @@ const Loaded = ({
           {t('dashboardSettings.readOnly')}
         </p>
       )}
-      <fieldset disabled={!canEdit || update.isPending} className="flex min-w-0 flex-col gap-8">
-        <Fields
-          settings={settings}
-          form={form}
-          problems={problems}
-          onChange={(field, value) => {
-            setForm({ ...form, [field]: value });
+      <fieldset disabled={!canEdit || state.isSaving} className="flex min-w-0 flex-col gap-8">
+        <Fields settings={base} form={form} problems={problems} onChange={change} />
+      </fieldset>
+      {state.hasConflict && (
+        <ReloadNote
+          title={t('dashboardSettings.conflictTitle')}
+          body={t('dashboardSettings.conflictBody')}
+          reloadLabel={t('dashboardSettings.reload')}
+          isReloading={state.isReloading}
+          onReload={() => {
+            void reload();
           }}
         />
-      </fieldset>
+      )}
       {canEdit && (
-        <Button type="submit" isLoading={update.isPending} className="self-start">
+        <Button type="submit" isLoading={state.isSaving} className="self-start">
           {t('dashboardSettings.save')}
         </Button>
       )}
@@ -204,7 +195,14 @@ export const CompanySettings = () => {
     if (settings.isPending) return <LoadingRows rows={7} />;
     if (settings.data === undefined) return <ErrorState onRetry={() => void settings.refetch()} />;
     return (
-      <Loaded key={settings.data.version} settings={settings.data} refetch={settings.refetch} />
+      <Loaded
+        settings={settings.data}
+        onReload={async () => {
+          const fresh = await settings.refetch();
+          // After a failed read the old settings are still there; they are not a fresh answer.
+          return fresh.isSuccess ? fresh.data : undefined;
+        }}
+      />
     );
   };
   return (

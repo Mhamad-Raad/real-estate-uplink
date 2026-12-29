@@ -108,7 +108,7 @@ export const PhotosTab = ({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-reload-scope className="flex flex-col gap-6">
       <FormSection
         title={t('dashboardHouses.photos.heading')}
         hint={`${t('dashboardHouses.photos.hint')} ${listing.isSample ? t('dashboardHouses.photos.samples') : ''}`.trim()}

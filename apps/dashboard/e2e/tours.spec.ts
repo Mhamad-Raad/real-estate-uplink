@@ -1,8 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
 import {
+  answerLeaveQuestion,
   expectAccessible,
   isPhone,
+  moveInHistory,
   setPreferenceCookies,
   setSampleFailure,
   setUpSample,
@@ -118,18 +120,32 @@ inEnglish('editing', () => {
       'Start room',
     );
   });
+});
+
+inEnglish('leaving', () => {
   test('asks before leaving with unsaved changes', async ({ page }) => {
     await openEditor(page);
     await page.getByRole('button', { name: 'Move Hall down' }).click();
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toBe('Leave without saving your changes?');
-      void dialog.dismiss();
-    });
     if (isPhone(page)) await page.getByRole('button', { name: 'Open sections' }).click();
-    await page.getByRole('link', { name: 'Houses' }).first().click();
+    await answerLeaveQuestion(page, 'stay', () =>
+      page.getByRole('link', { name: 'Houses' }).first().click(),
+    );
     if (isPhone(page)) await page.keyboard.press('Escape');
     await expect(page.getByText('Unsaved changes')).toBeVisible();
     await expect(page).toHaveURL(/\/tours\/UPL-0001$/);
+  });
+
+  test('asks before Back drops unsaved changes', async ({ page }) => {
+    await servePanoramas(page);
+    await page.goto('/tours');
+    await page.getByRole('link', { name: `Edit the tour of ${SHOWN_CODE}` }).click();
+    await page.getByRole('button', { name: 'Move Hall down' }).click();
+    await answerLeaveQuestion(page, 'stay', () => moveInHistory(page, -1));
+    await expect(page).toHaveURL(/\/tours\/UPL-0001$/);
+    await expect(page.getByText('Unsaved changes')).toBeVisible();
+    await answerLeaveQuestion(page, 'leave', () => moveInHistory(page, -1));
+    await expect(page).toHaveURL(/\/tours$/);
+    await expect(page.getByRole('region', { name: 'Houses and their tours' })).toBeVisible();
   });
 });
 

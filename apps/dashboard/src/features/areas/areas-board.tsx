@@ -83,6 +83,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
           setEditing({ area, start: writableArea(area) });
         }}
         onAdd={onAdd}
+        onConflict={() => void areas.refetch()}
       />
     );
   };
@@ -138,6 +139,12 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
             area={editing.area}
             start={editing.start}
             areas={areas.data}
+            onReloaded={(fresh) => {
+              // The sheet may have been closed, or opened for another area, while it was read.
+              setEditing((open) =>
+                open?.area?.id === fresh.id ? { area: fresh, start: writableArea(fresh) } : open,
+              );
+            }}
             onDone={close}
           />
         )}

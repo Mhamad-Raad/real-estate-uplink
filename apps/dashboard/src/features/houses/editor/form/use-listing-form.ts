@@ -11,6 +11,7 @@ import {
   type Resolver,
   useForm,
   type UseFormReset,
+  type UseFormReturn,
 } from 'react-hook-form';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -79,6 +80,32 @@ const listingResolver =
 
 const sameValues = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The tab's fields, checked as part of the whole house. */
+const useHouseForm = <Values extends FieldValues>(
+  listing: StaffListing,
+  slice: FormSlice<Values>,
+  t: TFunction,
+) =>
+  useForm<Values, unknown, ListingWrite>({
+    resolver: listingResolver(listing, slice, t),
+    defaultValues: slice.toValues(listing),
+    mode: 'onTouched',
+  });
+
+/** Starts over from the saved house, and puts back the fields typed again after `sent` left. */
+const startFromSaved = <Values extends FieldValues>(
+  form: Pick<UseFormReturn<Values, unknown, ListingWrite>, 'getValues' | 'reset'>,
+  sent: Values,
+  start: () => void,
+) => {
+  const now = Object.entries(structuredClone(form.getValues()));
+  start();
+  const later = now.filter(([name, value]) => !sameValues(value, sent[name]));
+  if (later.length === 0) return;
+  const edited = { ...form.getValues(), ...Object.fromEntries(later) };
+  form.reset(edited, { keepDefaultValues: true });
+};
+
 /**
  * This tab's fields on top of a newer house, which carries the other tabs' changes. Undefined when
  * this tab's part changed there too (a real conflict) or the result breaks a rule.
@@ -139,7 +166,8 @@ const useBaseHouse = <Values extends FieldValues>(
  * and shows each broken rule on its own field in the screen's language. A save sends the version
  * the fields were read from; when someone saved first, the tab says so instead of overwriting.
  * If this tab's part is the same in their version (another tab's save, or a save that crossed a
- * refetch), it saves this tab's fields once more onto their house instead.
+ * refetch), it saves this tab's fields once more onto their house instead. What is typed while a
+ * save runs stays, as a new change on top of the saved house.
  */
 export const useListingForm = <Values extends FieldValues>(
   listing: StaffListing,
@@ -148,11 +176,7 @@ export const useListingForm = <Values extends FieldValues>(
 ) => {
   const { t } = useTranslation();
   const save = useSaveListing(listing.id);
-  const form = useForm<Values, unknown, ListingWrite>({
-    resolver: listingResolver(listing, slice, t),
-    defaultValues: slice.toValues(listing),
-    mode: 'onTouched',
-  });
+  const form = useHouseForm(listing, slice, t);
   const { base, setBase, trouble, setTrouble, startFrom } = useBaseHouse(listing, slice, {
     isDirty: form.formState.isDirty,
     isSaving: save.isPending,
@@ -165,11 +189,14 @@ export const useListingForm = <Values extends FieldValues>(
     });
 
   const send = (write: ListingWrite, from: StaffListing, isRetry: boolean) => {
+    const sent = structuredClone(form.getValues());
     save.mutate(
       { version: from.version, listing: write },
       {
         onSuccess: (saved) => {
-          startFrom(saved);
+          startFromSaved(form, sent, () => {
+            startFrom(saved);
+          });
           toast.success(t('dashboardHouses.save.saved'));
         },
         onError: (error) => {
