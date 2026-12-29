@@ -3,6 +3,7 @@ import {
   type ActivityEntry,
   type ActivityQuery,
   type ChangeListingStatusRequest,
+  type FeatureListingRequest,
   type ListingWrite,
   PAGE_LIMIT,
   type Overview,
@@ -10,12 +11,14 @@ import {
   type ReorderListingPhotosRequest,
   type SaveListingRequest,
   type SaveTourRequest,
+  type SetListingPricesRequest,
   type ChangeTourStatusRequest,
   type StaffTour,
   type StaffLeadQuery,
   type StaffListing,
   type StaffListingQuery,
   type StaffSubmissionQuery,
+  type UnfeatureListingRequest,
 } from '@uplink/contracts';
 import type { CallOptions } from '../port.ts';
 import { queryKeys } from '../query-keys.ts';
@@ -79,6 +82,7 @@ const useListingSaved = () => {
     await Promise.all(
       [
         queryKeys.staff.listings(),
+        queryKeys.staff.listingPrices(listing.id),
         queryKeys.staff.overview(),
         queryKeys.staff.activity(),
         queryKeys.public.all(),
@@ -87,13 +91,50 @@ const useListingSaved = () => {
   };
 };
 
+/** The key is made once per form send (`createIdempotencyKey`), so a retry adds the house once. */
 export const useCreateListing = () => {
   const api = useUplinkApi();
   const onSuccess = useListingSaved();
   return useMutation({
-    mutationFn: (listing: ListingWrite) => api.staff.createListing(listing),
+    mutationFn: ({ listing, idempotencyKey }: { listing: ListingWrite; idempotencyKey: string }) =>
+      api.staff.createListing(listing, { idempotencyKey }),
     onSuccess,
   });
+};
+
+export const useSetListingPrices = (id: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: SetListingPricesRequest) => api.staff.setListingPrices(id, request),
+    onSuccess,
+  });
+};
+
+export const useFeatureListing = (id: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: FeatureListingRequest) => api.staff.featureListing(id, request),
+    onSuccess,
+  });
+};
+
+export const useUnfeatureListing = (id: string) => {
+  const api = useUplinkApi();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: UnfeatureListingRequest) => api.staff.unfeatureListing(id, request),
+    onSuccess,
+  });
+};
+
+/** A house's price history, newest change first. */
+export const useListingPrices = (id: string) => {
+  const api = useUplinkApi();
+  return usePagedQuery(queryKeys.staff.listingPrices(id), (page, options) =>
+    api.staff.listListingPrices(id, page, options),
+  );
 };
 
 /** A save that hits VERSION_CONFLICT means someone else saved first: reload and try again. */

@@ -114,6 +114,7 @@ describe('hooks', () => {
     });
     const { owner, title, price, facts, features, areaId, location } = listing;
     const { locationPrecision, description, featured, propertyType } = listing;
+    if (owner === undefined) throw new Error('The sample acts as the owner, who sees it.');
     const write = { owner, price, facts, features, areaId, location, locationPrecision };
     await act(() =>
       result.current.save.mutateAsync({

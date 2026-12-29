@@ -3,6 +3,7 @@ const REQUEST_HEADERS = [
   'accept',
   'content-type',
   'idempotency-key',
+  'if-match',
   'origin',
   'sec-fetch-site',
 ] as const;

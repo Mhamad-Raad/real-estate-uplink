@@ -21,5 +21,18 @@ export const pageSchema = <Item extends z.ZodType>(item: Item) =>
     nextCursor: cursorSchema.nullable(),
   });
 
+/** A page request as a URL's query sends it: every value is text. */
+export const pageQuerySchema = z.strictObject({
+  cursor: cursorSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(PAGE_LIMIT.max).optional(),
+});
+
+/** The query values of a page request, to put in a URL. */
+export const pageQueryOf = ({ cursor, limit }: PageRequest): Record<string, string> => ({
+  ...(cursor !== undefined && { cursor }),
+  ...(limit !== undefined && { limit: String(limit) }),
+});
+
 export type PageRequest = z.input<typeof pageRequestSchema>;
+export type PageQuery = z.infer<typeof pageQuerySchema>;
 export type Page<Item> = { readonly items: readonly Item[]; readonly nextCursor: string | null };

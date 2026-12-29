@@ -2,7 +2,15 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
 import { migrateDatabase } from '../src/migrate.ts';
-import { areas, auditLog, listings, media, staff, submissions } from '../src/schema/index.ts';
+import {
+  areas,
+  auditLog,
+  listingPrices,
+  listings,
+  media,
+  staff,
+  submissions,
+} from '../src/schema/index.ts';
 
 const url = inject('databaseUrl');
 const { db, close } = createDatabase({
@@ -120,13 +128,31 @@ describe('schema', () => {
       .insert(staff)
       .values({ name: 'Test', email: `${code}@example.com`, role: 'agent' })
       .returning({ id: staff.id });
+    const [area] = await db
+      .insert(areas)
+      .values({ kind: 'city', nameI18n: { ckb: 'شار' } })
+      .returning({ id: areas.id });
+    const point = { lng: 45.43, lat: 35.56 };
     return {
       code,
       propertyType: 'house',
       deal: 'sale',
+      payment: 'cash',
       currency: 'USD',
+      officialPrice: 100_000_00,
+      ourPrice: 95_000_00,
+      priceUsdCents: 95_000_00,
+      sizeM2: 200,
+      furnished: false,
+      areaId: area?.id ?? '',
+      location: point,
+      publicLocation: point,
       titleI18n: { ckb: 'خانوو' },
+      descriptionI18n: { ckb: 'خانوویەک' },
+      ownerName: 'Sample Owner',
+      ownerPhone: '+9647500000998',
       createdBy: author?.id ?? '',
+      updatedBy: author?.id ?? '',
     } as const;
   };
 
@@ -136,29 +162,77 @@ describe('schema', () => {
       { officialPrice: 100_000_00, ourPrice: 120_000_00 },
       { officialPrice: 100_000_00, ourPrice: 0 },
       { officialPrice: -5, ourPrice: -10 },
-      { installmentMonths: 0 },
-      { downPayment: -1 },
       { deposit: -1 },
     ]) {
       await expect(db.insert(listings).values({ ...listing, ...bad })).rejects.toThrow();
     }
-    await db
-      .insert(listings)
-      .values({ ...listing, officialPrice: 100_000_00, ourPrice: 95_000_00 });
+    await db.insert(listings).values(listing);
     const saved = await db.select().from(listings).where(eq(listings.code, 'UPL-9001'));
     expect(saved[0]?.ourPrice).toBe(95_000_00);
   });
 
-  it('has a public point exactly when it has a location', async () => {
-    const listing = await newListing('UPL-9003');
-    const point = { lng: 45.43, lat: 35.56 };
-    await expect(db.insert(listings).values({ ...listing, location: point })).rejects.toThrow();
+  it('keeps the deal, payment and terms columns in agreement', async () => {
+    const listing = await newListing('UPL-9005');
+    const plan = { downPayment: 10_000_00, monthlyPayment: 1_000_00, installmentMonths: 120 };
+    for (const bad of [
+      { deal: 'rent' },
+      { deal: 'rent', payment: null },
+      { rentPeriod: 'monthly' },
+      { payment: 'installments' },
+      { payment: 'installments', ...plan, installmentMonths: 0 },
+      { payment: 'installments', ...plan, installmentMonths: 361 },
+      { ...plan },
+      { deposit: 500_00 },
+    ] as const) {
+      await expect(db.insert(listings).values({ ...listing, ...bad })).rejects.toThrow();
+    }
+    const rent = { deal: 'rent', payment: null, rentPeriod: 'yearly', deposit: 500_00 } as const;
     await expect(
-      db.insert(listings).values({ ...listing, publicLocation: point }),
+      db.insert(listings).values({ ...listing, code: 'UPL-9006', ...rent }),
+    ).resolves.toBeDefined();
+    await expect(
+      db.insert(listings).values({ ...listing, payment: 'installments', ...plan }),
+    ).resolves.toBeDefined();
+  });
+
+  it('keeps a Featured place whole', async () => {
+    const listing = await newListing('UPL-9007');
+    await expect(
+      db.insert(listings).values({ ...listing, featuredUntil: new Date() }),
+    ).rejects.toThrow();
+    await expect(db.insert(listings).values({ ...listing, featuredRank: 1 })).rejects.toThrow();
+  });
+
+  it('shows the exact point of a house whose place is shown', async () => {
+    const listing = await newListing('UPL-9003');
+    const elsewhere = { lng: 45.4, lat: 35.5 };
+    await expect(
+      db.insert(listings).values({ ...listing, publicLocation: elsewhere }),
     ).rejects.toThrow();
     await expect(
-      db.insert(listings).values({ ...listing, location: point, publicLocation: point }),
+      db.insert(listings).values({
+        ...listing,
+        locationPrecision: 'approximate',
+        publicLocation: elsewhere,
+      }),
     ).resolves.toBeDefined();
+  });
+
+  it('keeps a price history row on one basis', async () => {
+    const listing = await newListing('UPL-9008');
+    const [house] = await db.insert(listings).values(listing).returning({ id: listings.id });
+    const row = {
+      listingId: house?.id ?? '',
+      field: 'installment_months',
+      newValue: 12,
+      currency: 'USD',
+      changedBy: listing.createdBy,
+    } as const;
+    await expect(db.insert(listingPrices).values({ ...row, deal: 'rent' })).rejects.toThrow();
+    await expect(
+      db.insert(listingPrices).values({ ...row, deal: 'sale', rentPeriod: 'monthly' }),
+    ).rejects.toThrow();
+    await expect(db.insert(listingPrices).values({ ...row, deal: 'sale' })).resolves.toBeDefined();
   });
 
   it('keeps owner documents and submission media private', async () => {

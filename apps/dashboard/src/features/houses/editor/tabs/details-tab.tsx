@@ -181,7 +181,8 @@ export const DetailsTab = ({
     <ListingFormFrame state={state} label={t('dashboardHouses.details.heading')}>
       <AboutSection form={state.form} />
       <FeaturesSection form={state.form} />
-      <OwnerSection form={state.form} />
+      {/* Left out of the answer for roles that do not handle the deal: empty fields would mislead. */}
+      {listing.owner !== undefined && <OwnerSection form={state.form} />}
     </ListingFormFrame>
   );
 };
