@@ -1,10 +1,26 @@
 import { createApp } from '../../src/app.ts';
 import { RateLimitedError } from '../../src/shared/kernel/errors.ts';
+import { STAFF_ROLES, type StaffRole } from '../../src/shared/kernel/permissions/index.ts';
 import type { RateLimitRule } from '../../src/shared/kernel/rate-limit.ts';
 import { STAFF_ID } from './area-fixtures.ts';
 import { inMemoryUseCases } from './in-memory-use-cases.ts';
 import { memoryLogger } from './logger.ts';
 import { inMemoryAuth } from './in-memory-auth-app.ts';
+
+const isRole = (value: string): value is StaffRole =>
+  (STAFF_ROLES as readonly string[]).includes(value);
+
+/** The id each role signs in with; the owner is the areas tests' `STAFF_ID`. */
+export const TEST_STAFF_IDS: Readonly<Record<StaffRole, string>> = {
+  owner: STAFF_ID,
+  admin: '00000000-0000-7000-8000-0000000000f2',
+  agent: '00000000-0000-7000-8000-0000000000f3',
+  photographer: '00000000-0000-7000-8000-0000000000f4',
+  viewer: '00000000-0000-7000-8000-0000000000f5',
+};
+
+const testActorOf = (header: string | undefined) =>
+  header === undefined || !isRole(header) ? null : { id: TEST_STAFF_IDS[header], role: header };
 
 /** No proxy, and the dashboard the staff routes expect. */
 export const TEST_ADDRESSES = { TRUST_PROXY: 0, DASHBOARD_ORIGIN: 'http://localhost:3000' };
@@ -16,7 +32,7 @@ export const TEST_LIMITS = {
 
 /**
  * The HTTP app on in-memory use cases. The rate limiter refuses every hit after `limit`, and the
- * header `X-Test-Staff: owner` signs in as an owner.
+ * header `X-Test-Staff: <role>` signs in as that role, with its id from `TEST_STAFF_IDS`.
  */
 export const inMemoryApp = (limit = Number.POSITIVE_INFINITY) => {
   const hits: { rule: RateLimitRule; subject: string }[] = [];
@@ -32,10 +48,7 @@ export const inMemoryApp = (limit = Number.POSITIVE_INFINITY) => {
       hits.push({ rule, subject });
       return hits.length > limit ? Promise.reject(new RateLimitedError(30)) : Promise.resolve();
     },
-    resolveActor: (c) =>
-      Promise.resolve(
-        c.req.header('X-Test-Staff') === 'owner' ? { id: STAFF_ID, role: 'owner' } : null,
-      ),
+    resolveActor: (c) => Promise.resolve(testActorOf(c.req.header('X-Test-Staff'))),
   });
   return { app, hits, memory };
 };

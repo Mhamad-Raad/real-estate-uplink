@@ -31,6 +31,13 @@ const writeOfArea = ({ parentId, kind, name, aliases, centroid, mapView }: Staff
   mapView,
 });
 
+const ownerOf = (listing: StaffListing) => {
+  if (listing.owner === undefined) throw new Error('The sample acts as the owner, who sees it.');
+  return listing.owner;
+};
+
+const key = { idempotencyKey: 'sample-create-key-0001' };
+
 const writeOf = (listing: StaffListing): ListingWrite => ({
   propertyType: listing.propertyType,
   price: listing.price,
@@ -41,7 +48,7 @@ const writeOf = (listing: StaffListing): ListingWrite => ({
   locationPrecision: listing.locationPrecision,
   title: listing.title,
   description: listing.description,
-  owner: listing.owner,
+  owner: ownerOf(listing),
   featured: listing.featured,
 });
 
@@ -170,14 +177,14 @@ describe('sample staff listings', () => {
       listing: writeOf(listing),
     });
     expect(kept.areaId).toBe(area.id);
-    expect(await codeOf(api.staff.createListing(writeOf(listing)))).toBe('VALIDATION_FAILED');
+    expect(await codeOf(api.staff.createListing(writeOf(listing), key))).toBe('VALIDATION_FAILED');
   });
 
   it('refuses a house in an area that does not exist, as a broken rule', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
     const missing = { ...writeOf(listing), areaId: '00000000-0000-7000-a000-0000000000ff' };
-    const refusal = await api.staff.createListing(missing).catch((error: unknown) => error);
+    const refusal = await api.staff.createListing(missing, key).catch((error: unknown) => error);
     expect(refusal).toMatchObject({ code: 'VALIDATION_FAILED', details: { rule: 'area_missing' } });
   });
 
@@ -205,7 +212,7 @@ describe('sample staff listings', () => {
       api.staff
         .saveListing(sold.id, { version: sold.version, listing: { ...writeOf(sold), featured } })
         .catch((error: unknown) => error),
-      api.staff.createListing({ ...writeOf(sold), featured }).catch((error: unknown) => error),
+      api.staff.createListing({ ...writeOf(sold), featured }, key).catch((error: unknown) => error),
     ]);
     for (const refusal of refusals) {
       expect(refusal).toMatchObject({
@@ -256,7 +263,7 @@ describe('sample staff listings', () => {
   it('creates a draft with the next code', async () => {
     const api = fresh();
     const listing = await api.staff.getListing(sampleListingId(1));
-    const created = await api.staff.createListing({ ...writeOf(listing), featured: null });
+    const created = await api.staff.createListing({ ...writeOf(listing), featured: null }, key);
     expect(staffListingSchema.parse(created)).toMatchObject({
       code: 'UPL-0021',
       status: 'draft',
