@@ -38,7 +38,9 @@ Facts only. No secrets, keys, passwords or personal data.
   bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
-  and staff routes under `/v1/staff/listings` are built (#94, API part). Next for listings: the dashboard
+  and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
+  pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
+  on samples (Iteration 5 connects it). Next for listings: the dashboard
   houses table and editor on the real API through the HTTP adapter (it must add the new port methods and
   the create key), then photos with a public media origin
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
@@ -584,6 +586,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (left out without it).
 - The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). Only the
   sample adapter runs it so far; the HTTP adapter runs it once it has the house calls.
+- Public house reads have their own port, adapter (`drizzle-public-houses.ts`) and presenters, and never select
+  the owner, notes, staff ids or the exact point; the map box compares only `public_location`. Every new
+  `/v1/public/*` route must be added to `ENDPOINTS` in `public-private-fields.test.ts`, or that test fails.
+- `public-listings-samples.test.ts` sends the same searches to the API on seeded Postgres and to the sample
+  adapter and expects the same answers. Change both sides together.
+- Public queries must repeat the partial indexes' condition word for word (`PUBLIC` in the listings schema),
+  written in and not as parameters. Areas are left joins and the photo check is a scalar subquery on purpose:
+  with inner joins or `exists` Postgres sorted the whole city (`public-listings-plans.test.ts`, 5,000 houses).
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
