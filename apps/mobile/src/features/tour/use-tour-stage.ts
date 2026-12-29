@@ -1,5 +1,6 @@
 import type { GyroscopeState } from '@uplink/contracts';
-import { useReducer, useRef, type ActionDispatch, type RefObject } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useReducer, useRef, type ActionDispatch, type RefObject } from 'react';
 import { haptics } from '@/lib/haptics';
 import type { TourViewHandle } from './tour-view';
 import { INITIAL_TOUR_STATE, tourReducer, type TourAction, type TourPanel } from './tour-state';
@@ -58,6 +59,15 @@ const useViewerEvents = (
 /** Everything the tour screen does with the viewer: rooms, panels, info points and the gyroscope. */
 export const useTourStage = (viewer: RefObject<TourViewHandle | null>) => {
   const [state, dispatch] = useReducer(tourReducer, INITIAL_TOUR_STATE);
+  // A panel is a native modal, which would stay on top of a screen a link opens over the tour.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        dispatch({ type: 'closePanel' });
+      },
+      [],
+    ),
+  );
   const notes = useTourNote();
   const viewerEvents = useViewerEvents(dispatch, notes);
   return {

@@ -36,6 +36,8 @@ const mockRouter = {
 };
 const mockNetwork = { isConnected: true, isInternetReachable: true };
 const mockParams = { code: '' };
+/** Another screen opens over the tour. */
+const mockLeave: { now?: () => void } = {};
 
 jest.mock('react-native-gesture-handler', () => ({}));
 jest.mock('expo-network', () => ({
@@ -65,6 +67,11 @@ jest.mock('react-native-webview', () => ({
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => () => void) => {
+    mockUseEffect(() => {
+      mockLeave.now = effect();
+    }, [effect]);
+  },
 }));
 
 const SCRIPT = /^window\.uplinkTour && window\.uplinkTour\.receive\((.*)\); true;$/s;
@@ -196,6 +203,16 @@ describe('TourScreen', () => {
       { type: 'goToScene', sceneId: 'garden' },
       { type: 'goToScene', sceneId: 'hall' },
     ]);
+  });
+
+  it('closes an open panel when another screen opens, or it would stay on top of it', async () => {
+    await showFirstRoom();
+    await fireEvent.press(screen.getByTestId('tour-rooms'));
+    expect(screen.getByText('You are here')).toBeTruthy();
+    await act(() => {
+      mockLeave.now?.();
+    });
+    expect(screen.queryByText('You are here')).toBeNull();
   });
 
   it('closes the info panel and opens the contact sheet for this house from Ask', async () => {
