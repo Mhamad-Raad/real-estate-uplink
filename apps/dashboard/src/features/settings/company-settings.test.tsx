@@ -62,7 +62,26 @@ const save = () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save the settings' }));
 };
 
+/** Whether closing the tab now would make the browser ask first. */
+const asksOnClose = () => {
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+};
+
 describe('CompanySettings', () => {
+  it('asks before leaving with typed changes, and not once they are saved', async () => {
+    await show();
+    expect(asksOnClose()).toBe(false);
+    type(RATE, '1700');
+    expect(asksOnClose()).toBe(true);
+    save();
+    await waitFor(() => {
+      expect(asksOnClose()).toBe(false);
+    });
+    expect(field(RATE).value).toBe('1700');
+  });
+
   it('keeps what was typed when someone else saves, and says so', async () => {
     const { api, refetch } = await show();
     type('Email', 'typed.sample@example.com');
@@ -77,11 +96,15 @@ describe('CompanySettings', () => {
     expect((await api.staff.getSettings()).usdToIqd).toBe(1600);
     expect(field('Email').value).toBe('typed.sample@example.com');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }));
+    const reload = screen.getByRole('button', { name: 'Reload' });
+    reload.focus();
+    fireEvent.click(reload);
     await waitFor(() => {
       expect(field(RATE).value).toBe('1600');
     });
     expect(screen.queryByText(CONFLICT)).toBeNull();
+    // The Reload button is gone; the keyboard goes on from the first field.
+    expect(document.activeElement).toBe(field('Phone number'));
     type('Email', 'typed.sample@example.com');
     save();
     await waitFor(async () => {

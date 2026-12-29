@@ -71,8 +71,9 @@ test('company settings: keeps what was typed when someone else saves first', asy
   await expect(company.getByLabel('Email')).toHaveValue('typed.sample@example.com');
   await expectAccessible(page);
 
-  await conflict.getByRole('button', { name: 'Reload' }).click();
+  await conflict.getByRole('button', { name: 'Reload' }).press('Enter');
   await expect(conflict).toBeHidden();
+  await expect(company.getByLabel('Phone number')).toBeFocused();
   await expect(company.getByLabel('Dinars for one US dollar')).toHaveValue('1600');
   await company.getByLabel('Email').fill('typed.sample@example.com');
   await company.getByRole('button', { name: 'Save the settings' }).click();

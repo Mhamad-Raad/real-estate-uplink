@@ -4,6 +4,7 @@ import { useUpdateSettings } from '@uplink/api-client';
 import { settingsRuleCodes, type StaffSettings } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { refusedRuleOf, writeErrorOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import {
@@ -46,6 +47,7 @@ const useFormOnBase = (settings: StaffSettings, isSaving: boolean) => {
       setHasConflict(true);
     }
   }
+  useLeaveGuard(!isSameForm(form, formOf(base)));
   return { base, form, setForm, problems, setProblems, hasConflict, setHasConflict, startFrom };
 };
 
