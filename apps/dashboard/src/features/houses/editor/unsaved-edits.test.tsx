@@ -1,5 +1,5 @@
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import { UplinkApiProvider } from '@uplink/api-client';
+import { UplinkApiProvider, useStaffListing } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { messages } from '@uplink/i18n/messages';
@@ -41,6 +41,63 @@ describe('unsaved edits in the house editor', () => {
     await waitFor(() => {
       expect(asksOnClose()).toBe(false);
     });
+  });
+
+  it('keeps what is typed while a save runs, on top of what was saved', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    render(<HouseTab code={CODE} tab="prices" />, { wrapper: wrapperFor(api) });
+    const ours = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Price through us' });
+    api.controls.setLatency(60);
+    fireEvent.change(ours, { target: { value: '1000' } });
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+    });
+    fireEvent.change(ours, { target: { value: '1100' } });
+    await waitFor(() => {
+      expect(save.getAttribute('aria-disabled')).toBeNull();
+    });
+    expect(ours.value).toBe('1100');
+    expect(asksOnClose()).toBe(true);
+    expect(screen.queryByText('Someone else saved this house first')).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(asksOnClose()).toBe(false);
+    });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    expect(house?.price.ours).toBe(110_000);
+  });
+
+  it('keeps a photo moved while the order is being saved', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    if (!house) throw new Error(`No sample house ${CODE}.`);
+    const useLoadedOrder = () => {
+      const { data = house } = useStaffListing(house.id);
+      return usePhotoOrder(data, () => Promise.resolve(house));
+    };
+    const { result } = renderHook(useLoadedOrder, { wrapper: wrapperFor(api) });
+    act(() => {
+      result.current.move(0, 1);
+    });
+    api.controls.setLatency(60);
+    act(() => {
+      result.current.save();
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    act(() => {
+      result.current.move(0, 2);
+    });
+    const arranged = result.current.order.map(({ id }) => id);
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.order.map(({ id }) => id)).toEqual(arranged);
+    expect(result.current.isChanged).toBe(true);
+    expect(result.current.trouble).toBeNull();
   });
 
   it('keeps what was typed when the reload after a conflict fails', async () => {
