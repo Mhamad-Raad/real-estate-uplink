@@ -18,6 +18,13 @@ export const LISTING_STATUSES = [
   'rented',
   'archived',
 ] as const;
+/** What customers may see: on the market, held for someone, or just sold or rented. */
+export const PUBLIC_LISTING_STATUSES = [
+  'published',
+  'reserved',
+  'sold',
+  'rented',
+] as const satisfies readonly ListingStatus[];
 export const FEATURE_CODES = [
   'parking',
   'garden',
@@ -43,6 +50,7 @@ export type RentPeriod = (typeof RENT_PERIODS)[number];
 export type LocationPrecision = (typeof LOCATION_PRECISIONS)[number];
 export type DeedType = (typeof DEED_TYPES)[number];
 export type ListingStatus = (typeof LISTING_STATUSES)[number];
+export type PublicListingStatus = (typeof PUBLIC_LISTING_STATUSES)[number];
 export type FeatureCode = (typeof FEATURE_CODES)[number];
 export type Deal = 'sale' | 'rent';
 

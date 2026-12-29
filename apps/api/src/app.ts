@@ -47,7 +47,12 @@ import {
   createStaffListingRoutes,
   type ListingUseCases,
 } from './modules/listings/interface/http/listing-routes.ts';
-import { createListingUseCases } from './wiring.ts';
+import { publicListingGuards } from './modules/listings/interface/http/public-listing-limits.ts';
+import {
+  createPublicListingRoutes,
+  type PublicListingUseCases,
+} from './modules/listings/interface/http/public-listing-routes.ts';
+import { createListingUseCases, createPublicListingUseCases } from './wiring.ts';
 import type { Clock } from './shared/kernel/clock.ts';
 import { createPostgresIdempotencyStore } from './shared/infrastructure/postgres-idempotency-store.ts';
 import {
@@ -92,6 +97,7 @@ export type UseCases = {
   readonly areas: AreaUseCases;
   readonly settings: SettingsUseCases;
   readonly listings: ListingUseCases;
+  readonly publicListings: PublicListingUseCases;
   readonly idempotency: StaffIdempotency;
 };
 
@@ -123,6 +129,7 @@ export const createUseCases = (db: Database, clock: Clock): UseCases => {
       getAppConfig: createGetAppConfig(settings, cities),
     },
     listings: createListingUseCases({ executor, transactions, audit, clock }),
+    publicListings: createPublicListingUseCases({ executor, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
   };
 };
@@ -250,10 +257,12 @@ export const createApp = (dependencies: AppDependencies) => {
   ];
   app.route('/', createPublicSettingsRoutes(useCases.settings, publicRead(rules.appConfig)));
   app.route('/', createPublicAreaRoutes(useCases.areas, publicRead(rules.areas)));
+  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger);
+  const houseGuards = publicListingGuards(publicRead);
+  app.route('/', createPublicListingRoutes(useCases.publicListings, houseGuards, mediaUrl));
   app.use('/v1/staff/*', exceptAuthModule(requireStaff(dependencies.resolveActor)));
   app.route('/', createStaffSettingsRoutes(useCases.settings));
   app.route('/', createStaffAreaRoutes(useCases.areas));
-  const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN, logger);
   const answers = createListingAnswers(useCases.listings.getListing, mediaUrl);
   const listingRoutes = createStaffListingRoutes(
     useCases.listings,

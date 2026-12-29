@@ -1,5 +1,6 @@
 import type { listings } from '@uplink/db';
 import type { Listing } from '../domain/listing.ts';
+import type { Facts } from '../domain/listing-facts.ts';
 import type { ListingPrice, PriceTerms } from '../domain/listing-price.ts';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { ListingRow } from '../application/ports.ts';
@@ -15,11 +16,39 @@ export type OwnedElsewhere = {
 };
 
 /** A row the checks let through always has these; anything else is a broken database. */
-const broken = (what: string): never => {
+export const broken = (what: string): never => {
   throw new Error(`Listing row is broken: ${what}`);
 };
 
-const termsOf = (row: Row): PriceTerms => {
+/** The columns a price is read from. */
+export type PriceColumns = Pick<
+  Row,
+  | 'currency'
+  | 'officialPrice'
+  | 'ourPrice'
+  | 'deal'
+  | 'payment'
+  | 'downPayment'
+  | 'monthlyPayment'
+  | 'installmentMonths'
+  | 'rentPeriod'
+  | 'deposit'
+>;
+
+/** The columns the facts are read from. */
+export type FactsColumns = Pick<
+  Row,
+  | 'bedrooms'
+  | 'bathrooms'
+  | 'sizeM2'
+  | 'landM2'
+  | 'floors'
+  | 'floorNumber'
+  | 'yearBuilt'
+  | 'furnished'
+>;
+
+const termsOf = (row: PriceColumns): PriceTerms => {
   if (row.deal === 'rent') {
     return {
       kind: 'rent',
@@ -38,11 +67,22 @@ const termsOf = (row: Row): PriceTerms => {
   return { kind: 'cash' };
 };
 
-const priceOf = (row: Row): ListingPrice => ({
+export const priceOf = (row: PriceColumns): ListingPrice => ({
   currency: row.currency,
   official: row.officialPrice,
   ours: row.ourPrice,
   terms: termsOf(row),
+});
+
+export const factsOf = (row: FactsColumns): Facts => ({
+  bedrooms: row.bedrooms ?? undefined,
+  bathrooms: row.bathrooms ?? undefined,
+  sizeM2: row.sizeM2,
+  landM2: row.landM2 ?? undefined,
+  floors: row.floors ?? undefined,
+  floorNumber: row.floorNumber ?? undefined,
+  yearBuilt: row.yearBuilt ?? undefined,
+  furnished: row.furnished,
 });
 
 const featuredOf = ({ featuredUntil, featuredRank }: Row) =>
@@ -58,16 +98,7 @@ export const listingOf = (row: Row, owned: OwnedElsewhere): Listing => ({
   propertyType: row.propertyType,
   price: priceOf(row),
   priceUsdCents: row.priceUsdCents,
-  facts: {
-    bedrooms: row.bedrooms ?? undefined,
-    bathrooms: row.bathrooms ?? undefined,
-    sizeM2: row.sizeM2,
-    landM2: row.landM2 ?? undefined,
-    floors: row.floors ?? undefined,
-    floorNumber: row.floorNumber ?? undefined,
-    yearBuilt: row.yearBuilt ?? undefined,
-    furnished: row.furnished,
-  },
+  facts: factsOf(row),
   features: row.features,
   deedType: row.deedType ?? undefined,
   areaId: row.areaId,
