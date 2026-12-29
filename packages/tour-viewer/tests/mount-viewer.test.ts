@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import type { GyroscopeState } from '@uplink/contracts';
+import type { GyroscopeState, ViewerOptions } from '@uplink/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountTourViewer } from '../src/viewer.ts';
+import { TRANSITION_MS } from '../src/transition.ts';
+import { mountTourViewer, type TourViewer } from '../src/viewer.ts';
 import { FakeViewer } from './fake-viewer.ts';
 import { sampleTour } from './sample-tour.ts';
 
@@ -29,7 +30,9 @@ fake.Viewer = FakeViewer;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const mount = () => {
+const mounted: TourViewer[] = [];
+
+const mount = (options: Partial<ViewerOptions> = {}) => {
   const heard = {
     changing: [] as string[],
     scenes: [] as string[],
@@ -40,7 +43,7 @@ const mount = () => {
   document.body.append(container);
   const viewer = mountTourViewer(
     container,
-    { tour: sampleTour, options: { lowMemory: false, reduceMotion: false } },
+    { tour: sampleTour, options: { lowMemory: false, reduceMotion: false, ...options } },
     {
       onSceneChanging: (id) => heard.changing.push(id),
       onSceneChanged: (id) => heard.scenes.push(id),
@@ -49,6 +52,7 @@ const mount = () => {
       onGyroscope: (state) => heard.gyroscope.push(state),
     },
   );
+  mounted.push(viewer);
   const page = FakeViewer.latest;
   if (!page) throw new Error('No viewer was made.');
   /** The room asked for last, by the address of its first image. */
@@ -82,6 +86,8 @@ beforeEach(() => {
   vi.stubGlobal('DeviceOrientationEvent', { requestPermission: () => Promise.resolve('granted') });
 });
 afterEach(() => {
+  // A door still zooming would go on in the next test's frames.
+  for (const viewer of mounted.splice(0)) viewer.destroy();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -217,5 +223,146 @@ describe('mountTourViewer changing rooms', () => {
     await settle();
     expect(page.loads).toHaveLength(1);
     expect(heard.scenes).toEqual(['hall', 'hall']);
+  });
+});
+
+describe('mountTourViewer zooming through a door', () => {
+  /** The page's clock and its frames, moved by the test. */
+  const fakeFrames = () => {
+    let now = 0;
+    let next = 0;
+    const frames = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      next += 1;
+      frames.set(next, callback);
+      return next;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const draw = (after: number) => {
+      now += after;
+      const due = [...frames.values()];
+      frames.clear();
+      for (const callback of due) callback(now);
+    };
+    return { draw, waiting: () => frames.size };
+  };
+
+  /** In the hall, at the zoom the visitor chose. */
+  const mountInHall = async (options?: Partial<ViewerOptions>, zoom = 0) => {
+    const frames = fakeFrames();
+    const tour = mount(options);
+    await tour.arrive();
+    tour.page.zoom(zoom);
+    return { ...tour, ...frames };
+  };
+
+  /** Halfway into the kitchen, where the zoom is closest. */
+  const mountHalfway = async (options?: Partial<ViewerOptions>, zoom = 0) => {
+    const tour = await mountInHall(options, zoom);
+    await tour.tapDoor();
+    await tour.arrive();
+    tour.draw(0);
+    tour.draw(TRANSITION_MS / 2);
+    return tour;
+  };
+
+  it('goes in and comes back to the zoom the visitor had', async () => {
+    const { page, draw, waiting } = await mountHalfway({}, 20);
+    expect(page.zoomLevel).toBeGreaterThan(40);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBe(20);
+    expect(waiting()).toBe(0);
+  });
+
+  it('waits for the picture, so a room that fails leaves the zoom alone', async () => {
+    const { page, heard, draw, waiting, tapDoor } = await mountInHall();
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    await tapDoor();
+    draw(100);
+    expect(page.zoomLevel).toBe(0);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    expect(heard.errors).toEqual(['panorama']);
+    expect(waiting()).toBe(0);
+  });
+
+  it('is back out when a newer change cuts it short, even if that one fails', async () => {
+    const { viewer, page, waiting } = await mountHalfway();
+    viewer.goToScene('hall');
+    await settle();
+    expect(page.zoomLevel).toBe(0);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    expect(page.zoomLevel).toBe(0);
+    expect(waiting()).toBe(0);
+  });
+
+  it('ends at the first zoom when another door is tapped on the way', async () => {
+    const { page, arrive, tapDoor, draw } = await mountHalfway({}, 10);
+    await tapDoor();
+    await arrive();
+    draw(0);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBeGreaterThan(30);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBe(10);
+  });
+
+  it('leaves the zoom to a visitor who pinches on the way', async () => {
+    const { page, draw, waiting } = await mountHalfway();
+    page.zoom(60);
+    draw(16);
+    expect(page.zoomLevel).toBe(60);
+    expect(waiting()).toBe(0);
+  });
+
+  it('keeps following the phone', async () => {
+    const { viewer, page, heard, arrive, tapDoor, draw } = await mountInHall();
+    viewer.setGyroscope(true);
+    await settle();
+    await tapDoor();
+    await arrive();
+    draw(0);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBeGreaterThan(0);
+    draw(TRANSITION_MS / 2);
+    await settle();
+    expect(heard.gyroscope).toEqual(['on', 'on']);
+  });
+
+  it('goes back at once on a memory warning, and does not zoom after it', async () => {
+    const { viewer, page, arrive, tapDoor, waiting } = await mountHalfway();
+    viewer.switchToLowMemory();
+    expect(page.zoomLevel).toBe(0);
+    await arrive();
+    await tapDoor();
+    await arrive();
+    expect(waiting()).toBe(0);
+  });
+
+  it('stops when the viewer is taken away', async () => {
+    const { viewer, waiting } = await mountHalfway();
+    viewer.destroy();
+    expect(waiting()).toBe(0);
+    mounted.length = 0;
+  });
+
+  it.each([{ reduceMotion: true }, { lowMemory: true }])(
+    'does not zoom with %o',
+    async (option) => {
+      const { page, waiting } = await mountHalfway(option);
+      expect(page.zoomLevel).toBe(0);
+      expect(waiting()).toBe(0);
+    },
+  );
+
+  it('does not zoom to a room picked from the list', async () => {
+    const { viewer, page, arrive, waiting } = await mountInHall();
+    viewer.goToScene('kitchen');
+    await arrive();
+    expect(page.loads).toHaveLength(2);
+    expect(waiting()).toBe(0);
   });
 });

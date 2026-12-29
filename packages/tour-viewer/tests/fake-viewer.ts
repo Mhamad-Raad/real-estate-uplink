@@ -62,6 +62,7 @@ export class FakeViewer extends EventTarget {
   preloading: Promise<void> = Promise.resolve();
   readonly textureLoader = { preloadPanorama: () => this.preloading };
   readonly position = { yaw: 0.5, pitch: 0.25 };
+  zoomLevel = 0;
   readonly loads: Load[] = [];
   private readonly plugins = new Map<string, AbstractPlugin>();
   private endLoad: ((isDone: boolean) => void) | undefined;
@@ -88,7 +89,10 @@ export class FakeViewer extends EventTarget {
     return { width: 390, height: 844 };
   }
   getZoomLevel() {
-    return 0;
+    return this.zoomLevel;
+  }
+  zoom(level: number) {
+    this.zoomLevel = Math.min(100, Math.max(0, level));
   }
   stopAll() {
     emit(this, events.StopAllEvent);

@@ -5,11 +5,12 @@ import { MarkersPlugin } from '@photo-sphere-viewer/markers-plugin';
 import { VirtualTourPlugin, type VirtualTourNode } from '@photo-sphere-viewer/virtual-tour-plugin';
 import type { GyroscopeState, Tour, TourErrorCode, ViewerOptions } from '@uplink/contracts';
 import { PANORAMA_COLOR } from './colors.ts';
+import { createDoorZoom } from './door-zoom.ts';
 import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.ts';
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
-import { transitionFor } from './transition.ts';
+import { transitionFor, zoomsThrough } from './transition.ts';
 
 export type TourViewerEvents = {
   /** A room is on its way. Only for a page that shows a loader; the dashboard preview does not. */
@@ -73,7 +74,13 @@ export const describeError = (error: unknown) =>
 const createViewer = (
   container: HTMLElement,
   { tour, sceneId, options, files = NO_LOCAL_FILES }: TourViewerSetup,
-  onRoomChange: (sceneId: string) => void,
+  {
+    onRoomChange,
+    isLowMemory,
+  }: {
+    readonly onRoomChange: (sceneId: string, isZooming: boolean) => void;
+    readonly isLowMemory: () => boolean;
+  },
 ) => {
   const transition = transitionFor(tour, options);
   const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
@@ -107,8 +114,9 @@ const createViewer = (
         },
         // Asked for every change (door, app or new nodes) just before the room loads.
         transitionOptions: (to, from, link) => {
-          onRoomChange(to.id);
-          return transition(to, from, link);
+          const isZooming = zoomsThrough(link, { ...options, lowMemory: isLowMemory() });
+          onRoomChange(to.id, isZooming);
+          return transition(to, from, link, isZooming);
         },
       }),
     ],
@@ -180,6 +188,24 @@ const onDoorTap = (viewer: Viewer, setOff: Rooms['setOff']) => {
   });
 };
 
+/** Tells the app of each room reached and each info point tapped in it. */
+const reportRooms = (
+  viewer: Viewer,
+  rooms: Rooms,
+  { onSceneChanged, onHotspotTapped }: Pick<TourViewerEvents, 'onSceneChanged' | 'onHotspotTapped'>,
+) => {
+  viewer
+    .getPlugin<VirtualTourPlugin>(VirtualTourPlugin)
+    .addEventListener('node-changed', ({ node }) => {
+      rooms.currentId = node.id;
+      rooms.pendingId = null;
+      onSceneChanged(node.id);
+    });
+  viewer.getPlugin<MarkersPlugin>(MarkersPlugin).addEventListener('select-marker', ({ marker }) => {
+    onHotspotTapped(rooms.currentId, marker.id);
+  });
+};
+
 /** Takes the visitor to a room the app asked for. The app always hears where they ended up. */
 const roomChanger = (
   viewer: Viewer,
@@ -214,11 +240,16 @@ export const mountTourViewer = (
   let isLowMemory = setup.options.lowMemory;
   const startId = setup.sceneId ?? setup.tour.startSceneId;
   const rooms = createRooms(startId, events);
-  const viewer = createViewer(container, setup, (sceneId) => {
-    rooms.pendingId = sceneId;
+  const viewer = createViewer(container, setup, {
+    onRoomChange: (sceneId, isZooming) => {
+      rooms.pendingId = sceneId;
+      doorZoom.prepare(isZooming);
+    },
+    isLowMemory: () => isLowMemory,
   });
+  const doorZoom = createDoorZoom(viewer);
+  viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-  const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   const onFailure = (error: unknown) => {
     if (isAbortError(error)) return;
     // The room asked for did not open, so the visitor is still where they were.
@@ -227,14 +258,7 @@ export const mountTourViewer = (
     events.onError('panorama', describeError(error));
   };
   onDoorTap(viewer, rooms.setOff);
-  tour.addEventListener('node-changed', ({ node }) => {
-    rooms.currentId = node.id;
-    rooms.pendingId = null;
-    events.onSceneChanged(node.id);
-  });
-  markers.addEventListener('select-marker', ({ marker }) => {
-    events.onHotspotTapped(rooms.currentId, marker.id);
-  });
+  reportRooms(viewer, rooms, events);
   viewer.addEventListener('panorama-error', ({ error }) => {
     onFailure(error);
   });
@@ -244,11 +268,13 @@ export const mountTourViewer = (
     switchToLowMemory: () => {
       if (isLowMemory) return;
       isLowMemory = true;
+      doorZoom.prepare(false);
       // Mid-change, the room on its way is the one to open, not the one being left.
       rooms.pendingId ??= rooms.currentId;
       tour.setNodes(toNodes(setup.tour, true, hotspotElement, setup.files), rooms.pendingId);
     },
     destroy: () => {
+      doorZoom.stop();
       viewer.destroy();
     },
   };
