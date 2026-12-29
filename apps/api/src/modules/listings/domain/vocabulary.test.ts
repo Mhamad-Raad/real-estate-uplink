@@ -12,6 +12,7 @@ import {
   listingStatusSchema,
   locationPrecisionSchema,
   MAX_AMOUNT as CONTRACT_MAX_AMOUNT,
+  MAX_FEATURED_DAYS,
   MAX_FEATURED_RANK as CONTRACT_MAX_FEATURED_RANK,
   MAX_INSTALLMENT_MONTHS as CONTRACT_MAX_MONTHS,
   MIN_PHOTOS_TO_PUBLISH as CONTRACT_MIN_PHOTOS,
@@ -26,7 +27,7 @@ import {
 } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { cashPrice, savedListing } from '../../../../tests/support/listing-fixtures.ts';
-import { MAX_FEATURED_RANK } from './listing.ts';
+import { MAX_FEATURED_MS, MAX_FEATURED_RANK } from './listing.ts';
 import { isListingCode, listingCodeOf } from './listing-code.ts';
 import { LISTING_RULES, PRICE_PROBLEMS, PUBLISH_PROBLEMS } from './listing-errors.ts';
 import { FACT_LIMITS, factProblems, isAreaM2, type Facts } from './listing-facts.ts';
@@ -66,6 +67,7 @@ describe('the listing vocabulary', () => {
     expect(MAX_INSTALLMENT_MONTHS).toBe(CONTRACT_MAX_MONTHS);
     expect(MIN_PHOTOS_TO_PUBLISH).toBe(CONTRACT_MIN_PHOTOS);
     expect(MAX_FEATURED_RANK).toBe(CONTRACT_MAX_FEATURED_RANK);
+    expect(MAX_FEATURED_MS).toBe(MAX_FEATURED_DAYS * 24 * 60 * 60 * 1000);
     expect(FACT_LIMITS.rooms).toBe(CONTRACT_FACT_LIMITS.rooms);
     expect(FACT_LIMITS.areaM2.max).toBe(CONTRACT_FACT_LIMITS.sizeM2);
     expect(FACT_LIMITS.floors).toBe(CONTRACT_FACT_LIMITS.floors);

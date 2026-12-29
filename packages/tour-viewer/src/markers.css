@@ -14,6 +14,9 @@
 }
 
 .uplink-door-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   inline-size: 56px;
   block-size: 56px;
@@ -22,6 +25,17 @@
   background: color-mix(in srgb, var(--uplink-accent) 35%, transparent);
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--uplink-accent) 70%, transparent);
   animation: uplink-pulse 1.8s ease-out infinite;
+}
+
+/* A chevron pointing up: walk forward through the door. */
+.uplink-door-arrow {
+  box-sizing: border-box;
+  inline-size: 16px;
+  block-size: 16px;
+  margin-block-start: 6px;
+  border-block-start: 4px solid var(--uplink-text);
+  border-inline-start: 4px solid var(--uplink-text);
+  transform: rotate(45deg);
 }
 
 .uplink-door-name {

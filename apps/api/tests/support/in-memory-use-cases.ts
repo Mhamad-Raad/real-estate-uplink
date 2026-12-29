@@ -19,6 +19,42 @@ import { InMemoryAreaRepository } from './in-memory-areas.ts';
 import { InMemoryAuditLog } from './in-memory-audit-log.ts';
 import { cityDirectory, InMemorySettingsRepository } from './in-memory-settings.ts';
 import { inMemoryTransactions } from './in-memory-transactions.ts';
+import { InMemoryIdempotencyStore } from './in-memory-idempotency-store.ts';
+import { InMemoryListingStore } from './in-memory-listings.ts';
+import { AREAS as LISTING_AREAS } from './listing-fixtures.ts';
+import { createChangeListingStatus } from '../../src/modules/listings/application/change-listing-status.ts';
+import { createCreateListing } from '../../src/modules/listings/application/create-listing.ts';
+import {
+  createFeatureListing,
+  createUnfeatureListing,
+} from '../../src/modules/listings/application/feature-listing.ts';
+import {
+  createGetStaffListing,
+  createListingViews,
+  createListPriceHistory,
+  createListStaffListings,
+} from '../../src/modules/listings/application/read-listings.ts';
+import { createSetListingPrices } from '../../src/modules/listings/application/set-listing-prices.ts';
+import { createUpdateListing } from '../../src/modules/listings/application/update-listing.ts';
+import type { ListingUseCases } from '../../src/modules/listings/interface/http/listing-routes.ts';
+
+/** The listings use cases on the in-memory store. */
+const listingUseCases = (store: InMemoryListingStore, now: () => Date): ListingUseCases => {
+  const writes = store.dependencies(now);
+  const reads = store.readDependencies();
+  return {
+    listListings: createListStaffListings(reads),
+    getListing: createGetStaffListing(reads),
+    listingViews: createListingViews(store.photos),
+    listPriceHistory: createListPriceHistory(reads),
+    createListing: createCreateListing(writes),
+    updateListing: createUpdateListing(writes),
+    setListingPrices: createSetListingPrices(writes),
+    changeListingStatus: createChangeListingStatus(writes),
+    featureListing: createFeatureListing(writes),
+    unfeatureListing: createUnfeatureListing(writes),
+  };
+};
 
 /** Every use case on in-memory adapters, holding one governorate, city and neighbourhood. */
 export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
@@ -35,6 +71,8 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       Promise.resolve(settings.stored?.values.cityIds.includes(id) ?? false),
   };
   const inUse = new Set<string>();
+  const listingStore = new InMemoryListingStore();
+  for (const area of Object.values(LISTING_AREAS)) listingStore.areas.set(area.id, area);
   const usage = { isInUse: (id: string) => Promise.resolve(inUse.has(id)) };
   const writes = { areas, offeredCities: offered, usage, audit, transactions };
   const useCases: UseCases = {
@@ -50,6 +88,8 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       updateSettings: createUpdateSettings({ settings, cities, audit, transactions, clock }),
       getAppConfig: createGetAppConfig(settings, cities),
     },
+    listings: listingUseCases(listingStore, clock.now),
+    idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
   };
-  return { useCases, areas, settings, log, inUse };
+  return { useCases, areas, settings, log, inUse, listingStore };
 };

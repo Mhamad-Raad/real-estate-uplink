@@ -11,6 +11,7 @@ const valid = {
 // Everything production needs besides the setting a test is about.
 const PRODUCTION_BASE = {
   DASHBOARD_ORIGIN: 'https://admin.example.com',
+  MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
   SMTP_URL: 'smtps://user:key@smtp.example.com:465',
   MAIL_FROM: 'Uplink <team@example.com>',
 };
@@ -54,7 +55,7 @@ describe('loadEnv', () => {
     });
   });
 
-  it('needs the auth secret, mail and the dashboard address in production', () => {
+  it('needs the auth secret, mail, and the dashboard and media addresses in production', () => {
     const problems = problemsOf({
       NODE_ENV: 'production',
       DATABASE_URL: valid.DATABASE_URL,
@@ -64,10 +65,22 @@ describe('loadEnv', () => {
     });
     expect(problems.map((problem) => problem.split(':')[0])).toEqual([
       'AUTH_SECRET',
+      'MEDIA_PUBLIC_ORIGIN',
       'SMTP_URL',
       'MAIL_FROM',
       'DASHBOARD_ORIGIN',
     ]);
+  });
+
+  it('needs https for the media address in production, and no path', () => {
+    const base = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
+    expect(problemsOf(base)).toEqual([]);
+    expect(problemsOf({ ...base, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
+      'MEDIA_PUBLIC_ORIGIN: must use https in production',
+    ]);
+    expect(
+      problemsOf({ ...valid, MEDIA_PUBLIC_ORIGIN: 'https://media.example.com/x/' }),
+    ).toHaveLength(1);
   });
 
   it('reads numbers, flags and origin lists', () => {

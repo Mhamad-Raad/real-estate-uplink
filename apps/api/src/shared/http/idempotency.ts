@@ -24,6 +24,17 @@ export type IdempotencyOptions = {
   readonly scopeOf: (c: Context<AppEnv>) => string;
   readonly ttlSeconds?: number;
   readonly staleSeconds?: number;
+  /** What is kept of an answer and how a retry is answered from it; by default the whole answer. */
+  readonly answers?: IdempotentAnswers;
+};
+
+/**
+ * For answers that hold what a retry may no longer see (personal data, a role's view): keep only
+ * a reference, and build the replay from it for whoever sends the retry.
+ */
+export type IdempotentAnswers = {
+  readonly keep: (answer: SavedResponse) => SavedResponse;
+  readonly replay: (c: Context<AppEnv>, saved: SavedResponse) => Promise<Response>;
 };
 
 const KEY = /^[A-Za-z0-9_-]{8,128}$/;
@@ -61,11 +72,17 @@ class NotKept extends Error {
   override readonly name = 'NotKept';
 }
 
-const replay = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
+/** The saved answer as it was, marked as a replay. */
+export const replaySaved = (c: Context<AppEnv>, { status, body }: SavedResponse) => {
   if (!isContentful(status)) throw new Error('Saved idempotent answer has a bad status');
   c.header('Idempotent-Replayed', 'true');
   c.header('Content-Type', 'application/json');
   return c.body(JSON.stringify(body), status);
+};
+
+const WHOLE_ANSWERS: IdempotentAnswers = {
+  keep: (answer) => answer,
+  replay: (c, saved) => Promise.resolve(replaySaved(c, saved)),
 };
 
 /**
@@ -91,6 +108,7 @@ const releaseQuietly = async (c: Context<AppEnv>, store: IdempotencyStore, claim
 export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEnv> => {
   const ttl = (options.ttlSeconds ?? DAY_SECONDS) * 1000;
   const stale = (options.staleSeconds ?? STALE_SECONDS) * 1000;
+  const answers = options.answers ?? WHOLE_ANSWERS;
   return async (c, next) => {
     const key = c.req.header('Idempotency-Key');
     if (key === undefined || !KEY.test(key)) {
@@ -113,7 +131,7 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
         claimId = claim.claimId;
         break;
       case 'replay':
-        return replay(c, claim.response);
+        return answers.replay(c, claim.response);
       case 'in_progress':
         throw new IdempotencyInProgressError();
       case 'mismatch':
@@ -125,7 +143,7 @@ export const idempotent = (options: IdempotencyOptions): MiddlewareHandler<AppEn
       await options.transactions.run(async () => {
         await next();
         if (!shouldSave(c.res)) throw new NotKept();
-        const answer = { status: c.res.status, body: await readBody(c.res) };
+        const answer = answers.keep({ status: c.res.status, body: await readBody(c.res) });
         if (!(await options.store.save(claimId, answer))) throw new IdempotencyClaimLostError();
       });
     } catch (error) {

@@ -12,10 +12,22 @@ import { inMemoryAuth } from './in-memory-auth-app.ts';
 
 export const OWNER: Actor = { id: '00000000-0000-7000-8000-0000000001f1', role: 'owner' };
 export const VIEWER: Actor = { id: '00000000-0000-7000-8000-0000000001f2', role: 'viewer' };
-const ACTORS = new Map([
-  ['owner', OWNER],
-  ['viewer', VIEWER],
-]);
+export const ADMIN: Actor = { id: '00000000-0000-7000-8000-0000000001f3', role: 'admin' };
+export const AGENT: Actor = { id: '00000000-0000-7000-8000-0000000001f4', role: 'agent' };
+export const PHOTOGRAPHER: Actor = {
+  id: '00000000-0000-7000-8000-0000000001f5',
+  role: 'photographer',
+};
+const ACTORS = new Map<string, Actor>(
+  [OWNER, VIEWER, ADMIN, AGENT, PHOTOGRAPHER].map((actor) => [actor.role, actor]),
+);
+
+/** The role's member, or with `id`, another member in that role (a role changed since). */
+const actorOf = (role: string | undefined, id: string | undefined): Actor | null => {
+  const actor = ACTORS.get(role ?? '');
+  if (actor === undefined) return null;
+  return id === undefined ? actor : { ...actor, id };
+};
 
 const areaRow = (area: Area) => ({
   id: area.id,
@@ -27,10 +39,10 @@ const areaRow = (area: Area) => ({
   mapView: area.mapView,
 });
 
-/** Two staff members, a governorate, a city on offer, a neighbourhood and every setting. */
+/** A member of each role, a governorate, a city on offer, a neighbourhood and every setting. */
 const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
   await db.insert(staff).values(
-    [OWNER, VIEWER].map(({ id, role }) => ({
+    [...ACTORS.values()].map(({ id, role }) => ({
       id,
       role,
       name: `Sample ${role}`,
@@ -52,7 +64,8 @@ const addFixtures = async (db: ReturnType<typeof connectDatabase>['db']) => {
 
 /**
  * A database of the file's own, with the fixtures, and the app on it as the API runs it. The
- * header `X-Test-Staff: owner` or `viewer` signs in.
+ * header `X-Test-Staff: <role>` signs in as that role's member; `X-Test-Staff-Id` gives the
+ * member another id, as when someone's role changed.
  */
 export const routeDatabase = async (name: string) => {
   const urls = await createScratchDatabase(inject('ownerUrl'), name);
@@ -70,14 +83,22 @@ export const routeDatabase = async (name: string) => {
     useCases: createUseCases(db, { now: () => new Date() }),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
-    resolveActor: (c) => Promise.resolve(ACTORS.get(c.req.header('X-Test-Staff') ?? '') ?? null),
+    resolveActor: (c) =>
+      Promise.resolve(actorOf(c.req.header('X-Test-Staff'), c.req.header('X-Test-Staff-Id'))),
   });
-  const send = async (method: string, path: string, as?: string, body?: unknown) =>
+  const send = async (
+    method: string,
+    path: string,
+    as?: string,
+    body?: unknown,
+    headers: Record<string, string> = {},
+  ) =>
     app.request(path, {
       method,
       headers: {
         ...(as === undefined ? {} : { 'X-Test-Staff': as }),
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });

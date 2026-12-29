@@ -24,7 +24,10 @@ import {
   createSamples,
   sampleAreaId,
   samplePhotoFile,
+  sampleTourFile,
   SAMPLE_EPOCH,
+  SAMPLE_MEDIA_ORIGIN,
+  SAMPLE_TOUR_FILES,
 } from '../src/samples/index.ts';
 
 const samples = createSamples();
@@ -96,11 +99,55 @@ describe('samples', () => {
     }
   });
 
+  it('opens every sample room with a door in full view on a narrow phone', () => {
+    // The viewer shows 90 degrees from top to bottom; this is what fits across 390 x 844 points,
+    // less half a door marker (96 points) so that its ring and name are not cut off.
+    const across = (points: number) => Math.atan(points / (844 / 2));
+    const reach = across(390 / 2 - 96 / 2);
+    for (const { initialView, links } of samples.tours.flatMap(({ scenes }) => scenes)) {
+      const distances = links.map(({ yaw }) => Math.abs(yaw - initialView.yaw));
+      expect(Math.min(...distances)).toBeLessThan(reach);
+    }
+  });
+
   it('uses only sample photos that exist in the repo', () => {
     const urls = samples.listings.flatMap(({ photos }) =>
       photos.flatMap(({ variants }) => variants),
     );
     expect(urls.every(({ url }) => samplePhotoFile(url) !== undefined)).toBe(true);
+  });
+
+  it('uses only sample tour files that ship with the app', () => {
+    const files = samples.tours.flatMap(({ scenes }) =>
+      scenes.flatMap(({ tiles }) => {
+        const [level] = tiles.levels;
+        const tileUrls: string[] = [];
+        for (let col = 0; col < (level?.cols ?? 0); col++) {
+          for (let row = 0; row < (level?.rows ?? 0); row++) {
+            tileUrls.push(`${tiles.tilesUrl}/0/${String(col)}_${String(row)}.jpg`);
+          }
+        }
+        return [tiles.baseUrl, ...tileUrls];
+      }),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((url) => sampleTourFile(url) === undefined)).toEqual([]);
+    expect(new Set(files.map(sampleTourFile))).toEqual(new Set(SAMPLE_TOUR_FILES));
+  });
+
+  it('finds no sample tour file outside the sample rooms', () => {
+    const tours = `${SAMPLE_MEDIA_ORIGIN}/tours`;
+    for (const url of [
+      'https://media.example.com/tours/UPL-0001/hall/base.jpg',
+      `${tours}/UPL-0001/attic/base.jpg`,
+      `${tours}/UPL-0001/hall/tiles/0/9_9.jpg`,
+      `${tours}/UPL-0001/hall/../kitchen/base.jpg`,
+      `${tours}/../photos/house-1.jpg`,
+      `${tours}/UPL-0001/hall/base.jpg?x=1`,
+    ]) {
+      expect(sampleTourFile(url), url).toBeUndefined();
+    }
+    expect(sampleTourFile(`${tours}/UPL-0001/hall/tiles/0/3_1.jpg`)).toBe('hall/tiles/0/3_1.jpg');
   });
 
   it('builds the same data every time', () => {
@@ -132,6 +179,7 @@ describe('public samples', () => {
       for (const view of [card, detail, pin]) {
         expect(keysOf(view).filter((key) => PRIVATE_KEYS.includes(key))).toEqual([]);
         const text = JSON.stringify(view);
+        if (listing.owner === undefined) throw new Error('Every sample house has its owner.');
         expect(text).not.toContain(listing.owner.phone);
         expect(text).not.toContain(listing.owner.name);
         if (listing.internalNotes) expect(text).not.toContain(listing.internalNotes);

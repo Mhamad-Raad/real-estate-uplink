@@ -1,4 +1,4 @@
-import type { SceneTiles, TileLevel } from '@uplink/contracts';
+import { tilePath, type SceneTiles, type TileLevel } from '@uplink/contracts';
 
 /**
  * Phones short of memory stop at this width. A full 8192 level is up to 128 MB of textures,
@@ -6,8 +6,7 @@ import type { SceneTiles, TileLevel } from '@uplink/contracts';
  */
 export const LOW_MEMORY_MAX_WIDTH = 4096;
 
-/** The one layout of tile files, shared with the media worker: `<tilesUrl>/<level>/<col>_<row>.jpg`. */
-export const tilePath = (level: number, col: number, row: number) => `${level}/${col}_${row}.jpg`;
+export { tilePath };
 
 export const tileUrl = (tiles: SceneTiles, level: number, col: number, row: number) => {
   const folder = tiles.tilesUrl.endsWith('/') ? tiles.tilesUrl : `${tiles.tilesUrl}/`;

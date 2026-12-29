@@ -156,7 +156,7 @@ describe('HouseScreen', () => {
     await screen.findByTestId('house-page');
     const staff = await api.staff.listListings({}, { limit: 50 });
     const house = staff.items.find(({ code }) => code === 'UPL-0002');
-    if (!house) throw new Error('The sample house exists');
+    if (!house?.owner) throw new Error('The sample house exists, with its owner');
     const page = JSON.stringify(toJSON());
     expect(page).not.toContain(house.owner.name);
     expect(page).not.toContain(house.owner.phone.slice(4));

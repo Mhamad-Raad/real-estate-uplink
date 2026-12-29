@@ -1,4 +1,4 @@
-import type { ApiErrorCode } from '@uplink/contracts';
+import type { ApiErrorCode, StaffRole } from '@uplink/contracts';
 import { type PrivateSampleHouse, createSamples } from '@uplink/contracts/samples';
 import type { UplinkApi } from '../port.ts';
 import { samplePublicApi } from './public-api.ts';
@@ -17,6 +17,13 @@ export type SampleApiOptions = {
   readonly now?: () => Date;
   /** Real houses from outside the repo, on a team computer in development only. */
   readonly privateHouses?: readonly PrivateSampleHouse[];
+  /**
+   * The role the caller acts as (the first sample member in it). Owner by default. House answers
+   * leave out the owner and notes, and house writes are refused, as in the API. The finer checks
+   * (who may publish or feature) are the API's only, and a photographer still sees every house,
+   * as sample houses name no photographer.
+   */
+  readonly actAs?: StaffRole;
 };
 
 export type SampleApiControls = {
@@ -35,9 +42,10 @@ export const createSampleApi = ({
   failure = null,
   now = () => new Date(),
   privateHouses = [],
+  actAs = 'owner',
 }: SampleApiOptions = {}): SampleApi => {
   const runtime = { latencyMs, failure };
-  const store = createStore(createSamples(now(), { privateHouses }), runtime, now);
+  const store = createStore(createSamples(now(), { privateHouses }), runtime, now, actAs);
   return {
     public: samplePublicApi(store),
     staff: {

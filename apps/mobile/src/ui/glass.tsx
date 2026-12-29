@@ -49,7 +49,6 @@ export const Glass = ({
   const surface = useGlassSurface(level, blurTarget !== undefined);
   const { color, glass, solidGlass, scheme } = useTheme();
   const token = glass[level];
-  const scrim = { backgroundColor: color.scrim };
   const shape = { borderRadius: radius };
 
   if (surface === 'liquid') {
@@ -66,7 +65,14 @@ export const Glass = ({
         style={[shape, style]}
       >
         {hasText && isVisible && (
-          <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, scrim]} />
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              shape,
+              { backgroundColor: token.nativeScrim ?? color.scrim },
+            ]}
+          />
         )}
         {children}
       </GlassView>
@@ -87,7 +93,9 @@ export const Glass = ({
               {...(blurTarget && { blurTarget, blurMethod: 'dimezisBlurViewSdk31Plus' as const })}
             />
           )}
-          {hasText && !isSolid && <View style={[StyleSheet.absoluteFill, scrim]} />}
+          {hasText && !isSolid && (
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: color.scrim }]} />
+          )}
           <View
             style={[
               StyleSheet.absoluteFill,

@@ -1,4 +1,4 @@
-import { isUplinkApiError, useListing } from '@uplink/api-client';
+import { useListing } from '@uplink/api-client';
 import { listingCodeSchema } from '@uplink/contracts';
 import { screenPadding, space } from '@uplink/design-tokens';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -6,16 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useEndFlight } from '@/features/photo-flight';
+import { leave } from '@/lib/leave';
+import { readFailure, type ReadFailure } from '@/lib/read-failure';
 import { createStyles } from '@/lib/theme';
 import { Button, EmptyState, ErrorState, OfflineBanner } from '@/ui';
 import { HousePage, type HouseNavigation } from '../house-page';
 import { HouseSkeleton } from '../house-skeleton';
-
-const failureKind = (error: unknown) => {
-  if (!isUplinkApiError(error)) return 'failed';
-  if (error.code === 'NOT_FOUND' || error.code === 'VALIDATION_FAILED') return 'missing';
-  return error.code === 'NETWORK' ? 'offline' : 'failed';
-};
 
 /** The message screens of the house page: not found, or failed (maybe offline) with a retry. */
 const Message = ({
@@ -24,7 +20,7 @@ const Message = ({
   onRetry,
   onBrowse,
 }: {
-  readonly kind: 'missing' | 'failed' | 'offline';
+  readonly kind: ReadFailure;
   readonly onBack: () => void;
   readonly onRetry: () => void;
   readonly onBrowse: () => void;
@@ -60,10 +56,10 @@ const HouseLoader = ({
   useEndFlight(code, house.isError);
   if (house.isPending) return <HouseSkeleton />;
   // A house already on screen stays when reading it again fails, unless it is gone.
-  if (house.isError && (!house.data || failureKind(house.error) === 'missing')) {
+  if (house.isError && (!house.data || readFailure(house.error) === 'missing')) {
     return (
       <Message
-        kind={failureKind(house.error)}
+        kind={readFailure(house.error)}
         onBack={navigation.onBack}
         onBrowse={navigation.onBrowse}
         onRetry={() => {
@@ -79,8 +75,7 @@ type Router = ReturnType<typeof useRouter>;
 
 const houseNavigation = (router: Router, code: string) => ({
   onBack: () => {
-    if (router.canGoBack()) router.back();
-    else router.replace('/');
+    leave(router, '/');
   },
   onBrowse: () => {
     router.navigate('/');
