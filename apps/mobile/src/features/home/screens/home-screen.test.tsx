@@ -12,9 +12,14 @@ import { storage } from '@/lib/storage';
 // After the mocks it needs, which run as soon as the search feature loads.
 import { useFilterStore } from '@/features/search';
 import { HomeScreen } from './home-screen';
+import { mockScreen } from '@/lib/tests/navigation';
 
 const mockRouter = mockRouterCalls();
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockStack = mockScreen();
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockStack.navigation,
+}));
 jest.mock('react-native-gesture-handler', () => mockGestures());
 jest.mock('@/features/map', () => ({ CityMap: MockCityMap }));
 jest.mock('expo-network', () => mockNetworkModule());
