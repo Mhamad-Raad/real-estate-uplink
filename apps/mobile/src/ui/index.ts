@@ -28,6 +28,7 @@ export { SegmentedControl } from './segmented-control';
 export { Sheet, sheetOptions } from './sheet';
 export { ListingCardSkeleton, Skeleton } from './skeleton';
 export { StatusBadge } from './status-badge';
+export { StatusBarCover } from './status-bar-cover';
 export { TextField } from './text-field';
 export { ToastProvider, useToast } from './toast';
 export { TopBar } from './top-bar';

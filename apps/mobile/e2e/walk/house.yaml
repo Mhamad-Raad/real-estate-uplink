@@ -1,0 +1,105 @@
+# House pages of every kind, the photos, the contact sheet, the tour and the saved tab.
+appId: com.uplinkstudio.realestate
+---
+- openLink: uplinkrealestate://house/UPL-0002
+- extendedWaitUntil:
+    visible: { id: walk-inside }
+    timeout: 15000
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 20-house-installments, PAGES: 5 } }
+- runFlow: { file: house-top.yaml, env: { CODE: UPL-0003, NAME: 21-house-rent } }
+- runFlow: { file: house-top.yaml, env: { CODE: UPL-0005, NAME: 22-house-approximate } }
+- runFlow: { file: house-top.yaml, env: { CODE: UPL-0006, NAME: 23-house-reserved } }
+- runFlow: { file: house-top.yaml, env: { CODE: UPL-0008, NAME: 24-house-sold } }
+- openLink: uplinkrealestate://house/UPL-9999
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 25-house-not-found
+- openLink: uplinkrealestate://house/UPL-0001
+- extendedWaitUntil:
+    visible: { id: walk-inside }
+    timeout: 15000
+- tapOn: { id: listing-code }
+- tapOn: { id: house-save }
+- takeScreenshot: 26-house-saved
+- tapOn: { id: photo-gallery }
+- extendedWaitUntil:
+    visible: { id: photo-viewer }
+    timeout: 5000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 27-photos
+- tapOn: { id: photo-viewer-close }
+- tapOn: { id: contact-bar-more }
+- extendedWaitUntil:
+    visible: '${output.words.contact}'
+    timeout: 5000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 28-contact
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - swipe: { start: '50%, 60%', end: '50%, 15%', duration: 600 }
+      - waitForAnimationToEnd: { timeout: 2000 }
+- scrollUntilVisible: { element: '${output.words.sendCallback}', timeout: 20000 }
+- scroll
+- tapOn: '${output.words.sendCallback}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 28-contact-errors
+- scrollUntilVisible: { element: { id: callback-name }, direction: UP, timeout: 20000 }
+- tapOn: { id: callback-name }
+- inputText: 'Sara'
+- pressKey: Enter
+- tapOn: { id: callback-phone }
+- inputText: '07501234567'
+- takeScreenshot: 28-contact-keyboard
+- tapOn: '${output.words.contact}'
+- scrollUntilVisible: { element: '${output.words.sendCallback}', timeout: 20000 }
+- scroll
+- tapOn: '${output.words.sendCallback}'
+- extendedWaitUntil:
+    visible: '${output.words.done}'
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 28-contact-sent
+- tapOn: '${output.words.done}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: { id: walk-inside }
+- extendedWaitUntil:
+    visible: { id: tour-room-name }
+    timeout: 30000
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 30-tour
+- tapOn: { id: tour-rooms }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 31-tour-rooms
+- tapOn: { id: tour-room-list-close }
+- tapOn: { id: tour-gyroscope }
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - extendedWaitUntil: { visible: '(Allow|السماح)', timeout: 10000 }
+      - tapOn: '(Allow|السماح)'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 32-tour-gyroscope
+- tapOn: { id: tour-info }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 33-tour-info
+- tapOn: '${output.words.ask}'
+- extendedWaitUntil:
+    visible: '${output.words.contact}'
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 34-tour-ask
+- openLink: uplinkrealestate://house/UPL-9999/tour
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 35-tour-not-found
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: '${output.words.saved}'
+    timeout: 20000
+- tapOn: '${output.words.saved}'
+- extendedWaitUntil:
+    visible: { id: saved-list }
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 36-saved

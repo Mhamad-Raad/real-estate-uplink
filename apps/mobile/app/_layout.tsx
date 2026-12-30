@@ -2,7 +2,7 @@ import { UplinkApiProvider } from '@uplink/api-client';
 import type { Theme } from '@uplink/design-tokens';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -34,10 +34,11 @@ const navigationTheme = ({ scheme, color }: Theme) => {
   };
 };
 
+type StatusBarStyle = 'light' | 'dark';
+type AppStackProps = { readonly theme: Theme; readonly statusBarStyle: StatusBarStyle };
+
 /** First launch: language, intro, city, then the app. A build that is too old sees only the update. */
-const AppStack = ({ theme }: { readonly theme: Theme }) => {
-  // On iOS the screens own the status bar, and their default does not follow a switch made in the app.
-  const statusBarStyle = theme.scheme === 'dark' ? 'light' : 'dark';
+const AppStack = ({ theme, statusBarStyle }: AppStackProps) => {
   const step = useFirstLaunchStep();
   const isBlocked = useMustUpdate();
   const isOpen = step === 'app' && !isBlocked;
@@ -46,6 +47,7 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
       screenOptions={{
         headerShown: false,
         animation: 'fade',
+        // On iOS the screens own the status bar, and their default does not follow a switch made in the app.
         ...(Platform.OS === 'ios' && { statusBarStyle }),
       }}
     >
@@ -107,7 +109,12 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
 const RootLayout = () => {
   const theme = useTheme();
   const [queryClient] = useState(createAppQueryClient);
-  const statusBarStyle = theme.scheme === 'dark' ? 'light' : 'dark';
+  const [isSplashOver, setIsSplashOver] = useState(false);
+  const endSplash = useCallback(() => {
+    setIsSplashOver(true);
+  }, []);
+  // The splash is dark in both modes.
+  const statusBarStyle = theme.scheme === 'dark' || !isSplashOver ? 'light' : 'dark';
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: theme.color.bg }]}>
       <UplinkApiProvider api={api} queryClient={queryClient}>
@@ -115,10 +122,10 @@ const RootLayout = () => {
           <ThemeProvider value={navigationTheme(theme)}>
             {Platform.OS === 'android' && <StatusBar style={statusBarStyle} />}
             <ToastProvider>
-              <AppStack theme={theme} />
+              <AppStack theme={theme} statusBarStyle={statusBarStyle} />
             </ToastProvider>
             <PhotoFlight />
-            <Splash />
+            <Splash onDone={endSplash} />
           </ThemeProvider>
         </I18nextProvider>
       </UplinkApiProvider>

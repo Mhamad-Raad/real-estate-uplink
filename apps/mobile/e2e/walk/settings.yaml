@@ -1,0 +1,27 @@
+# Settings and every page behind it.
+appId: com.uplinkstudio.realestate
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: '${output.words.settings}'
+    timeout: 20000
+- tapOn: '${output.words.settings}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 50-settings, PAGES: 2 } }
+- openLink: uplinkrealestate://city
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 51-city-change
+- openLink: uplinkrealestate://about
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 53-about, PAGES: 2 } }
+- openLink: uplinkrealestate://privacy
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 54-privacy, PAGES: 5 } }
+- openLink: uplinkrealestate://terms
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 55-terms, PAGES: 3 } }
+# Last, since pages opened over a sheet become sheets themselves.
+- openLink: uplinkrealestate://contact
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 56-contact-general

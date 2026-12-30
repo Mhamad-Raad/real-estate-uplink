@@ -1,0 +1,71 @@
+# List your house: each step empty with its errors, filled in, the area picker, and the thanks.
+appId: com.uplinkstudio.realestate
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: '${output.words.submit}'
+    timeout: 20000
+- tapOn: '${output.words.submit}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 40-submit-owner
+- tapOn: '${output.words.next}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 40-submit-owner-errors
+- tapOn: { id: submit-name }
+- inputText: 'Hama Karim'
+- tapOn: { id: submit-phone }
+- inputText: '07501234567'
+- takeScreenshot: 40-submit-owner-keyboard
+- tapOn: '${output.words.step}'
+- tapOn: '${output.words.next}'
+- extendedWaitUntil:
+    visible: { id: 'submit-city-[0-9a-f-]{36}' }
+    timeout: 5000
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 41-submit-house, PAGES: 2 } }
+- scrollUntilVisible: { element: '${output.words.next}', timeout: 20000 }
+- tapOn: '${output.words.next}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 41-submit-house-errors
+- scrollUntilVisible:
+    { element: { id: 'submit-city-[0-9a-f-]{36}' }, direction: UP, timeout: 20000 }
+- tapOn: { id: 'submit-city-[0-9a-f-]{36}', index: 0 }
+- tapOn: { id: submit-area }
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 41-submit-area
+- tapOn: { id: area-search }
+- inputText: 'ankaw'
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 41-submit-area-search
+- tapOn: '${output.words.ankawa}'
+- scrollUntilVisible: { element: { id: submit-deal-rent }, timeout: 20000 }
+- tapOn: { id: submit-type-house }
+- tapOn: { id: submit-deal-rent }
+- takeScreenshot: 41-submit-house-filled
+- scrollUntilVisible: { element: '${output.words.next}', timeout: 20000 }
+- tapOn: '${output.words.next}'
+- extendedWaitUntil:
+    visible: { id: submit-price }
+    timeout: 5000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 42-submit-price
+- tapOn: { id: submit-price }
+- inputText: '1200000'
+- takeScreenshot: 42-submit-price-keyboard
+- tapOn: '${output.words.step}'
+- scrollUntilVisible: { element: '${output.words.next}', timeout: 20000 }
+- tapOn: '${output.words.next}'
+- extendedWaitUntil:
+    visible: { id: submit-consent }
+    timeout: 5000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 43-submit-finish
+- tapOn: { id: submit-consent }
+- scrollUntilVisible: { element: '${output.words.sendHouse}', timeout: 20000 }
+- tapOn: '${output.words.sendHouse}'
+- extendedWaitUntil:
+    visible: { id: submission-reference }
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 44-submit-sent, PAGES: 2 } }

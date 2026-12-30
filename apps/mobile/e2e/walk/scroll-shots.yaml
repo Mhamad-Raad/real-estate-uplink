@@ -1,0 +1,11 @@
+# Screenshots of a page from where it is now to its end: ${NAME}-1 to ${NAME}-${PAGES}.
+appId: com.uplinkstudio.realestate
+---
+- evalScript: ${output.page = 1}
+- repeat:
+    times: ${PAGES}
+    commands:
+      - takeScreenshot: '${NAME}-${output.page}'
+      - swipe: { start: '3%, 78%', end: '3%, 25%', duration: 900 }
+      - waitForAnimationToEnd: { timeout: 1500 }
+      - evalScript: ${output.page = output.page + 1}

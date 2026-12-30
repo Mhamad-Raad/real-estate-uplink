@@ -190,6 +190,6 @@ const useStyles = createStyles(({ color }) => ({
     paddingHorizontal: screenPadding,
     borderTopWidth: 1,
     borderTopColor: color.line,
-    backgroundColor: isIos ? 'transparent' : color.bgRaised,
+    backgroundColor: color.bgRaised,
   },
 }));

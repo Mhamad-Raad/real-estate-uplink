@@ -11,6 +11,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText } from './app-text';
+import { useTheme } from '@/lib/theme';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
 
@@ -23,6 +24,23 @@ type TopBarProps = {
   readonly scrollY: SharedValue<number>;
   readonly onBack: () => void;
   readonly actions?: ReactNode;
+};
+
+/** Fades from the scrim to nothing under the clock, which has no glass of its own over the photo. */
+const StatusBarShade = ({ height }: { readonly height: number }) => {
+  const { color } = useTheme();
+  return (
+    <View
+      pointerEvents="none"
+      style={[
+        styles.shade,
+        {
+          height,
+          experimental_backgroundImage: `linear-gradient(to bottom, ${color.scrim} 60%, transparent)`,
+        },
+      ]}
+    />
+  );
 };
 
 /** Clear over a photo. Turns to glass and shows its title once the page has scrolled. */
@@ -38,6 +56,7 @@ export const TopBar = ({ title, scrollY, onBack, actions }: TopBarProps) => {
   );
   return (
     <Glass level={LEVEL} hasText isVisible={isRaised} style={styles.bar}>
+      {!isRaised && <StatusBarShade height={insets.top + space[3]} />}
       <View style={[styles.row, { marginTop: insets.top }]}>
         <IconButton
           icon="back"
@@ -66,6 +85,7 @@ export const TopBar = ({ title, scrollY, onBack, actions }: TopBarProps) => {
 
 const styles = StyleSheet.create({
   bar: { position: 'absolute', top: 0, start: 0, end: 0 },
+  shade: { position: 'absolute', top: 0, start: 0, end: 0 },
   row: {
     minHeight: minTouchTarget + space[3],
     flexDirection: 'row',

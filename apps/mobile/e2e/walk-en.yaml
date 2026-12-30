@@ -1,0 +1,10 @@
+# Every screen reachable by hand in one language, a screenshot of each. See walk/ for the parts.
+appId: com.uplinkstudio.realestate
+env: { LOCALE: en }
+---
+- runScript: { file: walk/words.js, env: { LOCALE: en } }
+- runFlow: walk/first-launch.yaml
+- runFlow: walk/discover.yaml
+- runFlow: walk/house.yaml
+- runFlow: walk/submit.yaml
+- runFlow: walk/settings.yaml
