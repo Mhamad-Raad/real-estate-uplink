@@ -175,6 +175,19 @@ describe('loadEnv', () => {
     expect(loadEnv({ ...production, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(0);
   });
 
+  it('refuses the owner login in production, and never repeats it', () => {
+    const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
+    const ownerLogin = { DATABASE_MIGRATION_URL: 'postgres://owner:owner-password@db:5432/uplink' };
+    expect(problemsOf({ ...production, ...ownerLogin })).toEqual([
+      'DATABASE_MIGRATION_URL: must not be set in production: it is the owner login, only for migrations',
+    ]);
+    // Listed with everything else that is wrong, so one look at the log is enough.
+    expect(problemsOf({ ...production, ...ownerLogin, TRUST_PROXY: '' })).toHaveLength(2);
+    expect(problemsOf({ ...production, DATABASE_MIGRATION_URL: '' })).toEqual([]);
+    // Locally one `.env` file holds both logins.
+    expect(problemsOf({ ...valid, ...ownerLogin })).toEqual([]);
+  });
+
   it('checks the media storage settings', () => {
     expect(problemsOf({ ...valid, MEDIA_PUBLIC_BUCKET: 'Media_Public' })).toEqual([
       'MEDIA_PUBLIC_BUCKET: must be a bucket name',
