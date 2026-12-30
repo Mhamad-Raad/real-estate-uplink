@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   expectAccessible,
   setPreferenceCookies,
@@ -6,6 +6,7 @@ import {
   setUpSample,
   THEMES,
 } from './helpers';
+import { expect, test } from './test';
 
 const LIST = 'Sections on the app’s home';
 

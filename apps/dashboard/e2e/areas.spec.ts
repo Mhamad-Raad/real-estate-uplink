@@ -1,5 +1,6 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 const TREE = 'Governorates, cities and neighbourhoods';
 

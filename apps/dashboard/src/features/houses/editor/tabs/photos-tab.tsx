@@ -126,7 +126,7 @@ export const PhotosTab = ({
         isWide
       >
         <DragDropProvider
-          plugins={(defaults) => [...defaults, accessibility]}
+          plugins={(defaults) => [...defaults, ...accessibility]}
           onDragEnd={({ operation: { source }, canceled }) => {
             if (canceled || !isSortable(source)) return;
             if (source.initialIndex !== source.index)

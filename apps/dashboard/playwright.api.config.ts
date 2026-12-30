@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { API_PORT, DASHBOARD, MAIL_FILE, PORT } from './e2e/api/setup';
+import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT } from './e2e/api/setup';
 
 // The dashboard against the real API on a throwaway database (apps/api/tests/e2e/serve.ts): sign-in,
 // two-factor setup, areas, houses and sign-out, through the dashboard's own `/v1/staff/*`. One flow, in
@@ -36,7 +36,7 @@ export default defineConfig({
       port: PORT,
       timeout: 240_000,
       reuseExistingServer: false,
-      env: { API_PRIVATE_ORIGIN: `http://127.0.0.1:${String(API_PORT)}` },
+      env: { API_PRIVATE_ORIGIN: `http://127.0.0.1:${String(API_PORT)}`, ...MEDIA_ENV },
     },
   ],
 });
