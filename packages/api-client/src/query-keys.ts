@@ -37,6 +37,8 @@ export const queryKeys = {
         : ([ROOT, 'staff', 'listings'] as const),
     listing: (id: string) => [ROOT, 'staff', 'listing', id] as const,
     listingPrices: (id: string) => [ROOT, 'staff', 'listing', id, 'prices'] as const,
+    /** Beside the house, not under it: reading the house again does not read its files again. */
+    listingMedia: (id: string) => [ROOT, 'staff', 'listing-media', id] as const,
     tour: (listingId: string) => [ROOT, 'staff', 'tour', listingId] as const,
     submissions: (query?: StaffSubmissionQuery) =>
       query

@@ -19,6 +19,8 @@ import type {
   ListingWrite,
   Locale,
   MapPin,
+  MediaUpload,
+  MediaUploadLinks,
   Overview,
   Page,
   PageRequest,
@@ -30,6 +32,8 @@ import type {
   SaveListingRequest,
   SaveTourRequest,
   SetListingPricesRequest,
+  StartAgreementUploadRequest,
+  StartMediaUploadRequest,
   ChangeTourStatusRequest,
   StaffArea,
   StaffAreaQuery,
@@ -38,6 +42,7 @@ import type {
   StaffLeadQuery,
   StaffListing,
   StaffListingQuery,
+  StaffMedia,
   StaffMember,
   StaffSettings,
   StaffSubmission,
@@ -79,8 +84,46 @@ export type PublicApi = {
   ): Promise<CreateSubmissionResponse>;
 };
 
+export type SendPartOptions = CallOptions & {
+  /** How many bytes of this part are on their way so far. */
+  readonly onProgress?: (bytes: number) => void;
+};
+
+/**
+ * The files of a house. A file goes to storage in parts through signed links; the worker then
+ * checks it, and it is `ready` or `failed` a little later (`listListingMedia`).
+ */
+export type StaffMediaApi = {
+  /** Every file in any status. Documents only for those who may open them. */
+  listListingMedia(listingId: string, options?: CallOptions): Promise<StaffMedia[]>;
+  startMediaUpload(
+    listingId: string,
+    request: StartMediaUploadRequest,
+    options?: CallOptions,
+  ): Promise<MediaUpload>;
+  /** The owner's signed agreement, kept private; the newest one that is ready is the current one. */
+  startAgreementUpload(
+    listingId: string,
+    request: StartAgreementUploadRequest,
+    options?: CallOptions,
+  ): Promise<MediaUpload>;
+  /** Links for the parts storage does not have yet; none when all are sent. */
+  renewUploadLinks(mediaId: string, options?: CallOptions): Promise<MediaUploadLinks>;
+  /** Sends one part to its link. `FORBIDDEN` means the link ran out: ask for new ones. */
+  sendUploadPart(url: string, part: Blob, options?: SendPartOptions): Promise<void>;
+  completeUpload(mediaId: string, options?: CallOptions): Promise<StaffMedia>;
+  /** Processes a file again that failed with `processing_failed`. */
+  retryMedia(mediaId: string, options?: CallOptions): Promise<StaffMedia>;
+  removeMedia(mediaId: string, options?: CallOptions): Promise<void>;
+  /**
+   * A private document's bytes. Its signed link stays inside the adapter, so no page, address bar,
+   * cache or log ever holds it. Every opening is written to the audit log.
+   */
+  readDocument(mediaId: string, options?: CallOptions): Promise<Blob>;
+};
+
 /** What the dashboard reads and writes. Every write sends the version it read. */
-export type StaffApi = {
+export type StaffApi = StaffMediaApi & {
   getOverview(options?: CallOptions): Promise<Overview>;
   listListings(
     query: StaffListingQuery,

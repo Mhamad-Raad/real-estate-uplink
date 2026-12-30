@@ -5,6 +5,7 @@ import {
   mediaContentTypeSchema,
   mediaFailureSchema,
   mediaKindSchema,
+  mediaRuleCodes,
   mediaStatusSchema,
   MIN_PHOTOS_TO_PUBLISH,
   PHOTO_LIMITS,
@@ -12,6 +13,7 @@ import {
 } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_TYPES, MEDIA_FAILURES, MEDIA_KINDS, MEDIA_STATUSES } from './media.ts';
+import { MEDIA_RULES } from './media-errors.ts';
 import { MIN_PHOTOS_ON_MARKET, ON_MARKET_STATUSES } from './media-rules.ts';
 import { MAX_FILES, UPLOAD_LIMITS } from './upload-rules.ts';
 
@@ -24,6 +26,7 @@ describe('the media vocabulary', () => {
     expect(MEDIA_STATUSES).toEqual(mediaStatusSchema.options);
     expect(MEDIA_FAILURES).toEqual(mediaFailureSchema.options);
     expect(CONTENT_TYPES).toEqual(mediaContentTypeSchema.options);
+    expect(MEDIA_RULES).toEqual(mediaRuleCodes);
   });
 
   it('has the contracts upload limits', () => {

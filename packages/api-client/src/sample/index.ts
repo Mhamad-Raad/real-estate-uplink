@@ -5,6 +5,7 @@ import { samplePublicApi } from './public-api.ts';
 import { sampleAdminApi } from './staff-admin.ts';
 import { sampleInboxApi } from './staff-inbox.ts';
 import { sampleListingsApi } from './staff-listings.ts';
+import { sampleMediaApi } from './staff-media.ts';
 import { sampleToursApi } from './staff-tours.ts';
 import { createStore } from './store.ts';
 
@@ -50,6 +51,7 @@ export const createSampleApi = ({
     public: samplePublicApi(store),
     staff: {
       ...sampleListingsApi(store),
+      ...sampleMediaApi(store),
       ...sampleToursApi(store),
       ...sampleInboxApi(store),
       ...sampleAdminApi(store),

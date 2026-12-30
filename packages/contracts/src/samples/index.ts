@@ -26,6 +26,7 @@ export {
   SAMPLE_TOUR_ROOMS,
   type SamplePhotoFile,
   type SampleTourRoom,
+  samplePhoto,
   samplePhotoFile,
   sampleTourFile,
 } from './media.ts';
