@@ -269,6 +269,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   It is not a queued job on purpose, so a save with the old rate, a run that died or an older API cannot
   leave a wrong price for good. It never moves `version` or `updated_at`; the audit entry `settings.update`
   is the record. Tests that change the rate call it themselves. Without a running worker prices stay old.
+  PLAN §6 still says a job recomputes them on a change: its new wording waits for the owner's OK.
 - 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
   database) make their own database with `createScratchDatabase` (`@uplink/db/testing`, through
   `tests/support/route-database.ts`). Each costs one migration run, slow on Apple silicon (emulated).
