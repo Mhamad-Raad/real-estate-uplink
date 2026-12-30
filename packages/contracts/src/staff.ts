@@ -109,3 +109,24 @@ export type ActivityEntity = z.infer<typeof activityEntitySchema>;
 export type ActivityEntry = z.infer<typeof activityEntrySchema>;
 export type ActivityQuery = z.infer<typeof activityQuerySchema>;
 export type Overview = z.infer<typeof overviewSchema>;
+
+type OwnerFacts = Pick<StaffMember, 'id' | 'role' | 'isActive' | 'isSample'>;
+
+/**
+ * Whether the team keeps an active owner through this change, so no one locks the team out of its
+ * own settings. A change that takes no owner away is always fine. Sample rows are not owners
+ * anyone signs in as, so beside real members they never count; a team made only of samples
+ * follows the same rule among themselves. The API domain enforces it.
+ */
+export const keepsAnOwner = (
+  team: readonly OwnerFacts[],
+  id: string,
+  change: Pick<UpdateStaffRequest, 'role' | 'isActive'>,
+): boolean => {
+  const isSampleTeam = team.every(({ isSample }) => isSample);
+  const owners = team.filter(
+    ({ role, isActive, isSample }) => role === 'owner' && isActive && (isSampleTeam || !isSample),
+  );
+  const staysOwner = change.role === 'owner' && change.isActive;
+  return staysOwner || !owners.some((owner) => owner.id === id) || owners.length > 1;
+};

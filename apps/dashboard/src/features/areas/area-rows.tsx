@@ -1,11 +1,11 @@
 'use client';
 
-import type { AreaKind, StaffArea } from '@uplink/contracts';
+import { type AreaKind, childAreaKind, type StaffArea } from '@uplink/contracts';
 import { ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, cn, focusRing } from '@/ui';
-import { type AreaNode, CHILD_KIND } from './area-tree';
+import type { AreaNode } from './area-tree';
 import { ArchiveArea } from './archive-area';
 
 export type AreaActions = {
@@ -29,7 +29,7 @@ const RowActions = ({
 }: { readonly node: AreaNode } & AreaActions) => {
   const { t } = useTranslation();
   // An archived area takes no new areas.
-  const child = node.area.archivedAt === null ? CHILD_KIND[node.area.kind] : null;
+  const child = node.area.archivedAt === null ? childAreaKind(node.area.kind) : null;
   if (!canEdit) return null;
   return (
     <>

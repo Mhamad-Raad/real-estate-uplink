@@ -7,6 +7,7 @@ import {
   type UpdateLeadRequest,
   type UpdateSubmissionRequest,
   activityQuerySchema,
+  nextSubmissionStatuses,
   staffLeadQuerySchema,
   staffLeadSchema,
   staffSubmissionQuerySchema,
@@ -24,6 +25,7 @@ import {
   paginate,
   parseInput,
   record,
+  sampleError,
 } from './store.ts';
 
 const newestFirst = <Item extends { readonly createdAt: string }>(items: readonly Item[]) =>
@@ -53,6 +55,9 @@ const updateSubmission = (store: SampleStore, id: string, request: UpdateSubmiss
   );
   const current = findSubmission(store, id);
   checkVersion(current, version);
+  if (status !== current.status && !nextSubmissionStatuses(current.status).includes(status)) {
+    throw sampleError('VALIDATION_FAILED', `A ${current.status} submission cannot be ${status}.`);
+  }
   checkAssignee(store, assignedTo, current.assignedTo);
   if (listingId !== null && !store.state.listings.some((listing) => listing.id === listingId)) {
     throw notFound('The house');

@@ -1,11 +1,25 @@
 import { z } from 'zod';
-import { areaKindSchema } from './shared/enums.ts';
+import { type AreaKind, areaKindSchema } from './shared/enums.ts';
 import { bboxSchema, pointSchema } from './shared/geo.ts';
 import { idSchema, instantSchema, versionSchema } from './shared/ids.ts';
 import { i18nLineSchema, lineSchema, type I18nText } from './shared/text.ts';
 
 export const AREA_NAME_LENGTH = 80;
 export const MAX_AREA_ALIASES = 20;
+
+/**
+ * The kind each area sits in; a governorate sits in nothing. The API domain enforces it; the
+ * sample API and the Areas screen read it here.
+ */
+export const AREA_PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
+  governorate: null,
+  city: 'governorate',
+  neighborhood: 'city',
+};
+
+/** The kind that goes inside this one; null when nothing does. */
+export const childAreaKind = (kind: AreaKind): AreaKind | null =>
+  areaKindSchema.options.find((child) => AREA_PARENT_KIND[child] === kind) ?? null;
 
 /** A governorate, a city or a neighbourhood; each one sits inside its parent. */
 export const areaSchema = z.strictObject({
