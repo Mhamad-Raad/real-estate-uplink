@@ -17,6 +17,9 @@ import { coverRadius, doorAt } from './hero-motion';
 // The tour is dark in both modes, and so is the door into it.
 const { color } = themes.dark;
 
+/** A tour that has not opened by then never will, and the house page gets its door back. */
+const LONGEST_WAIT = 1000;
+
 /**
  * Walking into the tour: `open` opens the door at that height on the screen, then goes to the
  * tour. With Reduce Motion it goes at once, and the tour only fades in.
@@ -27,7 +30,9 @@ export const useTourDoor = (onTour: () => void) => {
   const [doorY, setDoorY] = useState<number | null>(null);
   // Known at once, also to a second tap that comes before the next render.
   const step = useRef<'outside' | 'opening' | 'inside'>('outside');
+  const giveUp = useRef<ReturnType<typeof setTimeout>>(undefined);
   const close = useCallback(() => {
+    clearTimeout(giveUp.current);
     step.current = 'outside';
     setDoorY(null);
   }, []);
@@ -35,13 +40,25 @@ export const useTourDoor = (onTour: () => void) => {
   // Once inside, the door stays open below the tour while that fades in, until the visitor is back.
   useOnLeave(() => {
     if (step.current === 'opening') close();
+    // A swipe back can still be cancelled, so only a page that is covered stops waiting.
+    if (!navigation.isFocused()) clearTimeout(giveUp.current);
   });
+  useEffect(
+    () => () => {
+      clearTimeout(giveUp.current);
+    },
+    [],
+  );
   const enter = () => {
+    if (step.current !== 'opening') return;
     if (!navigation.isFocused()) {
       close();
       return;
     }
     step.current = 'inside';
+    giveUp.current = setTimeout(() => {
+      if (step.current === 'inside' && navigation.isFocused()) close();
+    }, LONGEST_WAIT);
     onTour();
   };
   const open = (y: number) => {
