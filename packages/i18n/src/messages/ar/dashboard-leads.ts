@@ -35,7 +35,6 @@ export const dashboardLeads = {
     nobody: 'لا أحد',
     more: 'عرض المزيد',
     open: 'فتح طلب {{code}}',
-    moveTo: 'نقل إلى',
     drag: 'اسحب طلب {{code}} إلى عمود آخر',
     dragHelp:
       'اضغط المسافة لرفع الطلب، والأسهم لنقله بين الأعمدة، والمسافة مرة ثانية لوضعه. Escape يلغي.',

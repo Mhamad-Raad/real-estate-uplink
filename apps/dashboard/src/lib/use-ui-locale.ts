@@ -1,10 +1,1 @@
-'use client';
-
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@uplink/i18n';
-import { useTranslation } from 'react-i18next';
-
-/** The language the dashboard is shown in. */
-export const useUiLocale = (): Locale => {
-  const { i18n } = useTranslation();
-  return isLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE;
-};
+export { useLocale as useUiLocale } from './use-locale';

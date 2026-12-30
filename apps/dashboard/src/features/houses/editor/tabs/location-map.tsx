@@ -7,7 +7,7 @@ import { createMapStyle } from '@uplink/map-style';
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { useScheme } from '../use-scheme';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 
 type LocationMapProps = {
   /** Where the pin is now; undefined while the typed position is not valid. */
@@ -51,7 +51,7 @@ export const LocationMap = ({
   const marker = useRef<Marker | null>(null);
   const callbacks = useRef({ onPick, onFail });
   const scheme = useScheme();
-  const locale = useUiLocale();
+  const locale = useLocale();
   const first = useRef({ point, start, canPick, scheme, locale, pinLabel });
 
   useEffect(() => {

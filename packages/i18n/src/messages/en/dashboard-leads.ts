@@ -31,7 +31,6 @@ export const dashboardLeads = {
     nobody: 'No one',
     more: 'Show more',
     open: 'Open the lead for {{code}}',
-    moveTo: 'Move to',
     drag: 'Drag the lead for {{code}} to another column',
     dragHelp:
       'Press space to pick up a lead, the arrow keys to move it between columns, and space again to drop it. Escape cancels.',
