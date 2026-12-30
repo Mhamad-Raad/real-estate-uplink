@@ -34,7 +34,7 @@ export class InMemorySettingsRepository implements SettingsRepository {
   };
 
   readonly create = (values: SettingsValues, stamp: GroupChange) => {
-    if (this.stored !== null) return Promise.resolve(false);
+    if (this.stored !== null) return Promise.resolve('complete' as const);
     const changes = {
       contact: stamp,
       minSupportedVersion: stamp,
@@ -43,7 +43,7 @@ export class InMemorySettingsRepository implements SettingsRepository {
       cityIds: stamp,
     };
     this.stored = { values, changes };
-    return Promise.resolve(true);
+    return Promise.resolve('created' as const);
   };
 }
 

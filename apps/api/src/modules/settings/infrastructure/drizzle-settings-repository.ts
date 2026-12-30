@@ -125,6 +125,7 @@ export const createDrizzleSettingsRepository = (executor: () => Executor): Setti
       .values(rows)
       .onConflictDoNothing()
       .returning({ key: settings.key });
-    return added.length === rows.length;
+    if (added.length === rows.length) return 'created';
+    return added.length === 0 ? 'complete' : 'incomplete';
   },
 });

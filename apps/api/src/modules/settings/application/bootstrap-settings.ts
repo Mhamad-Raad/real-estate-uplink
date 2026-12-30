@@ -1,7 +1,7 @@
 import type { Clock } from '../../../shared/kernel/clock.ts';
 import type { Transactions } from '../../../shared/kernel/transactions.ts';
 import type { AuditTrail } from '../../audit/application/audit-trail.ts';
-import { SettingsExistError } from '../domain/settings-errors.ts';
+import { SettingsExistError, SettingsIncompleteError } from '../domain/settings-errors.ts';
 import { ensureCitiesReady, type SettingsValues } from '../domain/settings.ts';
 import type { CityDirectory, SettingsRepository } from './ports.ts';
 import { SETTINGS_ENTITY_ID } from './staff-settings.ts';
@@ -23,8 +23,10 @@ export const createBootstrapSettings =
   ({ settings, cities, audit, transactions, clock }: BootstrapSettingsDependencies) =>
   async (values: SettingsValues): Promise<void> =>
     transactions.run(async () => {
-      if (!(await settings.create(values, { version: 1, updatedAt: clock.now(), updatedBy: null })))
-        throw new SettingsExistError();
+      const stamp = { version: 1, updatedAt: clock.now(), updatedBy: null };
+      const creation = await settings.create(values, stamp);
+      if (creation === 'complete') throw new SettingsExistError();
+      if (creation === 'incomplete') throw new SettingsIncompleteError();
       const ready = await cities.readyCities(values.cityIds, { lock: true });
       ensureCitiesReady(values.cityIds, new Set(ready.map(({ id }) => id)));
       await audit.recordSystemWrite({

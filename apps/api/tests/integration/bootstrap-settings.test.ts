@@ -122,7 +122,10 @@ describe('the first settings', () => {
   it('never fill in around rows that exist, and undo the whole write', async () => {
     await db.delete(settings).where(eq(settings.key, 'contact'));
     const before = await rows();
-    expect((await run(argsWith())).code).toBe(1);
+    const result = await run(argsWith());
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('incomplete');
+    expect(result.err).not.toContain('change them');
     expect(await rows()).toEqual(before);
   });
 
