@@ -1,5 +1,6 @@
 import { createQueryClient, queryKeys, type UplinkApi } from '@uplink/api-client';
 import { type AppConfig, appConfigSchema } from '@uplink/contracts';
+import { reportError } from './report-error';
 import { storage } from './storage';
 
 /** The last good app config: our own numbers, cities and settings, the same for everyone. */
@@ -27,9 +28,10 @@ export const readAppConfigCopy = (): AppConfig | undefined => {
 const writeCopy = (config: AppConfig) => {
   try {
     storage.set(KEY, JSON.stringify(config));
-  } catch {
+  } catch (error) {
     // A phone with no space left keeps the copy it has. The fresh config is still used, as it may
-    // hold a new number or ask for an update.
+    // hold a new number or ask for an update, so this is reported and not thrown.
+    reportError(error);
   }
 };
 

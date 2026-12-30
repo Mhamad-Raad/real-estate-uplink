@@ -684,6 +684,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   and rename the key, or a test phone starts once with the sample phone numbers. Also decide then how an old app
   reads a config with a field it does not know: the strict schema refuses the whole answer, so that app would
   keep its copy and never see a new minimum version.
+- Errors that must not stop the mobile app go to `reportError` (`src/lib/report-error.ts`), which passes them to
+  the app's global error handler. Sentry (Iteration 5) hooks that handler; check that these arrive.
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked

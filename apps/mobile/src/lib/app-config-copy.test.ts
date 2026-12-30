@@ -42,12 +42,17 @@ describe('the copy of the app config', () => {
     expect(readAppConfigCopy()).toEqual(good);
   });
 
-  it('still gives the fresh answer when the phone cannot store it', async () => {
+  it('still gives the fresh answer when the phone cannot store it, and reports why', async () => {
+    const full = new Error('The disk is full');
     jest.spyOn(storage, 'set').mockImplementation(() => {
-      throw new Error('The disk is full');
+      throw full;
     });
+    const handler = jest.fn();
+    jest.spyOn(ErrorUtils, 'getGlobalHandler').mockReturnValue(handler);
     const fresh = await keepAppConfig(createSampleApi()).public.getAppConfig();
     expect(fresh.cities.length).toBeGreaterThan(0);
+    // Not fatal: the app goes on.
+    expect(handler).toHaveBeenCalledWith(full, false);
   });
 
   const fromOldApp = { ...config, exchangeRate: undefined };
