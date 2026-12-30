@@ -6,8 +6,6 @@ import type { Route } from 'next';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { loadPage } from '@/lib/load-page';
-import { pageAfterSignIn } from '@/lib/sign-in-path';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { BackToSignIn } from './auth-links';
@@ -23,6 +21,7 @@ import {
   codeFormSchema,
   fieldErrorKey,
 } from './sign-in-forms';
+import { useOpenDashboard } from './use-open-dashboard';
 
 type Verify = (request: TwoFactorVerifyRequest) => Promise<AuthProblem | undefined>;
 type EntryProps = { readonly verify: Verify; readonly isLeaving: boolean };
@@ -30,6 +29,7 @@ type EntryProps = { readonly verify: Verify; readonly isLeaving: boolean };
 /** Sends the code; the right one signs in and opens the dashboard. */
 const useVerify = (returnTo: Route | undefined) => {
   const auth = useStaffAuth();
+  const openDashboard = useOpenDashboard(returnTo);
   const [problem, setProblem] = useState<AuthProblem>();
   // Keeps the loader on while the dashboard opens, so a second press sends nothing.
   const [isLeaving, setIsLeaving] = useState(false);
@@ -38,7 +38,7 @@ const useVerify = (returnTo: Route | undefined) => {
     try {
       const { session } = await auth.verifyTwoFactor(request);
       setIsLeaving(true);
-      loadPage(pageAfterSignIn(session, returnTo));
+      openDashboard(session);
       return undefined;
     } catch (error) {
       const found = noticeProblem(error);

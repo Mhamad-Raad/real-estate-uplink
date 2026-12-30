@@ -6,8 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { loadPage } from '@/lib/load-page';
-import { pageAfterSignIn, signInPath } from '@/lib/sign-in-path';
+import { signInPath } from '@/lib/sign-in-path';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { ForgotLink } from './auth-links';
@@ -15,6 +14,7 @@ import { type AuthProblem, describeProblem, noticeProblem } from './auth-problem
 import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
 import { fieldErrorKey, type PasswordForm, passwordFormSchema } from './sign-in-forms';
+import { useOpenDashboard } from './use-open-dashboard';
 
 /** Step one: email and password. Right details lead to the code step, or straight in. */
 export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefined }) => {
@@ -22,6 +22,7 @@ export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefin
   const fieldError = useFieldError();
   const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const router = useRouter();
+  const openDashboard = useOpenDashboard(returnTo);
   const auth = useStaffAuth();
   const [problem, setProblem] = useState<AuthProblem>();
   // Keeps the loader on while the next step opens, so a second press sends nothing.
@@ -37,8 +38,7 @@ export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefin
     try {
       const result = await auth.signIn(details);
       setIsLeaving(true);
-      // Signed in: a fresh load, so nothing the last member had open is left for this one.
-      if (result.status === 'signedIn') loadPage(pageAfterSignIn(result.session, returnTo));
+      if (result.status === 'signedIn') openDashboard(result.session);
       else router.push(signInPath(returnTo, '/login/code'));
     } catch (error) {
       setProblem(noticeProblem(error));

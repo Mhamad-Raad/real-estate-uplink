@@ -57,9 +57,9 @@ describe('password step', () => {
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  for (const [who, next, go] of [
-    [email, '/login/code', push],
-    [setupEmail, '/login/two-factor', loadPage],
+  for (const [who, next] of [
+    [email, '/login/code'],
+    [setupEmail, '/login/two-factor'],
   ] as const) {
     it(`leads ${who} on to ${next}`, async () => {
       show(<PasswordStep />);
@@ -67,7 +67,7 @@ describe('password step', () => {
       type('Password', password);
       press('Next');
       await vi.waitFor(() => {
-        expect(go).toHaveBeenCalledWith(next);
+        expect(push).toHaveBeenCalledWith(next);
       });
     });
   }
