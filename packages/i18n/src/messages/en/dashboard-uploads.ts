@@ -30,6 +30,7 @@ export const dashboardUploads = {
       waiting: 'Waiting',
       sending: '{{percent}}% sent',
       processing: 'Being checked',
+      replaced: 'An earlier agreement, no longer used',
       unfinished: 'Not finished. It is being sent from another window, or it stopped.',
       progress: 'Sending {{file}}',
       cancel: 'Cancel {{file}}',
@@ -46,6 +47,8 @@ export const dashboardUploads = {
       document_type: 'Only a PDF, JPEG or PNG can be sent.',
       file_too_large: 'The file is larger than {{megabytes}} MB.',
       too_many_files: 'A house takes at most {{files}} photos.',
+      too_many_documents:
+        'A house keeps at most {{files}} agreement files. Remove an earlier one first.',
       listing_archived: 'This house is archived, so it takes no new files.',
       unreadable: 'The file could not be read. Choose it again.',
       duplicate: 'This file was already added.',

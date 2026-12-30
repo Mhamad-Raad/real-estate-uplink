@@ -1,4 +1,5 @@
 import {
+  DOCUMENTS_PER_LISTING,
   listingStatusSchema,
   MEDIA_MAX_BYTES,
   MEDIA_TYPES,
@@ -35,6 +36,7 @@ describe('the media vocabulary', () => {
       expect(UPLOAD_LIMITS[kind].maxBytes).toBe(MEDIA_MAX_BYTES[kind]);
     }
     expect(MAX_FILES.photo).toBe(PHOTO_LIMITS.perListing);
+    expect(MAX_FILES.document).toBe(DOCUMENTS_PER_LISTING);
     expect(MAX_FILES.panorama).toBe(TOUR_LIMITS.scenes);
   });
 

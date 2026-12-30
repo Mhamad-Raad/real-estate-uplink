@@ -9,14 +9,12 @@ import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { toast } from '@/ui';
 import { refusalReasonsOf, type SaveTrouble, saveTroubleOf } from '../form/refusal';
 import type { Reload } from '../form/use-listing-form';
-
-const sameOrder = (a: readonly Photo[], b: readonly Photo[]) =>
-  a.length === b.length && a.every((photo, index) => photo.id === b[index]?.id);
+import { rebaseOrder, sameOrder } from './photo-order';
 
 /**
  * The photo order being arranged, and the house it was read from (its version is what a save
- * sends). A newer house is followed when nothing moved here or its order is unchanged; when its
- * photos changed under a local order, the tab warns instead of saving over them.
+ * sends). A newer house is followed, with photos that arrived or went meanwhile; when someone else
+ * ordered them under a local order, the tab warns instead of saving over them.
  */
 const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
   const [order, setOrder] = useState(listing.photos);
@@ -24,13 +22,12 @@ const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
   const [trouble, setTrouble] = useState<SaveTrouble>(null);
   // While a save runs, its own result reaches the cache before the save settles; wait for it.
   if (listing.version !== base.version && !isSaving) {
-    if (sameOrder(order, base.photos)) {
+    // Unchanged here, or the same as ours (our own save landing first): theirs is the order.
+    const isTheirs = sameOrder(order, base.photos) || sameOrder(order, listing.photos);
+    const next = isTheirs ? listing.photos : rebaseOrder(order, base.photos, listing.photos);
+    if (next !== undefined) {
       setBase(listing);
-      setOrder(listing.photos);
-      if (trouble === 'conflict') setTrouble(null);
-    } else if (sameOrder(base.photos, listing.photos) || sameOrder(order, listing.photos)) {
-      // Their order is the same as before, or the same as ours (our own save landing first).
-      setBase(listing);
+      setOrder(next);
       if (trouble === 'conflict') setTrouble(null);
     } else if (trouble !== 'conflict') {
       setTrouble('conflict');

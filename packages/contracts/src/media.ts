@@ -38,6 +38,9 @@ export const MEDIA_MAX_BYTES = {
   document: 20 * 1024 * 1024,
 } as const;
 
+/** The agreement in use and the earlier ones of a house, until staff remove those. */
+export const DOCUMENTS_PER_LISTING = 10;
+
 /**
  * Every rule the API names in `details.rule` when it refuses a write on a file with
  * `VALIDATION_FAILED`.

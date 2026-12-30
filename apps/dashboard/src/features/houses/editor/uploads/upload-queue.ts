@@ -1,7 +1,7 @@
 import Uppy, { RestrictionError } from '@uppy/core';
 import type { MediaContentType } from '@uplink/contracts';
 import { createTurns } from './turns';
-import { type UploadProblem, uploadProblemOf } from './upload-problem';
+import { canTryAgain, type UploadProblem, uploadProblemOf } from './upload-problem';
 
 export type UploadRow = {
   readonly id: string;
@@ -99,6 +99,13 @@ export class UploadQueue {
     void this.uppy.retryUpload(id);
   }
 
+  /** Tries every failed file again that can work the next time. */
+  retryAll() {
+    for (const [id, { problem }] of this.items) {
+      if (problem !== undefined && canTryAgain(problem)) this.retry(id);
+    }
+  }
+
   /** Cancels a file that is not sent yet; one that is sent only leaves the list. */
   remove(id: string) {
     this.uppy.removeFile(id);
@@ -167,6 +174,7 @@ export class UploadQueue {
       signal,
       onStarted: (started) => {
         item.mediaId = started;
+        this.publish();
       },
       onProgress: (bytesUploaded) => {
         if (!this.items.has(id)) return;

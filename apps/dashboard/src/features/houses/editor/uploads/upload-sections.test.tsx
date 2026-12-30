@@ -1,0 +1,251 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  createIdempotencyKey,
+  createQueryClient,
+  UplinkApiError,
+  UplinkApiProvider,
+} from '@uplink/api-client';
+import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
+import type { StaffRole } from '@uplink/contracts';
+import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { messages } from '@uplink/i18n/messages';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StaffRoleProvider } from '@/lib/staff-role';
+import { TranslatorProvider } from '@/lib/translator-provider';
+import { saveFile } from '@/lib/save-file';
+import { memberAs } from '../../testing';
+import { writeOf } from '../form/listing-write';
+import { HouseTab } from '../house-tab';
+import { EditorStatus } from '../status-bar';
+
+vi.mock('@/lib/save-file', () => ({ saveFile: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/houses/UPL-0001/photos',
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+}));
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  },
+);
+beforeEach(() => {
+  vi.mocked(saveFile).mockClear();
+});
+
+const words = messages.en.dashboardUploads;
+/** Longer than the pause between two looks at the files. */
+const CHECKED = { timeout: 8000 };
+
+const show = (api: SampleApi, role: StaffRole = 'owner', code = 'UPL-0001') =>
+  render(
+    <TranslatorProvider locale="en" words={messages.en}>
+      <StaffRoleProvider staff={memberAs(role)}>
+        <UplinkApiProvider api={api} queryClient={createQueryClient()}>
+          <EditorStatus code={code} />
+          <HouseTab code={code} tab="photos" />
+        </UplinkApiProvider>
+      </StaffRoleProvider>
+    </TranslatorProvider>,
+  );
+
+/** The clock runs, so the newer of two files is known by its time. */
+const apiAs = (actAs: StaffRole = 'owner') =>
+  createSampleApi({ now: () => new Date(SAMPLE_EPOCH.getTime() + performance.now()), actAs });
+
+const houseOf = async (api: SampleApi, code = 'UPL-0001') => {
+  const [house] = (await api.staff.listListings({ code }, {})).items;
+  if (!house) throw new Error(`No sample house ${code}.`);
+  return house;
+};
+
+const jpeg = (name: string) =>
+  new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])], name, { type: 'image/jpeg' });
+const pdf = (name: string) => new File(['%PDF-1.4 signed'], name, { type: 'application/pdf' });
+
+const pick = async (kind: 'photo' | 'document', ...files: File[]) => {
+  const input = await waitFor(() => {
+    const found = document.querySelector<HTMLInputElement>(`input[data-kind="${kind}"]`);
+    if (found === null) throw new Error(`No ${kind} input`);
+    return found;
+  });
+  fireEvent.change(input, { target: { files } });
+};
+
+const photosShown = () => screen.getAllByRole('img', { name: /^Photo \d+ of/ }).length;
+const openMenu = async (name: string) => {
+  fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
+};
+
+describe('sending photos', () => {
+  it('sends a photo, shows it being checked, then among the photos', async () => {
+    const api = apiAs();
+    const { photos } = await houseOf(api);
+    show(api);
+    await pick('photo', jpeg('front.jpg'));
+    const row = await screen.findByText(words.rows.processing);
+    expect(within(row.closest('li') ?? row).getByText('front.jpg')).toBeTruthy();
+    await waitFor(() => {
+      expect(photosShown()).toBe(photos.length + 1);
+    }, CHECKED);
+    expect(screen.queryByText('front.jpg')).toBeNull();
+  }, 15_000);
+
+  it('names each refused file and sends the good one', async () => {
+    const api = apiAs();
+    const start = vi.spyOn(api.staff, 'startMediaUpload');
+    show(api);
+    const good = jpeg('good.jpg');
+    await pick('photo', good, new File(['heic'], 'phone.heic'), new File([], 'empty.jpg'), good);
+    const alert = await screen.findByRole('alert');
+    const refused = within(alert)
+      .getAllByRole('listitem')
+      .map(({ textContent }) => textContent);
+    expect(refused).toEqual([
+      `phone.heic${words.problems.type_not_allowed}`,
+      `empty.jpg${words.problems.empty}`,
+      `good.jpg${words.problems.duplicate}`,
+    ]);
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a failed file and tries it again', async () => {
+    const api = apiAs();
+    const send = vi
+      .spyOn(api.staff, 'sendUploadPart')
+      .mockRejectedValueOnce(new UplinkApiError('INTERNAL', 'no'));
+    show(api);
+    await pick('photo', jpeg('front.jpg'));
+    await screen.findByText(words.problems.failed);
+    fireEvent.click(screen.getByRole('button', { name: /^Try .*front\.jpg/ }));
+    await screen.findByText(words.rows.processing);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels a photo on its way and leaves nothing of it on the house', async () => {
+    const api = apiAs();
+    const { id } = await houseOf(api);
+    vi.spyOn(api.staff, 'sendUploadPart').mockImplementation(
+      (_url, _part, options) =>
+        new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('cancelled', 'AbortError'));
+          });
+        }),
+    );
+    show(api);
+    await pick('photo', jpeg('front.jpg'));
+    await screen.findByRole('progressbar');
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel .*front\.jpg/ }));
+    await waitFor(async () => {
+      const files = await api.staff.listListingMedia(id);
+      expect(files.filter(({ status }) => status !== 'ready')).toEqual([]);
+    });
+    expect(screen.queryByText('front.jpg')).toBeNull();
+  });
+
+  it('says beside the missing photos that some are being checked', async () => {
+    const api = apiAs();
+    const { id, code, version } = await api.staff.createListing(
+      { ...writeOf(await houseOf(api)), featured: null },
+      {
+        idempotencyKey: createIdempotencyKey(),
+      },
+    );
+    await api.staff.changeListingStatus(id, { version, status: 'in_review' });
+    show(api, 'owner', code);
+    await pick('photo', jpeg('a.jpg'));
+    expect(await screen.findByText(/^Photos still being checked: 1/)).toBeTruthy();
+  });
+
+  it('takes no files for an archived house, nor from a viewer', async () => {
+    const api = apiAs();
+    const { id, version } = await houseOf(api);
+    await api.staff.changeListingStatus(id, { version, status: 'archived' });
+    const { unmount } = show(api);
+    const button = await screen.findByRole('button', { name: words.photos.pick });
+    expect(button.hasAttribute('disabled')).toBe(true);
+    unmount();
+    const viewer = apiAs('viewer');
+    const list = vi.spyOn(viewer.staff, 'listListingMedia');
+    show(viewer, 'viewer');
+    await screen.findByRole('heading', { name: messages.en.dashboardHouses.photos.heading });
+    expect(screen.queryByRole('button', { name: words.photos.pick })).toBeNull();
+    expect(list).not.toHaveBeenCalled();
+  });
+});
+
+describe('the photos of a house', () => {
+  it('makes a photo the cover, and keeps that order when another photo goes', async () => {
+    const api = apiAs();
+    const { id, photos } = await houseOf(api);
+    show(api);
+    await openMenu('Options for photo 3');
+    fireEvent.click(await screen.findByRole('menuitem', { name: words.card.makeCover }));
+    await openMenu('Options for photo 2');
+    fireEvent.click(await screen.findByRole('menuitem', { name: words.card.remove }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: words.card.remove }));
+    await waitFor(() => {
+      expect(photosShown()).toBe(photos.length - 1);
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: messages.en.dashboardHouses.photos.saveOrder }),
+    );
+    const left = photos.filter((_, index) => index !== 0);
+    const expected = [photos[2], ...left.filter((photo) => photo !== photos[2])];
+    await waitFor(async () => {
+      expect((await api.staff.getListing(id)).photos.map((photo) => photo.id)).toEqual(
+        expected.map((photo) => photo?.id),
+      );
+    });
+  });
+
+  it('says why a photo of a house on the market cannot go', async () => {
+    const api = apiAs();
+    vi.spyOn(api.staff, 'removeMedia').mockRejectedValue(
+      new UplinkApiError('VALIDATION_FAILED', 'no', {
+        details: { rule: 'photos_below_minimum' },
+      }),
+    );
+    show(api);
+    await openMenu('Options for photo 1');
+    fireEvent.click(await screen.findByRole('menuitem', { name: words.card.remove }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: words.card.remove }));
+    expect((await within(dialog).findByRole('alert')).textContent).toContain('at least 5 photos');
+  });
+});
+
+describe('the owner agreement', () => {
+  it('is sent, replaces the old one, and is saved as a file without its address', async () => {
+    const api = apiAs();
+    const { id, ownerAgreementMediaId } = await houseOf(api);
+    show(api);
+    await pick('document', pdf('signed.pdf'));
+    await waitFor(async () => {
+      expect((await api.staff.getListing(id)).ownerAgreementMediaId).not.toBe(
+        ownerAgreementMediaId,
+      );
+    }, CHECKED);
+    expect(screen.queryByText(words.rows.replaced)).toBeNull();
+    await pick('document', pdf('newer.pdf'));
+    expect(await screen.findByText(words.rows.replaced, {}, CHECKED)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: words.agreement.open }));
+    await waitFor(() => {
+      expect(saveFile).toHaveBeenCalledTimes(1);
+    });
+    const [file, name] = vi.mocked(saveFile).mock.calls[0] ?? [];
+    expect(name).toBe('agreement-UPL-0001.pdf');
+    expect(await file?.text()).toBe('%PDF-1.4 signed');
+    expect(document.body.innerHTML).not.toContain('blob:');
+  }, 20_000);
+
+  it('is not shown to a photographer, who still sends photos', async () => {
+    show(apiAs(), 'photographer');
+    expect(await screen.findByRole('button', { name: words.photos.pick })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: words.agreement.heading })).toBeNull();
+  });
+});

@@ -27,6 +27,7 @@ export const dashboardUploads = {
       waiting: 'چاوەڕێیە',
       sending: '{{percent}}% نێردرا',
       processing: 'دەپشکنرێت',
+      replaced: 'ڕێککەوتنی پێشوو، ئیتر بەکار نایەت',
       unfinished: 'تەواو نەبووە. لە پەنجەرەیەکی ترەوە دەنێردرێت، یان وەستاوە.',
       progress: 'ناردنی {{file}}',
       cancel: 'هەڵوەشاندنەوەی {{file}}',
@@ -43,6 +44,8 @@ export const dashboardUploads = {
       document_type: 'تەنها PDF، JPEG یان PNG دەنێردرێت.',
       file_too_large: 'فایلەکە لە {{megabytes}} مێگابایت گەورەترە.',
       too_many_files: 'هەر خانوویەک زۆرترین {{files}} وێنە وەردەگرێت.',
+      too_many_documents:
+        'هەر خانوویەک زۆرترین {{files}} فایلی ڕێککەوتن هەڵدەگرێت. سەرەتا یەکێکی پێشوو بسڕەوە.',
       listing_archived: 'ئەم خانووە ئەرشیڤ کراوە، بۆیە فایلی نوێ وەرناگرێت.',
       unreadable: 'فایلەکە نەخوێندرایەوە. دووبارە هەڵیبژێرە.',
       duplicate: 'ئەم فایلە پێشتر زیاد کراوە.',

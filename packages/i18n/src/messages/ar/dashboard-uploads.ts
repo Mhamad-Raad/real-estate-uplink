@@ -30,6 +30,7 @@ export const dashboardUploads = {
       waiting: 'في الانتظار',
       sending: 'أُرسل {{percent}}%',
       processing: 'قيد الفحص',
+      replaced: 'اتفاقية سابقة، ما عادت مستخدمة',
       unfinished: 'غير مكتمل. يُرسل من نافذة ثانية، أو توقف.',
       progress: 'إرسال {{file}}',
       cancel: 'إلغاء {{file}}',
@@ -45,6 +46,8 @@ export const dashboardUploads = {
       document_type: 'نستقبل ملف PDF أو JPEG أو PNG فقط.',
       file_too_large: 'الملف أكبر من {{megabytes}} ميغابايت.',
       too_many_files: 'العقار يستقبل {{files}} صورة كحد أقصى.',
+      too_many_documents:
+        'العقار يحتفظ بـ {{files}} ملفات اتفاقية كحد أقصى. احذف واحدًا سابقًا أولًا.',
       listing_archived: 'هذا العقار مؤرشف، لذلك ما يستقبل ملفات جديدة.',
       unreadable: 'ما قدرنا نقرأ الملف. اختره مرة ثانية.',
       duplicate: 'هذا الملف مضاف من قبل.',

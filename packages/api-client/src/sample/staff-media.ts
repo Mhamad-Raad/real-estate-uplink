@@ -1,4 +1,5 @@
 import {
+  DOCUMENTS_PER_LISTING,
   MEDIA_MAX_BYTES,
   MEDIA_TYPES,
   type MediaContentType,
@@ -54,12 +55,11 @@ const ensureAllowed = (store: SampleStore, house: StaffListing, sent: Sent) => {
   const types: readonly MediaContentType[] = MEDIA_TYPES[sent.kind];
   if (!types.includes(sent.contentType)) throw broken('type_not_allowed');
   if (sent.bytes > MEDIA_MAX_BYTES[sent.kind]) throw broken('file_too_large');
-  const photos = filesOf(store, house).filter(
-    ({ kind, status }) => kind === 'photo' && status !== 'failed',
+  const sameKind = filesOf(store, house).filter(
+    ({ kind, status }) => kind === sent.kind && status !== 'failed',
   );
-  if (sent.kind === 'photo' && photos.length >= PHOTO_LIMITS.perListing) {
-    throw broken('too_many_files');
-  }
+  const limit = sent.kind === 'document' ? DOCUMENTS_PER_LISTING : PHOTO_LIMITS.perListing;
+  if (sameKind.length >= limit) throw broken('too_many_files');
 };
 
 const start = (store: SampleStore, listingId: string, sent: Sent) => {

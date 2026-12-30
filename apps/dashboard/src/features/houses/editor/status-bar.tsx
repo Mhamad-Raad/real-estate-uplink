@@ -19,6 +19,7 @@ import { HouseByCode } from '../shared/house-by-code';
 import { StatusBadge } from '../shared/status-badge';
 import { missingFrom } from './status-problems';
 import { roleMayMoveTo } from './status-steps';
+import { PhotosBeingChecked } from './uploads/photos-being-checked';
 
 const ProblemList = ({ problems }: { readonly problems: readonly PublishProblem[] }) => {
   const { t } = useTranslation();
@@ -159,6 +160,7 @@ const StatusControls = ({
         <div className="flex flex-col items-end gap-1 text-end">
           <p className="text-caption text-warning">{t('dashboardHouses.statusBar.notReady')}</p>
           <ProblemList problems={problems} />
+          {problems.includes('photos') && <PhotosBeingChecked listing={listing} />}
         </div>
       )}
       <Dialog

@@ -3,10 +3,14 @@ import type { StaffMedia } from '@uplink/contracts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
 
-/** How often the files are read again while one is on its way. */
-const ON_ITS_WAY_MS = 3000;
+/** How often the files are read again: soon while one is being checked, seldom while one is sent. */
+const CHECKING_MS = 3000;
+const SENDING_MS = 15_000;
 
-const isOnItsWay = ({ status }: StaffMedia) => status === 'uploading' || status === 'processing';
+const pauseFor = (files: readonly StaffMedia[]) => {
+  if (files.some(({ status }) => status === 'processing')) return CHECKING_MS;
+  return files.some(({ status }) => status === 'uploading') ? SENDING_MS : false;
+};
 
 /**
  * Every file of a house, read again every few seconds while one is being sent or processed. It
@@ -17,8 +21,7 @@ export const useListingMedia = (listingId: string) => {
   return useQuery({
     queryKey: queryKeys.staff.listingMedia(listingId),
     queryFn: ({ signal }) => api.staff.listListingMedia(listingId, { signal }),
-    refetchInterval: ({ state }) =>
-      state.status !== 'error' && state.data?.some(isOnItsWay) === true ? ON_ITS_WAY_MS : false,
+    refetchInterval: ({ state }) => (state.status === 'error' ? false : pauseFor(state.data ?? [])),
   });
 };
 
@@ -54,4 +57,17 @@ export const useRemoveMedia = (listingId: string) => {
 export const useRetryMedia = (listingId: string) => {
   const api = useUplinkApi();
   return useMediaWrite(listingId, (mediaId) => api.staff.retryMedia(mediaId));
+};
+
+/**
+ * Reads a private document and hands it to `onRead` (to save it, say). The bytes are not the answer of
+ * the mutation, so nothing of the document stays in the cache.
+ */
+export const useReadDocument = (onRead: (document: Blob) => void) => {
+  const api = useUplinkApi();
+  return useMutation({
+    mutationFn: async (mediaId: string) => {
+      onRead(await api.staff.readDocument(mediaId));
+    },
+  });
 };
