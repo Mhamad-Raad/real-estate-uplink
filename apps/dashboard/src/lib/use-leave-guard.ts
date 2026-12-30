@@ -71,20 +71,47 @@ const guardHistory = (mayLeave: () => boolean) => {
   return setHistoryGuard(ask);
 };
 
-/**
- * Leaving a page with unsaved changes asks first: a reload or closing the tab through the browser's
- * own question; a link, Back or Forward inside the dashboard through ours, or through `words` when
- * more than the changes is at stake.
- */
-export const useLeaveGuard = (hasChanges: boolean, words?: string) => {
-  const { t } = useTranslation();
-  const question = words ?? t('dashboard.leaveWarning');
-  useEffect(() => {
-    if (!hasChanges) return undefined;
-    const mayLeave = () => window.confirm(question);
+/** Everything on the page that would be lost, each with its question. */
+const guards = new Set<{ readonly question: string }>();
+let stopWatching: (() => void) | undefined;
+
+/** One question for the whole page, however much is unsaved: that of the newest. */
+const mayLeave = () => window.confirm([...guards].at(-1)?.question);
+
+const addGuard = (question: string) => {
+  const guard = { question };
+  guards.add(guard);
+  stopWatching ??= (() => {
     const stops = [guardUnload(), guardLinks(mayLeave), guardHistory(mayLeave)];
     return () => {
       for (const stop of stops) stop();
     };
-  }, [hasChanges, question]);
+  })();
+  return () => {
+    guards.delete(guard);
+    if (guards.size > 0) return;
+    stopWatching?.();
+    stopWatching = undefined;
+  };
 };
+
+/**
+ * Leaving a page with unsaved changes asks first: a reload or closing the tab through the browser's
+ * own question; a link, Back or Forward inside the dashboard through ours, or through `words` when
+ * more than the changes is at stake. A page may have several; it still asks once.
+ */
+export const useLeaveGuard = (hasChanges: boolean, words?: string) => {
+  const { t } = useTranslation();
+  const question = words ?? t('dashboard.leaveWarning');
+  useEffect(() => (hasChanges ? addGuard(question) : undefined), [hasChanges, question]);
+};
+
+/** After a "yes" that was acted on: the page goes without a second question. */
+export const dropLeaveGuards = () => {
+  guards.clear();
+  stopWatching?.();
+  stopWatching = undefined;
+};
+
+/** The same question, before something that ends more than the page (signing out), or less (a sheet). */
+export const askToLeave = () => guards.size === 0 || mayLeave();
