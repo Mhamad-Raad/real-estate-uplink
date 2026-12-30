@@ -67,7 +67,7 @@ Facts only. No secrets, keys, passwords or personal data.
      token limited to that bucket (account id, key id, secret). No bucket lock rule (see DECISIONS).
   4. A backup passphrase made once (`openssl rand -base64 48`) and kept safe outside the server too:
      without it no backup can be restored.
-  These go in `infra/staging/.env` on the server only. Then:
+     These go in `infra/staging/.env` on the server only. Then:
   - a Hetzner Cloud Firewall (outside the host) allowing 80/443 only from Cloudflare's ranges, plus SSH.
     Not ufw: Docker writes its own iptables rules and published ports skip ufw;
   - cron from `infra/staging/backup.cron` and log rotation from `infra/staging/backup.logrotate`;
@@ -167,6 +167,7 @@ Facts only. No secrets, keys, passwords or personal data.
   `ensureMediaQueues` at start. Media tests read a queue with `nextJob`
   (`tests/support/media-calls.ts`), which waits for the job and settles it, or the next test gets it.
 - API integration test files share one database and run in parallel: never empty a whole table or prune with a date that other files' live rows can fall under. Scope deletes and checks to the file's own rows.
+
 <!-- Facts that would save the next session time. Each line: date, what, where.
 Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails (apps/mobile/app.config.ts). -->
 
@@ -511,6 +512,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
   VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
   (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
+- 2026-12-30: on iOS in right-to-left, a paged sideways list opened a second time can start away from its
+  first item and look empty. Photo lists set their place themselves (`useStartPosition`); rows that snap by
+  card do not have it.
 - 2026-12-23: `expo-clipboard` is native: run `expo prebuild` before the next build.
 
 - 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
@@ -529,28 +533,28 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - **Words:** `packages/i18n/src/messages/<locale>/<feature>.ts`, composed in `<locale>/index.ts`. Kurdish is
   the source; `ar` and `en` files are type-checked against it (`LocaleMessages`: same keys, Arabic gets all
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
-  | File                                                                                                    | Namespaces                                                                                                    |
-  | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units           |
-  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                   |
-  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                |
-  | `map`                                                                                                   | map (only words customers see)                                                                                |
-  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                           |
-  | `update`                                                                                                | updateRequired                                                                                                |
-  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                              |
-  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity |
+  | File                                                                                                    | Namespaces                                                                                                              |
+  | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
+  | `map`                                                                                                   | map (only words customers see)                                                                                          |
+  | `settings`                                                                                              | appearance, settings, legal (About, Privacy, Terms)                                                                     |
+  | `update`                                                                                                | updateRequired                                                                                                          |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                                        |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, activity           |
   | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
-  | File | Namespaces |
-  | --- | --- |
-  | `common` | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units |
-  | `onboarding` | language, intro, cityPicker |
-  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit` | the namespace of the same name |
-  | `map` | map (only words customers see) |
-  | `settings` | appearance, settings |
-  | `update` | updateRequired |
-  | `dashboard-shell` | dashboard (nav, account, not found, kit samples) |
-  | `dashboard-<feature>` | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
-  A new feature file is added to all three `index.ts` files in one small pull request before work starts.
+  | File                                                                                                    | Namespaces                                                                                                              |
+  | ---                                                                                                     | ---                                                                                                                     |
+  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
+  | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
+  | `map`                                                                                                   | map (only words customers see)                                                                                          |
+  | `settings`                                                                                              | appearance, settings                                                                                                    |
+  | `update`                                                                                                | updateRequired                                                                                                          |
+  | `dashboard-shell`                                                                                       | dashboard (nav, account, not found, kit samples)                                                                        |
+  | `dashboard-<feature>`                                                                                   | `dashboard<Feature>`: auth, overview, houses, tours, submissions, leads, home-sections, areas, team, settings, activity |
+  | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
 - **Mobile:** routes in `apps/mobile/app` re-export a screen from `src/features/<feature>/screens/`. Routes:
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
