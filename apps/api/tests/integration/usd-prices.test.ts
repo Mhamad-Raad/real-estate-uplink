@@ -103,9 +103,10 @@ describe('US prices after the exchange rate changes', () => {
   });
 
   it('round the way the domain does', async () => {
-    const amounts = [1, 15, 45, 999, 1_234_567, 210_000_005, 9_999_999_000_000];
+    // 7 and 210,000,007 dinars at 1,400 are exact half cents (0.5 and 15,000,000.5).
+    const amounts = [1, 7, 15, 210_000_007, 45, 999, 1_234_567, 210_000_005, 9_999_999_000_000];
     for (const amount of amounts) await newHouse(amount);
-    for (const rate of [100, 1_333, 1_500, 99_999]) {
+    for (const rate of [100, 1_333, 1_400, 1_500, 99_999]) {
       await setRate(rate);
       await recomputeUsdPrices(db);
       expect(await wrongPrices(rate)).toEqual([]);
@@ -176,18 +177,27 @@ describe('a recompute that is cut short, repeated or doubled', () => {
     expect(await wrongPrices(1_450)).toEqual([]);
   });
 
-  it('is right when two workers run it at once and the rate changes twice meanwhile', async () => {
+  it('corrects every house once when two workers run it at once', async () => {
     for (let n = 0; n < 20; n += 1) await newHouse(OURS + n * 1_500);
     await setRate(1_400);
-    await Promise.all([
+    const due = (await wrongPrices(1_400)).length;
+    const corrected = await Promise.all([
       recomputeUsdPrices(db, { batchSize: 3 }),
-      setRate(1_410),
       recomputeUsdPrices(db, { batchSize: 3 }),
-      setRate(1_420),
     ]);
-    const [row] = await db.select().from(settings).where(eq(settings.key, 'exchangeRate'));
+    expect(await wrongPrices(1_400)).toEqual([]);
+    expect(corrected[0] + corrected[1]).toBe(due);
+  });
+
+  it('ends at the newest rate with the next run when the rate changed twice meanwhile', async () => {
+    for (let n = 0; n < 10; n += 1) await newHouse(OURS + n * 1_500);
+    await setRate(1_400);
+    const running = recomputeUsdPrices(db, { batchSize: 3 });
+    await setRate(1_410);
+    await setRate(1_420);
+    await running;
     await recomputeUsdPrices(db);
-    expect(await wrongPrices((row?.value as { usdToIqd: number }).usdToIqd)).toEqual([]);
+    expect(await wrongPrices(1_420)).toEqual([]);
   });
 
   it('changes nothing before the settings exist', async () => {
