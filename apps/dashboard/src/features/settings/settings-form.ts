@@ -7,17 +7,12 @@ import {
 } from '@uplink/contracts';
 import { formatPhone, normalizePhone, toLatinDigits } from '@uplink/i18n';
 
-/** The company settings as typed: every field is text until it is checked. */
-export type SettingsForm = {
-  readonly phone: string;
-  readonly whatsapp: string;
-  readonly email: string;
-  readonly ios: string;
-  readonly android: string;
-  readonly rate: string;
-};
+const settingsFields = ['phone', 'whatsapp', 'email', 'ios', 'android', 'rate'] as const;
+export type SettingsField = (typeof settingsFields)[number];
 
-export type SettingsField = keyof SettingsForm;
+/** The company settings as typed: every field is text until it is checked. */
+export type SettingsForm = Readonly<Record<SettingsField, string>>;
+
 export type SettingsProblem = 'phone' | 'email' | 'version' | 'rate';
 
 const plain = (text: string) => text.replace(/[\u2066-\u2069]/g, '');
@@ -31,9 +26,15 @@ export const formOf = (settings: StaffSettings): SettingsForm => ({
   rate: String(settings.usdToIqd),
 });
 
+/** The fields that break a rule, each with the rule its words are picked by. */
+export type SettingsProblems = Partial<Record<SettingsField, SettingsProblem>>;
+
+/** Whether two forms hold the same text in every field. */
+export const isSameForm = (a: SettingsForm, b: SettingsForm) =>
+  settingsFields.every((field) => a[field] === b[field]);
+
 type Checked =
-  | { readonly request: UpdateSettingsRequest }
-  | { readonly problems: Partial<Record<SettingsField, SettingsProblem>> };
+  { readonly request: UpdateSettingsRequest } | { readonly problems: SettingsProblems };
 
 const version = (typed: string) => {
   const text = toLatinDigits(typed).trim();
@@ -56,7 +57,7 @@ export const checkSettings = (form: SettingsForm, settings: StaffSettings): Chec
   const ios = version(form.ios);
   const android = version(form.android);
   const usdToIqd = rate(form.rate);
-  const problems: Partial<Record<SettingsField, SettingsProblem>> = {
+  const problems: SettingsProblems = {
     ...(phone === null && { phone: 'phone' }),
     ...(whatsapp === null && { whatsapp: 'phone' }),
     ...(!contactSchema.shape.email.safeParse(email).success && { email: 'email' }),

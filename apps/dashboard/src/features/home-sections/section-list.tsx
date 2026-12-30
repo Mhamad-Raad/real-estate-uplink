@@ -66,7 +66,7 @@ export const SectionList = ({ sections, canEdit, onEdit }: SectionListProps) => 
         {canEdit && <p className="text-caption text-text-3">{t('dashboardHomeSections.hint')}</p>}
       </div>
       <DragDropProvider
-        plugins={(defaults) => [...defaults, accessibility]}
+        plugins={(defaults) => [...defaults, ...accessibility]}
         onDragEnd={({ operation: { source }, canceled }) => {
           if (canceled || !isSortable(source)) return;
           if (source.initialIndex !== source.index) move(source.initialIndex, source.index);

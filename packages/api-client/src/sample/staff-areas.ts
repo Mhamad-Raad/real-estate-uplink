@@ -1,6 +1,7 @@
 import {
   type ArchiveAreaRequest,
   type AreaKind,
+  type AreaRuleCode,
   type AreaWrite,
   type CreateAreaRequest,
   type StaffArea,
@@ -32,19 +33,8 @@ const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
   neighborhood: 'city',
 };
 
-/** The rule names the API sends in `details.rule`, so screens pick the same words for both. */
-type AreaRule =
-  | 'parent_missing'
-  | 'parent_kind'
-  | 'parent_archived'
-  | 'map_view_city_only'
-  | 'center_outside_map'
-  | 'kind_locked'
-  | 'parent_locked'
-  | 'has_active_children'
-  | 'offered_city';
-
-const refuse = (rule: AreaRule, message: string) =>
+/** Names the rule as the API does, so screens pick the same words for both. */
+const refuse = (rule: AreaRuleCode, message: string) =>
   sampleError('VALIDATION_FAILED', message, { rule });
 
 const isReadyCity = (area: AreaWrite) =>

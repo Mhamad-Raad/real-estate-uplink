@@ -60,7 +60,11 @@ const LoadedHouse = ({ id, tab }: { readonly id: string; readonly tab: EditorTab
     <TabContent
       tab={tab}
       listing={house.data}
-      onReload={async () => (await house.refetch()).data}
+      onReload={async () => {
+        const fresh = await house.refetch();
+        // After a failed read the old house is still there; taking it would drop what was typed.
+        return fresh.isSuccess ? fresh.data : undefined;
+      }}
     />
   );
 };

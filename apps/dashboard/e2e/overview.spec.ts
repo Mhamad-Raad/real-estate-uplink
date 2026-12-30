@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible, LOCALES, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 test('the dashboard opens on the Overview', async ({ page, context }) => {
   await setPreferenceCookies(context, { locale: 'en' });

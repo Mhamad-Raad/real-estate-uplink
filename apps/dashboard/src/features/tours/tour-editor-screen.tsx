@@ -79,7 +79,11 @@ const ListingTour = ({
       listingId={listing.id}
       code={listing.code}
       saved={tour.data}
-      reload={async () => (await tour.refetch()).data}
+      reload={async () => {
+        const fresh = await tour.refetch();
+        // After a failed read the old tour is still there; taking it would drop the changes.
+        return fresh.isSuccess ? fresh.data : undefined;
+      }}
     />
   );
 };

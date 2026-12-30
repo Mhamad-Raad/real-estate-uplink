@@ -41,6 +41,10 @@ const layers = (elements, policies) => ({
       },
       // Next.js runs it once when a server starts.
       { pattern: '**/instrumentation.ts', category: 'composition' },
+      // Next.js runs it on the server before each request.
+      { pattern: '**/proxy.ts', category: 'composition' },
+      // Next.js runs it in the browser before the page is interactive.
+      { pattern: '**/instrumentation-client.ts', category: 'composition' },
     ],
     'boundaries/dependency-nodes': ['import', 'export', 'dynamic-import', 'require'],
     'import/resolver': { typescript: { alwaysTryTypes: true } },

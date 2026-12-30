@@ -6,6 +6,18 @@ import { isUplinkApiError } from '@uplink/api-client';
  */
 export type WriteError = 'conflict' | 'invalid' | 'failed';
 
+/**
+ * The rule a refused write broke, when the API named one of `codes` in `details.rule`. The screen
+ * picks its words by it.
+ */
+export const refusedRuleOf = <Code extends string>(
+  error: unknown,
+  codes: readonly Code[],
+): Code | undefined => {
+  if (!isUplinkApiError(error) || error.code !== 'VALIDATION_FAILED') return undefined;
+  return codes.find((code) => code === error.details?.rule);
+};
+
 export const writeErrorOf = (error: unknown): WriteError => {
   if (!isUplinkApiError(error)) return 'failed';
   switch (error.code) {

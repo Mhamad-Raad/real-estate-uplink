@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 /** Codes are shown wrapped in direction marks, so they never flip in Kurdish or Arabic. */
 const CODE_LINK = /^\u2066UPL-\d{4}\u2069$/;

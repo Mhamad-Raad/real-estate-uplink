@@ -1,6 +1,6 @@
 import { approximatePoint } from '@uplink/contracts';
 import { createSamples } from '@uplink/contracts/samples';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
 import {
@@ -31,6 +31,15 @@ beforeAll(async () => {
 afterAll(close);
 
 const countOf = async (table: Parameters<typeof db.$count>[0]) => db.$count(table);
+/** Other test files add files of their own to this database, at the same time. */
+const sampleFiles = async () =>
+  db.$count(
+    media,
+    inArray(
+      media.listingId,
+      samples.listings.map(({ id }) => id),
+    ),
+  );
 const sampleCount = async (table: typeof listings | typeof leads | typeof submissions) =>
   db.$count(table, eq(table.isSample, true));
 
@@ -50,9 +59,10 @@ describe('seedSamples', () => {
       .update(listings)
       .set({ internalNotes: 'Changed by staff' })
       .where(eq(listings.id, first.id));
-    const before = await Promise.all([countOf(media), countOf(tourLinks), countOf(tourScenes)]);
+    const before = await Promise.all([sampleFiles(), countOf(tourLinks), countOf(tourScenes)]);
+    expect(before[0]).toBeGreaterThan(0);
     await seedSamples(db, createSamples());
-    expect(await Promise.all([countOf(media), countOf(tourLinks), countOf(tourScenes)])).toEqual(
+    expect(await Promise.all([sampleFiles(), countOf(tourLinks), countOf(tourScenes)])).toEqual(
       before,
     );
     const [row] = await db.select().from(listings).where(eq(listings.id, first.id));

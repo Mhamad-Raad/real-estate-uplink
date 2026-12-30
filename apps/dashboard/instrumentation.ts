@@ -6,4 +6,6 @@ export const register = async () => {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
   const { assertApiConfig } = await import('./src/lib/api-config');
   assertApiConfig();
+  const { assertMediaConfig } = await import('./src/lib/media-config');
+  assertMediaConfig();
 };

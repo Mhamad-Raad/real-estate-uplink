@@ -3,7 +3,8 @@
 import type { ReactNode, SubmitEventHandler } from 'react';
 import type { FieldValues } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/ui';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
+import { Button, ReloadNote } from '@/ui';
 import type { SaveTrouble, useListingForm } from './use-listing-form';
 
 type EditorFormProps = {
@@ -75,18 +76,12 @@ export const SaveTroubleNote = ({
     case 'conflict':
     case 'refused':
       return (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-card border border-warning/50 bg-warning/12 p-4"
-        >
-          <p className="text-body-strong text-text">{t(`dashboardHouses.save.${trouble}Title`)}</p>
-          <p className="text-body text-text-2">{t(`dashboardHouses.save.${trouble}Body`)}</p>
-          <div>
-            <Button variant="secondary" onClick={onReload}>
-              {t('dashboardHouses.save.reload')}
-            </Button>
-          </div>
-        </div>
+        <ReloadNote
+          title={t(`dashboardHouses.save.${trouble}Title`)}
+          body={t(`dashboardHouses.save.${trouble}Body`)}
+          reloadLabel={t('dashboardHouses.save.reload')}
+          onReload={onReload}
+        />
       );
     case 'failed':
       return (
@@ -103,7 +98,7 @@ type FrameProps<Values extends FieldValues> = {
   readonly children: ReactNode;
 };
 
-/** Connects a tab's form state to its save bar. */
+/** Connects a tab's form state to its save bar, and asks before leaving with unsaved changes. */
 export const ListingFormFrame = <Values extends FieldValues>({
   state: { form, submit, reload, isSaving, trouble },
   label,
@@ -111,6 +106,7 @@ export const ListingFormFrame = <Values extends FieldValues>({
 }: FrameProps<Values>) => {
   const { isDirty, errors, submitCount } = form.formState;
   const outside = errors.root?.outside;
+  useLeaveGuard(isDirty);
   return (
     <EditorForm
       label={label}

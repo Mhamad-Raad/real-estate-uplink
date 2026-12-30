@@ -1,4 +1,4 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import {
   expectAccessible,
   setPreferenceCookies,
@@ -6,6 +6,7 @@ import {
   setUpSample,
   THEMES,
 } from './helpers';
+import { expect, test } from './test';
 
 const COMPANY = 'Company settings';
 
@@ -49,6 +50,36 @@ test.describe('in English', () => {
     await expect(company.getByLabel('Phone number')).toHaveValue('+964 750 123 4567');
     await expect(company.getByLabel('Dinars for one US dollar')).toHaveValue('1480');
   });
+});
+
+test('company settings: keeps what was typed when someone else saves first', async ({
+  page,
+  context,
+}) => {
+  await openInEnglish(page, context);
+  const company = page.getByRole('region', { name: COMPANY });
+  await page.evaluate(async () => {
+    const settings = await window.uplinkSampleStaff?.getSettings();
+    if (!settings) throw new Error('The page is not on sample data.');
+    const { version, contact, minSupportedVersion, featureFlags, cityIds } = settings;
+    const rest = { version, contact, minSupportedVersion, featureFlags, cityIds };
+    await window.uplinkSampleStaff?.updateSettings({ ...rest, usdToIqd: 1600 });
+  });
+  await company.getByLabel('Email').fill('typed.sample@example.com');
+  await company.getByRole('button', { name: 'Save the settings' }).click();
+  const conflict = company.getByRole('alert').filter({ hasText: 'Someone else saved' });
+  await expect(conflict).toBeVisible();
+  await expect(company.getByLabel('Email')).toHaveValue('typed.sample@example.com');
+  await expectAccessible(page);
+
+  await conflict.getByRole('button', { name: 'Reload' }).press('Enter');
+  await expect(conflict).toBeHidden();
+  await expect(company.getByLabel('Phone number')).toBeFocused();
+  await expect(company.getByLabel('Dinars for one US dollar')).toHaveValue('1600');
+  await company.getByLabel('Email').fill('typed.sample@example.com');
+  await company.getByRole('button', { name: 'Save the settings' }).click();
+  await expect(page.getByText('Settings saved')).toBeVisible();
+  await expect(company.getByLabel('Dinars for one US dollar')).toHaveValue('1600');
 });
 
 test('company settings: warns when the exchange rate is old', async ({ page, context }) => {

@@ -108,14 +108,14 @@ export const PhotosTab = ({
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-reload-scope className="flex flex-col gap-6">
       <FormSection
         title={t('dashboardHouses.photos.heading')}
         hint={`${t('dashboardHouses.photos.hint')} ${listing.isSample ? t('dashboardHouses.photos.samples') : ''}`.trim()}
         isWide
       >
         <DragDropProvider
-          plugins={(defaults) => [...defaults, accessibility]}
+          plugins={(defaults) => [...defaults, ...accessibility]}
           onDragEnd={({ operation: { source }, canceled }) => {
             if (canceled || !isSortable(source)) return;
             if (source.initialIndex !== source.index)

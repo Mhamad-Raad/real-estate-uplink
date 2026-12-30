@@ -72,6 +72,10 @@ export const updateSettingsRequestSchema = z.strictObject({
   version: versionSchema,
 });
 
+/** Every rule the API names in `details.rule` when it refuses a settings save with `VALIDATION_FAILED`. */
+export const settingsRuleCodes = ['city_not_ready'] as const;
+export type SettingsRuleCode = (typeof settingsRuleCodes)[number];
+
 export const STALE_RATE_DAYS = 7;
 const DAY_MS = 86_400_000;
 

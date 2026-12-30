@@ -1,4 +1,4 @@
-import { useAppConfig } from '@uplink/api-client';
+import { isUplinkApiError, useAppConfig } from '@uplink/api-client';
 import { type AppConfig, isBelowVersion, type Platform as StorePlatform } from '@uplink/contracts';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -25,11 +25,14 @@ const storePlatform = (): StorePlatform | undefined => {
 };
 
 /**
- * True once the app config says this build is too old. While the config loads, or when it cannot
- * load, the app opens as usual: an old build is better than no app.
+ * True once the app config says this build is too old, or the API refuses it outright. A copy kept
+ * from an earlier start counts until a fresh config replaces it. With neither, the app opens as
+ * usual: an old build is better than no app.
  */
 export const useMustUpdate = () => {
-  const { data } = useAppConfig();
+  const { data, error } = useAppConfig();
   const platform = storePlatform();
+  // Newer than any copy, which must not hide it.
+  if (isUplinkApiError(error) && error.code === 'UPDATE_REQUIRED') return true;
   return platform !== undefined && mustUpdate(data, platform, Constants.expoConfig?.version);
 };

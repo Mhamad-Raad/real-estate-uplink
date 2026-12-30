@@ -59,6 +59,20 @@ export const archiveAreaRequestSchema = z.strictObject({
   archived: z.boolean(),
 });
 
+/** Every rule the API names in `details.rule` when it refuses an area write with `VALIDATION_FAILED`. */
+export const areaRuleCodes = [
+  'parent_missing',
+  'parent_kind',
+  'parent_archived',
+  'map_view_city_only',
+  'center_outside_map',
+  'kind_locked',
+  'parent_locked',
+  'has_active_children',
+  'offered_city',
+] as const;
+export type AreaRuleCode = (typeof areaRuleCodes)[number];
+
 /** The Areas screen: everything, or one city with its neighbourhoods. */
 export const staffAreaQuerySchema = z.strictObject({
   cityId: idSchema.optional(),
