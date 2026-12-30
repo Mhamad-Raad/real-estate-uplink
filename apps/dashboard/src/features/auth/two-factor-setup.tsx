@@ -2,6 +2,7 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TwoFactorSetupResponse } from '@uplink/contracts';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -28,16 +29,19 @@ import {
   fieldErrorKey,
 } from './sign-in-forms';
 
+/** The page to open once two-factor is on; the overview when there is none. */
+type ReturnTo = { readonly returnTo?: Route | undefined };
+
 /**
  * Turning on two-factor, which owners and admins must do before anything else: the password
  * again, then the app's secret (QR code or key) and the backup codes, then a first code.
  */
-export const TwoFactorSetup = () => {
+export const TwoFactorSetup = ({ returnTo }: ReturnTo) => {
   const [setup, setSetup] = useState<TwoFactorSetupResponse>();
   return setup === undefined ? (
-    <ConfirmPassword onStarted={setSetup} />
+    <ConfirmPassword onStarted={setSetup} returnTo={returnTo} />
   ) : (
-    <ScanAndConfirm setup={setup} />
+    <ScanAndConfirm setup={setup} returnTo={returnTo} />
   );
 };
 
@@ -46,7 +50,8 @@ const useProblemWords = () =>
 
 const ConfirmPassword = ({
   onStarted,
-}: {
+  returnTo,
+}: ReturnTo & {
   readonly onStarted: (setup: TwoFactorSetupResponse) => void;
 }) => {
   const { t } = useTranslation();
@@ -66,7 +71,7 @@ const ConfirmPassword = ({
       onStarted(await auth.startTwoFactor(password));
     } catch (error) {
       if (isTwoFactorAlreadyOn(error)) {
-        router.push('/overview');
+        router.push(returnTo ?? '/overview');
         return;
       }
       setProblem(noticeProblem(error));
@@ -78,7 +83,7 @@ const ConfirmPassword = ({
     return (
       <div className="flex flex-col gap-5">
         <FormAlert message={describeProblem(problem, errorWords, 'tryAgain')} />
-        <BackToSignIn />
+        <BackToSignIn returnTo={returnTo} />
       </div>
     );
   }
@@ -111,7 +116,10 @@ const ConfirmPassword = ({
  * Focus moves to the first heading, not the code field below, so a screen reader starts at the QR
  * code and the backup codes instead of skipping past them.
  */
-const ScanAndConfirm = ({ setup }: { readonly setup: TwoFactorSetupResponse }) => {
+const ScanAndConfirm = ({
+  setup,
+  returnTo,
+}: ReturnTo & { readonly setup: TwoFactorSetupResponse }) => {
   const { t } = useTranslation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -143,12 +151,12 @@ const ScanAndConfirm = ({ setup }: { readonly setup: TwoFactorSetupResponse }) =
           ))}
         </ul>
       </section>
-      <FirstCode />
+      <FirstCode returnTo={returnTo} />
     </div>
   );
 };
 
-const FirstCode = () => {
+const FirstCode = ({ returnTo }: ReturnTo) => {
   const { t } = useTranslation();
   const errorWords = useProblemWords();
   const auth = useStaffAuth();
@@ -163,7 +171,7 @@ const FirstCode = () => {
     setProblem(undefined);
     const leave = () => {
       setIsLeaving(true);
-      router.push('/overview');
+      router.push(returnTo ?? '/overview');
     };
     try {
       await auth.confirmTwoFactor({ code });
@@ -183,7 +191,7 @@ const FirstCode = () => {
     return (
       <div className="flex flex-col gap-5">
         <FormAlert message={describeProblem(problem, errorWords, 'tryAgain')} />
-        <BackToSignIn />
+        <BackToSignIn returnTo={returnTo} />
       </div>
     );
   }

@@ -1,20 +1,22 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { pageAfterSignIn, signInPath } from '@/lib/sign-in-path';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { ForgotLink } from './auth-links';
-import { type AuthProblem, describeProblem, pageAfterSignIn, noticeProblem } from './auth-problems';
+import { type AuthProblem, describeProblem, noticeProblem } from './auth-problems';
 import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
 import { fieldErrorKey, type PasswordForm, passwordFormSchema } from './sign-in-forms';
 
 /** Step one: email and password. Right details lead to the code step, or straight in. */
-export const PasswordStep = () => {
+export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefined }) => {
   const { t } = useTranslation();
   const fieldError = useFieldError();
   const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
@@ -34,7 +36,11 @@ export const PasswordStep = () => {
     try {
       const result = await auth.signIn(details);
       setIsLeaving(true);
-      router.push(result.status === 'signedIn' ? pageAfterSignIn(result.session) : '/login/code');
+      router.push(
+        result.status === 'signedIn'
+          ? pageAfterSignIn(result.session, returnTo)
+          : signInPath(returnTo, '/login/code'),
+      );
     } catch (error) {
       setProblem(noticeProblem(error));
       resetField('password');
