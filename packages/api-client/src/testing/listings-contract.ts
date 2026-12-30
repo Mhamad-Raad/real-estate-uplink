@@ -21,6 +21,9 @@ export type ListingsApi = Pick<
   | 'unfeatureListing'
   | 'changeListingStatus'
   | 'reorderListingPhotos'
+  | 'listAreas'
+  | 'createArea'
+  | 'setAreaArchived'
 >;
 
 export type ListingsContractWorld = {
@@ -28,6 +31,8 @@ export type ListingsContractWorld = {
   readonly staff: ListingsApi;
   /** Signed in as a viewer, who sees houses without the owner and changes none. */
   readonly viewer: ListingsApi;
+  /** Signed in as a photographer to whom no house is assigned. */
+  readonly photographer: ListingsApi;
   /** The id of a house with at least two photos. */
   readonly houseWithPhotos: () => Promise<string>;
   /** A valid new house in an active neighbourhood, as the dashboard form sends it. */
@@ -69,6 +74,33 @@ const refusesAKeyForAnotherHouse = async (setup: ListingsContractSetup) => {
   await staff.createListing(house, { idempotencyKey });
   const other = staff.createListing(titled(house, 'Another house'), { idempotencyKey });
   await expectFailure(other, 'IDEMPOTENCY_KEY_REUSED');
+};
+
+/** The house's area is archived while it is sent, and brought back before it is sent again. */
+const keepsARefusalForItsKey = async (setup: ListingsContractSetup) => {
+  const { staff, write, newKey } = await setup();
+  const place = (await staff.listAreas({})).find(({ id }) => id === write().areaId);
+  if (place === undefined) throw new Error('The new house has no area');
+  const { kind, parentId } = place;
+  const name = { ckb: `گەڕەکی ${newKey()}` };
+  const area = await staff.createArea({
+    area: { kind, parentId, name, aliases: [], centroid: null, mapView: null },
+  });
+  const archived = await staff.setAreaArchived(area.id, { version: 1, archived: true });
+  const house = { ...write(), areaId: area.id };
+  const idempotencyKey = newKey();
+  const refusedByRule = async () => {
+    const refused = staff.createListing(house, { idempotencyKey });
+    const { details } = await expectFailure(refused, 'VALIDATION_FAILED');
+    expect(details?.rule).toBe('area_archived');
+  };
+  await refusedByRule();
+  await staff.setAreaArchived(area.id, { version: archived.version, archived: false });
+  await refusedByRule();
+  const other = staff.createListing(titled(house, 'Another house'), { idempotencyKey });
+  await expectFailure(other, 'IDEMPOTENCY_KEY_REUSED');
+  const saved = await staff.createListing(house, { idempotencyKey: newKey() });
+  expect(saved).toMatchObject({ areaId: area.id, version: 1 });
 };
 
 const answersARetryWithTheHouseNow = async (setup: ListingsContractSetup) => {
@@ -198,11 +230,26 @@ const keepsPrivateFieldsAndWritesToEditors = async (setup: ListingsContractSetup
   await expectFailure(viewer.reorderListingPhotos(id, { version, photoIds }), 'FORBIDDEN');
 };
 
+const keepsPhotographersToTheirHouses = async (setup: ListingsContractSetup) => {
+  const { staff, photographer, houseWithPhotos } = await setup();
+  const { id, version, photos } = await staff.getListing(await houseWithPhotos());
+  expect(await photographer.listListings({}, { limit: 5 })).toEqual({
+    items: [],
+    nextCursor: null,
+  });
+  await expectFailure(photographer.getListing(id), 'FORBIDDEN');
+  await expectFailure(photographer.listListingPrices(id, { limit: 5 }), 'FORBIDDEN');
+  const photoIds = photos.map((photo) => photo.id).reverse();
+  await expectFailure(photographer.reorderListingPhotos(id, { version, photoIds }), 'FORBIDDEN');
+};
+
 /** What every adapter of the staff house calls must do, the same way the API does. */
 export const describeStaffListingsContract = (adapter: string, setup: ListingsContractSetup) => {
   describe(`${adapter}: staff listings contract`, () => {
     it('adds a draft once per key, with its code, and reads it back', () => addsOncePerKey(setup));
     it('refuses a key that was sent with another house', () => refusesAKeyForAnotherHouse(setup));
+    it('keeps a refusal for its key, so the same house needs a new key once the cause is fixed', () =>
+      keepsARefusalForItsKey(setup));
     it('answers a retried key with the house as it is now', () =>
       answersARetryWithTheHouseNow(setup));
     it('saves nothing for a save that changes nothing, and refuses an old version', () =>
@@ -219,5 +266,7 @@ export const describeStaffListingsContract = (adapter: string, setup: ListingsCo
     it('puts every photo in a new order, once, at the version read', () => ordersThePhotos(setup));
     it('shows a viewer no private field and refuses their writes', () =>
       keepsPrivateFieldsAndWritesToEditors(setup));
+    it('shows a photographer only the houses assigned to them', () =>
+      keepsPhotographersToTheirHouses(setup));
   });
 };

@@ -21,8 +21,8 @@ export type SampleApiOptions = {
   /**
    * The role the caller acts as (the first sample member in it). Owner by default. House answers
    * leave out the owner and notes, and house writes are refused, as in the API. The finer checks
-   * (who may publish or feature) are the API's only, and a photographer still sees every house,
-   * as sample houses name no photographer.
+   * (who may publish or feature) are the API's only. A photographer sees only the houses assigned
+   * to them, so none: nothing assigns one yet.
    */
   readonly actAs?: StaffRole;
 };

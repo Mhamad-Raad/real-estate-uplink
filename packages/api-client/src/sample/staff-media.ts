@@ -14,15 +14,9 @@ import {
 import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples';
 import type { SendPartOptions, StaffMediaApi } from '../port.ts';
 import { stamped } from './staff-listing-prices.ts';
+import { ensureEditsHouses, ensureSeesHouse } from './staff-listing-view.ts';
 import { findListing, replaceListing } from './staff-listings.ts';
-import {
-  broken,
-  ensureMayWork,
-  filesOf,
-  findFile,
-  findUpload,
-  lookAtFiles,
-} from './staff-media-files.ts';
+import { broken, filesOf, findFile, findUpload, lookAtFiles } from './staff-media-files.ts';
 import { answer, parseInput, type SampleStore, type SampleUpload, wait } from './store.ts';
 
 const PART_BYTES = 1024 * 1024;
@@ -50,7 +44,8 @@ type Sent = {
 };
 
 const ensureAllowed = (store: SampleStore, house: StaffListing, sent: Sent) => {
-  ensureMayWork(store, sent.kind);
+  // The API lets photographers send photos of their own houses; here they have none.
+  ensureEditsHouses(store);
   if (house.status === 'archived') throw broken('listing_archived');
   const types: readonly MediaContentType[] = MEDIA_TYPES[sent.kind];
   if (!types.includes(sent.contentType)) throw broken('type_not_allowed');
@@ -107,6 +102,7 @@ const complete = (store: SampleStore, id: string): StaffMedia => {
 };
 
 const list = (store: SampleStore, listingId: string): StaffMedia[] => {
+  ensureSeesHouse(store);
   findListing(store, listingId);
   lookAtFiles(store, listingId);
   const files = filesOf(store, findListing(store, listingId));

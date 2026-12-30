@@ -16,6 +16,12 @@ describe('history change words', () => {
     ).toBe('Official price: from 150,000,000 IQD to nothing');
   });
 
+  it('says a status that starts with its own preposition once in Kurdish', () => {
+    const inKurdish = { ...context, t: createTranslator('ckb').t, locale: 'ckb' } as const;
+    const change = { field: 'status', before: 'in_review', after: 'published' };
+    expect(changeText(change, inKurdish)).toBe('بار: لە پشکنیندا بۆ بڵاوکراوە');
+  });
+
   it('puts statuses in words and names other changes without values', () => {
     expect(changeText({ field: 'status', before: 'in_review', after: 'published' }, context)).toBe(
       'Status: from In review to Published',

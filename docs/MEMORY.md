@@ -37,8 +37,8 @@ Facts only. No secrets, keys, passwords or personal data.
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
-  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
+  production settings rows need a one-time bootstrap (#76); the dashboard archives and restores areas,
+  marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
@@ -691,12 +691,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
   a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
-  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`). A save sends the version the
+  `listingWriteSchema` by one resolver (`editor/form/listing-resolver.ts`). A save sends the version the
   fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
   is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
 - Dashboard new house page: one form per editor tab (`src/features/houses/new`), the same `*Fields` and
-  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. A retry of the same house keeps its
-  create key; a changed house gets a new one.
+  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `use-adding-house.ts` adds it
+  once: while an answer is lost, the fields are off and only the same house goes again with the same key; a
+  refusal switches them on and drops the key (the API keeps a refusal for its key for a day). It never sends
+  again as another member or after 23 hours, as the API then no longer knows the key.
+- Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
+  `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
@@ -737,6 +741,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
 
+- App config (mobile): `src/lib/app-config-copy.ts` keeps the last good answer on the phone (MMKV `app-config`),
+  checked with `appConfigSchema` when read and dropped when it does not match (#68). The app starts with it and
+  refreshes behind, so `useAppConfig` can have `isError` and `data` together: show an error only when `data` is
+  undefined. When the real API replaces the samples in the app: wrap it with `keepAppConfig` in `app/_layout.tsx`,
+  and rename the key, or a test phone starts once with the sample phone numbers. Also decide then how an old app
+  reads a config with a field it does not know: the strict schema refuses the whole answer, so that app would
+  keep its copy and never see a new minimum version.
+- Errors that must not stop the mobile app go to `reportError` (`src/lib/report-error.ts`), which passes them to
+  the app's global error handler. Sentry (Iteration 5) hooks that handler; check that these arrive.
 - Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
   card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
   tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into

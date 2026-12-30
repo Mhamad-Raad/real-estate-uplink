@@ -56,6 +56,10 @@ test('the map has no pin until there is a position', async ({ page }) => {
   await fill(page, 'هێڵی پانی', '35.5745');
   await fill(page, 'هێڵی درێژی', '45.3905');
   await expect(map.locator('.maplibregl-marker')).toHaveCount(1);
+  await fill(page, 'هێڵی پانی', '');
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(0);
+  await fill(page, 'هێڵی پانی', '35.5745');
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(1);
 });
 
 test('a new house is added from the table and opens in the editor', async ({ page }) => {
@@ -68,7 +72,9 @@ test('a new house is added from the table and opens in the editor', async ({ pag
   await expect(page.getByRole('textbox', { name: 'ناوی خاوەن' })).toHaveValue('Sample Owner');
 });
 
-test('a failed send keeps the form, and leaving asks first', async ({ page }) => {
+test('a lost answer locks the form until the house opens, and leaving asks first', async ({
+  page,
+}) => {
   await page.goto('/houses');
   await page.getByRole('link', { name: 'زیادکردنی خانوو' }).click();
   await fillIn(page);
@@ -76,7 +82,11 @@ test('a failed send keeps the form, and leaving asks first', async ({ page }) =>
     window.uplinkSampleControls?.setFailure('NETWORK');
   });
   await save(page);
-  await expect(page.getByText('خانووەکە زیاد نەکرا. تکایە دووبارە هەوڵ بدەرەوە.')).toBeVisible();
+  await expect(page.getByText('هێشتا نازانین خانووەکە زیادکرا یان نا.')).toBeVisible();
+  // What was sent stays as it is until the answer is known.
+  await expect(
+    page.getByRole('textbox', { name: 'ناوی خاوەن', includeHidden: true }),
+  ).toBeDisabled();
   const asked = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
   await moveInHistory(page, -1);
   await asked;
@@ -84,7 +94,7 @@ test('a failed send keeps the form, and leaving asks first', async ({ page }) =>
   await page.evaluate(() => {
     window.uplinkSampleControls?.setFailure(null);
   });
-  await save(page);
+  await page.getByRole('button', { name: 'دووبارە هەوڵ بدەوە' }).click();
   await expect(page).toHaveURL(/\/houses\/UPL-0021$/);
 });
 

@@ -32,6 +32,10 @@ export type SampleUpload = {
   readonly looks: number;
 };
 
+export type SentListing = { readonly sent: string } & (
+  { readonly id: string } | { readonly refusal: UplinkApiError }
+);
+
 /** Everything the sample API holds. Records are replaced on write, never changed in place. */
 export type SampleState = {
   areas: StaffArea[];
@@ -50,8 +54,8 @@ export type SampleState = {
   readonly uploads: Map<string, SampleUpload>;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
-  /** New houses by the key they were sent with: a retry gets the house as it is now. */
-  readonly listingKeys: Map<string, { readonly id: string; readonly sent: string }>;
+  /** What each key was sent with: a retry gets the house as it is now, or the same refusal. */
+  readonly listingKeys: Map<string, SentListing>;
 };
 
 export type SampleRuntime = { latencyMs: number; failure: ApiErrorCode | null };

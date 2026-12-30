@@ -3,11 +3,12 @@
 import { useStaffAreas } from '@uplink/api-client';
 import { isolateLtr } from '@uplink/i18n';
 import { useRouter } from 'next/navigation';
+import { useEffect, useRef } from 'react';
 import { useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '@/lib/staff-role';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
-import { Button, EmptyState, toast } from '@/ui';
+import { Button, buttonStyles, EmptyState, toast } from '@/ui';
 import { houseHref } from '../editor-tabs';
 import { RefusedNote } from '../editor/form/editor-form';
 import { DetailsFields } from '../editor/tabs/details-tab';
@@ -40,23 +41,50 @@ const Trouble = ({ house }: { readonly house: NewHouse }) => {
     return <RefusedNote reasons={house.reasons} />;
   }
   const words = () => {
-    if (house.trouble === null) return t('dashboardHouses.save.invalid');
-    if (house.trouble === 'forbidden') return t('dashboardHouses.new.readOnly');
-    return t('dashboardHouses.new.failed');
+    switch (house.trouble) {
+      case null:
+        return t('dashboardHouses.save.invalid');
+      case 'forbidden':
+        return t('dashboardHouses.new.readOnly');
+      case 'refused':
+      case 'failed':
+        return t('dashboardHouses.new.failed');
+      case 'unknown':
+      case 'checkFirst':
+        return t(`dashboardHouses.new.${house.trouble}`);
+    }
   };
   return (
-    <p role="alert" className="text-body text-danger">
-      {words()}
-    </p>
+    <div role="alert" className="flex flex-col items-start gap-3 text-body text-danger">
+      <p>{words()}</p>
+      {house.trouble === 'checkFirst' && (
+        <a
+          href="/houses"
+          target="_blank"
+          rel="noreferrer"
+          className={buttonStyles({ variant: 'secondary' })}
+        >
+          {t('dashboardHouses.new.openHouses')}
+        </a>
+      )}
+    </div>
   );
 };
 
 const Fields = () => {
   const { t } = useTranslation();
   const router = useRouter();
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+    };
+  }, []);
   const house = useNewHouse(({ code }) => {
     toast.success(t('dashboardHouses.new.added', { code: isolateLtr(code) }));
-    router.push(houseHref(code));
+    // Whoever left while it was on its way is somewhere else now, and stays there.
+    if (isHere.current) router.push(houseHref(code));
   });
   useLeaveGuard(house.isDirty && !house.isAdded);
   return (
@@ -71,18 +99,24 @@ const Fields = () => {
     >
       <p className="text-body text-text-2">{t('dashboardHouses.new.hint')}</p>
       {/* What is typed while the house is on its way would be lost: it opens in the editor next. */}
-      <div inert={house.isSaving || house.isAdded} className="flex flex-col gap-6">
+      <fieldset
+        disabled={house.isLocked}
+        inert={house.isSaving || house.isAdded || house.isLocked}
+        className="flex min-w-0 flex-col gap-6"
+      >
         <DetailsFields form={house.details} showsOwner />
         <PricesFields form={house.prices} />
         <LocationPart house={house} />
         <TranslationsFields form={house.translations} />
-      </div>
+      </fieldset>
       <Trouble house={house} />
-      <div className="border-t border-line pt-4">
-        <Button type="submit" isLoading={house.isSaving || house.isAdded}>
-          {t('dashboardHouses.new.save')}
-        </Button>
-      </div>
+      {house.trouble !== 'checkFirst' && (
+        <div className="border-t border-line pt-4">
+          <Button type="submit" isLoading={house.isSaving || house.isAdded}>
+            {t(house.isLocked ? 'actions.retry' : 'dashboardHouses.new.save')}
+          </Button>
+        </div>
+      )}
     </form>
   );
 };

@@ -26,7 +26,8 @@ export const CityChoice = ({ cityId, onChange, error }: CityChoiceProps) => {
       </View>
     );
   }
-  if (config.isError) return <ErrorState onRetry={() => void config.refetch()} />;
+  // Cities already known stay when a refresh fails.
+  if (config.data === undefined) return <ErrorState onRetry={() => void config.refetch()} />;
   return (
     <ChoiceChips
       testID="submit-city"

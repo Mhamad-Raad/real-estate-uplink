@@ -77,7 +77,11 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
 
   const reload = () => {
     void onReload().then((fresh) => {
-      if (fresh !== undefined) startFrom(fresh);
+      if (fresh === undefined) return;
+      // Nobody else ordered the photos: the order made here still fits, with those that arrived.
+      const kept = rebaseOrder(order, base.photos, fresh.photos);
+      startFrom(fresh);
+      if (kept !== undefined) setOrder(kept);
     });
   };
 
