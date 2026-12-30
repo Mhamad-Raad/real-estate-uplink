@@ -36,9 +36,8 @@ Facts only. No secrets, keys, passwords or personal data.
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
-  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
-  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
+  production settings rows need a one-time bootstrap (#76); the dashboard archives and restores areas,
+  marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
