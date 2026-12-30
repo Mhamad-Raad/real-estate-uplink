@@ -1,5 +1,6 @@
 'use client';
 
+import { getNonce } from 'get-nonce';
 import { Check, ChevronDown } from 'lucide-react';
 import { Select as Radix } from 'radix-ui';
 import type { ControlProps } from './field';
@@ -45,7 +46,8 @@ export const Select = <Value extends string>({
         // A long list, such as the areas, scrolls inside the space there is.
         className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) rounded-input border border-line bg-surface p-1 text-text shadow-featured"
       >
-        <Radix.Viewport>
+        {/* It hides its own scroll bar with a style sheet. */}
+        <Radix.Viewport nonce={getNonce()}>
           {options.map((option) => (
             <Radix.Item
               key={option.value}

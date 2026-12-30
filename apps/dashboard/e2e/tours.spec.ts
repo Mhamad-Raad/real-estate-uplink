@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import {
   answerLeaveQuestion,
   expectAccessible,
@@ -10,6 +10,7 @@ import {
   setUpSample,
   THEMES,
 } from './helpers';
+import { expect, test } from './test';
 
 const CODE = 'UPL-0001';
 const SHOWN_CODE = `\u2066${CODE}\u2069`;

@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectAccessible, moveInHistory, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 const NEEDED = 'ئەم خانەیە پێویستە.';
 const save = (page: Page) => page.getByRole('button', { name: 'زیادکردنی خانووەکە' }).click();

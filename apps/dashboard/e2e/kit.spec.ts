@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
 import { LOCALES, THEMES, setPreferenceCookies } from './helpers';
+import { expect, test } from './test';
 
 for (const locale of LOCALES) {
   for (const theme of THEMES) {

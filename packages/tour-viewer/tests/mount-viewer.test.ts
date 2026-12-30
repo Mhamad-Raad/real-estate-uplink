@@ -81,7 +81,14 @@ const mountFollowing = async () => {
   return tour;
 };
 
+/** The page removes the viewer itself, so the clean-up after the test must not do it again. */
+const takeAway = (viewer: (typeof mounted)[number]) => {
+  viewer.destroy();
+  mounted.splice(mounted.indexOf(viewer), 1);
+};
+
 beforeEach(() => {
+  FakeViewer.inFlight.clear();
   // As on an iPhone where the visitor allowed motion access.
   vi.stubGlobal('DeviceOrientationEvent', { requestPermission: () => Promise.resolve('granted') });
 });
@@ -187,6 +194,27 @@ describe('mountTourViewer while the first image of the next room is still on its
     expect(loading()).toBe('kitchen');
     await arrive();
     expect(heard).toMatchObject({ scenes: ['hall', 'kitchen'], errors: [] });
+  });
+});
+
+describe('mountTourViewer taken away and put back', () => {
+  it('opens the first room, and the one taken away stays silent', async () => {
+    const first = mount();
+    await settle();
+    takeAway(first.viewer);
+    const second = mount();
+    await second.arrive();
+    expect(second.heard).toMatchObject({ scenes: ['hall'], errors: [] });
+    expect(first.heard).toMatchObject({ scenes: [], errors: [] });
+  });
+
+  // An error nobody catches fails the run.
+  it('goes quietly before its first room was even asked for', async () => {
+    const { viewer, page, heard } = mount();
+    takeAway(viewer);
+    await settle();
+    expect(page.loads).toHaveLength(0);
+    expect(heard).toMatchObject({ scenes: [], errors: [] });
   });
 });
 
