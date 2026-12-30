@@ -67,6 +67,20 @@ appId: com.uplinkstudio.realestate
     visible: 'لە هەڵگیراوەکان لایببە'
     timeout: 5000
 - takeScreenshot: ckb-saved
+# Opened again, the house shows its photos (iOS once reused the closed list, scrolled away from them).
+- tapOn: { point: '50%, 20%' }
+- extendedWaitUntil:
+    visible: { id: walk-inside }
+    timeout: 10000
+- tapOn: { id: photo-gallery }
+- extendedWaitUntil:
+    visible: { id: photo-viewer }
+    timeout: 5000
+- tapOn: { id: photo-viewer-close }
+- tapOn: { id: top-bar-back }
+- extendedWaitUntil:
+    visible: { id: saved-list }
+    timeout: 10000
 - tapOn: 'لە هەڵگیراوەکان لایببە'
 - assertVisible: 'هێشتا هیچ خانوویەکت هەڵنەگرتووە'
 - takeScreenshot: ckb-saved-empty
