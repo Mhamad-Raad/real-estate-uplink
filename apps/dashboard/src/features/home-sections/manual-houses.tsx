@@ -90,13 +90,21 @@ const AddHouse = ({ onAdd }: Pick<ManualHousesProps, 'onAdd'>) => {
   const { t } = useTranslation();
   const [typed, setTyped] = useState('');
   const [error, setError] = useState<string>();
-  const { house, isLooking } = useHouseByCode(codeOf(typed));
+  const lookup = useHouseByCode(codeOf(typed));
+  const isLooking = lookup.status === 'looking';
+  const hasFailed = lookup.status === 'failed';
+  const shownError = hasFailed ? t('dashboardHomeSections.failed') : error;
   const add = () => {
-    if (!house) {
+    if (lookup.status === 'looking') return;
+    if (lookup.status === 'failed') {
+      lookup.retry();
+      return;
+    }
+    if (lookup.status !== 'found') {
       setError(t('dashboardHomeSections.notFound'));
       return;
     }
-    const problem = onAdd(house.id);
+    const problem = onAdd(lookup.house.id);
     if (problem === undefined) setTyped('');
     else {
       setError(
@@ -110,7 +118,9 @@ const AddHouse = ({ onAdd }: Pick<ManualHousesProps, 'onAdd'>) => {
     <div className="flex flex-col gap-2">
       <Field
         label={t('dashboardHomeSections.houseCode')}
-        {...(error === undefined ? { hint: t('dashboardHomeSections.houseCodeHint') } : { error })}
+        {...(shownError === undefined
+          ? { hint: t('dashboardHomeSections.houseCodeHint') }
+          : { error: shownError })}
       >
         {(control) => (
           <Input
@@ -132,7 +142,7 @@ const AddHouse = ({ onAdd }: Pick<ManualHousesProps, 'onAdd'>) => {
         )}
       </Field>
       <Button variant="secondary" isLoading={isLooking} onClick={add} className="self-start">
-        {t('dashboardHomeSections.addHouse')}
+        {hasFailed ? t('actions.retry') : t('dashboardHomeSections.addHouse')}
       </Button>
     </div>
   );
