@@ -1,8 +1,10 @@
 import { isUplinkApiError, useListing } from '@uplink/api-client';
 import { radius, space } from '@uplink/design-tokens';
 import { isolateLtr } from '@uplink/i18n';
+import { useRef, type ComponentRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { useOpenHouse } from '@/features/photo-flight';
 import { useLocale } from '@/lib/locale';
 import { createStyles } from '@/lib/theme';
 import {
@@ -10,13 +12,13 @@ import {
   Button,
   ListingCard,
   ListingCardSkeleton,
+  PHOTO_CORNER,
   StatusBadge,
   toListingCardData,
 } from '@/ui';
 
 type SavedRowProps = {
   readonly code: string;
-  readonly onOpen: (code: string) => void;
   readonly onRemove: (code: string) => void;
 };
 
@@ -26,7 +28,7 @@ const Notice = ({
   title,
   action,
   onRemove,
-}: Omit<SavedRowProps, 'onOpen'> & {
+}: SavedRowProps & {
   readonly title: string;
   readonly action?: { readonly label: string; readonly onPress: () => void };
 }) => {
@@ -53,11 +55,13 @@ const Notice = ({
 };
 
 /** One saved house, read fresh, so prices and status are today's. */
-export const SavedRow = ({ code, onOpen, onRemove }: SavedRowProps) => {
+export const SavedRow = ({ code, onRemove }: SavedRowProps) => {
   const styles = useStyles();
   const { t } = useTranslation();
   const locale = useLocale();
   const house = useListing(code);
+  const openHouse = useOpenHouse();
+  const photoRef = useRef<ComponentRef<typeof View>>(null);
   if (house.isPending) return <ListingCardSkeleton />;
   const isGone = isUplinkApiError(house.error) && house.error.code === 'NOT_FOUND';
   // A house already shown stays when reading it again fails, unless it is gone.
@@ -85,8 +89,13 @@ export const SavedRow = ({ code, onOpen, onRemove }: SavedRowProps) => {
         listing={toListingCardData(house.data, locale)}
         size="compact"
         isSaved
+        photoRef={photoRef}
         onPress={() => {
-          onOpen(code);
+          openHouse(code, {
+            photo: house.data.coverPhoto,
+            corner: PHOTO_CORNER.compact,
+            frame: photoRef,
+          });
         }}
         onToggleSaved={() => {
           onRemove(code);

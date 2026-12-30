@@ -34,6 +34,7 @@ const show = (element: ReactElement) =>
 
 const Gallery = () => (
   <PhotoGallery
+    code="UPL-0001"
     photos={photos}
     status="published"
     isSample={false}

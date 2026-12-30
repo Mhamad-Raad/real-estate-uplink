@@ -13,6 +13,17 @@ appId: com.uplinkstudio.realestate
 - assertVisible: { id: walk-inside }
 - assertVisible: { id: contact-bar }
 - takeScreenshot: ckb-house
+# Through the door into the tour, and back to the house.
+- tapOn: { id: walk-inside }
+- extendedWaitUntil:
+    visible: { id: tour-room-name }
+    timeout: 30000
+- takeScreenshot: ckb-house-inside
+- tapOn: { id: tour-close }
+- extendedWaitUntil:
+    visible: { id: house-page }
+    timeout: 10000
+- assertVisible: { id: walk-inside }
 - tapOn: { id: listing-code }
 - runFlow:
     when: { platform: iOS }
