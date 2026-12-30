@@ -1,6 +1,8 @@
 type HistoryGuard = (event: PopStateEvent) => void;
 
 let current: HistoryGuard | undefined;
+/** The last number seen. A link to a place on the page makes an entry without one, just after it. */
+let lastPosition = 0;
 
 const POSITION = 'uplinkPosition';
 
@@ -22,11 +24,16 @@ const numberEntries = () => {
     ...(typeof state === 'object' ? state : {}),
     [POSITION]: position,
   });
+  const here = () => positionIn(history.state) ?? lastPosition + 1;
   history.pushState = (state, unused, url) => {
-    push(numbered(state, (positionIn(history.state) ?? 0) + 1), unused, url);
+    const next = here() + 1;
+    push(numbered(state, next), unused, url);
+    lastPosition = next;
   };
   history.replaceState = (state, unused, url) => {
-    replace(numbered(state, positionIn(history.state) ?? 0), unused, url);
+    const same = here();
+    replace(numbered(state, same), unused, url);
+    lastPosition = same;
   };
 };
 
@@ -42,6 +49,7 @@ export const historyPosition = () =>
 export const watchHistory = () => {
   if (!('navigation' in window)) numberEntries();
   window.addEventListener('popstate', (event) => {
+    lastPosition = positionIn(event.state) ?? lastPosition;
     current?.(event);
   });
 };

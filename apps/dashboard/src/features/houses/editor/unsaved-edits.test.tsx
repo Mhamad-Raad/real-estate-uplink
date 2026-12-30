@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { HouseTab } from './house-tab';
+import { useListingForm } from './form/use-listing-form';
+import { pricesSlice } from './tabs/prices-values';
 import { usePhotoOrder } from './tabs/use-photo-order';
 
 const CODE = 'UPL-0001';
@@ -70,6 +72,64 @@ describe('unsaved edits in the house editor', () => {
     });
     const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
     expect(house?.price.ours).toBe(110_000);
+  });
+
+  it('keeps only the field typed again, and shows the others as they were saved', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    render(<HouseTab code={CODE} tab="prices" />, { wrapper: wrapperFor(api) });
+    const ours = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Price through us' });
+    const official = screen.getByRole<HTMLInputElement>('textbox', { name: 'Official price' });
+    api.controls.setLatency(60);
+    fireEvent.change(official, { target: { value: '900,000' } });
+    fireEvent.change(ours, { target: { value: '1000' } });
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+    });
+    fireEvent.change(ours, { target: { value: '1100' } });
+    await waitFor(() => {
+      expect(official.value).toBe('900000');
+    });
+    expect(ours.value).toBe('1100');
+    fireEvent.change(ours, { target: { value: '1000' } });
+    await waitFor(() => {
+      expect(asksOnClose()).toBe(false);
+    });
+  });
+
+  it('keeps an amount the save left out when its choice comes back meanwhile', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    if (!house) throw new Error(`No sample house ${CODE}.`);
+    const useLoadedForm = () => {
+      const { data = house } = useStaffListing(house.id);
+      return useListingForm(data, pricesSlice, () => Promise.resolve(house));
+    };
+    const { result } = renderHook(useLoadedForm, { wrapper: wrapperFor(api) });
+    const choose = (kind: 'cash' | 'rent') => {
+      act(() => {
+        result.current.form.setValue('price.terms.kind', kind, { shouldDirty: true });
+      });
+    };
+    api.controls.setLatency(60);
+    choose('rent');
+    act(() => {
+      result.current.form.setValue('price.terms.deposit', '500', { shouldDirty: true });
+    });
+    choose('cash');
+    await act(() => result.current.submit());
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    choose('rent');
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.form.getValues('price.terms')).toMatchObject({
+      kind: 'rent',
+      deposit: '500',
+    });
   });
 
   it('keeps a photo moved while the order is being saved', async () => {

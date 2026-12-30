@@ -29,17 +29,35 @@ const useHouseForm = <Values extends FieldValues>(
     mode: 'onTouched',
   });
 
+const isGroup = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * `saved` with each single field that differs between `sent` and `now` taken from `now`. An amount the
+ * save left out, as it did not fit the choice sent, stays too: the choice may have changed back since.
+ */
+const withLaterEdits = (saved: unknown, sent: unknown, now: unknown): unknown => {
+  if (isGroup(saved) && isGroup(sent) && isGroup(now)) {
+    return Object.fromEntries(
+      Object.keys({ ...saved, ...now }).map((name) => [
+        name,
+        withLaterEdits(saved[name], sent[name], now[name]),
+      ]),
+    );
+  }
+  return sameValues(sent, now) && saved !== '' ? saved : now;
+};
+
 /** Starts over from the saved house, and puts back the fields typed again after `sent` left. */
 const startFromSaved = <Values extends FieldValues>(
   form: Pick<UseFormReturn<Values, unknown, ListingWrite>, 'getValues' | 'reset'>,
   sent: Values,
   start: () => void,
 ) => {
-  const now = Object.entries(structuredClone(form.getValues()));
+  const now = structuredClone(form.getValues());
   start();
-  const later = now.filter(([name, value]) => !sameValues(value, sent[name]));
-  if (later.length === 0) return;
-  const edited = { ...form.getValues(), ...Object.fromEntries(later) };
+  if (sameValues(sent, now)) return;
+  const edited = withLaterEdits(form.getValues(), sent, now) as Values;
   form.reset(edited, { keepDefaultValues: true });
 };
 
