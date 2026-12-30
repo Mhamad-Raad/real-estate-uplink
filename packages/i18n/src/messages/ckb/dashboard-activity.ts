@@ -48,7 +48,8 @@ export const dashboardActivity = {
       official: 'نرخی فەرمی',
       terms: 'مەرجەکانی پارەدان',
     },
-    change: '{{field}}: لە {{before}} بۆ {{after}}',
+    // No "لە" (from) in front: the status "لە پشکنیندا" already starts with it.
+    change: '{{field}}: {{before}} بۆ {{after}}',
     changedOnly: '{{field}} گۆڕدرا',
     nothing: 'هیچ',
     yes: 'بەڵێ',

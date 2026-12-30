@@ -35,23 +35,28 @@ vi.stubGlobal(
 Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = () => false;
 
-const signedInAs = (staff: SignedInStaff): StaffAuthApi => ({
-  ...createSampleStaffAuth(),
-  getSession: () =>
-    Promise.resolve({
-      staff,
-      twoFactorSetupRequired: false,
-      expiresAt: '2027-01-30T00:00:00.000Z',
-    }),
-});
+const OTHER = { ...memberAs('agent'), id: '00000000-0000-7000-8000-0000000000bb' };
 
-/** `session` is who the browser is signed in as now, by default the member the page was made for. */
-const show = (api: SampleApi, role: StaffRole = 'agent', session = memberAs(role)) =>
+/** Who the browser is signed in as; `as` changes it, as another tab can. */
+const sessionOf = (first: SignedInStaff | null) => {
+  let staff = first;
+  const getSession = vi.fn<StaffAuthApi['getSession']>(() =>
+    Promise.resolve(
+      staff && { staff, twoFactorSetupRequired: false, expiresAt: '2027-01-30T00:00:00.000Z' },
+    ),
+  );
+  const as = (next: SignedInStaff | null) => {
+    staff = next;
+  };
+  return { auth: { ...createSampleStaffAuth(), getSession }, getSession, as };
+};
+
+const show = (api: SampleApi, role: StaffRole = 'agent', session = sessionOf(memberAs(role))) =>
   render(
     <TranslatorProvider locale="en" words={messages.en}>
       <StaffRoleProvider staff={memberAs(role)}>
         <UplinkApiProvider api={api} queryClient={createQueryClient()}>
-          <StaffAuthProvider auth={signedInAs(session)}>
+          <StaffAuthProvider auth={session.auth}>
             <NewHouseForm />
           </StaffAuthProvider>
         </UplinkApiProvider>
@@ -91,6 +96,9 @@ const add = () => {
 };
 const tryAgain = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+};
+const startOver = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'It is not there, add it' }));
 };
 const api = () => createSampleApi({ now: () => SAMPLE_EPOCH });
 
@@ -224,8 +232,8 @@ describe('the new house form', () => {
     add();
     expect(await screen.findByText(UNKNOWN)).toBeTruthy();
     expect(areFieldsOff()).toBe(true);
-    // A pause, a lost role or an ended session says nothing about the house sent before it.
-    for (const code of ['RATE_LIMITED', 'FORBIDDEN', 'UNAUTHENTICATED'] as const) {
+    // A pause or an ended session says nothing about the house sent before it.
+    for (const code of ['RATE_LIMITED', 'UNAUTHENTICATED'] as const) {
       create.mockRejectedValueOnce(new UplinkApiError(code, code));
       const { length } = create.mock.calls;
       await tryAgain();
@@ -271,15 +279,135 @@ describe('the new house form', () => {
   it('does not send again as another member, whose keys are their own', async () => {
     const sample = api();
     const create = loseAnswers(sample, 1);
-    show(sample, 'agent', { ...memberAs('agent'), id: '00000000-0000-7000-8000-0000000000bb' });
+    const session = sessionOf(memberAs('agent'));
+    show(sample, 'agent', session);
     await fillIn();
     add();
     await screen.findByText(UNKNOWN);
+    session.as(OTHER);
     await tryAgain();
     expect(await screen.findByText(CHECK_FIRST)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(areFieldsOff()).toBe(true);
     expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('goes by who is signed in when it sends, not by who opened the page', async () => {
+    const sample = api();
+    const create = loseAnswers(sample, 1);
+    const session = sessionOf(OTHER);
+    show(sample, 'agent', session);
+    await fillIn();
+    add();
+    await screen.findByText(UNKNOWN);
+    session.as(memberAs('agent'));
+    await tryAgain();
+    expect(await screen.findByText(CHECK_FIRST)).toBeTruthy();
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('sends nothing and stays editable when it cannot tell who is signed in', async () => {
+    const sample = api();
+    const create = vi.spyOn(sample.staff, 'createListing');
+    const session = sessionOf(memberAs('agent'));
+    session.getSession.mockRejectedValueOnce(new UplinkApiError('NETWORK', 'No answer'));
+    show(sample, 'agent', session);
+    await fillIn();
+    add();
+    expect(await screen.findByText('The house was not added. Please try again.')).toBeTruthy();
+    expect(create).not.toHaveBeenCalled();
+    expect(areFieldsOff()).toBe(false);
+  });
+
+  it('starts over with a new key once the user saw that the house is not there', async () => {
+    const sample = api();
+    const create = failOnce(sample, 'NETWORK');
+    const session = sessionOf(memberAs('agent'));
+    show(sample, 'agent', session);
+    await fillIn();
+    add();
+    await screen.findByText(UNKNOWN);
+    expect(screen.queryByRole('button', { name: 'It is not there, add it' })).toBeNull();
+    session.as(OTHER);
+    await tryAgain();
+    await startOver();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(areFieldsOff()).toBe(false);
+    expect(create).toHaveBeenCalledOnce();
+    type('Price through us', '140000');
+    add();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/houses/UPL-0021');
+    });
+    const [first, second] = create.mock.calls;
+    expect(second?.[0].price.ours).toBe(14_000_000);
+    expect(second?.[1].idempotencyKey).not.toBe(first?.[1].idempotencyKey);
+  });
+
+  it('offers to start over, or to try again, after the role may not add houses any more', async () => {
+    const sample = api();
+    const create = loseAnswers(sample, 1);
+    show(sample);
+    await fillIn();
+    const before = await countOf(sample);
+    add();
+    await screen.findByText(UNKNOWN);
+    create.mockRejectedValueOnce(new UplinkApiError('FORBIDDEN', 'Not allowed'));
+    await tryAgain();
+    expect(await screen.findByText(CHECK_FIRST)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open the Houses page' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'It is not there, add it' })).toBeTruthy();
+    expect(areFieldsOff()).toBe(true);
+    await tryAgain();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/houses/UPL-0021');
+    });
+    expect(await countOf(sample)).toBe(before + 1);
+  });
+
+  it('offers to start over after three failed tries, and keeps offering it', async () => {
+    const sample = api();
+    const create = loseAnswers(sample, 5);
+    show(sample);
+    await fillIn();
+    add();
+    for (const calls of [1, 2, 3, 4, 5]) {
+      await waitFor(() => {
+        expect(create).toHaveBeenCalledTimes(calls);
+      });
+      expect(await screen.findByText(calls > 3 ? CHECK_FIRST : UNKNOWN)).toBeTruthy();
+      await tryAgain();
+    }
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/houses/UPL-0021');
+    });
+  });
+
+  it('says on leaving that the house may already have been added, only while that is so', async () => {
+    const sample = api();
+    failOnce(sample, 'NETWORK');
+    const session = sessionOf(memberAs('agent'));
+    show(sample, 'agent', session);
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const link = document.body.appendChild(document.createElement('a'));
+    link.href = '/leads';
+    await fillIn();
+    fireEvent.click(link);
+    expect(ask).toHaveBeenLastCalledWith('Leave without saving your changes?');
+    add();
+    await screen.findByText(UNKNOWN);
+    fireEvent.click(link);
+    expect(ask).toHaveBeenLastCalledWith(
+      'The house may already have been added. Leave without finding out?',
+    );
+    session.as(OTHER);
+    await tryAgain();
+    await startOver();
+    fireEvent.click(link);
+    expect(ask).toHaveBeenLastCalledWith('Leave without saving your changes?');
+    expect(ask).toHaveBeenCalledTimes(3);
+    link.remove();
+    ask.mockRestore();
   });
 
   it('does not send again once the API may have forgotten the key', async () => {

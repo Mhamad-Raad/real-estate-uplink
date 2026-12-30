@@ -19,6 +19,8 @@ export const dashboardHouses = {
       checkFirst:
         'We could not find out if the house was added. Look for it on the Houses page first. If it is not there, add it again.',
       openHouses: 'Open the Houses page',
+      notThere: 'It is not there, add it',
+      leaveUnknown: 'The house may already have been added. Leave without finding out?',
       readOnly: 'Your role cannot add houses.',
     },
     status: {
