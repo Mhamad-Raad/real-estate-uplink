@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { leave } from '@/lib/leave';
 import { createStyles } from '@/lib/theme';
 import { AppText, TopBar } from '@/ui';
 
@@ -60,7 +61,7 @@ export const LegalPage = ({ title, lead, sections, footer }: LegalPageProps) => 
         title={title}
         scrollY={scrollY}
         onBack={() => {
-          router.back();
+          leave(router, '/settings');
         }}
       />
     </View>
