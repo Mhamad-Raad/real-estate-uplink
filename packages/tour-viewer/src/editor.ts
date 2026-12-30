@@ -11,6 +11,7 @@ import type {
 import { applyBrandColors, PANORAMA_COLOR } from './colors.ts';
 import { doorElement, doorSize, hotspotElement } from './elements.ts';
 import { panoramaFor } from './nodes.ts';
+import { keepNewestLoad } from './steady-loading.ts';
 import { describeError, isAbortError, isFirstReport } from './viewer.ts';
 
 const TWO_PI = 2 * Math.PI;
@@ -109,6 +110,12 @@ const createViewer = (container: HTMLElement, options: ViewerOptions) =>
     plugins: [MarkersPlugin],
   });
 
+const prepare = (container: HTMLElement, { reduceMotion }: ViewerOptions) => {
+  container.dir = 'ltr';
+  container.classList.toggle('uplink-reduce-motion', reduceMotion);
+  applyBrandColors(container);
+};
+
 /** Clicks, marker presses and failures go to the events; returns the failure handler. */
 const listen = (viewer: Viewer, markers: MarkersPlugin, events: TourEditorEvents) => {
   const onFailure = (error: unknown) => {
@@ -138,10 +145,9 @@ export const mountTourEditor = (
   options: ViewerOptions,
   events: TourEditorEvents,
 ): TourEditor => {
-  container.dir = 'ltr';
-  container.classList.toggle('uplink-reduce-motion', options.reduceMotion);
-  applyBrandColors(container);
+  prepare(container, options);
   const viewer = createViewer(container, options);
+  const stopLoading = keepNewestLoad(viewer);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   let shownBaseUrl: string | undefined;
   // What was asked for last; a room that loads late gets the markers of the newest tour.
@@ -181,6 +187,7 @@ export const mountTourEditor = (
       viewer.rotate(direction);
     },
     destroy: () => {
+      stopLoading();
       viewer.destroy();
     },
   };

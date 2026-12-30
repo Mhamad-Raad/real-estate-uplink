@@ -9,6 +9,7 @@ import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.t
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
+import { forgetRoomOnItsWay, keepNewestLoad } from './steady-loading.ts';
 import { transitionFor } from './transition.ts';
 
 export type TourViewerEvents = {
@@ -217,6 +218,7 @@ export const mountTourViewer = (
   const viewer = createViewer(container, setup, (sceneId) => {
     rooms.pendingId = sceneId;
   });
+  const stopLoading = keepNewestLoad(viewer);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   const onFailure = (error: unknown) => {
@@ -249,6 +251,8 @@ export const mountTourViewer = (
       tour.setNodes(toNodes(setup.tour, true, hotspotElement, setup.files), rooms.pendingId);
     },
     destroy: () => {
+      stopLoading();
+      forgetRoomOnItsWay(tour);
       viewer.destroy();
     },
   };

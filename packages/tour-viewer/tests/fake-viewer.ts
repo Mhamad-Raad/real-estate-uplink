@@ -38,6 +38,11 @@ const IDENTITY = {
  */
 export class FakeViewer extends EventTarget {
   static latest: FakeViewer | undefined;
+  /**
+   * The library's file loader keeps one list of requests for the whole page: a second request for
+   * the same image joins the first one, and ends with it when the first is cancelled.
+   */
+  static readonly inFlight = new Map<string, Set<() => void>>();
   readonly container: HTMLElement;
   readonly config = { moveInertia: 0, lang: { loadError: '' } };
   readonly children: unknown[] = [];
@@ -65,6 +70,7 @@ export class FakeViewer extends EventTarget {
   readonly loads: Load[] = [];
   private readonly plugins = new Map<string, AbstractPlugin>();
   private endLoad: ((isDone: boolean) => void) | undefined;
+  private cancelRequest: (() => void) | undefined;
 
   constructor({ container, plugins = [] }: ViewerConfig) {
     super();
@@ -104,17 +110,47 @@ export class FakeViewer extends EventTarget {
     return undefined;
   }
   destroy() {
+    this.cancelRequest?.();
     for (const plugin of this.plugins.values()) plugin.destroy();
   }
 
+  /** Joins the request for the same image when there is one, else starts one that can be cancelled. */
+  private request(image: string, onCancelled: () => void) {
+    const running = FakeViewer.inFlight.get(image);
+    if (running) {
+      running.add(onCancelled);
+      return undefined;
+    }
+    const waiting = new Set([onCancelled]);
+    FakeViewer.inFlight.set(image, waiting);
+    // Those waiting hear of it a moment later, and until then new requests still join.
+    return () => {
+      queueMicrotask(() => {
+        if (FakeViewer.inFlight.get(image) !== waiting) return;
+        FakeViewer.inFlight.delete(image);
+        for (const cancelled of waiting) cancelled();
+      });
+    };
+  }
+
   setPanorama(panorama: unknown, options: PanoramaOptions) {
+    this.cancelRequest?.();
+    this.cancelRequest = undefined;
     this.endLoad?.(false);
     return new Promise<boolean>((resolve, reject) => {
       this.endLoad = resolve;
+      const image = (panorama as { baseUrl: string }).baseUrl;
+      let isCancelled = false;
+      this.cancelRequest = this.request(image, () => {
+        isCancelled = true;
+        resolve(false);
+      });
       this.loads.push({
         panorama,
         options,
         arrive: () => {
+          if (isCancelled) return;
+          FakeViewer.inFlight.delete(image);
           if (options.position ?? options.zoom) void this.stopAll();
           queueMicrotask(() => {
             emit(this, events.PanoramaLoadedEvent, {});
@@ -122,6 +158,7 @@ export class FakeViewer extends EventTarget {
           });
         },
         fail: (error) => {
+          FakeViewer.inFlight.delete(image);
           emit(this, events.PanoramaErrorEvent, panorama, error);
           reject(error);
         },
