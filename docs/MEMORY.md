@@ -36,8 +36,8 @@ Facts only. No secrets, keys, passwords or personal data.
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
-  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
+  production settings rows need a one-time bootstrap (#76); the dashboard archives and restores areas,
+  marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
@@ -719,6 +719,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
 
+- App config (mobile): `src/lib/app-config-copy.ts` keeps the last good answer on the phone (MMKV `app-config`),
+  checked with `appConfigSchema` when read and dropped when it does not match (#68). The app starts with it and
+  refreshes behind, so `useAppConfig` can have `isError` and `data` together: show an error only when `data` is
+  undefined. When the real API replaces the samples in the app: wrap it with `keepAppConfig` in `app/_layout.tsx`,
+  and rename the key, or a test phone starts once with the sample phone numbers. Also decide then how an old app
+  reads a config with a field it does not know: the strict schema refuses the whole answer, so that app would
+  keep its copy and never see a new minimum version.
+- Errors that must not stop the mobile app go to `reportError` (`src/lib/report-error.ts`), which passes them to
+  the app's global error handler. Sentry (Iteration 5) hooks that handler; check that these arrive.
 - Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
   card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
   tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into
