@@ -13,12 +13,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withText } from '@/lib/i18n-text';
 import { useLocale } from '@/lib/use-locale';
+import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
 import { Button, Field, LanguageFields, ReloadNote, Select, Textarea, toast } from '@/ui';
 import {
   aliasesOf,
   type AreaProblem,
   areaProblems,
+  isSameArea,
   parentChoices,
   writableArea,
 } from './area-tree';
@@ -30,6 +32,8 @@ type AreaEditorProps = {
   readonly start: AreaWrite;
   readonly areas: readonly StaffArea[];
   readonly onDone: () => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 };
 
 const LIMIT = { limit: formatNumber(MAX_AREA_ALIASES) };
@@ -151,7 +155,7 @@ const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
  * Adds an area, or edits one, with the version read. Closes once it is saved. When someone else
  * changed the area first, what was typed stays until the member reloads.
  */
-export const AreaEditor = ({ opened, start, areas, onDone }: AreaEditorProps) => {
+export const AreaEditor = ({ opened, start, areas, onDone, onChanged }: AreaEditorProps) => {
   const { t } = useTranslation();
   // Changes only together with the draft, so an old text is never sent with a newer version.
   const [area, setArea] = useState(opened);
@@ -161,6 +165,7 @@ export const AreaEditor = ({ opened, start, areas, onDone }: AreaEditorProps) =>
   const [showProblems, setShowProblems] = useState(false);
   const written = { ...draft, aliases: aliasesOf(aliases) };
   const problems = areaProblems(written);
+  useReportChanges(!isSameArea(written, area ? writableArea(area) : start), onChanged);
   const startOver = async () => {
     const fresh = await reload();
     if (fresh === undefined) return;

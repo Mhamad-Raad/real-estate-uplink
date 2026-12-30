@@ -2,8 +2,9 @@
 
 import { X } from 'lucide-react';
 import { Dialog as Radix } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { askToLeave, useLeaveGuard } from '@/lib/use-leave-guard';
 import { buttonStyles } from './button-styles';
 import { cn } from './cn';
 
@@ -16,7 +17,13 @@ type OverlayProps = {
   readonly children: ReactNode;
 };
 
-const root = ({ open, onOpenChange }: Pick<OverlayProps, 'open' | 'onOpenChange'>) => ({
+const root = ({
+  open,
+  onOpenChange,
+}: {
+  readonly open?: OverlayProps['open'] | undefined;
+  readonly onOpenChange?: OverlayProps['onOpenChange'] | undefined;
+}) => ({
   ...(open !== undefined && { open }),
   ...(onOpenChange && { onOpenChange }),
 });
@@ -47,13 +54,62 @@ const backdrop = [
   '[@media(prefers-reduced-transparency:reduce)]:bg-bg/90 [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none',
 ].join(' ');
 
+const focusHeading = () => {
+  const heading = document.querySelector<HTMLElement>('main h1');
+  if (heading === null) return;
+  heading.tabIndex = -1;
+  heading.focus();
+};
+
+type PanelProps = {
+  /** The library gives the focus back to a trigger by itself, but knows no other opener. */
+  readonly hasTrigger: boolean;
+  readonly onReturnFocus?: (() => void) | undefined;
+  readonly className: string;
+  readonly children: ReactNode;
+};
+
+/** The window itself. On closing, the keyboard goes back to what opened it, or the page heading. */
+const Panel = ({ hasTrigger, onReturnFocus, ...content }: PanelProps) => {
+  const opener = useRef<Element>(null);
+  const returnFocus = (event: Event) => {
+    if (hasTrigger && !onReturnFocus) return;
+    event.preventDefault();
+    if (onReturnFocus) onReturnFocus();
+    else if (opener.current instanceof HTMLElement) opener.current.focus();
+    // What opened the window may be gone, or switched off.
+    if (document.activeElement === document.body) focusHeading();
+  };
+  return (
+    <Radix.Content
+      onOpenAutoFocus={() => {
+        opener.current = document.activeElement;
+      }}
+      onCloseAutoFocus={returnFocus}
+      {...content}
+    />
+  );
+};
+
 /** A centered window for a short task or a question. */
-export const Dialog = ({ trigger, title, description, children, ...state }: OverlayProps) => (
+export const Dialog = ({
+  trigger,
+  title,
+  description,
+  children,
+  onReturnFocus,
+  ...state
+}: OverlayProps & {
+  /** Puts the focus somewhere after closing, when what opened the window may be gone. */
+  readonly onReturnFocus?: () => void;
+}) => (
   <Radix.Root {...root(state)}>
     {trigger !== undefined && <Radix.Trigger asChild>{trigger}</Radix.Trigger>}
     <Radix.Portal>
       <Radix.Overlay className={backdrop} />
-      <Radix.Content
+      <Panel
+        hasTrigger={trigger !== undefined}
+        onReturnFocus={onReturnFocus}
         className={cn(
           'fixed inset-0 z-50 m-auto flex h-fit max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] flex-col gap-5 overflow-y-auto',
           'rounded-sheet border border-(--glass-sheet-border) bg-(--glass-sheet-tint) p-6',
@@ -62,10 +118,21 @@ export const Dialog = ({ trigger, title, description, children, ...state }: Over
       >
         <Header title={title} {...(description !== undefined && { description })} />
         {children}
-      </Radix.Content>
+      </Panel>
     </Radix.Portal>
   </Radix.Root>
 );
+
+/** `onOpenChange`, but closing with unsaved changes asks first, as leaving the page does. */
+const useAskBeforeClosing = (hasChanges: boolean, onOpenChange: OverlayProps['onOpenChange']) => {
+  useLeaveGuard(hasChanges);
+  return (
+    onOpenChange &&
+    ((open: boolean) => {
+      if (open || !hasChanges || askToLeave()) onOpenChange(open);
+    })
+  );
+};
 
 /** A panel that slides in from the start or end edge. */
 export const Sheet = ({
@@ -74,13 +141,20 @@ export const Sheet = ({
   title,
   description,
   children,
-  ...state
-}: OverlayProps & { readonly side?: 'start' | 'end' }) => (
-  <Radix.Root {...root(state)}>
+  hasChanges = false,
+  open,
+  onOpenChange,
+}: OverlayProps & {
+  readonly side?: 'start' | 'end';
+  /** Unsaved changes inside: closing the sheet or leaving the page asks first. */
+  readonly hasChanges?: boolean;
+}) => (
+  <Radix.Root {...root({ open, onOpenChange: useAskBeforeClosing(hasChanges, onOpenChange) })}>
     {trigger !== undefined && <Radix.Trigger asChild>{trigger}</Radix.Trigger>}
     <Radix.Portal>
       <Radix.Overlay className={backdrop} />
-      <Radix.Content
+      <Panel
+        hasTrigger={trigger !== undefined}
         className={cn(
           'fixed inset-y-0 z-50 flex w-[min(22rem,calc(100vw-3rem))] flex-col gap-5 overflow-y-auto border-line bg-bg-raised p-6',
           side === 'start'
@@ -91,7 +165,7 @@ export const Sheet = ({
       >
         <Header title={title} {...(description !== undefined && { description })} />
         {children}
-      </Radix.Content>
+      </Panel>
     </Radix.Portal>
   </Radix.Root>
 );
