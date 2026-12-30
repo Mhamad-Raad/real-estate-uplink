@@ -116,6 +116,7 @@ describe('sending photos', () => {
       `empty.jpg${words.problems.empty}`,
       `good.jpg${words.problems.duplicate}`,
     ]);
+    await screen.findByText(words.rows.processing);
     expect(start).toHaveBeenCalledTimes(1);
   });
 
