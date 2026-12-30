@@ -342,6 +342,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   about room changes from the viewer (its `click`, `transitionOptions`, `node-changed`), never from the
   door element. The page tells the app with `sceneChanging`, then `sceneChanged` or `error`.
   `tests/fake-viewer.ts` runs the real tour and gyroscope plugins without WebGL.
+- 2026-12-30: the tour library's own background is a white gradient, seen until the first room is drawn
+  (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
+  viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run

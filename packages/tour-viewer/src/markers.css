@@ -81,6 +81,11 @@
   }
 }
 
+/* Seen until the first room is drawn. The library's own background is white. */
+.psv-container {
+  background: var(--uplink-panorama);
+}
+
 /* The app shows its own loader and error messages over the page, in the app's words. */
 .psv-loader-container,
 .psv-overlay {

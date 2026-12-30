@@ -188,18 +188,47 @@ const onDoorTap = (viewer: Viewer, setOff: Rooms['setOff']) => {
   });
 };
 
+/**
+ * Tells the app that a room is open once the viewer has drawn it. The plugin says so as soon as the
+ * picture is loaded; a slow phone needs much longer to draw it, and the app's loader hides the wait.
+ */
+const announcerFor = (
+  viewer: Viewer,
+  rooms: Rooms,
+  { onSceneChanged }: Pick<TourViewerEvents, 'onSceneChanged'>,
+) => {
+  let isWaiting = false;
+  viewer.addEventListener('render', () => {
+    if (!isWaiting || rooms.pendingId !== null) return;
+    isWaiting = false;
+    onSceneChanged(rooms.currentId);
+  });
+  return {
+    announceWhenDrawn: () => {
+      isWaiting = true;
+      // The viewer draws only when something changed, and the room may be on screen already.
+      viewer.needsUpdate();
+    },
+    /** After a failure the app shows its message; a late room would take it away. */
+    cancel: () => {
+      isWaiting = false;
+    },
+  };
+};
+
 /** Tells the app of each room reached and each info point tapped in it. */
 const reportRooms = (
   viewer: Viewer,
   rooms: Rooms,
-  { onSceneChanged, onHotspotTapped }: Pick<TourViewerEvents, 'onSceneChanged' | 'onHotspotTapped'>,
+  announceWhenDrawn: () => void,
+  { onHotspotTapped }: Pick<TourViewerEvents, 'onHotspotTapped'>,
 ) => {
   viewer
     .getPlugin<VirtualTourPlugin>(VirtualTourPlugin)
     .addEventListener('node-changed', ({ node }) => {
       rooms.currentId = node.id;
       rooms.pendingId = null;
-      onSceneChanged(node.id);
+      announceWhenDrawn();
     });
   viewer.getPlugin<MarkersPlugin>(MarkersPlugin).addEventListener('select-marker', ({ marker }) => {
     onHotspotTapped(rooms.currentId, marker.id);
@@ -210,7 +239,7 @@ const reportRooms = (
 const roomChanger = (
   viewer: Viewer,
   rooms: Rooms,
-  { onSceneChanged }: Pick<TourViewerEvents, 'onSceneChanged'>,
+  announceWhenDrawn: () => void,
   onFailure: (error: unknown) => void,
 ) => {
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
@@ -219,7 +248,7 @@ const roomChanger = (
     const open = tour.getCurrentNode() as VirtualTourNode | null;
     const isOpen = open?.id === sceneId;
     if (isOpen && rooms.pendingId === null) {
-      onSceneChanged(sceneId);
+      announceWhenDrawn();
       return;
     }
     rooms.setOff(sceneId);
@@ -250,21 +279,23 @@ export const mountTourViewer = (
   const doorZoom = createDoorZoom(viewer);
   viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
+  const { announceWhenDrawn, cancel } = announcerFor(viewer, rooms, events);
   const onFailure = (error: unknown) => {
     if (isAbortError(error)) return;
+    cancel();
     // The room asked for did not open, so the visitor is still where they were.
     rooms.pendingId = null;
     if (!isFirstReport(error)) return;
     events.onError('panorama', describeError(error));
   };
   onDoorTap(viewer, rooms.setOff);
-  reportRooms(viewer, rooms, events);
+  reportRooms(viewer, rooms, announceWhenDrawn, events);
   viewer.addEventListener('panorama-error', ({ error }) => {
     onFailure(error);
   });
   return {
     setGyroscope: gyroscopeFor(viewer, () => rooms.pendingId !== null, events),
-    goToScene: roomChanger(viewer, rooms, events, onFailure),
+    goToScene: roomChanger(viewer, rooms, announceWhenDrawn, onFailure),
     switchToLowMemory: () => {
       if (isLowMemory) return;
       isLowMemory = true;
