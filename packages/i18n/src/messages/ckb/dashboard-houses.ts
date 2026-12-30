@@ -91,6 +91,7 @@ export const dashboardHouses = {
       featured_until_too_far: 'خانوو زۆرترین بۆ یەک ساڵ تایبەت دەکرێت.',
       featured_rank: 'شوێنی خانووەکە لە ڕیزی تایبەتەکان دروست نییە.',
       featured_not_on_market: 'تەنها خانووی بڵاوکراوە یان گیراو تایبەت دەکرێت.',
+      photographer_unavailable: 'ئەو وێنەگرە ئیتر بەردەست نییە. یەکێکی تر هەڵبژێرە.',
       amount_invalid: 'یەکێک لە بڕەکان دروست نییە.',
       months_invalid: 'ژمارەی مانگەکان دروست نییە.',
       deal_locked:
@@ -143,6 +144,13 @@ export const dashboardHouses = {
       ownerPhone: 'ژمارەی مۆبایلی خاوەن',
       notes: 'تێبینیی ناوخۆیی',
       notesHint: 'تەنها تیمەکەمان ئەم تێبینیانە دەبینێت.',
+    },
+    photographer: {
+      label: 'وێنەگر',
+      hint: 'هەڵبژاردنەکە یەکسەر پاشەکەوت دەبێت. وێنەگرەکە ئەم خانووە دەبینێت هەتا لێرە هەڵبژێردراو بێت.',
+      nobody: 'کەس',
+      saved: 'وێنەگر پاشەکەوت کرا',
+      unavailable: 'ئەم کەسە ئیتر ناتوانێت خانوو وەربگرێت. یەکێکی تر هەڵبژێرە.',
     },
     deeds: {
       title_deed: 'تاپۆی ملک',

@@ -19,6 +19,7 @@ import { type Reload, useListingForm } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
 import { useUiLocale } from '@/lib/use-ui-locale';
 import { areaOptions } from './area-options';
+import { PhotographerSection } from './photographer-section';
 import { type DetailsValues, detailsSlice, type FactField, factFieldsFor } from './details-values';
 
 type Form = ReturnType<typeof useListingForm<DetailsValues>>['form'];
@@ -193,9 +194,12 @@ export const DetailsTab = ({
   const { t } = useTranslation();
   const state = useListingForm(listing, detailsSlice, onReload);
   return (
-    <ListingFormFrame state={state} label={t('dashboardHouses.details.heading')}>
-      {/* The owner is left out of the answer for roles that do not handle the deal. */}
-      <DetailsFields form={state.form} showsOwner={listing.owner !== undefined} />
-    </ListingFormFrame>
+    <div className="flex flex-col gap-6">
+      <PhotographerSection listing={listing} onReload={onReload} />
+      <ListingFormFrame state={state} label={t('dashboardHouses.details.heading')}>
+        {/* The owner is left out of the answer for roles that do not handle the deal. */}
+        <DetailsFields form={state.form} showsOwner={listing.owner !== undefined} />
+      </ListingFormFrame>
+    </div>
   );
 };

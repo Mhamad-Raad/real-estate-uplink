@@ -93,6 +93,7 @@ export const dashboardHouses = {
       featured_until_too_far: 'A house can be featured for at most a year.',
       featured_rank: 'The place in the Featured row is not valid.',
       featured_not_on_market: 'Only a published or reserved house can be featured.',
+      photographer_unavailable: 'That photographer is no longer available. Pick another one.',
       amount_invalid: 'One of the amounts is not valid.',
       months_invalid: 'The number of months is not valid.',
       deal_locked: 'A sold or rented house cannot change between sale and rent.',
@@ -143,6 +144,13 @@ export const dashboardHouses = {
       ownerPhone: 'Owner mobile number',
       notes: 'Internal notes',
       notesHint: 'Only our team sees these notes.',
+    },
+    photographer: {
+      label: 'Photographer',
+      hint: 'The choice is saved at once. The photographer sees this house as long as they are picked here.',
+      nobody: 'No one',
+      saved: 'Photographer saved',
+      unavailable: 'This person can no longer take houses. Pick someone else.',
     },
     deeds: {
       title_deed: 'Title deed',

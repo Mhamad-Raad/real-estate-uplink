@@ -1,7 +1,14 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   type ActivityEntry,
   type ActivityQuery,
+  type AssignPhotographerRequest,
   type ChangeListingStatusRequest,
   type FeatureListingRequest,
   type ListingWrite,
@@ -127,6 +134,31 @@ export const useUnfeatureListing = (id: string) => {
   return useMutation({
     mutationFn: (request: UnfeatureListingRequest) => api.staff.unfeatureListing(id, request),
     onSuccess,
+  });
+};
+
+/** Who `house` can go to, and who has it. The names on screen stay while new ones load. */
+export const useHousePhotographers = ({
+  id,
+  photographerId,
+}: Pick<StaffListing, 'id' | 'photographerId'>) => {
+  const api = useUplinkApi();
+  return useQuery({
+    queryKey: queryKeys.staff.housePhotographers(id, photographerId),
+    queryFn: ({ signal }) => api.staff.listHousePhotographers(id, { signal }),
+    placeholderData: keepPreviousData,
+  });
+};
+
+/** After a refusal the names are read again: someone may have been switched off. */
+export const useAssignPhotographer = (id: string) => {
+  const api = useUplinkApi();
+  const client = useQueryClient();
+  const onSuccess = useListingSaved();
+  return useMutation({
+    mutationFn: (request: AssignPhotographerRequest) => api.staff.assignPhotographer(id, request),
+    onSuccess,
+    onError: () => client.invalidateQueries({ queryKey: queryKeys.staff.housePhotographers(id) }),
   });
 };
 

@@ -56,6 +56,8 @@ const LoadedHouse = ({ id, tab }: { readonly id: string; readonly tab: EditorTab
       />
     );
   }
+  // Taken from this photographer while the page was open: the copy still here is not theirs to see.
+  if (isUplinkApiError(house.error) && house.error.code === 'FORBIDDEN') return <HouseNotFound />;
   return (
     <TabContent
       tab={tab}
