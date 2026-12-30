@@ -2,12 +2,14 @@ import { UplinkApiProvider } from '@uplink/api-client';
 import type { Theme } from '@uplink/design-tokens';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Splash, useFirstLaunchStep } from '@/features/onboarding';
 import { PhotoFlight } from '@/features/photo-flight';
 import { useMustUpdate } from '@/features/update';
+import { createAppQueryClient, keepAppConfig } from '@/lib/app-config-copy';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
@@ -15,6 +17,7 @@ import { sampleApi } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
 applyStoredAppearance();
+const api = keepAppConfig(sampleApi);
 
 const navigationTheme = ({ scheme, color }: Theme) => {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -103,10 +106,11 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
 
 const RootLayout = () => {
   const theme = useTheme();
+  const [queryClient] = useState(createAppQueryClient);
   const statusBarStyle = theme.scheme === 'dark' ? 'light' : 'dark';
   return (
     <GestureHandlerRootView style={[styles.root, { backgroundColor: theme.color.bg }]}>
-      <UplinkApiProvider api={sampleApi}>
+      <UplinkApiProvider api={api} queryClient={queryClient}>
         <I18nextProvider i18n={translator}>
           <ThemeProvider value={navigationTheme(theme)}>
             {Platform.OS === 'android' && <StatusBar style={statusBarStyle} />}

@@ -12,6 +12,7 @@ import {
   UplinkApiError,
   UplinkApiProvider,
   useActivity,
+  useAppConfig,
   useCreateLead,
   useHome,
   useListing,
@@ -159,6 +160,35 @@ describe('hooks', () => {
     expect(result.current.activity.isFetching).toBe(false);
     expect(result.current.overview.isError || result.current.activity.isError).toBe(false);
   });
+
+  it('shows an app config the phone kept at once, and refreshes it behind', async () => {
+    const { api, client, wrapper } = setup();
+    const fresh = await api.public.getAppConfig();
+    const kept = { ...fresh, featureFlags: { kept: true } };
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 60_000 } });
+    client.setQueryData(queryKeys.public.appConfig(), kept, { updatedAt: 0 });
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+    expect(result.current.isPending).toBe(false);
+    expect(result.current.data).toEqual(kept);
+    await waitFor(() => {
+      expect(result.current.data).toEqual(fresh);
+    });
+  });
+
+  it.each(['NETWORK', 'RATE_LIMITED', 'INTERNAL'] as const)(
+    'keeps the app config it has when the refresh fails with %s',
+    async (failure) => {
+      const { api, client, wrapper } = setup();
+      const kept = await api.public.getAppConfig();
+      client.setQueryData(queryKeys.public.appConfig(), kept, { updatedAt: 0 });
+      api.controls.setFailure(failure);
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+      await waitFor(() => {
+        expect(result.current.isError).toBe(true);
+      });
+      expect(result.current.data).toEqual(kept);
+    },
+  );
 
   it('needs the provider', () => {
     expect(() => renderHook(() => useUplinkApi())).toThrow('UplinkApiProvider');

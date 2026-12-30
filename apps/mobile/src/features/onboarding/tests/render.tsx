@@ -25,9 +25,12 @@ afterEach(() => {
 /** Renders a first-launch piece with everything the app puts around it, on a fresh sample API. */
 export const renderOnboarding = (
   element: ReactElement,
-  { locale = 'en', api = createSampleApi() }: { locale?: Locale; api?: SampleApi } = {},
+  {
+    locale = 'en',
+    api = createSampleApi(),
+    client: queryClient = createQueryClient(),
+  }: { locale?: Locale; api?: SampleApi; client?: ReturnType<typeof createQueryClient> } = {},
 ) => {
-  const queryClient = createQueryClient();
   clients.push(queryClient);
   return render(
     <SafeAreaProvider initialMetrics={METRICS}>
