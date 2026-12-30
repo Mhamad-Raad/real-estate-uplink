@@ -67,6 +67,7 @@ export class FakeViewer extends EventTarget {
   preloading: Promise<void> = Promise.resolve();
   readonly textureLoader = { preloadPanorama: () => this.preloading };
   readonly position = { yaw: 0.5, pitch: 0.25 };
+  zoomLevel = 0;
   readonly loads: Load[] = [];
   private readonly plugins = new Map<string, AbstractPlugin>();
   private endLoad: ((isDone: boolean) => void) | undefined;
@@ -94,11 +95,33 @@ export class FakeViewer extends EventTarget {
     return { width: 390, height: 844 };
   }
   getZoomLevel() {
-    return 0;
+    return this.zoomLevel;
+  }
+  zoom(level: number) {
+    this.zoomLevel = Math.min(100, Math.max(0, level));
   }
   stopAll() {
     emit(this, events.StopAllEvent);
     return Promise.resolve();
+  }
+  /** Off while a test holds the drawing back, as a phone does while it is busy. */
+  isDrawing = true;
+  private needsDrawing = false;
+  needsUpdate() {
+    this.needsDrawing = true;
+    queueMicrotask(() => {
+      this.draw();
+    });
+  }
+  /** One turn of the drawing loop, which draws only what changed. */
+  private draw() {
+    if (!this.isDrawing || !this.needsDrawing) return;
+    this.needsDrawing = false;
+    emit(this, events.RenderEvent);
+  }
+  resumeDrawing() {
+    this.isDrawing = true;
+    this.draw();
   }
   resetIdleTimer() {
     return undefined;
@@ -125,11 +148,11 @@ export class FakeViewer extends EventTarget {
     FakeViewer.inFlight.set(image, waiting);
     // Those waiting hear of it a moment later, and until then new requests still join.
     return () => {
-      queueMicrotask(() => {
+      setTimeout(() => {
         if (FakeViewer.inFlight.get(image) !== waiting) return;
         FakeViewer.inFlight.delete(image);
         for (const cancelled of waiting) cancelled();
-      });
+      }, 0);
     };
   }
 

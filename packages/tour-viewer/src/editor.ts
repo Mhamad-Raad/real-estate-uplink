@@ -147,7 +147,7 @@ export const mountTourEditor = (
 ): TourEditor => {
   prepare(container, options);
   const viewer = createViewer(container, options);
-  const stopLoading = keepNewestLoad(viewer);
+  keepNewestLoad(viewer);
   const markers = viewer.getPlugin<MarkersPlugin>(MarkersPlugin);
   let shownBaseUrl: string | undefined;
   // What was asked for last; a room that loads late gets the markers of the newest tour.
@@ -187,7 +187,6 @@ export const mountTourEditor = (
       viewer.rotate(direction);
     },
     destroy: () => {
-      stopLoading();
       viewer.destroy();
     },
   };

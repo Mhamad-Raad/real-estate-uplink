@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import type { GyroscopeState } from '@uplink/contracts';
+import type { GyroscopeState, ViewerOptions } from '@uplink/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountTourViewer } from '../src/viewer.ts';
+import { TRANSITION_MS } from '../src/transition.ts';
+import { mountTourViewer, type TourViewer } from '../src/viewer.ts';
 import { FakeViewer } from './fake-viewer.ts';
 import { sampleTour } from './sample-tour.ts';
 
@@ -29,7 +30,9 @@ fake.Viewer = FakeViewer;
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-const mount = () => {
+const mounted: TourViewer[] = [];
+
+const mount = (options: Partial<ViewerOptions> = {}) => {
   const heard = {
     changing: [] as string[],
     scenes: [] as string[],
@@ -40,7 +43,7 @@ const mount = () => {
   document.body.append(container);
   const viewer = mountTourViewer(
     container,
-    { tour: sampleTour, options: { lowMemory: false, reduceMotion: false } },
+    { tour: sampleTour, options: { lowMemory: false, reduceMotion: false, ...options } },
     {
       onSceneChanging: (id) => heard.changing.push(id),
       onSceneChanged: (id) => heard.scenes.push(id),
@@ -49,6 +52,7 @@ const mount = () => {
       onGyroscope: (state) => heard.gyroscope.push(state),
     },
   );
+  mounted.push(viewer);
   const page = FakeViewer.latest;
   if (!page) throw new Error('No viewer was made.');
   /** The room asked for last, by the address of its first image. */
@@ -64,7 +68,7 @@ const mount = () => {
     page.tap(door);
     await settle();
   };
-  return { viewer, page, heard, loading, arrive, tapDoor };
+  return { viewer, page, heard, container, loading, arrive, tapDoor };
 };
 
 /** In the hall, following the phone. */
@@ -83,6 +87,8 @@ beforeEach(() => {
   vi.stubGlobal('DeviceOrientationEvent', { requestPermission: () => Promise.resolve('granted') });
 });
 afterEach(() => {
+  // A door still zooming would go on in the next test's frames.
+  for (const viewer of mounted.splice(0)) viewer.destroy();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
 });
@@ -190,16 +196,53 @@ describe('mountTourViewer taken away and put back', () => {
     const first = mount();
     await settle();
     first.viewer.destroy();
+    mounted.length = 0;
     const second = mount();
     await second.arrive();
     expect(second.heard).toMatchObject({ scenes: ['hall'], errors: [] });
     expect(first.heard).toMatchObject({ scenes: [], errors: [] });
+    // One request that ended with the first viewer's, and one of its own.
+    expect(second.page.loads).toHaveLength(2);
+  });
+
+  it('opens the first room again after going away on the way through a door', async () => {
+    const first = mount();
+    await first.arrive();
+    await first.tapDoor();
+    expect(first.loading()).toBe('kitchen');
+    first.viewer.destroy();
+    mounted.length = 0;
+    const second = mount();
+    await second.arrive();
+    await second.tapDoor();
+    await second.arrive();
+    expect(second.heard).toMatchObject({ scenes: ['hall', 'kitchen'], errors: [] });
+    expect(first.heard).toMatchObject({ scenes: ['hall'], errors: [] });
+  });
+
+  it('says once that the room it asked for again failed, and stops asking', async () => {
+    const first = mount();
+    await settle();
+    first.viewer.destroy();
+    mounted.length = 0;
+    const { page, heard } = mount();
+    await settle();
+    expect(page.loads).toHaveLength(2);
+    // The library leaves this rejection to the page, which reports each failure once.
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    expect(page.loads).toHaveLength(2);
+    expect(heard).toMatchObject({ scenes: [], errors: ['panorama'] });
   });
 
   // An error nobody catches fails the run.
   it('goes quietly before its first room was even asked for', async () => {
     const { viewer, page, heard } = mount();
     viewer.destroy();
+    mounted.length = 0;
     await settle();
     expect(page.loads).toHaveLength(0);
     expect(heard).toMatchObject({ scenes: [], errors: [] });
@@ -207,6 +250,30 @@ describe('mountTourViewer taken away and put back', () => {
 });
 
 describe('mountTourViewer changing rooms', () => {
+  it('opens the first room with small tiles after a memory warning while it loads', async () => {
+    const { viewer, page, heard, arrive } = mount();
+    await settle();
+    viewer.switchToLowMemory();
+    await settle();
+    await arrive();
+    expect(heard).toMatchObject({ scenes: ['hall'], errors: [] });
+    expect(page.loads.at(-1)?.panorama).toMatchObject({ levels: [{ width: 4096 }] });
+  });
+
+  it('opens a room asked for again while the one asked for in between loads', async () => {
+    const { viewer, heard, loading, arrive } = mount();
+    await arrive();
+    viewer.goToScene('kitchen');
+    await settle();
+    viewer.goToScene('hall');
+    viewer.goToScene('kitchen');
+    await settle();
+    expect(loading()).toBe('kitchen');
+    await arrive();
+    expect(heard.scenes.at(-1)).toBe('kitchen');
+    expect(heard.errors).toEqual([]);
+  });
+
   it('opens the room behind the tapped door after a memory warning on the way', async () => {
     const { viewer, heard, loading, arrive, tapDoor } = mount();
     await arrive();
@@ -239,5 +306,229 @@ describe('mountTourViewer changing rooms', () => {
     await settle();
     expect(page.loads).toHaveLength(1);
     expect(heard.scenes).toEqual(['hall', 'hall']);
+  });
+});
+
+describe('mountTourViewer zooming through a door', () => {
+  /** The page's clock and its frames, moved by the test. */
+  const fakeFrames = () => {
+    let now = 0;
+    let next = 0;
+    const frames = new Map<number, FrameRequestCallback>();
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      next += 1;
+      frames.set(next, callback);
+      return next;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+    const draw = (after: number) => {
+      now += after;
+      const due = [...frames.values()];
+      frames.clear();
+      for (const callback of due) callback(now);
+    };
+    return { draw, waiting: () => frames.size };
+  };
+
+  /** In the hall, at the zoom the visitor chose. */
+  const mountInHall = async (options?: Partial<ViewerOptions>, zoom = 0) => {
+    const frames = fakeFrames();
+    const tour = mount(options);
+    await tour.arrive();
+    tour.page.zoom(zoom);
+    return { ...tour, ...frames };
+  };
+
+  /** Halfway into the kitchen, where the zoom is closest. */
+  const mountHalfway = async (options?: Partial<ViewerOptions>, zoom = 0) => {
+    const tour = await mountInHall(options, zoom);
+    await tour.tapDoor();
+    await tour.arrive();
+    tour.draw(0);
+    tour.draw(TRANSITION_MS / 2);
+    return tour;
+  };
+
+  it('goes in and comes back to the zoom the visitor had', async () => {
+    const { page, draw, waiting } = await mountHalfway({}, 20);
+    expect(page.zoomLevel).toBeGreaterThan(40);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBe(20);
+    expect(waiting()).toBe(0);
+  });
+
+  it('waits for the picture, so a room that fails leaves the zoom alone', async () => {
+    const { page, heard, draw, waiting, tapDoor } = await mountInHall();
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    await tapDoor();
+    draw(100);
+    expect(page.zoomLevel).toBe(0);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    expect(heard.errors).toEqual(['panorama']);
+    expect(waiting()).toBe(0);
+  });
+
+  it('is back out when a newer change cuts it short, even if that one fails', async () => {
+    const { viewer, page, waiting } = await mountHalfway();
+    viewer.goToScene('hall');
+    await settle();
+    expect(page.zoomLevel).toBe(0);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    expect(page.zoomLevel).toBe(0);
+    expect(waiting()).toBe(0);
+  });
+
+  it('ends at the first zoom when another door is tapped on the way', async () => {
+    const { page, arrive, tapDoor, draw } = await mountHalfway({}, 10);
+    await tapDoor();
+    await arrive();
+    draw(0);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBeGreaterThan(30);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBe(10);
+  });
+
+  it('leaves the zoom to a visitor who pinches on the way', async () => {
+    const { page, draw, waiting } = await mountHalfway();
+    page.zoom(60);
+    draw(16);
+    expect(page.zoomLevel).toBe(60);
+    expect(waiting()).toBe(0);
+  });
+
+  it('keeps following the phone', async () => {
+    const { viewer, page, heard, arrive, tapDoor, draw } = await mountInHall();
+    viewer.setGyroscope(true);
+    await settle();
+    await tapDoor();
+    await arrive();
+    draw(0);
+    draw(TRANSITION_MS / 2);
+    expect(page.zoomLevel).toBeGreaterThan(0);
+    draw(TRANSITION_MS / 2);
+    await settle();
+    expect(heard.gyroscope).toEqual(['on', 'on']);
+  });
+
+  it('goes back at once on a memory warning, and does not zoom after it', async () => {
+    const { viewer, page, arrive, tapDoor, waiting } = await mountHalfway();
+    viewer.switchToLowMemory();
+    expect(page.zoomLevel).toBe(0);
+    await arrive();
+    await tapDoor();
+    await arrive();
+    expect(waiting()).toBe(0);
+  });
+
+  it('stops when the viewer is taken away', async () => {
+    const { viewer, waiting } = await mountHalfway();
+    viewer.destroy();
+    expect(waiting()).toBe(0);
+    mounted.length = 0;
+  });
+
+  it.each([{ reduceMotion: true }, { lowMemory: true }])(
+    'does not zoom with %o',
+    async (option) => {
+      const { page, waiting } = await mountHalfway(option);
+      expect(page.zoomLevel).toBe(0);
+      expect(waiting()).toBe(0);
+    },
+  );
+
+  it('does not zoom to a room picked from the list', async () => {
+    const { viewer, page, arrive, waiting } = await mountInHall();
+    viewer.goToScene('kitchen');
+    await arrive();
+    expect(page.loads).toHaveLength(2);
+    expect(waiting()).toBe(0);
+  });
+});
+
+describe('mountTourViewer drawing a room', () => {
+  /** The hall's picture is loaded, but the phone has not drawn it yet. */
+  const mountUndrawn = async () => {
+    const tour = mount();
+    tour.page.isDrawing = false;
+    await tour.arrive();
+    return tour;
+  };
+
+  it('says the room is open only once it is drawn', async () => {
+    const { page, heard } = await mountUndrawn();
+    expect(heard.scenes).toEqual([]);
+    page.resumeDrawing();
+    expect(heard.scenes).toEqual(['hall']);
+    page.needsUpdate();
+    await settle();
+    expect(heard.scenes).toEqual(['hall']);
+  });
+
+  it('answers once when asked for a room that is not drawn yet', async () => {
+    const { viewer, page, heard } = await mountUndrawn();
+    viewer.goToScene('hall');
+    expect(heard.scenes).toEqual([]);
+    page.resumeDrawing();
+    await settle();
+    expect(heard.scenes).toEqual(['hall']);
+  });
+
+  it('does not say a room is open when the visitor already left for the next one', async () => {
+    const { page, heard, arrive, tapDoor } = await mountUndrawn();
+    await tapDoor();
+    page.resumeDrawing();
+    await settle();
+    expect(heard).toMatchObject({ changing: ['kitchen'], scenes: [] });
+    await arrive();
+    expect(heard.scenes).toEqual(['kitchen']);
+  });
+
+  it('leaves the failure on screen when the next room fails before the first is drawn', async () => {
+    const { page, heard, tapDoor } = await mountUndrawn();
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    await tapDoor();
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    page.resumeDrawing();
+    await settle();
+    expect(heard).toMatchObject({ scenes: [], errors: ['panorama'] });
+  });
+
+  it.each(['webglcontextlost', 'webglcontextrestored'])(
+    'never says a room is open once the drawing is lost, up to its %s',
+    async (last) => {
+      const { page, heard, container } = await mountUndrawn();
+      const canvas = document.createElement('canvas');
+      container.append(canvas);
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+      if (last !== 'webglcontextlost') canvas.dispatchEvent(new Event(last));
+      page.resumeDrawing();
+      await settle();
+      expect(heard.scenes).toEqual([]);
+    },
+  );
+
+  it('says nothing of a room asked for or reached while the drawing is lost', async () => {
+    const { viewer, heard, arrive, tapDoor, container } = mount();
+    const canvas = document.createElement('canvas');
+    container.append(canvas);
+    await arrive();
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    viewer.goToScene('hall');
+    await settle();
+    await tapDoor();
+    await arrive();
+    expect(heard.scenes).toEqual(['hall']);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    viewer.goToScene('kitchen');
+    await settle();
+    expect(heard.scenes).toEqual(['hall', 'kitchen']);
   });
 });

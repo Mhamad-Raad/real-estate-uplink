@@ -6,6 +6,7 @@ import { I18nextProvider } from 'react-i18next';
 import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Splash, useFirstLaunchStep } from '@/features/onboarding';
+import { PhotoFlight } from '@/features/photo-flight';
 import { useMustUpdate } from '@/features/update';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
@@ -112,6 +113,7 @@ const RootLayout = () => {
             <ToastProvider>
               <AppStack theme={theme} />
             </ToastProvider>
+            <PhotoFlight />
             <Splash />
           </ThemeProvider>
         </I18nextProvider>
