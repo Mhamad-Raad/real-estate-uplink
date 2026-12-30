@@ -68,7 +68,7 @@ const mount = (options: Partial<ViewerOptions> = {}) => {
     page.tap(door);
     await settle();
   };
-  return { viewer, page, heard, loading, arrive, tapDoor };
+  return { viewer, page, heard, container, loading, arrive, tapDoor };
 };
 
 /** In the hall, following the phone. */
@@ -416,5 +416,36 @@ describe('mountTourViewer drawing a room', () => {
     page.resumeDrawing();
     await settle();
     expect(heard).toMatchObject({ scenes: [], errors: ['panorama'] });
+  });
+
+  it.each(['webglcontextlost', 'webglcontextrestored'])(
+    'never says a room is open once the drawing is lost, up to its %s',
+    async (last) => {
+      const { page, heard, container } = await mountUndrawn();
+      const canvas = document.createElement('canvas');
+      container.append(canvas);
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+      if (last !== 'webglcontextlost') canvas.dispatchEvent(new Event(last));
+      page.resumeDrawing();
+      await settle();
+      expect(heard.scenes).toEqual([]);
+    },
+  );
+
+  it('says nothing of a room asked for or reached while the drawing is lost', async () => {
+    const { viewer, heard, arrive, tapDoor, container } = mount();
+    const canvas = document.createElement('canvas');
+    container.append(canvas);
+    await arrive();
+    canvas.dispatchEvent(new Event('webglcontextlost'));
+    viewer.goToScene('hall');
+    await settle();
+    await tapDoor();
+    await arrive();
+    expect(heard.scenes).toEqual(['hall']);
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    viewer.goToScene('kitchen');
+    await settle();
+    expect(heard.scenes).toEqual(['hall', 'kitchen']);
   });
 });

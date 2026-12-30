@@ -189,6 +189,37 @@ const onDoorTap = (viewer: Viewer, setOff: Rooms['setOff']) => {
 };
 
 /**
+ * Whether the phone took the drawing away, most often for memory. The library goes on saying that it
+ * drew, onto nothing. The event does not bubble, so it is caught on its way down to the canvas.
+ */
+const watchDrawing = (container: HTMLElement, onLost: () => void) => {
+  let isLost = false;
+  const watch = new AbortController();
+  const options = { capture: true, signal: watch.signal };
+  container.addEventListener(
+    'webglcontextlost',
+    () => {
+      isLost = true;
+      onLost();
+    },
+    options,
+  );
+  container.addEventListener(
+    'webglcontextrestored',
+    () => {
+      isLost = false;
+    },
+    options,
+  );
+  return {
+    isLost: () => isLost,
+    stop: () => {
+      watch.abort();
+    },
+  };
+};
+
+/**
  * Tells the app that a room is open once the viewer has drawn it. The plugin says so as soon as the
  * picture is loaded; a slow phone needs much longer to draw it, and the app's loader hides the wait.
  */
@@ -198,6 +229,9 @@ const announcerFor = (
   { onSceneChanged }: Pick<TourViewerEvents, 'onSceneChanged'>,
 ) => {
   let isWaiting = false;
+  const drawing = watchDrawing(viewer.container, () => {
+    isWaiting = false;
+  });
   viewer.addEventListener('render', () => {
     if (!isWaiting || rooms.pendingId !== null) return;
     isWaiting = false;
@@ -205,6 +239,7 @@ const announcerFor = (
   });
   return {
     announceWhenDrawn: () => {
+      if (drawing.isLost()) return;
       isWaiting = true;
       // The viewer draws only when something changed, and the room may be on screen already.
       viewer.needsUpdate();
@@ -213,6 +248,7 @@ const announcerFor = (
     cancel: () => {
       isWaiting = false;
     },
+    stop: drawing.stop,
   };
 };
 
@@ -279,7 +315,7 @@ export const mountTourViewer = (
   const doorZoom = createDoorZoom(viewer);
   viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-  const { announceWhenDrawn, cancel } = announcerFor(viewer, rooms, events);
+  const { announceWhenDrawn, cancel, stop } = announcerFor(viewer, rooms, events);
   const onFailure = (error: unknown) => {
     if (isAbortError(error)) return;
     cancel();
@@ -306,6 +342,7 @@ export const mountTourViewer = (
     },
     destroy: () => {
       doorZoom.stop();
+      stop();
       viewer.destroy();
     },
   };
