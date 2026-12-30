@@ -79,13 +79,26 @@ Facts only. No secrets, keys, passwords or personal data.
   - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
     1. `c up -d --build --wait postgres`
     2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
-    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
-    4. `c run --rm migrate`
+    3. `c run --rm migrate`
+    4. the first full backup: `sh infra/staging/backup.sh` (after the migrations, which make the table it
+       writes its result to)
     5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
        (the same one goes in `DATABASE_URL` of `.env.api`)
     6. `c up -d --wait`
   - the deploy workflow with the API and dashboard images (not written yet);
-  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+  - turn on the outside check: repository variable `STAGING_API_ORIGIN` = `https://<API host>` (GitHub,
+    Settings, Actions variables). Until then `.github/workflows/staging-backups.yml` is skipped. Run it once
+    by hand after setting it, and make sure Cloudflare does not challenge it.
+  - `DATABASE_MIGRATION_URL` must not be in `.env.api`: the API and the worker refuse to start with it in
+    production. `bootstrap-owner` is the one script that takes it.
+- **Backup alerts (#84):** `infra/staging/backup.sh` (cron) writes each run into `backup_runs`, which the API
+  login can only read. The worker checks every minute, in production only, and emails every active owner in
+  their language: the newest run failed, no good run for 26 hours (or never), or WAL does not reach the
+  storage (newest push failed, none arrived for 5 minutes). Once per problem, daily while it lasts, and when
+  it is over. `GET /health/backups` answers 200 or 503 for the daily GitHub check, which works without our
+  worker, mail or server. Limits: WAL dropped by pgBackRest's 4 GiB queue limit counts as sent (the failed
+  pushes before it do alert); a worker restart repeats an open alert; GitHub turns schedules off after 60 days
+  without a commit in a public repo, and emails a warning first
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
   and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
   UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
@@ -485,6 +498,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
   with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
   is refused.
+- 2026-12-30: the Postgres container needs `init: true`. pgBackRest's background push passes to process 1;
+  when that was Postgres, a failed push made it restart the whole database every 10 seconds for as long as the
+  storage was unreachable. Any new compose file with our Postgres image needs it too.
 - 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
   inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
 - 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
