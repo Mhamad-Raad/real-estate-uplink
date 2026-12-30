@@ -6,10 +6,15 @@ import { I18nextProvider } from 'react-i18next';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { storage } from '@/lib/storage';
 import { SavedScreen } from './screens/saved-screen';
+import { mockScreen } from '@/lib/tests/navigation';
 
 const mockRouter = { push: jest.fn(), navigate: jest.fn() };
 
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockStack = mockScreen();
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useNavigation: () => mockStack.navigation,
+}));
 jest.mock('expo-network', () => ({
   useNetworkState: () => ({ isConnected: true, isInternetReachable: true }),
 }));

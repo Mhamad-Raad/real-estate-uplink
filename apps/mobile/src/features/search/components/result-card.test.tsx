@@ -4,8 +4,13 @@ import { storage } from '@/lib/storage';
 import { mockGestures } from '../tests/mocks';
 import { renderScreen } from '../tests/render';
 import { ResultCard } from './result-card';
+import { mockScreen } from '@/lib/tests/navigation';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+const mockStack = mockScreen();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useNavigation: () => mockStack.navigation,
+}));
 jest.mock('expo-network', () => ({ useNetworkState: () => ({}) }));
 jest.mock('react-native-gesture-handler', () => mockGestures());
 

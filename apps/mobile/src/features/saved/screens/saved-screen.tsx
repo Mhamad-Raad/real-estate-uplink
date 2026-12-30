@@ -53,13 +53,7 @@ export const SavedScreen = () => {
       }
       renderItem={({ item }) => (
         <View style={styles.cell}>
-          <SavedRow
-            code={item.code}
-            onOpen={(code) => {
-              router.push({ pathname: '/house/[code]', params: { code } });
-            }}
-            onRemove={remove}
-          />
+          <SavedRow code={item.code} onRemove={remove} />
         </View>
       )}
       testID="saved-list"

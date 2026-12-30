@@ -1,9 +1,9 @@
 import { radius, screenPadding, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
 import { View, useWindowDimensions } from 'react-native';
+import { heroHeight } from '@/features/photo-flight';
 import { createStyles } from '@/lib/theme';
 import { Skeleton } from '@/ui';
-import { heroHeight } from './hero-size';
 
 /** The house page's shape while it loads: hero, title, price card and facts. */
 export const HouseSkeleton = () => {

@@ -1,20 +1,21 @@
 import { minTouchTarget, radius, space } from '@uplink/design-tokens';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet } from 'react-native';
-import { haptics } from '@/lib/haptics';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { heroHeight } from '@/features/photo-flight';
 import { AppText, Glass, LogoGrid } from '@/ui';
 
-/** The big way into the 360° tour, over the hero photo. */
-export const WalkInsideButton = ({ onPress }: { readonly onPress: () => void }) => {
+/** The big way into the 360° tour, over the hero photo. Tells how high on the screen it was pressed. */
+export const WalkInsideButton = ({ onPress }: { readonly onPress: (y: number) => void }) => {
   const { t } = useTranslation();
+  const { width } = useWindowDimensions();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('listing.walkInside')}
       accessibilityHint={t('listing.walkInsideHint')}
-      onPress={() => {
-        haptics.light();
-        onPress();
+      onPress={({ nativeEvent }) => {
+        // A screen reader presses without a place on the screen.
+        onPress(nativeEvent.pageY || heroHeight(width));
       }}
       testID="walk-inside"
       style={({ pressed }) => [styles.place, pressed && styles.pressed]}
