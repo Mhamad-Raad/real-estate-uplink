@@ -98,9 +98,6 @@ it('reads old data again when the app comes back, and leaves fresh data alone', 
 it('loads a screen that failed offline once the internet is back', async () => {
   await start();
   await phoneIs(OFFLINE);
-  client.setDefaultOptions({
-    queries: { ...client.getDefaultOptions().queries, retry: false },
-  });
   const api = createSampleApi({ failure: 'NETWORK' });
   await render(
     <UplinkApiProvider api={api} queryClient={client}>
@@ -108,12 +105,29 @@ it('loads a screen that failed offline once the internet is back', async () => {
     </UplinkApiProvider>,
   );
   await moment();
-  // The error with its "Try again", not a loader that waits for the internet.
+  // The error with its "Try again" at once: no loader that waits or tries again for nothing.
   expect(screen.getByText('error')).toBeTruthy();
   api.controls.setFailure(null);
   await phoneIs({ isConnected: true, isInternetReachable: false });
   expect(screen.getByText('error')).toBeTruthy();
   await phoneIs(ONLINE);
+  expect(screen.getByText('loaded')).toBeTruthy();
+});
+
+it('still tries again by itself while the phone counts as online', async () => {
+  await start();
+  const api = createSampleApi({ failure: 'NETWORK' });
+  await render(
+    <UplinkApiProvider api={api} queryClient={client}>
+      <Status />
+    </UplinkApiProvider>,
+  );
+  await moment();
+  expect(screen.getByText('pending')).toBeTruthy();
+  api.controls.setFailure(null);
+  await act(async () => {
+    await jest.advanceTimersByTimeAsync(1_500);
+  });
   expect(screen.getByText('loaded')).toBeTruthy();
 });
 

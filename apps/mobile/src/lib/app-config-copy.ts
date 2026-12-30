@@ -1,4 +1,10 @@
-import { createQueryClient, queryKeys, type UplinkApi } from '@uplink/api-client';
+import {
+  createQueryClient,
+  onlineManager,
+  queryKeys,
+  shouldRetry,
+  type UplinkApi,
+} from '@uplink/api-client';
 import { type AppConfig, appConfigSchema } from '@uplink/contracts';
 import { reportError } from './report-error';
 import { storage } from './storage';
@@ -49,13 +55,18 @@ export const keepAppConfig = <Api extends UplinkApi>(api: Api): Api => ({
 });
 
 /**
- * A phone with no internet still asks, and gets the error the screens show with "Try again". By
- * default a read or a sent form would wait without a word until the internet is back.
+ * A phone with no internet still asks, once, and gets the error the screens show with "Try again".
+ * By default a read or a sent form would wait without a word until the internet is back.
  */
 const askOffline = (client: ReturnType<typeof createQueryClient>) => {
   const { queries, mutations } = client.getDefaultOptions();
   client.setDefaultOptions({
-    queries: { ...queries, networkMode: 'always', refetchOnReconnect: true },
+    queries: {
+      ...queries,
+      networkMode: 'always',
+      refetchOnReconnect: true,
+      retry: (failures, error) => onlineManager.isOnline() && shouldRetry(failures, error),
+    },
     mutations: { ...mutations, networkMode: 'always' },
   });
 };

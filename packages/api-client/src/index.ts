@@ -3,7 +3,12 @@ export { createIdempotencyKey } from './idempotency.ts';
 export type { StaffAuthApi } from './auth-port.ts';
 export type { CallOptions, PublicApi, StaffApi, UplinkApi, WriteOptions } from './port.ts';
 export { queryKeys } from './query-keys.ts';
-export { createQueryClient, UplinkApiProvider, useUplinkApi } from './react/provider.tsx';
+export {
+  createQueryClient,
+  shouldRetry,
+  UplinkApiProvider,
+  useUplinkApi,
+} from './react/provider.tsx';
 /** What decides when loaded data refreshes. A browser tells them itself; the phone app has to. */
 export { focusManager, onlineManager } from '@tanstack/react-query';
 export * from './react/public-hooks.ts';
