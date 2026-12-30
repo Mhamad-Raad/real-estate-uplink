@@ -17,8 +17,8 @@ import { applyStoredAppearance, useTheme } from '@/lib/theme';
 import { sampleApi } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
-applyStoredAppearance();
 refreshWithThePhone();
+applyStoredAppearance();
 const api = keepAppConfig(sampleApi);
 
 const navigationTheme = ({ scheme, color }: Theme) => {
