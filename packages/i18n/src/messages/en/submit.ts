@@ -61,6 +61,7 @@ export const submit = {
       name: 'Write your name.',
       phoneMissing: 'Write your mobile number.',
       area: 'Choose the area.',
+      areaRefused: 'We cannot take houses in this area right now. Please choose another one.',
       type: 'Choose the type of property.',
       deal: 'Choose sell or rent.',
       price: 'Write the price as a whole number, without a decimal point.',

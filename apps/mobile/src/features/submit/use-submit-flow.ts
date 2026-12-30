@@ -17,7 +17,7 @@ import { useStepMover } from './use-step-mover';
 const NO_PROBLEMS: ReadonlySet<Field> = new Set();
 
 /** Asks before the form is thrown away. */
-const useStartOver = (onCleared: () => void) => {
+const useStartOver = () => {
   const { t } = useTranslation();
   return () => {
     Alert.alert(t('submit.startOverTitle'), t('submit.startOverBody'), [
@@ -25,10 +25,7 @@ const useStartOver = (onCleared: () => void) => {
       {
         text: t('submit.startOverConfirm'),
         style: 'destructive',
-        onPress: () => {
-          submitForm.reset();
-          onCleared();
-        },
+        onPress: submitForm.reset,
       },
     ]);
   };
@@ -37,14 +34,19 @@ const useStartOver = (onCleared: () => void) => {
 /** Moving through the steps, checking each one, sending, and starting over. */
 export const useSubmitFlow = () => {
   const locale = useLocale();
-  const { draft, step, checked } = useSubmitForm();
-  const { scrollRef, showProblems } = useStepMover(step, hasDraftData(draft));
-  const sending = useSendSubmission();
+  const { t } = useTranslation();
+  const { draft, step, checked, isAreaRefused } = useSubmitForm();
+  const { scrollRef, showProblems } = useStepMover(
+    step,
+    hasDraftData(draft),
+    step === 'house' && isAreaRefused ? t('submit.errors.areaRefused') : null,
+  );
+  const sending = useSendSubmission(draft);
   const index = STEPS.indexOf(step);
   const [previous, following] = [STEPS[index - 1], STEPS[index + 1]];
   useStepBackButton(previous, sending.isSending);
 
-  const startOver = useStartOver(sending.clearError);
+  const startOver = useStartOver();
   const goTo = submitForm.goTo;
 
   return {
