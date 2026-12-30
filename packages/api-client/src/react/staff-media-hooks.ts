@@ -25,18 +25,25 @@ export const useListingMedia = (listingId: string) => {
   });
 };
 
-/** Reads the files and the house again: a file that is added, done or gone changes both. */
-export const useRefreshListingMedia = (listingId: string) => {
+/** Reads the house again wherever it shows: its files changed, so its photos or agreement did. */
+export const useRefreshListing = (listingId: string) => {
   const client = useQueryClient();
   return async () => {
     await Promise.all(
-      [
-        queryKeys.staff.listingMedia(listingId),
-        queryKeys.staff.listing(listingId),
-        queryKeys.staff.listings(),
-        queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
+      [queryKeys.staff.listing(listingId), queryKeys.staff.listings(), queryKeys.public.all()].map(
+        (queryKey) => client.invalidateQueries({ queryKey }),
+      ),
     );
+  };
+};
+
+/** Reads the files and the house again: a file that is added, done or gone changes both. */
+export const useRefreshListingMedia = (listingId: string) => {
+  const client = useQueryClient();
+  const refreshListing = useRefreshListing(listingId);
+  return async () => {
+    const queryKey = queryKeys.staff.listingMedia(listingId);
+    await Promise.all([client.invalidateQueries({ queryKey }), refreshListing()]);
   };
 };
 

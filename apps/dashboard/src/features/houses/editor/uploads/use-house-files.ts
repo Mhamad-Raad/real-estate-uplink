@@ -1,6 +1,6 @@
 'use client';
 
-import { useListingMedia, useRefreshListingMedia } from '@uplink/api-client';
+import { useListingMedia, useRefreshListing } from '@uplink/api-client';
 import type { StaffListing, StaffMedia } from '@uplink/contracts';
 import { useEffect, useRef } from 'react';
 
@@ -32,7 +32,7 @@ const newsFor = (listing: StaffListing, files: readonly StaffMedia[]) => {
 /** The files of a house. When one becomes ready or goes away, the house is read again too. */
 export const useHouseFiles = (listing: StaffListing) => {
   const media = useListingMedia(listing.id);
-  const refresh = useRefreshListingMedia(listing.id);
+  const refresh = useRefreshListing(listing.id);
   const latest = useRef(refresh);
   useEffect(() => {
     latest.current = refresh;
