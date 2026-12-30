@@ -57,11 +57,9 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     const { UploadQueue: Queue } = await import('./upload-queue');
     if (!isHere.current) return undefined;
     queue.current ??= new Queue({
-      send: async (request) => {
-        await sendFile({ api: api.staff, listingId, kind }, request);
-        // The house's own list shows it from here on, so it is read before the row goes.
-        await refresh();
-      },
+      send: (request) => sendFile({ api: api.staff, listingId, kind }, request),
+      // The house's own list shows the file from here on.
+      onArrived: refresh,
       discard,
       onChange: setRows,
     });

@@ -4,6 +4,7 @@ import { useRemoveMedia, useRetryMedia } from '@uplink/api-client';
 import type { StaffMedia } from '@uplink/contracts';
 import { formatNumber, isolate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
+import { focusBeside } from '@/lib/focus-near';
 import { Button, toast } from '@/ui';
 import type { UploadKind } from './file-check';
 import { FileRow } from './file-row';
@@ -40,7 +41,8 @@ const PickedRow = ({
         label: t(`dashboardUploads.rows.${state === 'failed' ? 'remove' : 'cancel'}`, {
           file: isolate(name),
         }),
-        onClick: () => {
+        onClick: (control) => {
+          focusBeside(control)();
           uploads.cancel(id);
         },
       }}
@@ -88,11 +90,13 @@ const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name
       })}
       close={{
         label: t('dashboardUploads.rows.remove', { file: isolate(name) }),
-        onClick: () => {
+        onClick: (control) => {
           if (remove.isPending) return;
-          remove.mutate(file.id, {
-            onError: () => toast.error(t('dashboardUploads.removeProblems.failed')),
-          });
+          const moveFocus = focusBeside(control);
+          // Not callbacks of `mutate`: those are dropped, as this row is gone by then.
+          void remove
+            .mutateAsync(file.id)
+            .then(moveFocus, () => toast.error(t('dashboardUploads.removeProblems.failed')));
         },
       }}
     >

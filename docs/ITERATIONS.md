@@ -146,8 +146,7 @@ Estimates are working days for one developer with coding agents.
       panoramas: base, low, tiles), magic-byte check, re-encode, failure handling and retry.
       API and worker; the dashboard upload comes with the dashboard task.
 - [x] Owner agreement document upload (private).
-- [ ] Dashboard: Houses table and editor on real data; photo upload and ordering. (Table, editor, adding a
-      house and photo order are done; photo and agreement upload are left.)
+- [x] Dashboard: Houses table and editor on real data; photo upload and ordering; agreement upload.
 - [x] Public endpoints: list (one city, filters, sort, cursor), map pins (bbox), detail, similar; normalized text
       search; approximate location handling.
 - [x] Private-field tests on every public endpoint.

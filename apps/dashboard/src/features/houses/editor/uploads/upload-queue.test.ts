@@ -24,8 +24,10 @@ const setup = () => {
         running.set(request.file.name, { request, end });
       }),
   );
+  const onArrived = vi.fn(() => Promise.resolve());
   const queue = new UploadQueue({
     send,
+    onArrived,
     discard,
     onChange: (next) => {
       rows = next;
@@ -38,7 +40,7 @@ const setup = () => {
     vi.waitFor(() => {
       expect([...running.keys()]).toEqual(names);
     });
-  return { queue, add, row, rows: () => rows, running, isRunning, send, discard };
+  return { queue, add, row, rows: () => rows, running, isRunning, send, discard, onArrived };
 };
 
 const offline = () => new UplinkApiError('NETWORK', 'no');
@@ -123,6 +125,41 @@ describe('the upload queue', () => {
     expect(send).toHaveBeenCalledTimes(3);
     queue.retry(row('d')?.id ?? '');
     await isRunning('d');
+  });
+
+  it('keeps a photo that arrived when the page is left before the list shows it', async () => {
+    const { queue, add, isRunning, running, onArrived, discard } = setup();
+    let listShown: () => void = () => undefined;
+    onArrived.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          listShown = resolve;
+        }),
+    );
+    add('a');
+    await isRunning('a');
+    running.get('a')?.end();
+    await vi.waitFor(() => {
+      expect(onArrived).toHaveBeenCalled();
+    });
+    queue.close();
+    listShown();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('clears a photo cancelled after it arrived', async () => {
+    const { queue, add, isRunning, running, row, onArrived, discard } = setup();
+    onArrived.mockImplementation(() => {
+      queue.remove(row('a')?.id ?? '');
+      return Promise.resolve();
+    });
+    add('a');
+    await isRunning('a');
+    running.get('a')?.end();
+    await vi.waitFor(() => {
+      expect(discard).toHaveBeenCalledWith('media-a');
+    });
   });
 
   it('clears what was not finished when the page is left', async () => {

@@ -69,7 +69,9 @@ export const PickFiles = ({
             {refused.map(({ name, problem }, index) => (
               // Two refused files can share a name; the list never changes in place.
               <li key={`${String(index)}-${name}`} className="flex flex-col">
-                <bdi className="truncate text-body-strong">{name}</bdi>
+                <span className="truncate text-body-strong">
+                  <bdi>{name}</bdi>
+                </span>
                 <span className="text-text-2">{problemWords(problem)}</span>
               </li>
             ))}

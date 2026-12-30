@@ -13,7 +13,7 @@ type FileRowProps = {
   readonly children: ReactNode;
   readonly percent?: number;
   readonly onRetry?: (() => void) | undefined;
-  readonly close: { readonly label: string; readonly onClick: () => void };
+  readonly close: { readonly label: string; readonly onClick: (control: Element) => void };
   readonly isBusy?: boolean;
 };
 
@@ -70,7 +70,14 @@ export const FileRow = ({
           <RotateCw aria-hidden className="size-5" />
         </Button>
       )}
-      <Button variant="ghost" size="icon" onClick={close.onClick} aria-label={close.label}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={({ currentTarget }) => {
+          close.onClick(currentTarget);
+        }}
+        aria-label={close.label}
+      >
         <X aria-hidden className="size-5" />
       </Button>
     </li>

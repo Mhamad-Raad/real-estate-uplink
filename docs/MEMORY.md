@@ -26,7 +26,7 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
-  and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+  the upload words (`dashboard-uploads.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
@@ -44,16 +44,15 @@ Facts only. No secrets, keys, passwords or personal data.
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
   on samples (Iteration 5 connects it). The dashboard houses table, the editor, photo order and the new
-  "Add a house" page (`/houses/new`) use the API when it is configured. **Left of #94, on its own branch:**
-  photo upload (Uppy: progress, retry, cancel, limits, processing state), photo removal and cover, the
-  private owner agreement with its short-lived link, their api-client calls, and the end-to-end run that
-  uploads and publishes. Until then a house added on the API cannot be published (it has no photos)
+  "Add a house" page (`/houses/new`) use the API when it is configured. Photo and agreement uploads are in
+  the photos tab (#94, `features/houses/editor/uploads`): `e2e:api` sends real files, publishes the house
+  and finds it in the public list
 - **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
   counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
-  rule on the private bucket that lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
-  (Uppy) and the api-client calls come with #94; the CDN may keep a removed photo for up to a year until we
+  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement; PDF
+  agreements are kept as sent (no metadata strip); the CDN may keep a removed photo for up to a year until we
   clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
@@ -582,6 +581,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
 
+- Dashboard uploads: `send-file.ts` talks to the API and storage, `upload-queue.ts` (Uppy core, loaded with
+  the first file) keeps the list, the turns and the retries, the hooks and rows only show them. A signed
+  link never leaves `packages/api-client`: `sendUploadPart` and `readDocument` use it there, and errors never
+  name it
+- A write whose answer takes its own row off the page: use `mutateAsync(...).then(...)`, not callbacks of
+  `mutate` (React Query drops those once the row is gone), and move the focus with `lib/focus-near.ts`
+- `e2e:api` uses three ports from `E2E_PORT`: dashboard, API, storage. The storage is MinIO behind https
+  (`apps/api/tests/e2e/storage.ts`, a certificate made for each run with `openssl`), as production takes no
+  http media address. Photos come from `storage.localhost`: the contracts refuse an https photo on a bare IP
 - CI actions are pinned to a commit hash with the version in a comment. New CI jobs must also be added
   to the required checks in the `main` branch protection.
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private

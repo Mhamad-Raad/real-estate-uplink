@@ -80,6 +80,13 @@ for (const locale of ['ckb', 'ar'] as const) {
     await pickPhotos(page, photo('front.jpg'), photo('empty.jpg', Buffer.alloc(0)));
     await expect(page.getByRole('progressbar')).toBeVisible();
     await expectAccessible(page);
+    // A Latin file name keeps to the side the page starts on.
+    const refused = page.getByRole('alert').getByText('empty.jpg');
+    const gap = await refused.evaluate((name) => {
+      const row = name.closest('li')?.getBoundingClientRect();
+      return Math.abs((row?.right ?? 0) - name.getBoundingClientRect().right);
+    });
+    expect(gap).toBeLessThan(2);
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );

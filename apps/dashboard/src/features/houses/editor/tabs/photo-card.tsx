@@ -5,8 +5,9 @@ import { useRemoveMedia } from '@uplink/api-client';
 import { mediaRuleCodes, MIN_PHOTOS_TO_PUBLISH, type Photo } from '@uplink/contracts';
 import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { Ellipsis, GripVertical } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { focusBeside } from '@/lib/focus-near';
 import { refusedRuleOf } from '@/lib/write-error';
 import { Badge, Button, buttonStyles, cn, Dialog, HousePhoto, Menu, MenuItem, toast } from '@/ui';
 import { useReduceMotion } from '../use-reduce-motion';
@@ -28,9 +29,13 @@ const RemovePhoto = ({
   photo,
   listingId,
   number,
+  onRemoved,
+  onReturnFocus,
   onClose,
 }: Pick<PhotoCardProps, 'photo' | 'listingId'> & {
   readonly number: string;
+  readonly onRemoved: () => void;
+  readonly onReturnFocus: () => void;
   readonly onClose: () => void;
 }) => {
   const { t } = useTranslation();
@@ -39,6 +44,7 @@ const RemovePhoto = ({
   return (
     <Dialog
       open
+      onReturnFocus={onReturnFocus}
       onOpenChange={(isOpen) => {
         if (!isOpen && !remove.isPending) onClose();
       }}
@@ -62,12 +68,8 @@ const RemovePhoto = ({
           variant="danger"
           isLoading={remove.isPending}
           onClick={() => {
-            remove.mutate(photo.id, {
-              onSuccess: () => {
-                toast.success(t('dashboardUploads.card.removed'));
-                onClose();
-              },
-            });
+            // Not callbacks of `mutate`: those are dropped, as this card is gone by then.
+            void remove.mutateAsync(photo.id).then(onRemoved, () => undefined);
           }}
         >
           {t('dashboardUploads.card.remove')}
@@ -85,9 +87,12 @@ const PhotoMenu = ({
 }: Pick<PhotoCardProps, 'photo' | 'index' | 'listingId' | 'onMakeCover'>) => {
   const { t } = useTranslation();
   const [isRemoving, setIsRemoving] = useState(false);
+  const menu = useRef<HTMLSpanElement>(null);
+  const beside = useRef<() => void>(undefined);
+  const returnFocus = useRef<() => void>(undefined);
   const number = formatNumber(index + 1);
   return (
-    <>
+    <span ref={menu} className="contents">
       <Menu
         trigger={
           <Button
@@ -104,6 +109,12 @@ const PhotoMenu = ({
         </MenuItem>
         <MenuItem
           onSelect={() => {
+            const button = menu.current?.querySelector('button');
+            beside.current = button ? focusBeside(button) : undefined;
+            returnFocus.current = () => {
+              if (button?.isConnected === true) button.focus();
+              else beside.current?.();
+            };
             setIsRemoving(true);
           }}
         >
@@ -115,12 +126,18 @@ const PhotoMenu = ({
           photo={photo}
           listingId={listingId}
           number={number}
+          onReturnFocus={() => returnFocus.current?.()}
+          onRemoved={() => {
+            returnFocus.current = beside.current;
+            setIsRemoving(false);
+            toast.success(t('dashboardUploads.card.removed'));
+          }}
           onClose={() => {
             setIsRemoving(false);
           }}
         />
       )}
-    </>
+    </span>
   );
 };
 

@@ -13,12 +13,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { saveFile } from '@/lib/save-file';
+import type * as Ui from '@/ui';
+import { toast } from '@/ui';
 import { memberAs } from '../../testing';
 import { writeOf } from '../form/listing-write';
 import { HouseTab } from '../house-tab';
 import { EditorStatus } from '../status-bar';
 
+type UiModule = typeof Ui;
+
 vi.mock('@/lib/save-file', () => ({ saveFile: vi.fn() }));
+vi.mock('@/ui', async (original) => ({
+  ...(await original<UiModule>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/houses/UPL-0001/photos',
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
@@ -144,6 +152,7 @@ describe('sending photos', () => {
       expect(files.filter(({ status }) => status !== 'ready')).toEqual([]);
     });
     expect(screen.queryByText('front.jpg')).toBeNull();
+    expect(document.activeElement?.textContent).toBe(words.photos.heading);
   });
 
   it('says beside the missing photos that some are being checked', async () => {
@@ -191,6 +200,11 @@ describe('the photos of a house', () => {
     await waitFor(() => {
       expect(photosShown()).toBe(photos.length - 1);
     });
+    // The keyboard goes on from the photo that took its place.
+    await waitFor(() => {
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Options for photo 2');
+    });
+    expect(toast.success).toHaveBeenCalledWith(words.card.removed);
     fireEvent.click(
       screen.getByRole('button', { name: messages.en.dashboardHouses.photos.saveOrder }),
     );

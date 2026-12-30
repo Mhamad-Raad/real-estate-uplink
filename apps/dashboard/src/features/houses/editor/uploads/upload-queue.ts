@@ -25,6 +25,8 @@ export type SendRequest = {
 
 type QueueOptions = {
   readonly send: (request: SendRequest) => Promise<void>;
+  /** The house has the whole file; the row stays until this is done, so nothing blinks. */
+  readonly onArrived: () => Promise<void>;
   /** Clears a file from the house that was started and will not be finished. */
   readonly discard: (mediaId: string) => void;
   readonly onChange: (rows: readonly UploadRow[]) => void;
@@ -37,6 +39,7 @@ type Item = {
   problem?: UploadProblem;
   mediaId?: string;
   controller?: AbortController;
+  hasArrived?: boolean;
 };
 
 /** More at once would only share the same line, and keep links waiting until they run out. */
@@ -152,13 +155,16 @@ export class UploadQueue {
     try {
       if (this.isSignedOut) controller.abort();
       await this.run(id, item, controller.signal);
+      item.hasArrived = true;
+      await this.options.onArrived();
       if (this.items.has(id)) this.succeed(id, item);
     } catch (error) {
       if (this.items.has(id)) this.fail(id, item, error);
     } finally {
       delete item.controller;
-      // Taken off the list while it was on its way: what arrived of it goes too.
-      if (!this.items.has(id)) this.discard(item);
+      // Cancelled on its way: what arrived of it goes too. Leaving the page keeps a whole file.
+      const isKept = this.isClosed && item.hasArrived === true;
+      if (!this.items.has(id) && !isKept) this.discard(item);
     }
   }
 
