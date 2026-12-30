@@ -91,6 +91,7 @@ const ResultsBody = ({ city }: { readonly city: City }) => {
         <ResultsList query={query} onClearFilters={clear} />
       ) : (
         <ResultsMap
+          key={city.id}
           city={city}
           query={query}
           onClearFilters={clear}

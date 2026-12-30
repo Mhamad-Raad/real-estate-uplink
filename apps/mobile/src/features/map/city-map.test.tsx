@@ -21,8 +21,14 @@ type MapEvents = {
   }) => void;
 };
 const mockMap: { events?: MapEvents; start?: unknown } = {};
-const mockMapView = { queryRenderedFeatures: jest.fn<Promise<GeoJSON.Feature[]>, [unknown]>() };
-const mockSource = { getClusterExpansionZoom: jest.fn<Promise<number>, [number]>() };
+const mockMapView = {
+  queryRenderedFeatures: jest.fn<Promise<GeoJSON.Feature[]>, [unknown]>(),
+  getZoom: jest.fn<Promise<number>, []>(),
+};
+const mockSource = {
+  getClusterExpansionZoom: jest.fn<Promise<number>, [number]>(),
+  getClusterLeaves: jest.fn<Promise<GeoJSON.Feature[]>, [number, number, number]>(),
+};
 /** The parts of the press event the map code reads. */
 type Press = { readonly nativeEvent: PressEventWithFeatures; readonly stopPropagation: () => void };
 const mockPress: { current?: (event: Press) => void } = {};
@@ -93,8 +99,10 @@ const tap = async (properties: GeoJSON.GeoJsonProperties) => {
   };
   await act(async () => {
     mockPress.current?.({ nativeEvent, stopPropagation });
-    // Lets the cluster zoom lookup finish.
-    await Promise.resolve();
+    // Lets the questions to the map finish.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
   });
   return stopPropagation;
 };
@@ -114,6 +122,7 @@ const pins = Array.from({ length: 5 }, (_, index): PricePin => ({
 describe('CityMap', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSource.getClusterLeaves.mockResolvedValue([]);
   });
 
   it('selects a tapped pin', async () => {
@@ -147,6 +156,68 @@ describe('CityMap', () => {
     expect(mockCamera.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 16 }));
   });
 
+  const leaf = (id: string, coordinates: [number, number]): GeoJSON.Feature => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates },
+    properties: { id },
+  });
+
+  it('selects a house of a cluster that no zoom can open, and stays where it is', async () => {
+    mockSource.getClusterExpansionZoom.mockResolvedValue(16);
+    mockSource.getClusterLeaves.mockResolvedValue([
+      leaf('slemani-1', [45.4, 35.5]),
+      leaf('slemani-2', [45.4, 35.5]),
+    ]);
+    const onSelect = jest.fn();
+    await show(
+      <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={onSelect} />,
+    );
+    await tap({ cluster: true, cluster_id: 3, point_count: 2 });
+    expect(mockSource.getClusterLeaves).toHaveBeenCalledWith(3, 2, 0);
+    expect(onSelect).toHaveBeenLastCalledWith('slemani-1');
+    expect(mockCamera.easeTo).not.toHaveBeenCalled();
+  });
+
+  it('zooms all the way when the houses only stand close together', async () => {
+    mockSource.getClusterExpansionZoom.mockResolvedValue(16);
+    mockSource.getClusterLeaves.mockResolvedValue([
+      leaf('slemani-1', [45.4, 35.5]),
+      leaf('slemani-2', [45.4001, 35.5]),
+    ]);
+    const onSelect = jest.fn();
+    await show(
+      <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={onSelect} />,
+    );
+    await tap({ cluster: true, cluster_id: 3, point_count: 2 });
+    expect(onSelect).toHaveBeenLastCalledWith(undefined);
+    expect(mockCamera.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 16 }));
+  });
+
+  describe('a tap inside a soft circle', () => {
+    const soft = { id: 'slemani-2', precision: 'approximate', radius: 19.3 };
+    const tapSoft = async (zoom: number, selectedId: string | undefined) => {
+      mockMapView.getZoom.mockResolvedValue(zoom);
+      const onSelect = jest.fn();
+      await show(
+        <CityMap city={CITIES.slemani} pins={pins} selectedId={selectedId} onSelect={onSelect} />,
+      );
+      await tap(soft);
+      return onSelect;
+    };
+
+    it('closes the open card when the circle is wider than the screen', async () => {
+      expect(await tapSoft(17, 'slemani-2')).toHaveBeenLastCalledWith(undefined);
+    });
+
+    it('opens the house when no card is open', async () => {
+      expect(await tapSoft(17, undefined)).toHaveBeenLastCalledWith('slemani-2');
+    });
+
+    it('goes from one house to another while the circles are small', async () => {
+      expect(await tapSoft(13, 'slemani-1')).toHaveBeenLastCalledWith('slemani-2');
+    });
+  });
+
   it('starts a fresh map at the new city when it changes', async () => {
     const view = await show(
       <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={jest.fn()} />,
@@ -176,7 +247,7 @@ describe('CityMap moves', () => {
     expect(mockMap.start).toEqual(start);
   });
 
-  it('tells what it shows after a move by hand, not after its own', async () => {
+  it('tells what it shows after every move, and whether it was by hand', async () => {
     const onMove = jest.fn();
     await show(
       <CityMap
@@ -189,9 +260,9 @@ describe('CityMap moves', () => {
     );
     const bounds = [45.4, 35.5, 45.5, 35.6];
     mockMap.events?.onRegionDidChange({ nativeEvent: { bounds, userInteraction: false } });
-    expect(onMove).not.toHaveBeenCalled();
+    expect(onMove).toHaveBeenLastCalledWith(bounds, false);
     mockMap.events?.onRegionDidChange({ nativeEvent: { bounds, userInteraction: true } });
-    expect(onMove).toHaveBeenCalledWith(bounds);
+    expect(onMove).toHaveBeenLastCalledWith(bounds, true);
   });
 });
 
@@ -310,8 +381,34 @@ describe('CityMap loading', () => {
     jest.useRealTimers();
   });
 
-  const showMap = () =>
-    show(<CityMap city={CITIES.erbil} pins={pins} selectedId={undefined} onSelect={jest.fn()} />);
+  const showMap = (onRestart = jest.fn()) =>
+    show(
+      <CityMap
+        city={CITIES.erbil}
+        pins={pins}
+        selectedId={undefined}
+        onSelect={jest.fn()}
+        onRestart={onRestart}
+      />,
+    );
+
+  it('says when a map that failed or was slow is thrown away', async () => {
+    const onRestart = jest.fn();
+    await showMap(onRestart);
+    await act(async () => {
+      mockMap.events?.onDidFailLoadingMap();
+      await Promise.resolve();
+    });
+    expect(onRestart).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByText('Try again'));
+    await act(async () => {
+      jest.advanceTimersByTime(LOAD_TIMEOUT_MS);
+      await Promise.resolve();
+    });
+    onRestart.mockClear();
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(onRestart).toHaveBeenCalledTimes(1);
+  });
 
   it('offers a retry when the map fails, and starts it again', async () => {
     await showMap();

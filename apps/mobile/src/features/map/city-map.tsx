@@ -23,8 +23,10 @@ type CityMapProps = {
   readonly onClusterOpen?: (opened: OpenedCluster) => void;
   /** Opens here and not on the whole city. Read once, when the map opens. */
   readonly start?: MapStart | undefined;
-  /** The visitor moved the map by hand; what it shows now. */
-  readonly onMove?: (shown: MapBounds) => void;
+  /** What the map shows after each move, by hand or by itself (as after a tap on a cluster). */
+  readonly onMove?: (shown: MapBounds, isByHand: boolean) => void;
+  /** The map is thrown away to start again, so where it was no longer counts. */
+  readonly onRestart?: () => void;
   readonly ref?: Ref<CityMapHandle>;
 };
 
@@ -36,20 +38,31 @@ const CityMapView = ({
   onClusterOpen,
   start = city,
   onMove,
+  onRestart,
   ref,
 }: CityMapProps) => {
   const { t } = useTranslation();
   const { color } = useTheme();
   const locale = useLocale();
-  const { map, camera, source, onPinsPress } = useMapActions({ ref, onSelect, onClusterOpen });
+  const { map, camera, source, onPinsPress } = useMapActions({
+    ref,
+    selectedId,
+    onSelect,
+    onClusterOpen,
+  });
   const load = useMapLoad();
   // The palette changes only with the mode, so the style is rebuilt only then or on a new language.
   const mapStyle = useMemo(() => createMapStyle(color, locale), [color, locale]);
 
+  const retry = () => {
+    load.retry();
+    onRestart?.();
+  };
+
   if (load.state === 'failed') {
     return (
       <View style={[styles.fill, styles.centered, { backgroundColor: color.bg }]}>
-        <ErrorState onRetry={load.retry} />
+        <ErrorState onRetry={retry} />
       </View>
     );
   }
@@ -70,10 +83,13 @@ const CityMapView = ({
           onSelect(undefined);
         }}
         onRegionDidChange={({ nativeEvent: { bounds, userInteraction } }) => {
-          if (userInteraction) onMove?.(bounds);
+          onMove?.(bounds, userInteraction);
         }}
         onDidFinishRenderingMapFully={load.onDrawn}
-        onDidFailLoadingMap={load.onFailed}
+        onDidFailLoadingMap={() => {
+          load.onFailed();
+          onRestart?.();
+        }}
         testID="city-map"
       >
         <Camera
@@ -92,7 +108,7 @@ const CityMapView = ({
       )}
       {load.state === 'slow' && (
         <View style={[StyleSheet.absoluteFill, styles.centered, { backgroundColor: color.scrim }]}>
-          <ErrorState onRetry={load.retry} />
+          <ErrorState onRetry={retry} />
         </View>
       )}
       <MapAttribution />

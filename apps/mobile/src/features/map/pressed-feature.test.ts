@@ -1,4 +1,4 @@
-import { clusterZoom, largestCluster, pressedFeature } from './pressed-feature';
+import { clusterZoom, firstOfStack, largestCluster, pressedFeature } from './pressed-feature';
 
 const point = (properties: GeoJSON.GeoJsonProperties): GeoJSON.Feature => ({
   type: 'Feature',
@@ -23,6 +23,13 @@ describe('pressedFeature', () => {
     expect(pressedFeature([pin])).toEqual({ kind: 'pin', id: 'slemani-3' });
   });
 
+  it('reads how wide the soft circle of an approximate place is', () => {
+    const soft = point({ id: 'slemani-4', label: '$1', precision: 'approximate', radius: 19.3 });
+    expect(pressedFeature([soft])).toEqual({ kind: 'pin', id: 'slemani-4', softRadius: 19.3 });
+    const exact = point({ id: 'slemani-5', label: '$1', precision: 'exact', radius: 19.3 });
+    expect(pressedFeature([exact])).toEqual({ kind: 'pin', id: 'slemani-5' });
+  });
+
   it('takes the top-most feature', () => {
     expect(pressedFeature([pin, cluster])).toEqual({ kind: 'pin', id: 'slemani-3' });
   });
@@ -43,6 +50,24 @@ describe('pressedFeature', () => {
       properties: { cluster: true, cluster_id: 1 },
     };
     expect(pressedFeature([line])).toBeUndefined();
+  });
+});
+
+describe('firstOfStack', () => {
+  const at = (id: string, coordinates: [number, number]): GeoJSON.Feature => ({
+    type: 'Feature',
+    geometry: { type: 'Point', coordinates },
+    properties: { id },
+  });
+
+  it('gives the first house when all share one point', () => {
+    expect(firstOfStack([at('a', [45.43, 35.56]), at('b', [45.43, 35.56])])).toBe('a');
+  });
+
+  it('gives none when zooming can part them, or the map listed nothing', () => {
+    expect(firstOfStack([at('a', [45.43, 35.56]), at('b', [45.431, 35.56])])).toBeUndefined();
+    expect(firstOfStack([at('a', [45.43, 35.56]), at('b', [45.43, 35.561])])).toBeUndefined();
+    expect(firstOfStack([])).toBeUndefined();
   });
 });
 

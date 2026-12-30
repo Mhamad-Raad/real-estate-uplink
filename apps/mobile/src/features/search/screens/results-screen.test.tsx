@@ -6,6 +6,7 @@ import { useFilterStore } from '../filter-store';
 import { EMPTY_FILTERS } from '../filters';
 import {
   mockDraggedTo,
+  mockFlownTo,
   mockGestures,
   MockCityMap,
   mockNetwork,
@@ -34,6 +35,7 @@ describe('ResultsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     useFilterStore.setState({ filters: EMPTY_FILTERS, cityId: null, view: 'list' });
+    storage.set('cityId', slemani);
     mockNetwork.isConnected = true;
   });
 
@@ -208,6 +210,64 @@ describe('ResultsScreen', () => {
     expect(useFilterStore.getState().filters.bbox).toBeDefined();
     await view.unmount();
     expect(useFilterStore.getState().filters.bbox).toBeUndefined();
+  });
+
+  it('searches where the map is now, also when it flew on after the drag', async () => {
+    useFilterStore.setState({ view: 'map' });
+    await renderScreen(<ResultsScreen />);
+    await fireEvent.press(await screen.findByTestId('stub-map-fly'));
+    expect(screen.queryByText('Search this area')).toBeNull();
+    await fireEvent.press(screen.getByTestId('stub-map-drag'));
+    await fireEvent.press(screen.getByTestId('stub-map-fly'));
+    await fireEvent.press(screen.getByText('Search this area'));
+    const [west, south, east, north] = mockFlownTo.shown;
+    const box = useFilterStore.getState().filters.bbox;
+    expect(box?.west).toBeCloseTo(west, 4);
+    expect(box?.south).toBeCloseTo(south, 4);
+    expect(box?.east).toBeCloseTo(east, 4);
+    expect(box?.north).toBeCloseTo(north, 4);
+  });
+
+  it('forgets where the map was when it starts again or shows another city', async () => {
+    useFilterStore.setState({ view: 'map' });
+    await renderScreen(<ResultsScreen />);
+    await fireEvent.press(await screen.findByTestId('stub-map-drag'));
+    await fireEvent.press(screen.getByTestId('stub-map-restart'));
+    expect(screen.queryByText('Search this area')).toBeNull();
+    await fireEvent.press(screen.getByTestId('stub-map-drag'));
+    expect(screen.getByText('Search this area')).toBeTruthy();
+    await act(() => {
+      storage.set('cityId', sampleAreaId('erbil'));
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Search this area')).toBeNull();
+    });
+  });
+
+  it('reaches every house that shares one point from the card', async () => {
+    const api = sampleApiForTests();
+    const all = await api.public.listMapPins({ cityId: slemani });
+    const [first, second, third] = all;
+    if (!first || !second || !third) throw new Error('The samples have houses in Slemani.');
+    const listMapPins = () => Promise.resolve([first, { ...second, point: first.point }, third]);
+    useFilterStore.setState({ view: 'map' });
+    await renderScreen(<ResultsScreen />, {
+      api: { ...api, public: { ...api.public, listMapPins } },
+    });
+    const selected = () => screen.getByTestId('stub-map-selected').props.children as unknown;
+    await fireEvent.press(await screen.findByTestId(`pin-${first.id}`));
+    expect(screen.getByText('House 1 of 2 here')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Next house'));
+    expect(selected()).toBe(second.id);
+    expect(screen.getByText('House 2 of 2 here')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Next house'));
+    expect(selected()).toBe(first.id);
+    await fireEvent.press(screen.getByLabelText('Previous house'));
+    expect(selected()).toBe(second.id);
+    // A house alone at its point has nothing to step through.
+    await fireEvent.press(screen.getByTestId(`pin-${third.id}`));
+    expect(selected()).toBe(third.id);
+    expect(screen.queryByLabelText('Next house')).toBeNull();
   });
 
   it('replaces a card with the reason when its house is gone on a refresh', async () => {

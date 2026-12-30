@@ -11,6 +11,10 @@ const TILE_SIZE = 512;
  */
 export const TRUE_SIZE_ZOOM = 12;
 
+/** How wide the circle is drawn at this zoom, in points. */
+export const softCircleWidth = (radius: number, zoom: number) =>
+  2 * radius * 2 ** Math.max(zoom - TRUE_SIZE_ZOOM, 0);
+
 /** The radius in points, at `TRUE_SIZE_ZOOM`, of the circle a hidden place is somewhere in. */
 export const softCircleRadius = ([, lat]: LngLat) => {
   const metresAcross = EARTH_CIRCUMFERENCE_M * Math.cos((lat * Math.PI) / 180);

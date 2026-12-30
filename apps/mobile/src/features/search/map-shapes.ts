@@ -13,6 +13,13 @@ export const toPricePins = (pins: readonly MapPin[]): PricePin[] =>
     price,
   }));
 
+/**
+ * The houses the map draws on top of this one, with itself: flats at one address, or hidden houses
+ * whose public point is the same. Only the card can tell them apart.
+ */
+export const atSamePoint = (pins: readonly MapPin[], { point }: MapPin) =>
+  pins.filter((other) => other.point.lat === point.lat && other.point.lng === point.lng);
+
 /** The city as the map takes it: centre and pan limits in longitude, latitude order. */
 export const toMapCity = ({ id, center, zoom, bounds }: ApiCity): City => ({
   id,

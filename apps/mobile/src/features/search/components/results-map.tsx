@@ -6,7 +6,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CityMap } from '@/features/map';
 import { ErrorState, Glass, LogoGridLoader } from '@/ui';
-import { toBbox, toMapCity, toMapStart, toPricePins } from '../map-shapes';
+import { atSamePoint, toBbox, toMapCity, toMapStart, toPricePins } from '../map-shapes';
 import { PinSheet } from './pin-sheet';
 import { NoMatches } from './results-list';
 import { SearchAreaButton } from './search-area-button';
@@ -25,7 +25,7 @@ export const ResultsMap = ({ city, query, onClearFilters, onSearchArea }: Result
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pins = useMapPins(query);
-  /** What the map shows since the visitor moved it, until they search there. */
+  /** What the map shows now, from a move by hand until a search there. */
   const [movedTo, setMovedTo] = useState<Bbox>();
   const [selectedId, setSelectedId] = useState<string>();
   // New filters close the card for good, even if the old filters come back later.
@@ -38,6 +38,7 @@ export const ResultsMap = ({ city, query, onClearFilters, onSearchArea }: Result
   const drawn = useMemo(() => toPricePins(pins.data ?? []), [pins.data]);
   const mapCity = useMemo(() => toMapCity(city), [city]);
   const selected = pins.data?.find(({ id }) => id === selectedId);
+  const together = selected ? atSamePoint(pins.data ?? [], selected) : [];
   const bottom = { bottom: insets.bottom + VIEW_TOGGLE_SPACE + MAP_CREDIT_SPACE };
   // Pins already drawn stay when reading them again fails.
   const isMissing = pins.isError && pins.data === undefined;
@@ -49,8 +50,11 @@ export const ResultsMap = ({ city, query, onClearFilters, onSearchArea }: Result
         selectedId={selected?.id}
         onSelect={setSelectedId}
         start={query.bbox && toMapStart(query.bbox, width)}
-        onMove={(shown) => {
-          setMovedTo(toBbox(shown));
+        onMove={(shown, isByHand) => {
+          setMovedTo((before) => (isByHand || before ? toBbox(shown) : undefined));
+        }}
+        onRestart={() => {
+          setMovedTo(undefined);
         }}
       />
       {movedTo && (
@@ -84,8 +88,9 @@ export const ResultsMap = ({ city, query, onClearFilters, onSearchArea }: Result
       {selected && (
         <View pointerEvents="box-none" style={[styles.panel, bottom]}>
           <PinSheet
-            key={selected.id}
-            code={selected.code}
+            pin={selected}
+            together={together}
+            onSelect={setSelectedId}
             onClose={() => {
               setSelectedId(undefined);
             }}
