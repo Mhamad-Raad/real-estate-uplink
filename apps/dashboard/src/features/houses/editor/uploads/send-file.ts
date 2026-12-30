@@ -1,4 +1,4 @@
-import { isUplinkApiError, type StaffMediaApi } from '@uplink/api-client';
+import { isUplinkApiError, type StaffMediaApi, UplinkApiError } from '@uplink/api-client';
 import {
   type MediaContentType,
   type MediaRuleCode,
@@ -35,6 +35,12 @@ const broke = (error: unknown, rule: MediaRuleCode) =>
 const mayNeedNewLinks = (error: unknown) =>
   isUplinkApiError(error) && (error.code === 'FORBIDDEN' || error.code === 'NETWORK');
 
+/** New links were refused too. That is trouble at the storage, not a role that may not send. */
+const storageTrouble = (error: unknown) =>
+  isUplinkApiError(error) && error.code === 'FORBIDDEN'
+    ? new UplinkApiError('INTERNAL', 'The storage refused new links')
+    : error;
+
 /** Not cancelled halfway: only with the answer in hand is there an id to clear it by. */
 const start = async ({ api, listingId, kind }: Target, send: FileToSend) => {
   const sent = { contentType: send.contentType, bytes: send.file.size };
@@ -54,8 +60,13 @@ const open = async (target: Target, send: FileToSend) => {
   } catch (error) {
     // Finished before, though the answer never arrived.
     if (broke(error, 'not_uploading')) return undefined;
-    // Left for so long that the API cleared it.
+    // Left for so long that the API cleared it, or is about to.
     if (isUplinkApiError(error) && error.code === 'NOT_FOUND') return start(target, send);
+    if (broke(error, 'upload_expired')) {
+      // It would take a place on the house until then. If this fails, the API still clears it.
+      await target.api.removeMedia(mediaId).catch(() => undefined);
+      return start(target, send);
+    }
     throw error;
   }
 };
@@ -97,7 +108,8 @@ const sendParts = async (api: StaffMediaApi, id: string, first: Links, send: Fil
       return;
     } catch (error) {
       idle = sent > 0 ? 0 : idle + 1;
-      if (!mayNeedNewLinks(error) || idle >= IDLE_ROUNDS) throw error;
+      if (!mayNeedNewLinks(error)) throw error;
+      if (idle >= IDLE_ROUNDS) throw storageTrouble(error);
     }
     links = await api.renewUploadLinks(id, { signal: send.signal });
   }

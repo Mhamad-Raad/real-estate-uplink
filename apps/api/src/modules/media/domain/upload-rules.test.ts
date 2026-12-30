@@ -154,7 +154,7 @@ describe('upload rules', () => {
       ruleOf(() => {
         linkSecondsLeft(started, after(60));
       }),
-    ).toBe('not_uploading');
+    ).toBe('upload_expired');
   });
 
   it('choose the key itself', () => {

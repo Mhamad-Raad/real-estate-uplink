@@ -21,6 +21,8 @@ import { answer, parseInput, type SampleStore, type SampleUpload, wait } from '.
 
 const PART_BYTES = 1024 * 1024;
 const LINK_MS = 15 * 60 * 1000;
+/** An upload not finished this long after it began takes no more parts. */
+const EXPIRES_AFTER_MS = 4 * LINK_MS;
 const LINK = new RegExp(`^${SAMPLE_MEDIA_ORIGIN}/uploads/([^/]+)/(\\d+)$`);
 
 const partsOf = (bytes: number) =>
@@ -84,6 +86,13 @@ const findOpenUpload = (store: SampleStore, id: string) => {
   const upload = findUpload(store, id);
   if (upload.media.status !== 'uploading') throw broken('not_uploading');
   return upload;
+};
+
+const renew = (store: SampleStore, id: string) => {
+  const upload = findOpenUpload(store, id);
+  const age = store.now().getTime() - Date.parse(upload.media.createdAt);
+  if (age >= EXPIRES_AFTER_MS) throw broken('upload_expired');
+  return linksFor(store, upload);
 };
 
 const receive = (store: SampleStore, url: string, part: Blob) => {
@@ -174,8 +183,7 @@ export const sampleMediaApi = (store: SampleStore): StaffMediaApi => ({
       const sent = parseInput(startAgreementUploadRequestSchema, request);
       return start(store, listingId, { kind: 'document', ...sent });
     }),
-  renewUploadLinks: (mediaId, options) =>
-    answer(store, options, () => linksFor(store, findOpenUpload(store, mediaId))),
+  renewUploadLinks: (mediaId, options) => answer(store, options, () => renew(store, mediaId)),
   sendUploadPart: (url, part, options) => send(store, url, part, options),
   completeUpload: (mediaId, options) => answer(store, options, () => complete(store, mediaId)),
   retryMedia: (mediaId, options) => answer(store, options, () => retry(store, mediaId)),

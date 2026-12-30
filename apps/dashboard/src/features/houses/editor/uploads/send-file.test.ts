@@ -12,7 +12,8 @@ const MB = 1024 * 1024;
 const file = new File([new Uint8Array(2.5 * MB)], 'front.jpg');
 
 const setup = (change: (staff: StaffApi) => Partial<StaffApi> = () => ({})) => {
-  const real = createSampleApi({ now: () => SAMPLE_EPOCH }).staff;
+  const clock = { now: SAMPLE_EPOCH };
+  const real = createSampleApi({ now: () => clock.now }).staff;
   const staff: StaffApi = { ...real, ...change(real) };
   const onStarted = vi.fn<(mediaId: string) => void>();
   const onProgress = vi.fn<(bytes: number) => void>();
@@ -32,7 +33,7 @@ const setup = (change: (staff: StaffApi) => Partial<StaffApi> = () => ({})) => {
   const statusOf = async (mediaId: string) =>
     (await real.listListingMedia(HOUSE)).find(({ id }) => id === mediaId)?.status;
   const startedId = () => onStarted.mock.calls[0]?.[0] ?? '';
-  return { real, send, onStarted, onProgress, controller, statusOf, startedId };
+  return { clock, real, send, onStarted, onProgress, controller, statusOf, startedId };
 };
 
 const failOnce = (staff: StaffApi, code: 'FORBIDDEN' | 'NETWORK', onCall: number) => {
@@ -93,6 +94,28 @@ describe('sendFile', () => {
     await send(media.id);
     expect(onStarted).toHaveBeenCalledTimes(1);
     expect(startedId()).not.toBe(media.id);
+  });
+
+  it('starts again when the upload is too old to go on, and never calls it sent', async () => {
+    const { clock, send, real, startedId, statusOf } = setup();
+    const { media } = await real.startMediaUpload(HOUSE, {
+      kind: 'photo',
+      contentType: 'image/jpeg',
+      bytes: file.size,
+    });
+    clock.now = new Date(SAMPLE_EPOCH.getTime() + 60 * 60_000);
+    await send(media.id);
+    expect(startedId()).not.toBe(media.id);
+    expect(await statusOf(startedId())).toBe('processing');
+    // The old one takes no place on the house.
+    expect(await statusOf(media.id)).toBeUndefined();
+  });
+
+  it('does not blame the role when storage refuses every link', async () => {
+    const { send } = setup(() => ({
+      sendUploadPart: () => Promise.reject(new UplinkApiError('FORBIDDEN', 'no')),
+    }));
+    await expect(send()).rejects.toMatchObject({ code: 'INTERNAL' });
   });
 
   it('counts a finish whose answer was lost as sent', async () => {
