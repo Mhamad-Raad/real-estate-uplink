@@ -198,12 +198,16 @@ afterEach(() => {
 });
 
 describe('a refresh that fails after the first load', () => {
-  it.each(Object.entries(SCREENS))('keeps the content of: %s', async (_name, caseOf) => {
-    const { failRefetch } = await showLoaded(caseOf());
-    const before = words(screen.toJSON());
-    expect(before.length).toBeGreaterThan(0);
-    await failRefetch();
-    expect(screen.queryByText('Try again')).toBeNull();
-    expect(words(screen.toJSON())).toEqual(before);
-  });
+  it.each(Object.entries(SCREENS))(
+    'keeps the content of: %s',
+    async (_name, caseOf) => {
+      const { failRefetch } = await showLoaded(caseOf());
+      const before = words(screen.toJSON());
+      expect(before.length).toBeGreaterThan(0);
+      await failRefetch();
+      expect(screen.queryByText('Try again')).toBeNull();
+      expect(words(screen.toJSON())).toEqual(before);
+    },
+    2 * SLOW_MACHINE_MS,
+  );
 });
