@@ -5,6 +5,7 @@ import type { Photo, StaffListing } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { moveItem } from '@/lib/move-item';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { toast } from '@/ui';
 import { type Reload, type SaveTrouble, saveTroubleOf } from '../form/use-listing-form';
 
@@ -16,11 +17,12 @@ const sameOrder = (a: readonly Photo[], b: readonly Photo[]) =>
  * sends). A newer house is followed when nothing moved here or its order is unchanged; when its
  * photos changed under a local order, the tab warns instead of saving over them.
  */
-const useOrderedHouse = (listing: StaffListing) => {
+const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
   const [order, setOrder] = useState(listing.photos);
   const [base, setBase] = useState(listing);
   const [trouble, setTrouble] = useState<SaveTrouble>(null);
-  if (listing.version !== base.version) {
+  // While a save runs, its own result reaches the cache before the save settles; wait for it.
+  if (listing.version !== base.version && !isSaving) {
     if (sameOrder(order, base.photos)) {
       setBase(listing);
       setOrder(listing.photos);
@@ -34,9 +36,10 @@ const useOrderedHouse = (listing: StaffListing) => {
     }
   }
 
-  const startFrom = (house: StaffListing) => {
+  /** After a save, `sent` is the order it sent: a photo moved since then stays where it was put. */
+  const startFrom = (house: StaffListing, sent?: readonly Photo[]) => {
     setBase(house);
-    setOrder(house.photos);
+    setOrder((now) => (sent === undefined || sameOrder(now, sent) ? house.photos : now));
     setTrouble(null);
   };
   return { order, setOrder, base, trouble, setTrouble, startFrom };
@@ -46,7 +49,12 @@ const useOrderedHouse = (listing: StaffListing) => {
 export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
   const { t } = useTranslation();
   const reorder = useReorderListingPhotos(listing.id);
-  const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(listing);
+  const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(
+    listing,
+    reorder.isPending,
+  );
+  const isChanged = !sameOrder(order, base.photos);
+  useLeaveGuard(isChanged);
 
   const move = (from: number, to: number) => {
     setOrder((photos) => moveItem(photos, from, to));
@@ -54,11 +62,12 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
 
   const save = () => {
     setTrouble(null);
+    const sent = order;
     reorder.mutate(
-      { version: base.version, photoIds: order.map(({ id }) => id) },
+      { version: base.version, photoIds: sent.map(({ id }) => id) },
       {
         onSuccess: (saved) => {
-          startFrom(saved);
+          startFrom(saved, sent);
           toast.success(t('dashboardHouses.photos.saved'));
         },
         onError: (error) => {
@@ -82,7 +91,7 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
     undo: () => {
       setOrder(base.photos);
     },
-    isChanged: !sameOrder(order, base.photos),
+    isChanged,
     isSaving: reorder.isPending,
     trouble,
   };

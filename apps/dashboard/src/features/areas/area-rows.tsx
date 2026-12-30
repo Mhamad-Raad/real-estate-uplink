@@ -4,8 +4,9 @@ import type { AreaKind, StaffArea } from '@uplink/contracts';
 import { ChevronDown, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, focusRing } from '@/ui';
+import { Badge, Button, cn, focusRing } from '@/ui';
 import { type AreaNode, CHILD_KIND } from './area-tree';
+import { ArchiveArea } from './archive-area';
 
 export type AreaActions = {
   readonly canEdit: boolean;
@@ -13,6 +14,8 @@ export type AreaActions = {
   readonly isSearching: boolean;
   readonly onEdit: (area: StaffArea) => void;
   readonly onAdd: (kind: AreaKind, parent: StaffArea) => void;
+  /** Someone else changed an area first: the areas must be read again. */
+  readonly onConflict: () => void;
 };
 
 const ADD_WORD = { city: 'addCity', neighborhood: 'addNeighborhood' } as const;
@@ -22,9 +25,11 @@ const RowActions = ({
   canEdit,
   onEdit,
   onAdd,
+  onConflict,
 }: { readonly node: AreaNode } & AreaActions) => {
   const { t } = useTranslation();
-  const child = CHILD_KIND[node.area.kind];
+  // An archived area takes no new areas.
+  const child = node.area.archivedAt === null ? CHILD_KIND[node.area.kind] : null;
   if (!canEdit) return null;
   return (
     <>
@@ -50,6 +55,7 @@ const RowActions = ({
       >
         <Pencil aria-hidden className="size-4" />
       </Button>
+      <ArchiveArea area={node.area} name={node.name} onConflict={onConflict} />
     </>
   );
 };
@@ -90,16 +96,20 @@ export const AreaRow = ({ node, ...actions }: { readonly node: AreaNode } & Area
         ) : (
           <span aria-hidden className="size-11 shrink-0" />
         )}
-        <div className="flex min-w-0 flex-1 flex-col px-1">
-          <span className="truncate text-body-strong" dir="auto">
-            {node.name}
-          </span>
-          <span className="text-caption text-text-3">
-            {t(`dashboardAreas.kinds.${node.area.kind}`)}
-            {hasChildren && ` · ${t('dashboardAreas.inside', { count: node.children.length })}`}
-            {node.area.aliases.length > 0 &&
-              ` · ${t('dashboardAreas.aliasesCount', { count: node.area.aliases.length })}`}
-          </span>
+        {/* On a phone the badge goes under the words: there is no room beside them. */}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 px-1 sm:flex-row sm:items-center">
+          <div className="flex w-full min-w-0 flex-col sm:w-auto sm:flex-1">
+            <span className="truncate text-body-strong" dir="auto">
+              {node.name}
+            </span>
+            <span className="text-caption text-text-3">
+              {t(`dashboardAreas.kinds.${node.area.kind}`)}
+              {hasChildren && ` · ${t('dashboardAreas.inside', { count: node.children.length })}`}
+              {node.area.aliases.length > 0 &&
+                ` · ${t('dashboardAreas.aliasesCount', { count: node.area.aliases.length })}`}
+            </span>
+          </div>
+          {node.area.archivedAt !== null && <Badge>{t('dashboardAreas.archived')}</Badge>}
         </div>
         <RowActions node={node} {...actions} />
       </div>

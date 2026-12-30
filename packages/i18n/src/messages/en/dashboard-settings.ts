@@ -24,8 +24,13 @@ export const dashboardSettings = {
     stale: 'The exchange rate was last changed more than {{days}} days ago. Check today’s rate.',
     save: 'Save the settings',
     saved: 'Settings saved',
-    conflict:
-      'Someone else saved the settings first. They now show their version; check and save again.',
+    conflictTitle: 'Someone else saved the settings first',
+    conflictBody:
+      'What you typed is still here. Reload to see their version, then make your changes again.',
+    reload: 'Reload',
+    rules: {
+      city_not_ready: 'A city on offer needs to be active, with a centre and a map view.',
+    },
     failed: 'That did not work. Check your connection and try again.',
     readOnly: 'Only the owner and admins can change these.',
   },

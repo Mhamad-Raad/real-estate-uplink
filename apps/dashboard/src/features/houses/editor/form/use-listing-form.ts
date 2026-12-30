@@ -11,6 +11,7 @@ import {
   type Resolver,
   useForm,
   type UseFormReset,
+  type UseFormReturn,
 } from 'react-hook-form';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
@@ -79,6 +80,50 @@ const listingResolver =
 
 const sameValues = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The tab's fields, checked as part of the whole house. */
+const useHouseForm = <Values extends FieldValues>(
+  listing: StaffListing,
+  slice: FormSlice<Values>,
+  t: TFunction,
+) =>
+  useForm<Values, unknown, ListingWrite>({
+    resolver: listingResolver(listing, slice, t),
+    defaultValues: slice.toValues(listing),
+    mode: 'onTouched',
+  });
+
+const isGroup = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * `saved` with each single field that differs between `sent` and `now` taken from `now`. An amount the
+ * save left out, as it did not fit the choice sent, stays too: the choice may have changed back since.
+ */
+const withLaterEdits = (saved: unknown, sent: unknown, now: unknown): unknown => {
+  if (isGroup(saved) && isGroup(sent) && isGroup(now)) {
+    return Object.fromEntries(
+      Object.keys({ ...saved, ...now }).map((name) => [
+        name,
+        withLaterEdits(saved[name], sent[name], now[name]),
+      ]),
+    );
+  }
+  return sameValues(sent, now) && saved !== '' ? saved : now;
+};
+
+/** Starts over from the saved house, and puts back the fields typed again after `sent` left. */
+const startFromSaved = <Values extends FieldValues>(
+  form: Pick<UseFormReturn<Values, unknown, ListingWrite>, 'getValues' | 'reset'>,
+  sent: Values,
+  start: () => void,
+) => {
+  const now = structuredClone(form.getValues());
+  start();
+  if (sameValues(sent, now)) return;
+  const edited = withLaterEdits(form.getValues(), sent, now) as Values;
+  form.reset(edited, { keepDefaultValues: true });
+};
+
 /**
  * This tab's fields on top of a newer house, which carries the other tabs' changes. Undefined when
  * this tab's part changed there too (a real conflict) or the result breaks a rule.
@@ -139,7 +184,8 @@ const useBaseHouse = <Values extends FieldValues>(
  * and shows each broken rule on its own field in the screen's language. A save sends the version
  * the fields were read from; when someone saved first, the tab says so instead of overwriting.
  * If this tab's part is the same in their version (another tab's save, or a save that crossed a
- * refetch), it saves this tab's fields once more onto their house instead.
+ * refetch), it saves this tab's fields once more onto their house instead. What is typed while a
+ * save runs stays, as a new change on top of the saved house.
  */
 export const useListingForm = <Values extends FieldValues>(
   listing: StaffListing,
@@ -148,11 +194,7 @@ export const useListingForm = <Values extends FieldValues>(
 ) => {
   const { t } = useTranslation();
   const save = useSaveListing(listing.id);
-  const form = useForm<Values, unknown, ListingWrite>({
-    resolver: listingResolver(listing, slice, t),
-    defaultValues: slice.toValues(listing),
-    mode: 'onTouched',
-  });
+  const form = useHouseForm(listing, slice, t);
   const { base, setBase, trouble, setTrouble, startFrom } = useBaseHouse(listing, slice, {
     isDirty: form.formState.isDirty,
     isSaving: save.isPending,
@@ -165,11 +207,14 @@ export const useListingForm = <Values extends FieldValues>(
     });
 
   const send = (write: ListingWrite, from: StaffListing, isRetry: boolean) => {
+    const sent = structuredClone(form.getValues());
     save.mutate(
       { version: from.version, listing: write },
       {
         onSuccess: (saved) => {
-          startFrom(saved);
+          startFromSaved(form, sent, () => {
+            startFrom(saved);
+          });
           toast.success(t('dashboardHouses.save.saved'));
         },
         onError: (error) => {
