@@ -26,6 +26,7 @@
     "@uplink/i18n": "workspace:*",
     "@uplink/map-style": "workspace:*",
     "@uplink/tour-viewer": "workspace:*",
+    "@uppy/core": "^6.5.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "get-nonce": "^1.0.1",
