@@ -1,12 +1,12 @@
 import {
   type ArchiveAreaRequest,
-  type AreaKind,
   type AreaRuleCode,
   type AreaWrite,
   type CreateAreaRequest,
   type StaffArea,
   type StaffAreaQuery,
   type UpdateAreaRequest,
+  AREA_PARENT_KIND,
   archiveAreaRequestSchema,
   cityIdOf,
   createAreaRequestSchema,
@@ -26,13 +26,6 @@ import {
   upsert,
 } from './store.ts';
 
-/** Cities sit in governorates, neighbourhoods in cities. */
-const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
-  governorate: null,
-  city: 'governorate',
-  neighborhood: 'city',
-};
-
 /** Names the rule as the API does, so screens pick the same words for both. */
 const refuse = (rule: AreaRuleCode, message: string) =>
   sampleError('VALIDATION_FAILED', message, { rule });
@@ -45,7 +38,7 @@ const checkPlacement = (store: SampleStore, area: AreaWrite, current: StaffArea 
   const parent = store.state.areas.find(({ id }) => id === area.parentId);
   if (area.parentId !== null && parent === undefined)
     throw refuse('parent_missing', 'The parent area is not there.');
-  if ((parent?.kind ?? null) !== PARENT_KIND[area.kind]) {
+  if ((parent?.kind ?? null) !== AREA_PARENT_KIND[area.kind]) {
     throw refuse('parent_kind', `A ${area.kind} cannot sit there.`);
   }
   // An archived area may stay in its archived parent; an active one needs an active parent.

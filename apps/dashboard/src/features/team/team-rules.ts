@@ -4,21 +4,6 @@ import type { StaffMember, StaffRole, UpdateStaffRequest } from '@uplink/contrac
 export const needsTwoStep = (member: Pick<StaffMember, 'role' | 'hasTotp' | 'isActive'>) =>
   member.isActive && (member.role === 'owner' || member.role === 'admin') && !member.hasTotp;
 
-/**
- * Whether the team still has an active owner after this change, so no one locks the team out of
- * its own settings. The API holds the same rule.
- */
-export const keepsAnOwner = (
-  team: readonly StaffMember[],
-  id: string,
-  change: Pick<UpdateStaffRequest, 'role' | 'isActive'>,
-) =>
-  team.some((member) =>
-    member.id === id
-      ? change.role === 'owner' && change.isActive
-      : member.role === 'owner' && member.isActive,
-  );
-
 export const memberUpdate = (
   member: StaffMember,
   change: { readonly role?: StaffRole; readonly isActive?: boolean },

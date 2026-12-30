@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  nextSubmissionStatuses,
   type StaffSubmission,
   SUBMISSION_LIMITS,
   type SubmissionStatus,
@@ -10,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Field, Input } from '@/ui';
 import { ConvertForm } from './convert-form';
-import { nextStatuses, submissionUpdate } from './submission-status';
+import { submissionUpdate } from './submission-status';
 
 type NextStepsProps = {
   readonly submission: StaffSubmission;
@@ -73,7 +74,7 @@ export const NextSteps = (props: NextStepsProps) => {
   const { t } = useTranslation();
   const { submission, isSaving, onSend } = props;
   const [form, setForm] = useState<'converted' | 'rejected'>();
-  const steps = nextStatuses(submission.status);
+  const steps = nextSubmissionStatuses(submission.status);
   if (steps.length === 0) {
     return (
       <p className="rounded-input bg-surface-2 p-3 text-body text-text-2">

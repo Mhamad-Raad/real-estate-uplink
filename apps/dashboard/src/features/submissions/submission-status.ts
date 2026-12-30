@@ -1,19 +1,5 @@
 import type { StaffSubmission, SubmissionStatus, UpdateSubmissionRequest } from '@uplink/contracts';
 
-/**
- * Where a submission can go next: new → contacted → visit planned → became a house, and a
- * rejection (with a reason) from any open step. Converted and rejected are the end.
- */
-const NEXT: Readonly<Record<SubmissionStatus, readonly SubmissionStatus[]>> = {
-  new: ['contacted', 'rejected'],
-  contacted: ['visit_planned', 'rejected'],
-  visit_planned: ['converted', 'rejected'],
-  converted: [],
-  rejected: [],
-};
-
-export const nextStatuses = (status: SubmissionStatus) => NEXT[status];
-
 export const STATUS_TONE = {
   new: 'accent',
   contacted: 'neutral',

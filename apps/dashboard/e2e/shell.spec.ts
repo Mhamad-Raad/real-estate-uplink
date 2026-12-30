@@ -132,6 +132,47 @@ test('the skip link moves focus to the content', async ({ page, context }) => {
   await expect(page.locator('main')).toBeFocused();
 });
 
+test('Back after the skip link and another page shows the page it came from', async ({
+  page,
+  context,
+}) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/overview');
+  const open = async (name: string) => {
+    if (isPhone(page)) await page.getByRole('button', { name: 'Open sections' }).click();
+    const nav = page.getByRole('navigation', { name: 'Sections' });
+    await nav.getByRole('link', { name, exact: true }).click();
+    await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
+  };
+  await open('Areas');
+  const entries = await page.evaluate(() => window.history.length);
+  await page.getByRole('link', { name: 'Skip to content' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  await open('Team');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/areas$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Areas', exact: true })).toBeVisible();
+  // One more Back leaves the page: the skip link added no entry of its own.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
+  expect(entries).toBe(await page.evaluate(() => window.history.length - 1));
+});
+
+test('the skip link works without JavaScript', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    ...(baseURL !== undefined && { baseURL }),
+  });
+  const page = await context.newPage();
+  await page.goto('/areas');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/areas#main$/);
+  await context.close();
+});
+
 test('a second choice while a save runs is ignored, so page and cookie agree', async ({
   page,
   context,

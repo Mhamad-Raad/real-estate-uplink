@@ -1,27 +1,6 @@
-import { submissionStatusSchema } from '@uplink/contracts';
 import { createSampleApi } from '@uplink/api-client/sample';
 import { describe, expect, it } from 'vitest';
-import { nextStatuses, submissionUpdate } from './submission-status';
-
-describe('nextStatuses', () => {
-  it('walks new, contacted, visit planned, then converted', () => {
-    expect(nextStatuses('new')).toEqual(['contacted', 'rejected']);
-    expect(nextStatuses('contacted')).toEqual(['visit_planned', 'rejected']);
-    expect(nextStatuses('visit_planned')).toEqual(['converted', 'rejected']);
-  });
-
-  it('ends at converted and rejected', () => {
-    expect(nextStatuses('converted')).toEqual([]);
-    expect(nextStatuses('rejected')).toEqual([]);
-  });
-
-  it('never goes back to new or skips the visit', () => {
-    for (const status of submissionStatusSchema.options) {
-      expect(nextStatuses(status)).not.toContain('new');
-    }
-    expect(nextStatuses('new')).not.toContain('converted');
-  });
-});
+import { submissionUpdate } from './submission-status';
 
 describe('submissionUpdate', () => {
   const sample = async () => {
