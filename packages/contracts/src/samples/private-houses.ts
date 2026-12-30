@@ -111,6 +111,7 @@ const privateListing = (
     photos: house.photos,
     tourId: sampleTourId(number),
     ownerAgreementMediaId: sampleId(`agreement:${code}`),
+    photographerId: null,
     publishedAt: daysBefore(now, 1),
     closedAt: null,
     createdBy: agent,
