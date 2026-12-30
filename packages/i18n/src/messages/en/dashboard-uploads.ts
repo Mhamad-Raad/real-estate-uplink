@@ -75,7 +75,6 @@ export const dashboardUploads = {
     removeProblems: {
       photos_below_minimum:
         'A house on the market needs at least {{photos}} photos. Add another photo first.',
-      agreement_in_use: 'The agreement in use cannot be removed, only replaced.',
       failed: 'It was not removed. Please try again.',
     },
     beingChecked: 'Photos still being checked: {{files}}. They count once they are ready.',

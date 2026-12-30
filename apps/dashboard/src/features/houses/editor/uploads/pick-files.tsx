@@ -4,6 +4,7 @@ import { MEDIA_TYPES } from '@uplink/contracts';
 import { Upload } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { focusSection } from '@/lib/focus-near';
 import { Button } from '@/ui';
 import type { UploadKind } from './file-check';
 import type { Uploads } from './use-uploads';
@@ -76,7 +77,14 @@ export const PickFiles = ({
               </li>
             ))}
           </ul>
-          <Button variant="ghost" size="sm" onClick={uploads.dismiss}>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={({ currentTarget }) => {
+              focusSection(currentTarget);
+              uploads.dismiss();
+            }}
+          >
             {t('dashboardUploads.dismiss')}
           </Button>
         </div>

@@ -4,7 +4,7 @@ import { useRemoveMedia, useRetryMedia } from '@uplink/api-client';
 import type { StaffMedia } from '@uplink/contracts';
 import { formatNumber, isolate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
-import { focusBeside } from '@/lib/focus-near';
+import { focusBeside, focusRow, focusSection } from '@/lib/focus-near';
 import { Button, toast } from '@/ui';
 import type { UploadKind } from './file-check';
 import { FileRow } from './file-row';
@@ -33,7 +33,8 @@ const PickedRow = ({
       bytes={bytes}
       {...(state === 'sending' && { percent })}
       {...(canRetry && {
-        onRetry: () => {
+        onRetry: (control: Element) => {
+          focusRow(control);
           uploads.retry(id);
         },
       })}
@@ -154,7 +155,14 @@ export const FilesOnTheirWay = ({
       )}
       {failed.length > 1 && (
         <div>
-          <Button variant="secondary" size="sm" onClick={uploads.retryAll}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={({ currentTarget }) => {
+              focusSection(currentTarget);
+              uploads.retryAll();
+            }}
+          >
             {t('dashboardUploads.rows.retryAll')}
           </Button>
         </div>

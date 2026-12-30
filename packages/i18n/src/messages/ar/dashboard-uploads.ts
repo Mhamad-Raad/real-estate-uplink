@@ -73,7 +73,6 @@ export const dashboardUploads = {
     },
     removeProblems: {
       photos_below_minimum: 'العقار المعروض يحتاج {{photos}} صور على الأقل. أضف صورة ثانية أولًا.',
-      agreement_in_use: 'الاتفاقية المستخدمة ما تنحذف، فقط تُستبدل.',
       failed: 'ما انحذف. حاول مرة ثانية من فضلك.',
     },
     beingChecked: 'صور قيد الفحص: {{files}}. تُحسب عندما تصير جاهزة.',

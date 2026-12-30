@@ -148,6 +148,42 @@ describe('the upload queue', () => {
     expect(discard).not.toHaveBeenCalled();
   });
 
+  it('keeps a photo that may have arrived, though the answer was lost, when the page is left', async () => {
+    const { queue, add, isRunning, running, row, discard } = setup();
+    add('a');
+    await isRunning('a');
+    running.get('a')?.request.onProgress(8);
+    running.get('a')?.end(offline());
+    await vi.waitFor(() => {
+      expect(row('a')?.state).toBe('failed');
+    });
+    queue.close();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('clears a photo cancelled at the end, also when the page is left right after', async () => {
+    const { queue, add, isRunning, running, row, send, discard } = setup();
+    send.mockImplementation((request) => {
+      request.onStarted('media-a');
+      return new Promise((resolve) => {
+        running.set('a', {
+          request,
+          end: () => {
+            resolve();
+          },
+        });
+      });
+    });
+    add('a');
+    await isRunning('a');
+    queue.remove(row('a')?.id ?? '');
+    queue.close();
+    running.get('a')?.end();
+    await vi.waitFor(() => {
+      expect(discard).toHaveBeenCalledWith('media-a');
+    });
+  });
+
   it('clears a photo cancelled after it arrived', async () => {
     const { queue, add, isRunning, running, row, onArrived, discard } = setup();
     onArrived.mockImplementation(() => {

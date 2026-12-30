@@ -39,7 +39,9 @@ type Item = {
   problem?: UploadProblem;
   mediaId?: string;
   controller?: AbortController;
-  hasArrived?: boolean;
+  /** Every byte was sent, so the house may have it, whatever the last answer was. */
+  isWhole?: boolean;
+  isCancelled?: boolean;
 };
 
 /** More at once would only share the same line, and keep links waiting until they run out. */
@@ -138,13 +140,17 @@ export class UploadQueue {
 
   private onRemoved(id: string) {
     const item = this.items.get(id);
+    if (item === undefined) return;
     this.items.delete(id);
-    if (item?.controller !== undefined) item.controller.abort();
-    else if (item?.state === 'failed') this.discard(item);
+    item.isCancelled = !this.isClosed;
+    if (item.controller !== undefined) item.controller.abort();
+    else if (item.state === 'failed') this.discard(item);
   }
 
-  private discard({ mediaId }: Item) {
-    if (mediaId !== undefined) this.options.discard(mediaId);
+  /** Clears what arrived of a file; leaving the page keeps one that may be whole. */
+  private discard({ mediaId, isWhole, isCancelled }: Item) {
+    if (mediaId === undefined || (isWhole === true && isCancelled !== true)) return;
+    this.options.discard(mediaId);
   }
 
   private async sendOne(id: string) {
@@ -155,16 +161,14 @@ export class UploadQueue {
     try {
       if (this.isSignedOut) controller.abort();
       await this.run(id, item, controller.signal);
-      item.hasArrived = true;
+      item.isWhole = true;
       await this.options.onArrived();
       if (this.items.has(id)) this.succeed(id, item);
     } catch (error) {
       if (this.items.has(id)) this.fail(id, item, error);
     } finally {
       delete item.controller;
-      // Cancelled on its way: what arrived of it goes too. Leaving the page keeps a whole file.
-      const isKept = this.isClosed && item.hasArrived === true;
-      if (!this.items.has(id) && !isKept) this.discard(item);
+      if (!this.items.has(id)) this.discard(item);
     }
   }
 
@@ -183,6 +187,7 @@ export class UploadQueue {
         this.publish();
       },
       onProgress: (bytesUploaded) => {
+        item.isWhole = bytesUploaded >= file.size;
         if (!this.items.has(id)) return;
         const progress = { uploadStarted: Date.now(), bytesUploaded, bytesTotal: file.size };
         this.uppy.emit('upload-progress', this.uppy.getFile(id), progress);

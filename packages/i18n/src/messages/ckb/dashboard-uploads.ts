@@ -73,7 +73,6 @@ export const dashboardUploads = {
     removeProblems: {
       photos_below_minimum:
         'خانووی ناو بازاڕ لانیکەم {{photos}} وێنەی پێویستە. سەرەتا وێنەیەکی تر زیاد بکە.',
-      agreement_in_use: 'ڕێککەوتنی بەکارهاتوو ناسڕدرێتەوە، تەنها دەگۆڕدرێت.',
       failed: 'نەسڕدرایەوە. تکایە دووبارە هەوڵ بدەوە.',
     },
     beingChecked: 'وێنەکانی هێشتا دەپشکنرێن: {{files}}. کە ئامادە بوون دەژمێردرێن.',

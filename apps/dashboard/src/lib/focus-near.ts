@@ -1,3 +1,19 @@
+const focusOn = (element: HTMLElement | null | undefined) => {
+  if (element === null || element === undefined) return;
+  element.tabIndex = -1;
+  element.focus();
+};
+
+/** For a button that goes when it is pressed: the keyboard stays on its row. */
+export const focusRow = (control: Element) => {
+  focusOn(control.closest('li'));
+};
+
+/** The same, for a button that belongs to no row. */
+export const focusSection = (control: Element) => {
+  focusOn(control.closest('section')?.querySelector('h2'));
+};
+
 /**
  * Where the keyboard goes when the list row holding `control` is taken away: the same place in the
  * row beside it, or the heading of its section. Found before the row goes, as after it there is
@@ -14,12 +30,7 @@ export const focusBeside = (control: Element) => {
       : [...beside.querySelectorAll('button')].at(fromEnd - buttons.length);
   const heading = control.closest('section')?.querySelector('h2');
   return () => {
-    if (target?.isConnected === true) {
-      target.focus();
-      return;
-    }
-    if (heading === null || heading === undefined) return;
-    heading.tabIndex = -1;
-    heading.focus();
+    if (target?.isConnected === true) target.focus();
+    else focusOn(heading);
   };
 };

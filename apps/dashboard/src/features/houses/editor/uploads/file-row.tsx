@@ -12,7 +12,7 @@ type FileRowProps = {
   readonly bytes: number | null;
   readonly children: ReactNode;
   readonly percent?: number;
-  readonly onRetry?: (() => void) | undefined;
+  readonly onRetry?: ((control: Element) => void) | undefined;
   readonly close: { readonly label: string; readonly onClick: (control: Element) => void };
   readonly isBusy?: boolean;
 };
@@ -64,7 +64,9 @@ export const FileRow = ({
           variant="ghost"
           size="icon"
           isLoading={isBusy}
-          onClick={onRetry}
+          onClick={({ currentTarget }) => {
+            onRetry(currentTarget);
+          }}
           aria-label={t('dashboardUploads.rows.retry', { file })}
         >
           <RotateCw aria-hidden className="size-5" />

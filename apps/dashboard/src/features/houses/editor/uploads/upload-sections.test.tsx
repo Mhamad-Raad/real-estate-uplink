@@ -118,6 +118,9 @@ describe('sending photos', () => {
     ]);
     await screen.findByText(words.rows.processing);
     expect(start).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(alert).getByRole('button', { name: words.dismiss }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(document.activeElement?.textContent).toBe(words.photos.heading);
   });
 
   it('keeps a failed file and tries it again', async () => {
@@ -129,6 +132,7 @@ describe('sending photos', () => {
     await pick('photo', jpeg('front.jpg'));
     await screen.findByText(words.problems.failed);
     fireEvent.click(screen.getByRole('button', { name: /^Try .*front\.jpg/ }));
+    expect(document.activeElement?.textContent).toContain('front.jpg');
     await screen.findByText(words.rows.processing);
     expect(send).toHaveBeenCalledTimes(2);
   });
