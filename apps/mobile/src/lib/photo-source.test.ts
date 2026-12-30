@@ -1,6 +1,8 @@
 import type { Photo } from '@uplink/contracts';
 import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples';
 import house2 from '../../assets/samples/house-2.jpg';
+import { sampleMedia } from '@/mocks';
+import { provideBundledMedia } from './bundled-media';
 import { photoSource } from './photo-source';
 
 describe('photoSource', () => {
@@ -12,8 +14,11 @@ describe('photoSource', () => {
     variants: urls.map((url, index) => ({ url, width: 640 * (index + 1) })),
   });
 
-  it('shows a sample photo from the files in the app', () => {
-    expect(photoSource(photo([`${SAMPLE_MEDIA_ORIGIN}/photos/house-2.jpg`]))).toBe(house2);
+  it('shows a sample photo from the files in the app only when the app was given them', () => {
+    const sample = photo([`${SAMPLE_MEDIA_ORIGIN}/photos/house-2.jpg`]);
+    expect(photoSource(sample)).toEqual([expect.objectContaining({ width: 640 })]);
+    provideBundledMedia(sampleMedia);
+    expect(photoSource(sample)).toBe(house2);
   });
 
   it('offers every size of a real photo, with heights in proportion', () => {

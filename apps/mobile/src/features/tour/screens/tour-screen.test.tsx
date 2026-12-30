@@ -13,7 +13,9 @@ import { useEffect, useImperativeHandle, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { provideBundledMedia } from '@/lib/bundled-media';
 import { storage } from '@/lib/storage';
+import { sampleMedia } from '@/mocks';
 import { GYROSCOPE_HINT_KEY } from '../use-tour-note';
 import { TourScreen } from './tour-screen';
 
@@ -138,6 +140,7 @@ beforeEach(() => {
 
 describe('TourScreen', () => {
   it('hands the page the bundled sample rooms, then the tour, and names the room', async () => {
+    provideBundledMedia(sampleMedia);
     await show();
     expect(await screen.findByTestId('tour-loading')).toBeTruthy();
     await screen.findByLabelText('About this tour');

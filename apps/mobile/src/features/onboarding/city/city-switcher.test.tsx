@@ -29,6 +29,13 @@ it('shows the chosen city and opens the city sheet', async () => {
   expect(mockPush).toHaveBeenCalledWith('/city-sheet');
 });
 
+it('names the first city when the chosen one is no longer offered', async () => {
+  storage.set('cityId', '018f0000-0000-7000-8000-000000000000');
+  await renderOnboarding(<CitySwitcher />, { locale: 'en' });
+  expect(await screen.findByText('Slemani')).toBeTruthy();
+  expect(screen.getByLabelText('City: Slemani')).toBeTruthy();
+});
+
 it('falls back to the word "City" when the cities cannot load', async () => {
   await renderOnboarding(<CitySwitcher />, { api: createSampleApi({ failure: 'FORBIDDEN' }) });
   expect(await screen.findByText('City')).toBeTruthy();

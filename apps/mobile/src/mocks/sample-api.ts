@@ -5,6 +5,6 @@ const LATENCY_MS = 300;
 
 /**
  * Iteration 1: every screen reads the sample data through the same hooks it will use with the
- * real API. Iteration 5 swaps this for the HTTP adapter and removes the folder from the build.
+ * real API. Iteration 5 swaps this for the HTTP adapter in `app/_layout.tsx` and deletes the folder.
  */
 export const sampleApi = createSampleApi({ latencyMs: LATENCY_MS });

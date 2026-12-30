@@ -1,37 +1,25 @@
 import { minTouchTarget, radius, space } from '@uplink/design-tokens';
 import { isolateLtr } from '@uplink/i18n';
-import * as Clipboard from 'expo-clipboard';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 import { haptics } from '@/lib/haptics';
 import { createStyles } from '@/lib/theme';
-import { AppText, Icon, useToast } from '@/ui';
-
-/** Android 13 and later show their own message after a copy; a second one would repeat it. */
-const systemConfirmsCopy = Platform.OS === 'android' && Platform.Version >= 33;
+import { AppText, Icon, useCopy } from '@/ui';
 
 /** The code people say on the phone, as in UPL-0001. Always left to right; a tap copies it. */
 export const ListingCode = ({ code }: { readonly code: string }) => {
   const styles = useStyles();
   const { t } = useTranslation();
-  const toast = useToast();
-  const copy = () => {
-    haptics.selection();
-    Clipboard.setStringAsync(code).then(
-      () => {
-        if (!systemConfirmsCopy) toast({ text: t('listing.codeCopied'), tone: 'success' });
-      },
-      () => {
-        toast({ text: t('listing.copyFailed'), tone: 'error' });
-      },
-    );
-  };
+  const copy = useCopy({ copied: t('listing.codeCopied'), failed: t('listing.copyFailed') });
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('listing.code', { code })}
       accessibilityHint={t('listing.copyCodeHint')}
-      onPress={copy}
+      onPress={() => {
+        haptics.selection();
+        copy(code);
+      }}
       testID="listing-code"
       style={({ pressed }) => [styles.code, pressed && styles.pressed]}
     >

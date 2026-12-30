@@ -1,10 +1,9 @@
 import { space } from '@uplink/design-tokens';
-import { formatMoney } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { AppText } from './app-text';
-import { describePrice, type Price } from './price';
+import { describePrice, type Price, spokenPrice } from './price';
 import { PriceText } from './price-text';
 import { SavingsChip } from './savings-chip';
 
@@ -13,15 +12,10 @@ type PriceTagProps = { readonly price: Price };
 export const PriceTag = ({ price }: PriceTagProps) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { ours, official, installments } = describePrice(price, locale, t);
-  const label = [
-    official && `${t('price.official')}: ${official}`,
-    `${t('price.throughUs')}: ${ours}`,
-    price.discount && t('price.savings', { amount: formatMoney(price.discount.savings, locale) }),
-    installments,
-  ];
+  const words = describePrice(price, locale, t);
+  const { ours, official, installments } = words;
   return (
-    <View accessible accessibilityLabel={label.filter(Boolean).join('. ')} style={styles.tag}>
+    <View accessible accessibilityLabel={spokenPrice(words, t).join('. ')} style={styles.tag}>
       <View style={styles.row}>
         <PriceText>{ours}</PriceText>
         {official && (

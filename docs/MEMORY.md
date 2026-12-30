@@ -349,7 +349,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
-  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
+  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
+  before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
   `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
   in `packages/tour-viewer/.sample-tour/`.
@@ -677,7 +678,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
   (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
-  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
+  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23). Only `app/_layout.tsx` imports `src/mocks` (API and
+  pictures): Iteration 5 swaps the API there, drops `provideBundledMedia` and deletes the folder.
+  `assets/samples` stays until the intro and the kit have other pictures.
 - Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
   `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
   `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.

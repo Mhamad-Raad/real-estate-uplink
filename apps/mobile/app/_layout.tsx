@@ -10,16 +10,19 @@ import { Splash, useFirstLaunchStep } from '@/features/onboarding';
 import { PhotoFlight } from '@/features/photo-flight';
 import { useMustUpdate } from '@/features/update';
 import { createAppQueryClient, keepAppConfig } from '@/lib/app-config-copy';
+import { provideBundledMedia } from '@/lib/bundled-media';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
 import { refreshWithThePhone } from '@/lib/refresh-with-the-phone';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
-import { sampleApi } from '@/mocks';
+import { sampleApi, sampleMedia } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
 refreshWithThePhone();
 applyStoredAppearance();
+// The only place that knows the sample data. Iteration 5 puts the real API here and drops the pictures.
 const api = keepAppConfig(sampleApi);
+provideBundledMedia(sampleMedia);
 
 const navigationTheme = ({ scheme, color }: Theme) => {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;

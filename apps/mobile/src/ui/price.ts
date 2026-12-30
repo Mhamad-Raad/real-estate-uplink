@@ -21,6 +21,7 @@ export const describePrice = (price: Price, locale: Locale, t: Translate) => {
   return {
     ours: withPeriod(formatMoney(price.ours, locale), price, t),
     official: discount && formatMoney(discount.official, locale),
+    savings: discount && t('price.savings', { amount: formatMoney(discount.savings, locale) }),
     installments:
       terms.kind === 'installments'
         ? t('price.installments', {
@@ -31,3 +32,15 @@ export const describePrice = (price: Price, locale: Locale, t: Translate) => {
         : undefined,
   };
 };
+
+/** Everything a price says, in order, for screen readers. */
+export const spokenPrice = (
+  { official, ours, savings, installments }: ReturnType<typeof describePrice>,
+  t: Translate,
+) =>
+  [
+    official && `${t('price.official')}: ${official}`,
+    `${t('price.throughUs')}: ${ours}`,
+    savings,
+    installments,
+  ].filter((part) => part !== undefined);
