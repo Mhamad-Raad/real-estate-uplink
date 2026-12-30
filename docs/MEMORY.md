@@ -705,8 +705,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard new house page: one form per editor tab (`src/features/houses/new`), the same `*Fields` and
   `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `use-adding-house.ts` adds it
   once: while an answer is lost, the fields are off and only the same house goes again with the same key; a
-  refusal switches them on and drops the key (the API keeps a refusal for its key for a day). It never sends
-  again as another member or after 23 hours, as the API then no longer knows the key.
+  refusal switches them on and drops the key (the API keeps a refusal for its key for a day). It notes who
+  is signed in when it sends, and never sends again as another member or after 23 hours, as the API then no
+  longer knows the key. In those cases, after a `FORBIDDEN` or after three failed tries the page asks to look
+  in the Houses table and offers to start over with a new key.
 - Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
   `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only

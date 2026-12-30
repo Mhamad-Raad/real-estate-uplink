@@ -18,7 +18,7 @@ import {
   NEW_PRICES,
   NEW_TRANSLATIONS,
 } from './new-house-values';
-import { useAddingHouse } from './use-adding-house';
+import { type Stop, useAddingHouse } from './use-adding-house';
 
 /** One part of the new house: the same fields and checks as its editor tab. */
 const usePart = <Values extends FieldValues>(
@@ -72,10 +72,22 @@ const useParts = () => {
   return { forms: { details, prices, location, translations }, allPass, writeNow };
 };
 
+/**
+ * Why the house was not added. `unknown`: it may have been. `checkFirst`: the same, and the user
+ * should look for it before anything else.
+ */
+type Trouble = 'refused' | 'forbidden' | 'failed' | 'unknown' | 'checkFirst';
+
+const troubleOf = (stop: Stop | undefined): Trouble | null => {
+  if (stop === undefined) return null;
+  if (stop.lost) return stop.lost.isCheckDue ? 'checkFirst' : 'unknown';
+  return stop.trouble;
+};
+
 /** A new house on one page, sent as one draft. `onAdded` gets it once it is saved. */
 export const useNewHouse = (onAdded: (house: StaffListing) => void) => {
   const { forms, allPass, writeNow } = useParts();
-  const { submit, progress, trouble, error } = useAddingHouse(onAdded);
+  const { submit, startOver, progress, stop } = useAddingHouse(onAdded);
   const [isWholeRefused, setIsWholeRefused] = useState(false);
 
   const read = async () => {
@@ -90,12 +102,14 @@ export const useNewHouse = (onAdded: (house: StaffListing) => void) => {
   return {
     ...forms,
     submit: () => submit(read),
-    trouble: isWholeRefused ? 'refused' : trouble,
-    reasons: refusalReasonsOf(error),
+    startOver,
+    trouble: isWholeRefused ? 'refused' : troubleOf(stop),
+    reasons: stop?.lost ? [] : refusalReasonsOf(stop?.error),
     isSaving: progress === 'saving',
     isAdded: progress === 'added',
     /** The house may be there as it was sent, so what is typed must stay the same. */
-    isLocked: trouble === 'unknown' || trouble === 'checkFirst',
+    isLocked: stop?.lost !== undefined,
+    mayTryAgain: stop?.lost !== undefined && stop.mayTryAgain,
     isDirty: states.some(({ isDirty }) => isDirty),
     hasErrors: states.some(
       ({ submitCount, errors }) => submitCount > 0 && Object.keys(errors).length > 0,

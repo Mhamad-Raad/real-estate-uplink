@@ -72,6 +72,32 @@ test('a new house is added from the table and opens in the editor', async ({ pag
   await expect(page.getByRole('textbox', { name: 'ناوی خاوەن' })).toHaveValue('Sample Owner');
 });
 
+test('after several lost answers the user can check the houses and start over', async ({
+  page,
+}) => {
+  await page.goto('/houses/new');
+  await fillIn(page);
+  await page.evaluate(() => {
+    window.uplinkSampleControls?.setFailure('NETWORK');
+  });
+  await save(page);
+  const again = page.getByRole('button', { name: 'دووبارە هەوڵ بدەوە' });
+  const startOver = page.getByRole('button', { name: 'لەوێ نییە، زیادی بکە' });
+  for (let tries = 0; tries < 3; tries += 1) {
+    await expect(startOver).toBeHidden();
+    await expect(again).toBeEnabled();
+    await again.click();
+  }
+  await expect(page.getByRole('link', { name: 'پەڕەی خانووەکان بکەرەوە' })).toBeVisible();
+  await page.evaluate(() => {
+    window.uplinkSampleControls?.setFailure(null);
+  });
+  await startOver.click();
+  await expect(page.getByRole('textbox', { name: 'ناوی خاوەن' })).toBeEnabled();
+  await save(page);
+  await expect(page).toHaveURL(/\/houses\/UPL-0021$/);
+});
+
 test('a lost answer locks the form until the house opens, and leaving asks first', async ({
   page,
 }) => {
@@ -87,9 +113,12 @@ test('a lost answer locks the form until the house opens, and leaving asks first
   await expect(
     page.getByRole('textbox', { name: 'ناوی خاوەن', includeHidden: true }),
   ).toBeDisabled();
-  const asked = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
+  const asked = page.waitForEvent('dialog').then(async (dialog) => {
+    await dialog.dismiss();
+    return dialog.message();
+  });
   await moveInHistory(page, -1);
-  await asked;
+  expect(await asked).toContain('لەوانەیە خانووەکە زیادکرابێت.');
   await expect(page).toHaveURL(/\/houses\/new$/);
   await page.evaluate(() => {
     window.uplinkSampleControls?.setFailure(null);
