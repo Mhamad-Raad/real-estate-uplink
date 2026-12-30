@@ -47,11 +47,16 @@ const words = messages.en.dashboardUploads;
 /** Longer than the pause between two looks at the files. */
 const CHECKED = { timeout: 8000 };
 
-const show = (api: SampleApi, role: StaffRole = 'owner', code = 'UPL-0001') =>
+const show = (
+  api: SampleApi,
+  role: StaffRole = 'owner',
+  code = 'UPL-0001',
+  client = createQueryClient(),
+) =>
   render(
     <TranslatorProvider locale="en" words={messages.en}>
       <StaffRoleProvider staff={memberAs(role)}>
-        <UplinkApiProvider api={api} queryClient={createQueryClient()}>
+        <UplinkApiProvider api={api} queryClient={client}>
           <EditorStatus code={code} />
           <HouseTab code={code} tab="photos" />
         </UplinkApiProvider>
@@ -189,6 +194,25 @@ describe('sending photos', () => {
     await waitFor(() => {
       expect(document.activeElement?.textContent).toBe(words.photos.heading);
     });
+  });
+
+  it('keeps the question open when the file fails meanwhile', async () => {
+    const api = apiAs();
+    const { id } = await houseOf(api);
+    const { media } = await api.staff.startMediaUpload(id, {
+      kind: 'photo',
+      contentType: 'image/jpeg',
+      bytes: 8,
+    });
+    const client = createQueryClient();
+    show(api, 'owner', 'UPL-0001', client);
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove .*Photo/ }));
+    await screen.findByRole('dialog');
+    const failed = { ...media, status: 'failed', failure: 'image_unreadable' } as const;
+    vi.spyOn(api.staff, 'listListingMedia').mockResolvedValue([failed]);
+    await client.invalidateQueries();
+    await screen.findByText(words.failures.image_unreadable);
+    expect(screen.getByRole('dialog').textContent).toContain(words.rows.removeUnfinished);
   });
 
   it.each([true, false])(

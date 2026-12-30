@@ -94,7 +94,8 @@ const useRemoval = (file: StaffMedia) => {
   const { t } = useTranslation();
   const remove = useRemoveMedia(file.listingId);
   const warning = useRemoveWarning(file);
-  const [focus, setFocus] = useState<RowFocus>();
+  // With its words, as the file may change its state while the question is open.
+  const [question, setQuestion] = useState<{ readonly body: string; readonly focus: RowFocus }>();
   const removeAtOnce = (control: Element) => {
     if (remove.isPending) return;
     const goBeside = focusBeside(control);
@@ -110,19 +111,19 @@ const useRemoval = (file: StaffMedia) => {
   };
   const start = (control: HTMLElement) => {
     if (warning === undefined) removeAtOnce(control);
-    else setFocus(rowFocus(control));
+    else setQuestion({ body: warning, focus: rowFocus(control) });
   };
   const close = () => {
-    setFocus(undefined);
+    setQuestion(undefined);
   };
-  return { start, warning, focus, close };
+  return { start, question, close };
 };
 
 /** A file the house has, but does not show: not ready yet, failed, or replaced. */
 const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name: string }) => {
   const { t } = useTranslation();
   const retry = useRetryMedia(file.listingId);
-  const { start, warning, focus, close } = useRemoval(file);
+  const { start, question, close } = useRemoval(file);
   return (
     <FileRow
       name={name}
@@ -141,17 +142,17 @@ const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name
       }}
     >
       <StatusWords file={file} />
-      {focus !== undefined && warning !== undefined && (
+      {question !== undefined && (
         <RemoveDialog
           file={file}
           title={t('dashboardUploads.rows.removeTitle', { file: isolate(name) })}
-          body={warning}
+          body={question.body}
           action={t('dashboardUploads.rows.removeConfirm')}
           onRemoved={() => {
-            focus.markRemoved();
+            question.focus.markRemoved();
             close();
           }}
-          onReturnFocus={focus.restore}
+          onReturnFocus={question.focus.restore}
           onClose={close}
         />
       )}
