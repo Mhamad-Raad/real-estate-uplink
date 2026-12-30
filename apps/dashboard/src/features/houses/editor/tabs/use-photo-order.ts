@@ -48,7 +48,7 @@ const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
 /** Arranging and saving a house's photo order. */
 export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
   const { t } = useTranslation();
-  const reorder = useReorderListingPhotos(listing.id);
+  const reorder = useReorderListingPhotos(listing);
   const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(
     listing,
     reorder.isPending,

@@ -1,5 +1,6 @@
 import {
   type ListingWrite,
+  photoOrderSchema,
   priceHistoryPageSchema,
   staffListingSchema,
   type StaffListing,
@@ -18,11 +19,17 @@ export type ListingsApi = Pick<
   | 'listListingPrices'
   | 'featureListing'
   | 'unfeatureListing'
+  | 'changeListingStatus'
+  | 'reorderListingPhotos'
 >;
 
 export type ListingsContractWorld = {
   /** Signed in as an owner, who may do every house write and sees private fields. */
   readonly staff: ListingsApi;
+  /** Signed in as a viewer, who sees houses without the owner and changes none. */
+  readonly viewer: ListingsApi;
+  /** The id of a house with at least two photos. */
+  readonly houseWithPhotos: () => Promise<string>;
   /** A valid new house in an active neighbourhood, as the dashboard form sends it. */
   readonly write: () => ListingWrite;
   /** A fresh key for each send, as `createIdempotencyKey` makes. */
@@ -53,6 +60,15 @@ const addsOncePerKey = async (setup: ListingsContractSetup) => {
   expect(first).toMatchObject({ status: 'draft', version: 1, featured: null, photos: [] });
   expect((await staff.createListing(house, { idempotencyKey })).id).toBe(first.id);
   expect(staffListingSchema.parse(await staff.getListing(first.id))).toEqual(first);
+};
+
+const refusesAKeyForAnotherHouse = async (setup: ListingsContractSetup) => {
+  const { staff, write, newKey } = await setup();
+  const house = write();
+  const idempotencyKey = newKey();
+  await staff.createListing(house, { idempotencyKey });
+  const other = staff.createListing(titled(house, 'Another house'), { idempotencyKey });
+  await expectFailure(other, 'IDEMPOTENCY_KEY_REUSED');
 };
 
 const answersARetryWithTheHouseNow = async (setup: ListingsContractSetup) => {
@@ -125,10 +141,68 @@ const findsAndPages = async (setup: ListingsContractSetup) => {
   expect(next.nextCursor).toBeNull();
 };
 
+const movesAlongTheStatuses = async (setup: ListingsContractSetup) => {
+  const world = await setup();
+  const { staff } = world;
+  const { id } = await added(world, world.write());
+  const early = staff.changeListingStatus(id, { version: 1, status: 'published' });
+  await expectFailure(early, 'LISTING_STATUS_INVALID');
+  const reviewed = await staff.changeListingStatus(id, { version: 1, status: 'in_review' });
+  expect(reviewed).toMatchObject({ status: 'in_review', version: 2 });
+  const refused = staff.changeListingStatus(id, { version: 2, status: 'published' });
+  const { details } = await expectFailure(refused, 'LISTING_STATUS_INVALID');
+  expect(details?.missing).toEqual(['photos', 'owner_agreement']);
+};
+
+const namesTheBrokenRule = async (setup: ListingsContractSetup) => {
+  const { staff, write, newKey } = await setup();
+  const nowhere = { ...write(), areaId: '00000000-0000-7000-8000-0000000fffff' };
+  const lost = staff.createListing(nowhere, { idempotencyKey: newKey() });
+  expect((await expectFailure(lost, 'VALIDATION_FAILED')).details?.rule).toBe('area_missing');
+  await expectFailure(staff.getListing('00000000-0000-7000-8000-0000000ffffe'), 'NOT_FOUND');
+};
+
+const ordersThePhotos = async (setup: ListingsContractSetup) => {
+  const { staff, houseWithPhotos } = await setup();
+  const { id, version, photos } = await staff.getListing(await houseWithPhotos());
+  const photoIds = photos.map((photo) => photo.id).reverse();
+  const order = photoOrderSchema.parse(await staff.reorderListingPhotos(id, { version, photoIds }));
+  expect(order.photos.map((photo) => photo.id)).toEqual(photoIds);
+  const after = await staff.getListing(id);
+  expect(after.version).toBe(order.version);
+  expect(after.photos.map((photo) => photo.id)).toEqual(photoIds);
+  const again = await staff.reorderListingPhotos(id, { version: order.version, photoIds });
+  expect(again.version).toBe(order.version);
+  await expectFailure(staff.reorderListingPhotos(id, { version, photoIds }), 'VERSION_CONFLICT');
+  const partial = { version: order.version, photoIds: photoIds.slice(1) };
+  const { details } = await expectFailure(
+    staff.reorderListingPhotos(id, partial),
+    'VALIDATION_FAILED',
+  );
+  expect(details?.rule).toBe('photo_order_incomplete');
+};
+
+const keepsPrivateFieldsAndWritesToEditors = async (setup: ListingsContractSetup) => {
+  const world = await setup();
+  await added(world, world.write());
+  const { viewer } = world;
+  const page = await viewer.listListings({}, { limit: 5 });
+  expect(JSON.stringify(page)).not.toMatch(/"(owner|internalNotes)":/);
+  const [house] = page.items;
+  if (house === undefined) throw new Error('The viewer sees no house');
+  expect((await viewer.getListing(house.id)).owner).toBeUndefined();
+  const { id, version } = house;
+  await expectFailure(viewer.saveListing(id, { version, listing: world.write() }), 'FORBIDDEN');
+  await expectFailure(viewer.changeListingStatus(id, { version, status: 'archived' }), 'FORBIDDEN');
+  const photoIds = house.photos.map((photo) => photo.id);
+  await expectFailure(viewer.reorderListingPhotos(id, { version, photoIds }), 'FORBIDDEN');
+};
+
 /** What every adapter of the staff house calls must do, the same way the API does. */
 export const describeStaffListingsContract = (adapter: string, setup: ListingsContractSetup) => {
   describe(`${adapter}: staff listings contract`, () => {
     it('adds a draft once per key, with its code, and reads it back', () => addsOncePerKey(setup));
+    it('refuses a key that was sent with another house', () => refusesAKeyForAnotherHouse(setup));
     it('answers a retried key with the house as it is now', () =>
       answersARetryWithTheHouseNow(setup));
     it('saves nothing for a save that changes nothing, and refuses an old version', () =>
@@ -138,5 +212,12 @@ export const describeStaffListingsContract = (adapter: string, setup: ListingsCo
       featuresOnlyHousesOnTheMarket(setup));
     it('finds a house by its code or a title word, and pages with a cursor', () =>
       findsAndPages(setup));
+    it('moves a house along its statuses, and says what publishing still needs', () =>
+      movesAlongTheStatuses(setup));
+    it('names the rule a write broke, and a house that is not there', () =>
+      namesTheBrokenRule(setup));
+    it('puts every photo in a new order, once, at the version read', () => ordersThePhotos(setup));
+    it('shows a viewer no private field and refuses their writes', () =>
+      keepsPrivateFieldsAndWritesToEditors(setup));
   });
 };

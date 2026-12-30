@@ -1,6 +1,5 @@
 import {
   type ChangeListingStatusRequest,
-  type ReorderListingPhotosRequest,
   type ListingWrite,
   type SaveListingRequest,
   type StaffListing,
@@ -14,16 +13,22 @@ import {
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
-  reorderListingPhotosRequestSchema,
   saveListingRequestSchema,
   staffListingQuerySchema,
 } from '@uplink/contracts';
 import { normalizeSearchText } from '@uplink/i18n';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
-import { ensureEditsHouses, shownListing, shownPage } from './staff-listing-view.ts';
+import { samplePhotoOrder } from './staff-listing-photos.ts';
+import {
+  ensureEditsHouses,
+  ensureSendsFiles,
+  shownListing,
+  shownPage,
+} from './staff-listing-view.ts';
 import {
   activityPriceChanges,
+  canonical,
   checkFeatured,
   checkPrice,
   isOnMarket,
@@ -95,9 +100,13 @@ const nextCode = (listings: readonly StaffListing[]) => {
 
 const createListing = (store: SampleStore, write: ListingWrite, key: string): StaffListing => {
   const idempotencyKey = parseInput(idempotencyKeySchema, key);
-  const earlier = store.state.listingKeys.get(idempotencyKey);
-  if (earlier !== undefined) return findListing(store, earlier);
   const fields = parseInput(listingWriteSchema, write);
+  const sent = canonical(fields);
+  const earlier = store.state.listingKeys.get(idempotencyKey);
+  if (earlier !== undefined && earlier.sent !== sent) {
+    throw sampleError('IDEMPOTENCY_KEY_REUSED', 'That key was sent with another house.');
+  }
+  if (earlier !== undefined) return findListing(store, earlier.id);
   checkPlace(store, fields.areaId, { keep: null, onOffer: false });
   if (fields.featured !== null) {
     throw sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
@@ -125,7 +134,7 @@ const createListing = (store: SampleStore, write: ListingWrite, key: string): St
   });
   store.state.listings = [listing, ...store.state.listings];
   recordPriceHistory(store, listing.id, null, listing.price);
-  store.state.listingKeys.set(idempotencyKey, listing.id);
+  store.state.listingKeys.set(idempotencyKey, { id: listing.id, sent });
   record(store, {
     action: 'create',
     entity: 'listing',
@@ -225,27 +234,8 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
   return replaceListing(store, saved);
 };
 
-const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPhotosRequest) => {
-  const { version, photoIds } = parseInput(reorderListingPhotosRequestSchema, request);
-  const current = findListing(store, id);
-  checkVersion(current, version);
-  const byId = new Map(current.photos.map((photo) => [photo.id, photo]));
-  const photos = photoIds.flatMap((photoId) => byId.get(photoId) ?? []);
-  if (photos.length !== current.photos.length || photoIds.length !== photos.length) {
-    throw sampleError('VALIDATION_FAILED', 'Send every photo of the house, each once.');
-  }
-  const saved = stamped(store, current, { ...current, photos });
-  record(store, {
-    action: 'update',
-    entity: 'listing',
-    entityId: id,
-    entityLabel: saved.code,
-    changes: [{ field: 'photos', before: null, after: null }],
-  });
-  return replaceListing(store, saved);
-};
-
 const priceWrites = sampleListingPriceWrites(findListing, replaceListing);
+const reorderPhotos = samplePhotoOrder(findListing, replaceListing);
 
 export const sampleListingsApi = (
   store: SampleStore,
@@ -290,6 +280,9 @@ export const sampleListingsApi = (
       answer(store, options, () => priceWrites.listPrices(store, id, page)),
     // Photographers order the photos they took, as the API lets them upload.
     reorderListingPhotos: (id, request, options) =>
-      answer(store, options, () => shownListing(store, reorderPhotos(store, id, request))),
+      answer(store, options, () => {
+        ensureSendsFiles(store);
+        return reorderPhotos(store, id, request);
+      }),
   };
 };

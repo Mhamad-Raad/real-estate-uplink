@@ -8,6 +8,7 @@ import {
   PAGE_LIMIT,
   type Overview,
   type Page,
+  type PhotoOrder,
   type ReorderListingPhotosRequest,
   type SaveListingRequest,
   type SaveTourRequest,
@@ -156,12 +157,19 @@ export const useChangeListingStatus = (id: string) => {
   });
 };
 
-export const useReorderListingPhotos = (id: string) => {
+/** `house` with its photos in the order the API answered, at the version after it. */
+const inOrder = (house: StaffListing, { version, photos }: PhotoOrder): StaffListing => {
+  const byId = new Map(house.photos.map((photo) => [photo.id, photo]));
+  return { ...house, version, photos: photos.flatMap(({ id }) => byId.get(id) ?? []) };
+};
+
+/** Saves the photo order of `house`, which must hold the photos the request names. */
+export const useReorderListingPhotos = (house: StaffListing) => {
   const api = useUplinkApi();
   const onSuccess = useListingSaved();
   return useMutation({
-    mutationFn: (request: ReorderListingPhotosRequest) =>
-      api.staff.reorderListingPhotos(id, request),
+    mutationFn: async (request: ReorderListingPhotosRequest) =>
+      inOrder(house, await api.staff.reorderListingPhotos(house.id, request)),
     onSuccess,
   });
 };

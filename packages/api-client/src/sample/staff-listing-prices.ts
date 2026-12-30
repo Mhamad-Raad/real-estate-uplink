@@ -26,7 +26,7 @@ import {
 } from './store.ts';
 
 /** JSON with keys in one order and no undefined fields, so equal values print the same. */
-const canonical = (value: unknown) =>
+export const canonical = (value: unknown) =>
   JSON.stringify(value, (_key, field: unknown) =>
     typeof field === 'object' && field !== null && !Array.isArray(field)
       ? Object.fromEntries(

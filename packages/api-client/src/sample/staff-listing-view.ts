@@ -25,3 +25,8 @@ export const ensureEditsHouses = (store: SampleStore) => {
     throw sampleError('FORBIDDEN', 'This role cannot change houses.');
   }
 };
+
+/** Refuses a change of the photos to a role that never sends files. */
+export const ensureSendsFiles = (store: SampleStore) => {
+  if (store.actor.role !== 'photographer') ensureEditsHouses(store);
+};
