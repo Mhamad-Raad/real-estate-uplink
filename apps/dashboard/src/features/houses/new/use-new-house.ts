@@ -79,7 +79,7 @@ const useParts = () => {
     const priced = pricesSlice.toWrite(prices.getValues(), EMPTY_WRITE);
     const placed = locationSlice.toWrite(location.getValues(), priced);
     const worded = translationsSlice.toWrite(translations.getValues(), placed);
-    return listingWriteSchema.parse(detailsSlice.toWrite(details.getValues(), worded));
+    return listingWriteSchema.safeParse(detailsSlice.toWrite(details.getValues(), worded));
   };
 
   return { forms: { details, prices, location, translations }, allPass, writeNow };
@@ -96,7 +96,12 @@ export const useNewHouse = (onAdded: (house: StaffListing) => void) => {
     if (create.isPending || create.isSuccess) return;
     setTrouble(null);
     if (!(await allPass())) return;
-    const listing = writeNow();
+    const whole = writeNow();
+    if (!whole.success) {
+      setTrouble('refused');
+      return;
+    }
+    const listing = whole.data;
     create.mutate(
       { listing, idempotencyKey: keyFor(listing) },
       {

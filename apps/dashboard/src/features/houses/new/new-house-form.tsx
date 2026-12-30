@@ -70,10 +70,13 @@ const Fields = () => {
       className="flex flex-col gap-6"
     >
       <p className="text-body text-text-2">{t('dashboardHouses.new.hint')}</p>
-      <DetailsFields form={house.details} showsOwner />
-      <PricesFields form={house.prices} />
-      <LocationPart house={house} />
-      <TranslationsFields form={house.translations} />
+      {/* What is typed while the house is on its way would be lost: it opens in the editor next. */}
+      <div inert={house.isSaving || house.isAdded} className="flex flex-col gap-6">
+        <DetailsFields form={house.details} showsOwner />
+        <PricesFields form={house.prices} />
+        <LocationPart house={house} />
+        <TranslationsFields form={house.translations} />
+      </div>
       <Trouble house={house} />
       <div className="border-t border-line pt-4">
         <Button type="submit" isLoading={house.isSaving || house.isAdded}>

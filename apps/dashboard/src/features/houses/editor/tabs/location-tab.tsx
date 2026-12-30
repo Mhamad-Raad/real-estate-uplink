@@ -66,7 +66,6 @@ export const LocationFields = ({
   );
 
   const pick = ({ lat, lng }: Point) => {
-    if (!canEdit) return;
     const options = { shouldDirty: true, shouldValidate: true } as const;
     form.setValue('location.lat', degreesText(lat), options);
     form.setValue('location.lng', degreesText(lng), options);
@@ -83,6 +82,7 @@ export const LocationFields = ({
         start={start}
         label={t('dashboardHouses.location.map')}
         pinLabel={t('dashboardHouses.location.pin')}
+        canPick={canEdit}
         onPick={pick}
         onFail={setMapFailed}
       />

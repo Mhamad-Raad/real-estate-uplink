@@ -47,6 +47,16 @@ for (const theme of THEMES) {
   });
 }
 
+test('the map has no pin until there is a position', async ({ page }) => {
+  await page.goto('/houses/new');
+  const map = page.getByRole('region', { name: 'نەخشەی شوێنی خانوو' });
+  await expect(map.locator('canvas')).toBeVisible();
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(0);
+  await fill(page, 'هێڵی پانی', '35.5745');
+  await fill(page, 'هێڵی درێژی', '45.3905');
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(1);
+});
+
 test('a new house is added from the table and opens in the editor', async ({ page }) => {
   await page.goto('/houses');
   await page.getByRole('link', { name: 'زیادکردنی خانوو' }).click();

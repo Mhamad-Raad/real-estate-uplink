@@ -232,6 +232,7 @@ export const dashboardHouses = {
     },
     history: {
       pricesHeading: 'مێژووی نرخ',
+      pricesOnly: 'ئێستا تەنها گۆڕانی نرخ پیشان دەدرێت. گۆڕانکارییەکانی تر دواتر دێن.',
       heading: 'مێژووی خانوو',
       emptyTitle: 'هێشتا هیچ گۆڕانکارییەک نییە',
       emptyBody: 'هەموو گۆڕانکارییەک لێرە تۆمار دەکرێت.',

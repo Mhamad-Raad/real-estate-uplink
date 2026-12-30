@@ -74,7 +74,9 @@ const ActivityHistory = ({ listing }: { readonly listing: StaffListing }) => {
   const entries = history.data.pages.flatMap(({ items }) => items);
   if (entries.length === 0) {
     // A house past its first version did change: the log just does not hold it (no log route yet).
-    if (listing.version > 1) return null;
+    if (listing.version > 1) {
+      return <p className="text-body text-text-2">{t('dashboardHouses.history.pricesOnly')}</p>;
+    }
     return (
       <EmptyState
         title={t('dashboardHouses.history.emptyTitle')}

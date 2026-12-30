@@ -298,4 +298,14 @@ describe('house editor tab', () => {
     expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
     expect(screen.getAllByText(/to .?\$1,000/).length).toBeGreaterThan(0);
   });
+
+  it('never says nothing changed for an edited house the log does not hold', async () => {
+    const api = sampleApi();
+    const { id, version, price } = await houseOf(api, 'UPL-0001');
+    await api.staff.setListingPrices(id, { version, price: { ...price, ours: 100_000 } });
+    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    show(api, 'history');
+    expect(await screen.findByText(/Only price changes are shown for now/)).toBeTruthy();
+    expect(screen.queryByText('Nothing has changed yet')).toBeNull();
+  });
 });

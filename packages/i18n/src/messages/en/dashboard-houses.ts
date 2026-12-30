@@ -232,6 +232,7 @@ export const dashboardHouses = {
     },
     history: {
       pricesHeading: 'Price history',
+      pricesOnly: 'Only price changes are shown for now. The other changes come later.',
       heading: 'House history',
       emptyTitle: 'Nothing has changed yet',
       emptyBody: 'Every change is recorded here.',

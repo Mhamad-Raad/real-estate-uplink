@@ -229,6 +229,7 @@ export const dashboardHouses = {
     },
     history: {
       pricesHeading: 'سجل الأسعار',
+      pricesOnly: 'حاليًا تظهر تغييرات السعر فقط. باقي التغييرات تجي لاحقًا.',
       heading: 'سجل العقار',
       emptyTitle: 'ما تغيّر شي بعد',
       emptyBody: 'كل تغيير يُسجَّل هنا.',
