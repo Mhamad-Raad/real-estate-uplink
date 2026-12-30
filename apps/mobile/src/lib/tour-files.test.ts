@@ -1,5 +1,7 @@
 import { localizeTour, parseTourCommand, type Tour } from '@uplink/contracts';
 import { createSamples } from '@uplink/contracts/samples';
+import { sampleMedia } from '@/mocks';
+import { provideBundledMedia } from './bundled-media';
 import { localTourFiles } from './tour-files';
 
 const samples = createSamples();
@@ -11,7 +13,12 @@ const sampleTour = (): Tour => {
 };
 
 describe('localTourFiles', () => {
+  it('gives nothing when the app was given no pictures', () => {
+    expect(localTourFiles(sampleTour())).toEqual([]);
+  });
+
   it('gives every picture of a sample tour from the app', () => {
+    provideBundledMedia(sampleMedia);
     const tour = sampleTour();
     const files = localTourFiles(tour);
     // One base and 4 × 2 tiles per room.
@@ -20,7 +27,10 @@ describe('localTourFiles', () => {
   });
 
   it('makes files the viewer page accepts', () => {
-    for (const { url, data } of localTourFiles(sampleTour())) {
+    provideBundledMedia(sampleMedia);
+    const files = localTourFiles(sampleTour());
+    expect(files.length).toBeGreaterThan(0);
+    for (const { url, data } of files) {
       expect(parseTourCommand(JSON.stringify({ type: 'localFile', url, data })).ok).toBe(true);
     }
   });
@@ -38,6 +48,7 @@ describe('localTourFiles', () => {
         },
       })),
     };
+    provideBundledMedia(sampleMedia);
     expect(localTourFiles(real)).toEqual([]);
   });
 });
