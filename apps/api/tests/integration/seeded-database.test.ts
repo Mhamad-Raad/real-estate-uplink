@@ -1,52 +1,14 @@
-import { createScratchDatabase, seedSamples } from '@uplink/db/testing';
-import { createDatabase } from '@uplink/db';
 import { pageSchema, staffListingSchema } from '@uplink/contracts';
-import { createSamples, samplePhotoFile } from '@uplink/contracts/samples';
+import { samplePhotoFile } from '@uplink/contracts/samples';
 import { listings } from '@uplink/db';
 import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { listingPageQuery } from '../../src/modules/listings/infrastructure/drizzle-listing-search.ts';
 import { hasWord } from '../../src/modules/listings/infrastructure/listing-search-filters.ts';
-import { createApp, createUseCases } from '../../src/app.ts';
-import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
-import { TEST_ADDRESSES, TEST_LIMITS } from '../support/in-memory-app.ts';
-import { inMemoryMedia } from '../support/media-use-cases.ts';
-import { memoryLogger } from '../support/logger.ts';
-import { inMemoryAuth } from '../support/in-memory-auth-app.ts';
+import { seededDatabase } from '../support/seeded-database.ts';
 
-const OWNER_ID = '00000000-0000-7000-8000-0000000002f1';
-
-const urls = await createScratchDatabase(inject('ownerUrl'), 'seeded_database');
-const samples = createSamples();
-const owner = createDatabase({
-  url: urls.ownerUrl,
-  maxConnections: 1,
-  applicationName: 'uplink-seed-test',
-  onConnectionError: () => undefined,
-});
-await seedSamples(owner.db, samples);
-await owner.close();
-
-const { db, close } = connectDatabase(
-  { DATABASE_URL: urls.appUrl, DATABASE_POOL_MAX: 2 },
-  'api',
-  memoryLogger().logger,
-);
+const { db, close, app, samples } = await seededDatabase('seeded_database');
 afterAll(close);
-
-const app = createApp({
-  env: { NODE_ENV: 'test', ...TEST_LIMITS, CORS_ORIGINS: [], ...TEST_ADDRESSES },
-  logger: memoryLogger().logger,
-  socketAddress: () => '203.0.113.7',
-  checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-  useCases: createUseCases(db, { now: () => new Date() }, inMemoryMedia().useCases),
-  auth: inMemoryAuth().useCases,
-  rateLimiter: () => Promise.resolve(),
-  resolveActor: (c) =>
-    Promise.resolve(
-      c.req.header('X-Test-Staff') === 'owner' ? { id: OWNER_ID, role: 'owner' } : null,
-    ),
-});
 
 describe('a seeded database', () => {
   it('serves the sample app config', async () => {

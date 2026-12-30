@@ -1,14 +1,21 @@
 import {
   documentLinkSchema,
+  listingCardSchema,
+  listingDetailSchema,
+  mapPinSchema,
   mediaUploadLinksSchema,
   mediaUploadSchema,
+  pageSchema,
   staffMediaSchema,
 } from '@uplink/contracts';
+import { listings } from '@uplink/db';
+import { eq } from 'drizzle-orm';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
 import { MEDIA_QUEUES } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
+import { CITY_ID } from '../support/area-fixtures.ts';
 import { mediaCalls } from '../support/media-calls.ts';
 import { addHouse, mediaDatabase } from '../support/media-database.ts';
 import { MINIO_IMAGE, startMinio, type Minio } from '../support/minio.ts';
@@ -31,6 +38,22 @@ afterAll(async () => {
 const { startUpload, sendParts, complete, nextJob, expectNoJob } = mediaCalls(() => env);
 
 const publicGet = (key: string) => fetch(`${minio.publicOrigin}/${key}`);
+
+/** The house as customers find it: its code, and what the list and the map (which agree) hold. */
+const customerView = async (id: string) => {
+  const [row] = await env.db
+    .select({ code: listings.code })
+    .from(listings)
+    .where(eq(listings.id, id));
+  const list = await env.send('GET', `/v1/public/listings?cityId=${CITY_ID}`);
+  const cards = pageSchema(listingCardSchema).parse(await list.json()).items;
+  const map = await env.send('GET', `/v1/public/map-pins?cityId=${CITY_ID}`);
+  const pins = mapPinSchema.array().parse(await map.json());
+  const code = row?.code ?? '';
+  const codes = cards.map((card) => card.code).filter((found) => found === code);
+  expect(pins.map((pin) => pin.code)).toEqual(cards.map((card) => card.code));
+  return { code, codes, cards };
+};
 
 describe('uploads to storage', () => {
   it('runs as the compose file does', () => {
@@ -69,6 +92,33 @@ describe('uploads to storage', () => {
     expect(purge.privateKeys).toContain(rawKey);
     await env.worker.purgeStoredObjects(purge);
     await expect(env.dependencies.files.readRaw(rawKey, 1e9)).rejects.toThrow();
+  });
+
+  it('shows customers an uploaded photo once its house is published', async () => {
+    const terms = { status: 'published', publishedAt: new Date() } as const;
+    const house = await addHouse(env.db, terms);
+    const neighbour = await addHouse(env.db, terms);
+    for (const id of [house, neighbour]) {
+      const body = await cameraJpeg(600, 400);
+      const upload = await startUpload(id, body);
+      await sendParts(upload, body);
+      await complete(upload.media.id);
+      await nextJob(MEDIA_QUEUES.process);
+      expect((await customerView(id)).codes).toEqual([]);
+      await env.worker.processMedia(upload.media.id);
+      await env.worker.purgeStoredObjects(await nextJob<StoredObjects>(MEDIA_QUEUES.purge));
+    }
+    const { code, codes, cards } = await customerView(house);
+    expect(codes).toContain(code);
+    const res = await env.send('GET', `/v1/public/listings/${code}`);
+    const detail = listingDetailSchema.parse(await res.json());
+    expect(detail.photos).toHaveLength(1);
+    expect(cards.find((card) => card.code === code)?.coverPhoto).toEqual(detail.coverPhoto);
+    const similar = await env.send('GET', `/v1/public/listings/${code}/similar`);
+    const [other] = listingCardSchema.array().parse(await similar.json());
+    for (const photo of [detail.coverPhoto, other?.coverPhoto]) {
+      expect((await fetch(photo?.variants.at(-1)?.url ?? '')).status).toBe(200);
+    }
   });
 
   it('finishes when the parts were joined before but the write was lost', async () => {

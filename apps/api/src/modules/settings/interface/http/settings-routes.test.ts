@@ -2,7 +2,7 @@ import { appConfigSchema, staffSettingsSchema } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { AT, CITY_ID, MAP_VIEW, STAFF_ID } from '../../../../../tests/support/area-fixtures.ts';
 import { inMemoryApp, TEST_LIMITS } from '../../../../../tests/support/in-memory-app.ts';
-import { publicReadRules } from '../../../../app.ts';
+import { publicReadRules } from '../../../../config/public-read-rules.ts';
 
 const build = inMemoryApp;
 

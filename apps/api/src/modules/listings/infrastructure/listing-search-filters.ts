@@ -38,7 +38,7 @@ export const hasWord = (db: Executor, word: string) => {
 };
 
 /** Houses in the city itself or in one of its neighbourhoods. */
-const inCity = (db: Executor, cityId: string) =>
+export const inCity = (db: Executor, cityId: string) =>
   inAreas(
     db
       .select({ id: areas.id })

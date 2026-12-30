@@ -47,6 +47,10 @@ describe('loadEnv', () => {
       MAIL_FROM: 'Uplink <no-reply@uplink.invalid>',
       RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
       RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE: 600,
+      RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE: 600,
       S3_ENDPOINT: 'http://127.0.0.1:59000',
       S3_REGION: 'us-east-1',
       S3_ACCESS_KEY_ID: 'uplink',
@@ -63,9 +67,18 @@ describe('loadEnv', () => {
         expect.stringContaining('RATE_LIMIT_APP_CONFIG_PER_MINUTE'),
       ]);
     }
-    expect(loadEnv({ ...valid, RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: '90' })).toMatchObject({
-      RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 90,
-    });
+  });
+
+  it.each([
+    'RATE_LIMIT_APP_CONFIG_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE',
+    'RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE',
+  ])('lets %s be set, and the example file name it', (name) => {
+    expect(loadEnv({ ...valid, [name]: '90' })).toMatchObject({ [name]: 90 });
+    expect(ENV_NAMES).toContain(name);
   });
 
   it('needs the auth secret, mail, and the dashboard and media addresses in production', () => {
@@ -173,9 +186,12 @@ describe('loadEnv', () => {
       'https://media.example.com',
     );
     const production = { ...valid, ...PRODUCTION_BASE, NODE_ENV: 'production', TRUST_PROXY: '1' };
-    expect(problemsOf({ ...production, MEDIA_PUBLIC_ORIGIN: 'http://media.example.com' })).toEqual([
-      'MEDIA_PUBLIC_ORIGIN: must use https in production',
-    ]);
+    // This computer too: only the contracts let its plain http through, for local work.
+    for (const host of ['media.example.com', '127.0.0.1:59000/media', 'localhost:59000']) {
+      expect(problemsOf({ ...production, MEDIA_PUBLIC_ORIGIN: `http://${host}` })).toEqual([
+        'MEDIA_PUBLIC_ORIGIN: must use https in production',
+      ]);
+    }
     expect(problemsOf({ ...production, S3_ENDPOINT: 'http://storage.example.com' })).toEqual([
       'S3_ENDPOINT: must use https in production',
     ]);

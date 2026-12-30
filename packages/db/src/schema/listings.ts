@@ -1,3 +1,4 @@
+import { publicListingStatusSchema } from '@uplink/contracts';
 import { sql } from 'drizzle-orm';
 import {
   type AnyPgColumn,
@@ -35,7 +36,9 @@ export const listingCodeSequence = pgSequence('listing_code_seq', { startWith: 1
 
 /** Money in the smallest unit of `currency` (USD cents, whole IQD). */
 const money = () => bigint({ mode: 'number' });
-const PUBLISHED = sql`status = 'published' and deleted_at is null`;
+const PUBLIC_STATUSES = publicListingStatusSchema.options.map((status) => `'${status}'`).join(', ');
+/** The houses customers can see; public queries repeat it word for word to use these indexes. */
+const PUBLIC = sql`status in (${sql.raw(PUBLIC_STATUSES)}) and deleted_at is null`;
 const NOT_DELETED = sql`deleted_at is null`;
 
 export const listings = pgTable(
@@ -139,13 +142,17 @@ export const listings = pgTable(
     ),
     check('listings_owner_phone_e164', sql`${t.ownerPhone} ~ ${sql.raw(`'${E164}'`)}`),
     index('listings_location_gist_idx').using('gist', t.location),
-    index('listings_public_location_gist_idx').using('gist', t.publicLocation),
+    // The map box is flat (degrees), as the app draws it, so it searches the flat shape of the point.
+    index('listings_public_map_idx')
+      .using('gist', sql`(public_location::geometry)`)
+      .where(PUBLIC),
     index('listings_search_text_trgm_idx').using('gin', t.searchText.op('gin_trgm_ops')),
-    index('listings_published_filters_idx')
+    index('listings_public_filters_idx')
       .on(t.deal, t.payment, t.propertyType, t.areaId, t.priceUsdCents)
-      .where(PUBLISHED),
-    index('listings_published_newest_idx').on(t.publishedAt.desc()).where(PUBLISHED),
-    index('listings_published_price_idx').on(t.priceUsdCents).where(PUBLISHED),
+      .where(PUBLIC),
+    // Newest first, then by code. `nullsFirst` is what a plain `desc` means in a query.
+    index('listings_public_newest_idx').on(t.publishedAt.desc().nullsFirst(), t.code).where(PUBLIC),
+    index('listings_public_price_idx').on(t.priceUsdCents).where(PUBLIC),
     index('listings_featured_idx')
       .on(t.featuredRank)
       .where(sql`featured_until is not null`),
