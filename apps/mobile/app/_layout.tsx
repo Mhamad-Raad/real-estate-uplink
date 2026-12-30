@@ -12,11 +12,13 @@ import { useMustUpdate } from '@/features/update';
 import { createAppQueryClient, keepAppConfig } from '@/lib/app-config-copy';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
+import { refreshWithThePhone } from '@/lib/refresh-with-the-phone';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
 import { sampleApi } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
 applyStoredAppearance();
+refreshWithThePhone();
 const api = keepAppConfig(sampleApi);
 
 const navigationTheme = ({ scheme, color }: Theme) => {
