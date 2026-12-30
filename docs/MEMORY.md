@@ -587,6 +587,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   name it
 - A write whose answer takes its own row off the page: use `mutateAsync(...).then(...)`, not callbacks of
   `mutate` (React Query drops those once the row is gone), and move the focus with `lib/focus-near.ts`
+- `useLeaveGuard` may be used several times on one page: `use-leave-guard.ts` keeps them in one set and asks
+  once. `setHistoryGuard` still has a single slot, so nothing else may call it
+- Media rule codes: `not_uploading` means the API has the whole file; `upload_expired` means an upload over an
+  hour old, which has to start again. The dashboard proxy waits 85 s for `…/complete`, 30 s for the rest
 - `e2e:api` uses three ports from `E2E_PORT`: dashboard, API, storage. The storage is MinIO behind https
   (`apps/api/tests/e2e/storage.ts`, a certificate made for each run with `openssl`), as production takes no
   http media address. Photos come from `storage.localhost`: the contracts refuse an https photo on a bare IP
