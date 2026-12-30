@@ -38,6 +38,7 @@ export const dashboardActivity = {
       publish: '{{actor}} published {{entity}} {{label}}',
       sign_in: '{{actor}} signed in',
     },
+    settingsChanged: '{{actor}} changed the settings',
     fields: {
       status: 'Status',
       assignedTo: 'Assigned to',
@@ -50,6 +51,9 @@ export const dashboardActivity = {
       ours: 'Price through us',
       official: 'Official price',
       terms: 'Payment terms',
+      archived: 'Archived',
+      photos: 'Photos',
+      featured: 'Featured place',
     },
     change: '{{field}}: from {{before}} to {{after}}',
     changedOnly: '{{field}} changed',
