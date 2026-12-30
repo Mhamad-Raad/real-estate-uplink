@@ -13,8 +13,54 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  checks:
-    name: Lint, types and tests
+  code:
+    name: Lint and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run lint lint:root format:check typecheck test:scripts --continue
+      - name: Check the migrations match the database schema
+        run: pnpm --filter @uplink/db check:schema
+
+  # On machines of their own: together they were slow enough to hit the time limits of healthy tests.
+  tests:
+    name: Tests (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: API
+            filter: --filter=@uplink/api --filter=@uplink/db
+          - part: mobile
+            filter: --filter=@uplink/mobile
+          # Everything else, so a new package is never left out.
+          - part: dashboard and packages
+            filter: --filter=!@uplink/api --filter=!@uplink/db --filter=!@uplink/mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run test ${{ matrix.filter }} --continue
+
+  browser:
+    name: Browser tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -27,9 +73,6 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run lint lint:root format:check typecheck test test:scripts --continue
-      - name: Check the migrations match the database schema
-        run: pnpm --filter @uplink/db check:schema
       - name: Build the dashboard
         run: pnpm --filter @uplink/dashboard build
         env:
@@ -46,6 +89,21 @@ jobs:
           name: dashboard-e2e
           path: apps/dashboard/test-results
           retention-days: 7
+
+  # The one check main asks for. It passes only when every part above passed.
+  checks:
+    name: Lint, types and tests
+    if: always()
+    needs: [code, tests, browser]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every part passed
+        if: >-
+          needs.code.result != 'success' ||
+          needs.tests.result != 'success' ||
+          needs.browser.result != 'success'
+        run: exit 1
 
   speed:
     name: Dashboard speed
