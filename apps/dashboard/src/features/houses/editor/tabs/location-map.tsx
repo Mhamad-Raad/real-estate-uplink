@@ -121,7 +121,10 @@ export const LocationMap = ({
   }, [scheme, locale]);
 
   useEffect(() => {
-    if (point === undefined) return;
+    if (point === undefined) {
+      marker.current?.remove();
+      return;
+    }
     const pin = marker.current?.setLngLat([point.lng, point.lat]);
     if (map.current && pin?.getElement().isConnected === false) pin.addTo(map.current);
     if (map.current && !map.current.getBounds().contains([point.lng, point.lat])) {

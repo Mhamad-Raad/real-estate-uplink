@@ -1,13 +1,13 @@
 'use client';
 
-import { createIdempotencyKey, useCreateListing } from '@uplink/api-client';
+import { useCreateListing, useSaveAddedListing } from '@uplink/api-client';
 import { type ListingWrite, listingWriteSchema, type StaffListing } from '@uplink/contracts';
 import { useRef, useState } from 'react';
 import { type DefaultValues, type FieldValues, useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FormSlice } from '../editor/form/form-slice';
 import { listingResolver } from '../editor/form/listing-resolver';
-import { refusalReasonsOf, type SaveTrouble, saveTroubleOf } from '../editor/form/refusal';
+import { refusalReasonsOf } from '../editor/form/refusal';
 import { detailsSlice } from '../editor/tabs/details-values';
 import { locationSlice } from '../editor/tabs/location-values';
 import { pricesSlice } from '../editor/tabs/prices-values';
@@ -19,6 +19,7 @@ import {
   NEW_PRICES,
   NEW_TRANSLATIONS,
 } from './new-house-values';
+import { createNewHouseSender, type NewHouseTrouble } from './send-new-house';
 
 /** One part of the new house: the same fields and checks as its editor tab. */
 const usePart = <Values extends FieldValues>(
@@ -42,19 +43,6 @@ const passes = async <Values extends FieldValues>(
     isValid = true;
   })();
   return isValid;
-};
-
-/**
- * The key for this house: a retry of the same house keeps it, so a lost answer never adds it
- * twice; a changed house is another request and gets a new one.
- */
-const useCreateKey = () => {
-  const last = useRef<{ readonly sent: string; readonly key: string }>(undefined);
-  return (write: ListingWrite) => {
-    const sent = JSON.stringify(write);
-    if (last.current?.sent !== sent) last.current = { sent, key: createIdempotencyKey() };
-    return last.current.key;
-  };
 };
 
 /** The four parts of the form: checking them all, and the house they make together. */
@@ -85,42 +73,55 @@ const useParts = () => {
   return { forms: { details, prices, location, translations }, allPass, writeNow };
 };
 
+type Failure = { readonly trouble: NewHouseTrouble; readonly error?: unknown };
+
 /** A new house on one page, sent as one draft. `onAdded` gets it once it is saved. */
 export const useNewHouse = (onAdded: (house: StaffListing) => void) => {
-  const create = useCreateListing();
-  const keyFor = useCreateKey();
-  const [trouble, setTrouble] = useState<SaveTrouble>(null);
+  const { mutateAsync: create } = useCreateListing();
+  const { mutateAsync: save } = useSaveAddedListing();
+  const [send] = useState(() => createNewHouseSender({ create, save }));
+  const [progress, setProgress] = useState<'editing' | 'saving' | 'added'>('editing');
+  const [failure, setFailure] = useState<Failure>();
+  // A second press can come before the page is drawn again, so the state alone does not stop it.
+  const isBusy = useRef(false);
   const { forms, allPass, writeNow } = useParts();
 
-  const submit = async () => {
-    if (create.isPending || create.isSuccess) return;
-    setTrouble(null);
-    if (!(await allPass())) return;
+  const sendNow = async () => {
+    setFailure(undefined);
+    if (!(await allPass())) return false;
     const whole = writeNow();
     if (!whole.success) {
-      setTrouble('refused');
-      return;
+      setFailure({ trouble: 'refused' });
+      return false;
     }
-    const listing = whole.data;
-    create.mutate(
-      { listing, idempotencyKey: keyFor(listing) },
-      {
-        onSuccess: onAdded,
-        onError: (error) => {
-          setTrouble(saveTroubleOf(error));
-        },
-      },
-    );
+    setProgress('saving');
+    const result = await send(whole.data);
+    setProgress(result.kind === 'added' ? 'added' : 'editing');
+    if (result.kind === 'added') onAdded(result.house);
+    else setFailure(result);
+    return result.kind === 'added';
+  };
+
+  const submit = async () => {
+    if (isBusy.current) return;
+    isBusy.current = true;
+    let isAdded = false;
+    try {
+      isAdded = await sendNow();
+    } finally {
+      // Once added, the page is on its way to the editor: nothing more to send.
+      isBusy.current = isAdded;
+    }
   };
 
   const states = Object.values(forms).map(({ formState }) => formState);
   return {
     ...forms,
     submit,
-    trouble,
-    reasons: refusalReasonsOf(create.error),
-    isSaving: create.isPending,
-    isAdded: create.isSuccess,
+    trouble: failure?.trouble ?? null,
+    reasons: refusalReasonsOf(failure?.error),
+    isSaving: progress === 'saving',
+    isAdded: progress === 'added',
     isDirty: states.some(({ isDirty }) => isDirty),
     hasErrors: states.some(
       ({ submitCount, errors }) => submitCount > 0 && Object.keys(errors).length > 0,

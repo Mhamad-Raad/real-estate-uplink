@@ -40,9 +40,19 @@ const Trouble = ({ house }: { readonly house: NewHouse }) => {
     return <RefusedNote reasons={house.reasons} />;
   }
   const words = () => {
-    if (house.trouble === null) return t('dashboardHouses.save.invalid');
-    if (house.trouble === 'forbidden') return t('dashboardHouses.new.readOnly');
-    return t('dashboardHouses.new.failed');
+    switch (house.trouble) {
+      case null:
+        return t('dashboardHouses.save.invalid');
+      case 'forbidden':
+        return t('dashboardHouses.new.readOnly');
+      case 'refused':
+      case 'failed':
+        return t('dashboardHouses.new.failed');
+      case 'unknown':
+      case 'unsaved':
+      case 'changed':
+        return t(`dashboardHouses.new.${house.trouble}`);
+    }
   };
   return (
     <p role="alert" className="text-body text-danger">

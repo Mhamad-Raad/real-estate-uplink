@@ -110,30 +110,61 @@ describe('the new house form', () => {
     });
   });
 
-  it('keeps the key for the same house after a failure, and changes it with the house', async () => {
+  it('sends one house for two quick presses', async () => {
     const sample = api();
-    const create = vi
-      .spyOn(sample.staff, 'createListing')
-      .mockRejectedValue(new UplinkApiError('NETWORK', 'No connection'));
+    const create = vi.spyOn(sample.staff, 'createListing');
     show(sample);
     await fillIn();
-    const keys = () => create.mock.calls.map(([, { idempotencyKey }]) => idempotencyKey);
-    for (const [count, before] of [
-      [1, undefined],
-      [2, undefined],
-      [3, '140000'],
-    ] as const) {
-      if (before !== undefined) type('Price through us', before);
-      add();
-      await waitFor(() => {
-        expect(create).toHaveBeenCalledTimes(count);
-      });
-      expect(await screen.findByText('The house was not added. Please try again.')).toBeTruthy();
-    }
-    const [first, second, third] = keys();
-    expect(second).toBe(first);
-    expect(third).not.toBe(first);
-    expect(push).not.toHaveBeenCalled();
+    add();
+    add();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalled();
+    });
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it('adds the house again once the cause of a refusal is fixed', async () => {
+    const sample = api();
+    const archive = async (archived: boolean) => {
+      const area = (await sample.staff.listAreas({})).find(
+        ({ id }) => id === sampleAreaId('sarchnar'),
+      );
+      if (!area) throw new Error('The samples have no Sarchnar');
+      await sample.staff.setAreaArchived(area.id, { version: area.version, archived });
+    };
+    show(sample);
+    await fillIn();
+    await archive(true);
+    add();
+    expect(await screen.findByText('That area is archived. Pick another one.')).toBeTruthy();
+    await archive(false);
+    add();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/houses/UPL-0021');
+    });
+  });
+
+  it('never adds the house twice when the answer was lost and it was edited since', async () => {
+    const sample = api();
+    const real = sample.staff.createListing.bind(sample.staff);
+    vi.spyOn(sample.staff, 'createListing').mockImplementationOnce(async (...sent) => {
+      await real(...sent);
+      throw new UplinkApiError('NETWORK', 'No answer');
+    });
+    show(sample);
+    await fillIn();
+    add();
+    expect(await screen.findByText(/We cannot tell if the house was added/)).toBeTruthy();
+    type('Price through us', '140000');
+    add();
+    await waitFor(() => {
+      expect(push).toHaveBeenCalledWith('/houses/UPL-0021');
+    });
+    const [newest, next] = (
+      await sample.staff.listListings({ sort: { by: 'code', order: 'desc' } }, {})
+    ).items;
+    expect(newest?.price.ours).toBe(14_000_000);
+    expect(next?.code).toBe('UPL-0020');
   });
 
   it('is not offered to a role that cannot add houses', () => {

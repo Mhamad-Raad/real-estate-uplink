@@ -55,6 +55,10 @@ test('the map has no pin until there is a position', async ({ page }) => {
   await fill(page, 'هێڵی پانی', '35.5745');
   await fill(page, 'هێڵی درێژی', '45.3905');
   await expect(map.locator('.maplibregl-marker')).toHaveCount(1);
+  await fill(page, 'هێڵی پانی', '');
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(0);
+  await fill(page, 'هێڵی پانی', '35.5745');
+  await expect(map.locator('.maplibregl-marker')).toHaveCount(1);
 });
 
 test('a new house is added from the table and opens in the editor', async ({ page }) => {
@@ -75,7 +79,7 @@ test('a failed send keeps the form, and leaving asks first', async ({ page }) =>
     window.uplinkSampleControls?.setFailure('NETWORK');
   });
   await save(page);
-  await expect(page.getByText('خانووەکە زیاد نەکرا. تکایە دووبارە هەوڵ بدەرەوە.')).toBeVisible();
+  await expect(page.getByText('نازانین خانووەکە زیادکرا یان نا.', { exact: false })).toBeVisible();
   const asked = page.waitForEvent('dialog').then((dialog) => dialog.dismiss());
   await moveInHistory(page, -1);
   await asked;
