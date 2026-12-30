@@ -149,6 +149,7 @@ export const dashboardHouses = {
       label: 'Photographer',
       hint: 'The choice is saved at once. The photographer sees this house as long as they are picked here.',
       nobody: 'No one',
+      saving: 'Saving…',
       saved: 'Photographer saved',
       unavailable: 'This person can no longer take houses. Pick someone else.',
     },

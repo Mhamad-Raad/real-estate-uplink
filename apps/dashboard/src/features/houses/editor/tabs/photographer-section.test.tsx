@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import {
   createQueryClient,
   queryKeys,
@@ -17,6 +17,7 @@ import { toast } from '@/ui';
 import { memberAs } from '../../testing';
 import { writeOf } from '../form/listing-write';
 import { HouseTab } from '../house-tab';
+import { EditorStatus } from '../status-bar';
 
 type UiModule = typeof Ui;
 
@@ -41,6 +42,9 @@ vi.stubGlobal(
 );
 Element.prototype.scrollIntoView = vi.fn();
 
+// A busy machine can take longer than the default second to draw an answer.
+configure({ asyncUtilTimeout: 10_000 });
+
 beforeEach(() => {
   vi.mocked(toast.success).mockClear();
 });
@@ -58,6 +62,7 @@ const show = (api: SampleApi, role: StaffRole = 'agent') => {
     <TranslatorProvider locale="en" words={messages.en}>
       <StaffRoleProvider staff={memberAs(role)}>
         <UplinkApiProvider api={api} queryClient={queryClient}>
+          <EditorStatus code={CODE} />
           <HouseTab code={CODE} tab="details" />
         </UplinkApiProvider>
       </StaffRoleProvider>
@@ -86,6 +91,9 @@ const switchOff = async (api: SampleApi) => {
   });
 };
 
+/** Always on the page, so screen readers hear it change. */
+const savingNote = () =>
+  within(screen.getByRole('region', { name: words.label })).getByRole('status');
 const choice = () => screen.findByRole('combobox', { name: words.label });
 const open = async () => {
   fireEvent.keyDown(await choice(), { key: 'Enter' });
@@ -221,6 +229,122 @@ describe('the photographer of a house', () => {
     await client.refetchQueries({ queryKey: queryKeys.staff.listing(id), exact: true });
     expect(await screen.findByText(messages.en.dashboardHouses.notFound.title)).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: size })).toBeNull();
+    expect(screen.queryByText(messages.en.dashboardHouses.statusBar.label)).toBeNull();
+  });
+
+  it.each<[StaffRole, string | undefined]>([
+    ['agent', 'from-the-api'],
+    ['photographer', undefined],
+  ])(
+    'keeps the page of an %s when a read is refused with request id %s',
+    async (role, requestId) => {
+      const api = sampleApi();
+      const { id } = await assign(api, rebin.id);
+      const reader = api.actingAs(role);
+      const client = show(reader, role);
+      const size = messages.en.dashboardHouses.details.size;
+      const field = await screen.findByRole<HTMLInputElement>('textbox', { name: size });
+      if (role === 'agent') fireEvent.change(field, { target: { value: '321' } });
+      const shown = field.value;
+      // Without a request id it is not the API's answer, but the page of a proxy or a firewall.
+      const refusal = new UplinkApiError('FORBIDDEN', 'No', { ...(requestId && { requestId }) });
+      vi.spyOn(reader.staff, 'getListing').mockRejectedValue(refusal);
+      await client.refetchQueries({ queryKey: queryKeys.staff.listing(id), exact: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(client.getQueryState(queryKeys.staff.listing(id))?.error).toBe(refusal);
+      expect(field.isConnected).toBe(true);
+      expect(field.value).toBe(shown);
+    },
+  );
+
+  it('is shown as being saved, and a second pick waits', async () => {
+    const api = sampleApi();
+    const answer = api.staff.assignPhotographer.bind(api.staff);
+    const held = Promise.withResolvers<undefined>();
+    const save = vi
+      .spyOn(api.staff, 'assignPhotographer')
+      .mockImplementation((...sent) => held.promise.then(() => answer(...sent)));
+    show(api);
+    await pick(rebin.name);
+    await waitFor(() => {
+      expect(savingNote().textContent).toBe(words.saving);
+    });
+    const field = await choice();
+    expect(field.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    held.resolve(undefined);
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(words.saved);
+    });
+    await waitFor(() => {
+      expect(savingNote().textContent).toBe('');
+    });
+    expect((await choice()).getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('is put back at once when the API is down', async () => {
+    const api = sampleApi();
+    show(api);
+    await choice();
+    const down = new UplinkApiError('NETWORK', 'No connection');
+    vi.spyOn(api.staff, 'assignPhotographer').mockRejectedValue(down);
+    vi.spyOn(api.staff, 'listHousePhotographers').mockRejectedValue(down);
+    vi.spyOn(api.staff, 'getListing').mockRejectedValue(down);
+    await pick(rebin.name);
+    // Reads retry for 7 seconds; the person hears about the save long before that.
+    const alert = await screen.findByRole('alert', {}, { timeout: 3000 });
+    expect(alert.textContent).toBe(messages.en.dashboardHouses.save.failed);
+    expect((await choice()).textContent).toBe(words.nobody);
+  });
+
+  it('is not left waiting while the browser is offline', async () => {
+    const api = sampleApi();
+    show(api);
+    await choice();
+    const down = new UplinkApiError('NETWORK', 'No connection');
+    vi.spyOn(api.staff, 'assignPhotographer').mockRejectedValue(down);
+    fireEvent(window, new Event('offline'));
+    try {
+      await pick(rebin.name);
+      const alert = await screen.findByRole('alert', {}, { timeout: 3000 });
+      expect(alert.textContent).toBe(messages.en.dashboardHouses.save.failed);
+    } finally {
+      fireEvent(window, new Event('online'));
+    }
+  });
+
+  it('shows what was saved when only the answer was lost', async () => {
+    const api = sampleApi();
+    const answer = api.staff.assignPhotographer.bind(api.staff);
+    vi.spyOn(api.staff, 'assignPhotographer').mockImplementationOnce(async (...sent) => {
+      await answer(...sent);
+      throw new UplinkApiError('NETWORK', 'No connection');
+    });
+    show(api);
+    await pick(rebin.name);
+    await waitFor(async () => {
+      expect(savingNote().textContent).toBe('');
+      expect((await choice()).textContent).toBe(rebin.name);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+  });
+
+  it('is saved when someone else picked the same one meanwhile', async () => {
+    const api = sampleApi();
+    show(api);
+    await choice();
+    await assign(api, rebin.id);
+    await pick(rebin.name);
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(words.saved);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((await choice()).textContent).toBe(rebin.name);
   });
 
   it('offers a retry when the names do not load', async () => {

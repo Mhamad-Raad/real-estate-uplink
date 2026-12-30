@@ -108,9 +108,8 @@ const showLoaded = async (screenOf: (api: Sample) => ReactNode | Promise<ReactNo
     await nextTick();
   } while (!isSettled());
   const failRefetch = async () => {
-    // A final error, so the hooks do not retry on their own first. Not FORBIDDEN: a house that is no
-    // longer the reader's to see does leave the page.
-    api.controls.setFailure('VALIDATION_FAILED');
+    // A final error, so the hooks do not retry on their own first.
+    api.controls.setFailure('FORBIDDEN');
     await act(() => queryClient.invalidateQueries());
     await nextTick();
     expect(queries().some(({ state }) => state.status === 'error')).toBe(true);

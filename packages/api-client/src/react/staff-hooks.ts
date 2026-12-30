@@ -150,15 +150,25 @@ export const useHousePhotographers = ({
   });
 };
 
-/** After a refusal the names are read again: someone may have been switched off. */
+/**
+ * After a failure the house and the names are read again: only the answer may have been lost, or
+ * someone was switched off. The save never waits for these reads, and offline it fails at once
+ * instead of waiting for the connection.
+ */
 export const useAssignPhotographer = (id: string) => {
   const api = useUplinkApi();
   const client = useQueryClient();
-  const onSuccess = useListingSaved();
+  const onSaved = useListingSaved();
   return useMutation({
+    networkMode: 'always',
     mutationFn: (request: AssignPhotographerRequest) => api.staff.assignPhotographer(id, request),
-    onSuccess,
-    onError: () => client.invalidateQueries({ queryKey: queryKeys.staff.housePhotographers(id) }),
+    onSuccess: (listing) => {
+      void onSaved(listing);
+    },
+    onError: () => {
+      // The key of the names starts with the house's, so this reads both.
+      void client.invalidateQueries({ queryKey: queryKeys.staff.listing(id) });
+    },
   });
 };
 
