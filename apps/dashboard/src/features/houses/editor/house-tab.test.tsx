@@ -256,6 +256,22 @@ describe('house editor tab', () => {
     expect(ours.value).toBe('1000');
   });
 
+  it('does not say nothing changed under the prices of a house just added', async () => {
+    const api = sampleApi();
+    const listing = { ...writeOf(await houseOf(api, 'UPL-0001')), featured: null };
+    const house = await api.staff.createListing(listing, {
+      idempotencyKey: 'a-key-for-one-new-house',
+    });
+    // As on the real API: the log is still the samples' and knows no real house.
+    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    show(api, 'history', house.code);
+    expect(await screen.findByText('Price history')).toBeTruthy();
+    await waitFor(() => {
+      expect(document.querySelector('[aria-busy]')).toBeNull();
+    });
+    expect(screen.queryByText('Nothing has changed yet')).toBeNull();
+  });
+
   it('says when the API does not let this role save', async () => {
     const api = sampleApi();
     show(api, 'prices');

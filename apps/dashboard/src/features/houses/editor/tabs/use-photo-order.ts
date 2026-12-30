@@ -80,7 +80,9 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
 
   const reload = () => {
     void onReload().then((fresh) => {
-      if (fresh !== undefined) startFrom(fresh);
+      if (fresh === undefined) return;
+      // Something else in the house changed, not its photos: the order made here still fits.
+      startFrom(fresh, sameOrder(base.photos, fresh.photos) ? base.photos : undefined);
     });
   };
 

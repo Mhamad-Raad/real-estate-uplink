@@ -1,6 +1,6 @@
 'use client';
 
-import { useActivity } from '@uplink/api-client';
+import { useActivity, useListingPrices } from '@uplink/api-client';
 import type { ActivityEntry, Currency, StaffListing } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
@@ -53,6 +53,7 @@ const Entry = ({
 const ActivityHistory = ({ listing }: { readonly listing: StaffListing }) => {
   const { t } = useTranslation();
   const history = useActivity({ entity: 'listing', entityId: listing.id });
+  const prices = useListingPrices(listing.id);
   if (history.isPending) {
     return (
       <div aria-busy className="flex flex-col gap-3">
@@ -77,6 +78,8 @@ const ActivityHistory = ({ listing }: { readonly listing: StaffListing }) => {
     if (listing.version > 1) {
       return <p className="text-body text-text-2">{t('dashboardHouses.history.pricesOnly')}</p>;
     }
+    // Until the prices above are read, and when there are any, "nothing changed" would be wrong.
+    if (prices.data?.pages.some(({ items }) => items.length > 0) ?? prices.isPending) return null;
     return (
       <EmptyState
         title={t('dashboardHouses.history.emptyTitle')}

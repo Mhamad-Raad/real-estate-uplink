@@ -692,12 +692,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
   a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
-  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`). A save sends the version the
+  `listingWriteSchema` by one resolver (`editor/form/listing-resolver.ts`). A save sends the version the
   fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
   is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
 - Dashboard new house page: one form per editor tab (`src/features/houses/new`), the same `*Fields` and
-  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. A retry of the same house keeps its
-  create key; a changed house gets a new one.
+  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `send-new-house.ts` adds it
+  once: the same house keeps its create key until the API refuses it (the API keeps a refusal for its key for
+  a day, so the next try needs a new key). After a lost answer, the first house goes again with its old key
+  and later edits are saved onto the house that comes back.
+- Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
+  `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
