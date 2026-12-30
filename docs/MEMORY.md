@@ -14,8 +14,9 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Done in Iteration 1:** contracts and sample data, `packages/api-client`, both apps wired to it; first
   launch (#64); every dashboard page (#44, #45) and its speed check in CI (#49, job "Dashboard speed", a
   required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
-  and saved houses (#40), the 360° tour (#41), List your house, Settings, About, Privacy and Terms (#42)
-- **Next task:** motion and haptics (#43), then preview builds (#46) and the real-phone checks (#47)
+  and saved houses (#40), the 360° tour (#41), List your house, Settings, About, Privacy and Terms (#42),
+  motion and haptics (#43, `feat/i1-motion-haptics`)
+- **Next task:** preview builds (#46), then the real-phone checks (#47)
 - **Tours come as Pano2VR output folders (owner, 2026-12-25), not as loose 360° photos:** Iteration 4 builds
   the dashboard import around that folder (#101, changes PLAN §8)
 - **Owner to review:** the Kurdish and Arabic wording of the sample houses
@@ -341,6 +342,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   about room changes from the viewer (its `click`, `transitionOptions`, `node-changed`), never from the
   door element. The page tells the app with `sceneChanging`, then `sceneChanged` or `error`.
   `tests/fake-viewer.ts` runs the real tour and gyroscope plugins without WebGL.
+- 2026-12-30: the tour library's own background is a white gradient, seen until the first room is drawn
+  (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
+  viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
@@ -514,6 +518,17 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
   under a half-height sheet's edge closes it. Swipe the sheet up first and close the keyboard with
   `pressKey: Enter` or a tap beside the fields (`e2e/house.yaml`).
+
+- 2026-12-29: on iOS, measuring a view inside a sideways list in right-to-left gives a wrong x: the scroll
+  state is mirrored and the layout is not. Work the x out from the row (`src/features/home/row-motion.ts`) and
+  use measuring only for places inside a cell. Scroll events are right: from the left edge on both platforms.
+- 2026-12-29: no scroll event comes before the first scroll, so in right-to-left a sideways list's offset must
+  start at its longest value, not 0 (`card-row.tsx`).
+
+- 2026-12-29: the 360° viewer points at the next room as soon as its load starts, so a movement while a slow
+  room loads can fetch that room's tiles for the room still on screen (library behaviour, 5.15.1, read in its
+  code and not seen on a phone). Move the view from our code only during the crossfade, when it loads no tiles.
+- 2026-12-29: `viewer.animate()` stops following the phone. Our own movements use `zoom()` in animation frames.
 
 ## Parallel screen work (Iteration 1)
 
@@ -690,6 +705,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
+
+- Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
+  card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
+  tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into
+  the tour is `TourDoor` in `src/features/listing`; it relies on the tour being dark and fading in. The zoom
+  through a door inside the tour is `createDoorZoom` in `packages/tour-viewer`.
+  A screen that another one covers, or that a swipe back starts to close, stays mounted: anything drawn over
+  the app or about to open a screen stops with `useOnLeave` (`src/lib/use-on-leave.ts`). The router opens a
+  screen a moment after `push`, so guard double taps with a flag as well as `isFocused()`.
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`

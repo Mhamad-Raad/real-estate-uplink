@@ -13,10 +13,11 @@ import {
   type ListViewToken,
 } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { heroHeight, useLandPhoto } from '@/features/photo-flight';
 import { photoSource } from '@/lib/photo-source';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { AppText, Glass, StatusBadge } from '@/ui';
-import { heroHeight } from './hero-size';
+import { stretchAt } from './hero-motion';
 import { PhotoCounter } from './photo-counter';
 import { PhotoViewer } from './photo-viewer';
 import { useStartPosition, useVisibleIndex, VIEWABILITY } from './use-visible-index';
@@ -35,9 +36,8 @@ const SampleBadge = () => {
 const useStretch = (scrollY: SharedValue<number>, height: number) => {
   const isStill = useReduceMotion();
   return useAnimatedStyle(() => {
-    const pull = Math.max(0, -scrollY.get());
-    if (isStill || pull === 0) return { transform: [] };
-    return { transform: [{ translateY: -pull / 2 }, { scale: 1 + pull / height }] };
+    const { translateY, scale } = stretchAt(scrollY.get(), height, isStill);
+    return { transform: [{ translateY }, { scale }] };
   });
 };
 
@@ -47,9 +47,11 @@ type HeroPhotosProps = {
   readonly height: number;
   readonly onIndex: (info: { readonly viewableItems: readonly ListViewToken[] }) => void;
   readonly onOpen: (index: number) => void;
+  /** The first photo is on screen, or cannot be. */
+  readonly onFirstPhoto: () => void;
 };
 
-const HeroPhotos = ({ photos, width, height, onIndex, onOpen }: HeroPhotosProps) => {
+const HeroPhotos = ({ photos, width, height, onIndex, onOpen, onFirstPhoto }: HeroPhotosProps) => {
   const { t } = useTranslation();
   const position = useStartPosition();
   return (
@@ -83,6 +85,7 @@ const HeroPhotos = ({ photos, width, height, onIndex, onOpen }: HeroPhotosProps)
             {...(item.placeholder !== null && { placeholder: { thumbhash: item.placeholder } })}
             contentFit="cover"
             transition={160}
+            {...(index === 0 && { onDisplay: onFirstPhoto, onError: onFirstPhoto })}
             style={{ width, height }}
           />
         </Pressable>
@@ -92,16 +95,18 @@ const HeroPhotos = ({ photos, width, height, onIndex, onOpen }: HeroPhotosProps)
 };
 
 type PhotoGalleryProps = {
+  readonly code: string;
   readonly photos: readonly Photo[];
   readonly status: PublicListingStatus;
   readonly isSample: boolean;
   readonly scrollY: SharedValue<number>;
   /** Missing when the house has no tour. */
-  readonly onWalkInside: (() => void) | undefined;
+  readonly onWalkInside: ((y: number) => void) | undefined;
 };
 
 /** The hero: swipe through the photos, tap one to see them all full screen. */
 export const PhotoGallery = ({
+  code,
   photos,
   status,
   isSample,
@@ -112,6 +117,7 @@ export const PhotoGallery = ({
   const height = heroHeight(width);
   const { index, onViewableItemsChanged } = useVisibleIndex();
   const [openAt, setOpenAt] = useState<number | null>(null);
+  const landPhoto = useLandPhoto(code);
   const stretch = useStretch(scrollY, height);
   return (
     <View style={{ height }} testID="photo-gallery">
@@ -122,6 +128,7 @@ export const PhotoGallery = ({
           height={height}
           onIndex={onViewableItemsChanged}
           onOpen={setOpenAt}
+          onFirstPhoto={landPhoto}
         />
       </Animated.View>
       <View pointerEvents="box-none" style={styles.overlay}>

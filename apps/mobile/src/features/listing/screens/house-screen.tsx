@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEndFlight, useOpenHouse } from '@/features/photo-flight';
 import { leave } from '@/lib/leave';
 import { readFailure, type ReadFailure } from '@/lib/read-failure';
 import { createStyles } from '@/lib/theme';
@@ -52,6 +53,7 @@ const HouseLoader = ({
   readonly navigation: HouseNavigation & { readonly onBrowse: () => void };
 }) => {
   const house = useListing(code);
+  useEndFlight(code, house.isError);
   if (house.isPending) return <HouseSkeleton />;
   // A house already on screen stays when reading it again fails, unless it is gone.
   if (house.isError && (!house.data || readFailure(house.error) === 'missing')) {
@@ -71,7 +73,7 @@ const HouseLoader = ({
 
 type Router = ReturnType<typeof useRouter>;
 
-const houseNavigation = (router: Router, code: string) => ({
+const houseNavigation = (router: Router, onOpenHouse: (code: string) => void, code: string) => ({
   onBack: () => {
     leave(router, '/');
   },
@@ -84,18 +86,17 @@ const houseNavigation = (router: Router, code: string) => ({
   onContact: () => {
     router.push({ pathname: '/contact', params: { code } });
   },
-  onOpenHouse: (next: string) => {
-    router.push({ pathname: '/house/[code]', params: { code: next } });
-  },
+  onOpenHouse,
 });
 
 export const HouseScreen = () => {
   const router = useRouter();
+  const openHouse = useOpenHouse();
   const { code } = useLocalSearchParams<{ code: string }>();
   const parsed = listingCodeSchema.safeParse(code);
   // A link with a broken code never reaches the API.
   if (!parsed.success) {
-    const navigation = houseNavigation(router, '');
+    const navigation = houseNavigation(router, openHouse, '');
     return (
       <Message
         kind="missing"
@@ -105,7 +106,9 @@ export const HouseScreen = () => {
       />
     );
   }
-  return <HouseLoader code={parsed.data} navigation={houseNavigation(router, parsed.data)} />;
+  return (
+    <HouseLoader code={parsed.data} navigation={houseNavigation(router, openHouse, parsed.data)} />
+  );
 };
 
 const useStyles = createStyles(({ color }) => ({
