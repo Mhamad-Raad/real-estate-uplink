@@ -27,6 +27,7 @@ import { dashboardTeam } from './dashboard-team.ts';
 import { dashboardActivity } from './dashboard-activity.ts';
 import { staffEmail } from './staff-email.ts';
 import { dashboardSettings } from './dashboard-settings.ts';
+import { dashboardUploads } from './dashboard-uploads.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const enParts = {
@@ -56,6 +57,7 @@ export const enParts = {
   dashboardActivity,
   staffEmail,
   dashboardSettings,
+  dashboardUploads,
 } as const;
 
 export const en = composeMessages(enParts) satisfies LocaleMessages<typeof ckb, 'en'>;
