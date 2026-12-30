@@ -1,5 +1,6 @@
 import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
+import { recomputeUsdPrices } from './modules/listings/infrastructure/recompute-usd-prices.ts';
 import {
   createJobQueue,
   createReportDeadPurges,
@@ -30,8 +31,15 @@ const start = async (env: Env) => {
   await ensureMediaQueues(boss);
   const media = wireMediaWorker({ db, env, boss, background, clock: systemClock, logger });
   await workMediaQueues(boss, media, logger);
-  // The job queue runs the feature jobs; the loop keeps the clean-ups.
+  // The job queue runs the feature jobs; the loop keeps the clean-ups and the US prices.
   const jobs: Job[] = [
+    {
+      id: 'listings.recomputeUsdPrices',
+      run: async () => {
+        const houses = await recomputeUsdPrices(db);
+        if (houses > 0) logger.info({ houses }, 'US prices follow the exchange rate');
+      },
+    },
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
     { id: 'idempotencyKeys.prune', run: () => pruneIdempotencyKeys(db, systemClock.now()) },
     { id: 'staffAuth.prune', run: () => pruneStaffAuth(db, systemClock.now()) },
