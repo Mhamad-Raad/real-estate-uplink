@@ -704,8 +704,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Photographers see only the houses given to them. Owner, Admin and Agent give a house at the top of the
   editor's Details tab, saved at once (`PUT /v1/staff/listings/{id}/photographer`, versioned, #116). The names
   come from `GET .../{id}/photographers`, never from the team list, which has emails. The samples follow the
-  same rules and start with no house given; `createSampleApi().actingAs(role)` is the same data as another role
-  sees it. The dashboard's "Act as" switch changes only the screens.
+  same rules for houses, photos and tours (their overview keeps the team's inbox numbers) and start with no
+  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house only when the API itself refuses it (`isRefusedByApi`) to a photographer;
+  anyone else keeps the page and what they typed. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
