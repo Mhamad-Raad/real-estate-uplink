@@ -405,8 +405,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: `src/lib/photo-source.ts` reads sample photos from
-  `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
 - 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
@@ -544,7 +542,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
   | File                                                                                                    | Namespaces                                                                                                              |
   | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -555,7 +553,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
   | File                                                                                                    | Namespaces                                                                                                              |
   | ---                                                                                                     | ---                                                                                                                     |
-  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -571,7 +569,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   gate.
   First launch (`app/_layout.tsx`): language → intro once → city once → app, from `useFirstLaunchStep()`
   (MMKV keys `locale`, `introSeen`, `cityId`). A build below `minSupportedVersion` sees only
-  `update-required`. Home reads the city with `useCityId()` and drops `CitySwitcher` next to its title (it
+  `update-required`. Home reads the city with `useCurrentCity()` and drops `CitySwitcher` next to its title (it
   opens the `city-sheet` route); Settings changes the city through `/city`. All from `@/features/onboarding`.
 - **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
@@ -774,7 +772,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
-  areas and map box in another city. The map box (`bbox`, "Search this area") also goes when Results closes. `useCurrentCity` gives the City for onboarding's `useCityId()`.
+  areas and map box in another city. The map box (`bbox`, "Search this
+  area") also goes when Results closes. The city itself is onboarding's `useCurrentCity()`.
   A house card that opens its page and keeps its heart is `ResultCard`.
 
 ## Open questions
