@@ -1,6 +1,5 @@
 import {
   type ChangeListingStatusRequest,
-  type ReorderListingPhotosRequest,
   type ListingWrite,
   type SaveListingRequest,
   type StaffListing,
@@ -14,16 +13,24 @@ import {
   listingSearchWords,
   listingWriteSchema,
   publishProblems,
-  reorderListingPhotosRequestSchema,
   saveListingRequestSchema,
   staffListingQuerySchema,
 } from '@uplink/contracts';
 import { normalizeSearchText } from '@uplink/i18n';
+import { isUplinkApiError } from '../errors.ts';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
-import { ensureEditsHouses, shownListing, shownPage } from './staff-listing-view.ts';
+import { samplePhotoOrder } from './staff-listing-photos.ts';
+import {
+  ensureEditsHouses,
+  ensureSeesHouse,
+  listingsInReach,
+  shownListing,
+  shownPage,
+} from './staff-listing-view.ts';
 import {
   activityPriceChanges,
+  canonical,
   checkFeatured,
   checkPrice,
   isOnMarket,
@@ -51,6 +58,13 @@ export const findListing = (store: SampleStore, id: string) => {
   return listing;
 };
 
+/** A house for a member who asked to see it. */
+const findSeen = (store: SampleStore, id: string) => {
+  const listing = findListing(store, id);
+  ensureSeesHouse(store);
+  return listing;
+};
+
 export const replaceListing = (store: SampleStore, listing: StaffListing) => {
   store.state.listings = store.state.listings.map((item) =>
     item.id === listing.id ? listing : item,
@@ -74,7 +88,7 @@ const listListings = (store: SampleStore, query: StaffListingQuery) => {
   const words = q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
   const { by, order } = sort ?? { by: 'updated', order: 'desc' };
   const direction = order === 'asc' ? 1 : -1;
-  return store.state.listings
+  return listingsInReach(store)
     .filter((listing) => status === undefined || listing.status === status)
     .filter((listing) => deal === undefined || dealOf(listing.price.terms) === deal)
     .filter((listing) => propertyType === undefined || listing.propertyType === propertyType)
@@ -93,11 +107,7 @@ const nextCode = (listings: readonly StaffListing[]) => {
   return `UPL-${String(highest + 1).padStart(4, '0')}`;
 };
 
-const createListing = (store: SampleStore, write: ListingWrite, key: string): StaffListing => {
-  const idempotencyKey = parseInput(idempotencyKeySchema, key);
-  const earlier = store.state.listingKeys.get(idempotencyKey);
-  if (earlier !== undefined) return findListing(store, earlier);
-  const fields = parseInput(listingWriteSchema, write);
+const addListing = (store: SampleStore, fields: ListingWrite): StaffListing => {
   checkPlace(store, fields.areaId, { keep: null, onOffer: false });
   if (fields.featured !== null) {
     throw sampleError('VALIDATION_FAILED', 'Only a house on the market can be featured.', {
@@ -125,7 +135,6 @@ const createListing = (store: SampleStore, write: ListingWrite, key: string): St
   });
   store.state.listings = [listing, ...store.state.listings];
   recordPriceHistory(store, listing.id, null, listing.price);
-  store.state.listingKeys.set(idempotencyKey, listing.id);
   record(store, {
     action: 'create',
     entity: 'listing',
@@ -134,6 +143,31 @@ const createListing = (store: SampleStore, write: ListingWrite, key: string): St
     changes: [],
   });
   return listing;
+};
+
+/** Adds a house once per key. The API keeps a refusal for its key too, so a retry gets it again. */
+const createListing = (store: SampleStore, write: ListingWrite, key: string): StaffListing => {
+  const idempotencyKey = parseInput(idempotencyKeySchema, key);
+  const fields = parseInput(listingWriteSchema, write);
+  const sent = canonical(fields);
+  const earlier = store.state.listingKeys.get(idempotencyKey);
+  if (earlier !== undefined && earlier.sent !== sent) {
+    throw sampleError('IDEMPOTENCY_KEY_REUSED', 'That key was sent with another house.');
+  }
+  if (earlier !== undefined) {
+    if ('refusal' in earlier) throw earlier.refusal;
+    return findListing(store, earlier.id);
+  }
+  try {
+    const listing = addListing(store, fields);
+    store.state.listingKeys.set(idempotencyKey, { sent, id: listing.id });
+    return listing;
+  } catch (error) {
+    if (isUplinkApiError(error)) {
+      store.state.listingKeys.set(idempotencyKey, { sent, refusal: error });
+    }
+    throw error;
+  }
 };
 
 /** What staff do not write themselves; a save keeps these and replaces everything else. */
@@ -225,27 +259,8 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
   return replaceListing(store, saved);
 };
 
-const reorderPhotos = (store: SampleStore, id: string, request: ReorderListingPhotosRequest) => {
-  const { version, photoIds } = parseInput(reorderListingPhotosRequestSchema, request);
-  const current = findListing(store, id);
-  checkVersion(current, version);
-  const byId = new Map(current.photos.map((photo) => [photo.id, photo]));
-  const photos = photoIds.flatMap((photoId) => byId.get(photoId) ?? []);
-  if (photos.length !== current.photos.length || photoIds.length !== photos.length) {
-    throw sampleError('VALIDATION_FAILED', 'Send every photo of the house, each once.');
-  }
-  const saved = stamped(store, current, { ...current, photos });
-  record(store, {
-    action: 'update',
-    entity: 'listing',
-    entityId: id,
-    entityLabel: saved.code,
-    changes: [{ field: 'photos', before: null, after: null }],
-  });
-  return replaceListing(store, saved);
-};
-
 const priceWrites = sampleListingPriceWrites(findListing, replaceListing);
+const reorderPhotos = samplePhotoOrder(findListing, replaceListing);
 
 export const sampleListingsApi = (
   store: SampleStore,
@@ -274,7 +289,7 @@ export const sampleListingsApi = (
     listListings: (query, page, options) =>
       answer(store, options, () => shownPage(store, paginate(listListings(store, query), page))),
     getListing: (id, options) =>
-      answer(store, options, () => shownListing(store, findListing(store, id))),
+      answer(store, options, () => shownListing(store, findSeen(store, id))),
     createListing: (listing, options) =>
       write(options, () => createListing(store, listing, options.idempotencyKey)),
     saveListing: (id, request, options) => write(options, () => saveListing(store, id, request)),
@@ -287,9 +302,15 @@ export const sampleListingsApi = (
     unfeatureListing: (id, request, options) =>
       write(options, () => priceWrites.unfeature(store, id, request)),
     listListingPrices: (id, page, options) =>
-      answer(store, options, () => priceWrites.listPrices(store, id, page)),
-    // Photographers order the photos they took, as the API lets them upload.
+      answer(store, options, () => {
+        findSeen(store, id);
+        return priceWrites.listPrices(store, id, page);
+      }),
+    // The API also lets photographers order photos of their own houses; here they have none.
     reorderListingPhotos: (id, request, options) =>
-      answer(store, options, () => shownListing(store, reorderPhotos(store, id, request))),
+      answer(store, options, () => {
+        ensureEditsHouses(store);
+        return reorderPhotos(store, id, request);
+      }),
   };
 };

@@ -44,6 +44,21 @@ const LanguageColumn = ({ form, locale }: { readonly form: Form; readonly locale
   );
 };
 
+/** Title, description and address, a column per language. */
+export const TranslationsFields = ({ form }: { readonly form: Form }) => {
+  const { t } = useTranslation();
+  return (
+    <>
+      <p className="text-body text-text-2">{t('dashboardHouses.translations.hint')}</p>
+      <div className="grid gap-4 lg:grid-cols-3">
+        {LOCALES.map((locale) => (
+          <LanguageColumn key={locale} form={form} locale={locale} />
+        ))}
+      </div>
+    </>
+  );
+};
+
 export const TranslationsTab = ({
   listing,
   onReload,
@@ -55,12 +70,7 @@ export const TranslationsTab = ({
   const state = useListingForm(listing, translationsSlice, onReload);
   return (
     <ListingFormFrame state={state} label={t('dashboardHouses.translations.heading')}>
-      <p className="text-body text-text-2">{t('dashboardHouses.translations.hint')}</p>
-      <div className="grid gap-4 lg:grid-cols-3">
-        {LOCALES.map((locale) => (
-          <LanguageColumn key={locale} form={state.form} locale={locale} />
-        ))}
-      </div>
+      <TranslationsFields form={state.form} />
     </ListingFormFrame>
   );
 };

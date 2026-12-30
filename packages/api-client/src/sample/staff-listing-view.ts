@@ -25,3 +25,16 @@ export const ensureEditsHouses = (store: SampleStore) => {
     throw sampleError('FORBIDDEN', 'This role cannot change houses.');
   }
 };
+
+/**
+ * Photographers see only the houses assigned to them, as in the API. Nothing assigns a house yet,
+ * so they see none.
+ */
+const seesHouses = (store: SampleStore) => store.actor.role !== 'photographer';
+
+export const listingsInReach = (store: SampleStore): readonly StaffListing[] =>
+  seesHouses(store) ? store.state.listings : [];
+
+export const ensureSeesHouse = (store: SampleStore) => {
+  if (!seesHouses(store)) throw sampleError('FORBIDDEN', 'This house is not yours to see.');
+};

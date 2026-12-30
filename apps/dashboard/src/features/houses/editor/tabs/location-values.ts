@@ -1,6 +1,6 @@
 import type { ListingWrite, LocationPrecision, StaffListing } from '@uplink/contracts';
-import type { FormSlice } from '../form/use-listing-form';
-import { parseDegrees } from '../form/parse-input';
+import type { FormSlice } from '../form/form-slice';
+import { EMPTY_NUMBER, parseDegrees } from '../form/parse-input';
 
 export type LocationValues = {
   location: { lat: string; lng: string };
@@ -11,8 +11,8 @@ export type LocationValues = {
 export const degreesText = (degrees: number) => degrees.toFixed(6);
 
 export const pointOf = (location: LocationValues['location']) => ({
-  lat: parseDegrees(location.lat) ?? Number.NaN,
-  lng: parseDegrees(location.lng) ?? Number.NaN,
+  lat: parseDegrees(location.lat) ?? EMPTY_NUMBER,
+  lng: parseDegrees(location.lng) ?? EMPTY_NUMBER,
 });
 
 /** The pin and whether customers see it exactly or only near the house. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { useActivity } from '@uplink/api-client';
+import { useActivity, useListingPrices } from '@uplink/api-client';
 import type { ActivityEntry, Currency, StaffListing } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import { EmptyState, ErrorState, Skeleton, LoadMore } from '@/ui';
 import { FormSection } from '../form-section';
 import { useUiLocale } from '@/lib/use-ui-locale';
 import { changeText } from './history-change';
+import { PriceHistory } from './price-history';
 
 const Entry = ({
   entry,
@@ -49,9 +50,10 @@ const Entry = ({
 };
 
 /** Every change to the house, newest first: prices, status, edits and photo order. */
-export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
+const ActivityHistory = ({ listing }: { readonly listing: StaffListing }) => {
   const { t } = useTranslation();
   const history = useActivity({ entity: 'listing', entityId: listing.id });
+  const prices = useListingPrices(listing.id);
   if (history.isPending) {
     return (
       <div aria-busy className="flex flex-col gap-3">
@@ -72,6 +74,13 @@ export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
   }
   const entries = history.data.pages.flatMap(({ items }) => items);
   if (entries.length === 0) {
+    // A house past its first version did change: the log just does not hold it (no log route yet).
+    if (listing.version > 1) {
+      return <p className="text-body text-text-2">{t('dashboardHouses.history.pricesOnly')}</p>;
+    }
+    // Only once the prices above were read and there are none is it true that nothing changed.
+    const hasNoPrices = prices.data?.pages.every(({ items }) => items.length === 0) ?? false;
+    if (!hasNoPrices) return null;
     return (
       <EmptyState
         title={t('dashboardHouses.history.emptyTitle')}
@@ -90,3 +99,10 @@ export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => {
     </FormSection>
   );
 };
+
+export const HistoryTab = ({ listing }: { readonly listing: StaffListing }) => (
+  <div className="flex flex-col gap-6">
+    <PriceHistory listingId={listing.id} />
+    <ActivityHistory listing={listing} />
+  </div>
+);

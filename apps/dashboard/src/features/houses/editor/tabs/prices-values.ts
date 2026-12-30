@@ -6,7 +6,7 @@ import type {
   StaffListing,
   StaffPrice,
 } from '@uplink/contracts';
-import type { FormSlice } from '../form/use-listing-form';
+import type { FormSlice } from '../form/form-slice';
 import { amountText, countText, EMPTY_NUMBER, parseAmount, parseCount } from '../form/parse-input';
 
 export type PricesValues = {

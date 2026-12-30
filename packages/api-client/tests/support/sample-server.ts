@@ -19,6 +19,7 @@ import type { StaffAuthApi } from '../../src/auth-port.ts';
 import { isUplinkApiError, UplinkApiError } from '../../src/errors.ts';
 import type { FetchLike } from '../../src/http/index.ts';
 import type { UplinkApi } from '../../src/port.ts';
+import { HOUSE_ROUTE, staffHouseRoutes } from './sample-house-routes.ts';
 
 /** Status codes as the API's error handler picks them. */
 const STATUS: Partial<Record<ApiErrorCode, number>> = {
@@ -32,6 +33,9 @@ const STATUS: Partial<Record<ApiErrorCode, number>> = {
   VERSION_CONFLICT: 409,
   RATE_LIMITED: 429,
   RESET_TOKEN_INVALID: 422,
+  LISTING_PRICE_INVALID: 422,
+  LISTING_STATUS_INVALID: 422,
+  IDEMPOTENCY_KEY_REUSED: 422,
   SERVER_BUSY: 503,
 };
 
@@ -53,13 +57,16 @@ const failed = (error: unknown, status?: number) => {
 /** Refused before any rule ran, as the API's validation hook does: 400. */
 class RefusedAtEdge extends UplinkApiError {}
 
-const parsed = <Schema extends z.ZodType>(schema: Schema, body: unknown): z.output<Schema> => {
+export const parsed = <Schema extends z.ZodType>(
+  schema: Schema,
+  body: unknown,
+): z.output<Schema> => {
   const result = schema.safeParse(body);
   if (result.success) return result.data;
   throw new RefusedAtEdge('VALIDATION_FAILED', 'The request is not valid');
 };
 
-type Route = (body: unknown, url: URL) => Promise<unknown>;
+export type Route = (body: unknown, url: URL, headers: Headers) => Promise<unknown>;
 type Api = UplinkApi & { readonly auth: StaffAuthApi };
 
 const ACCEPTED = { accepted: true };
@@ -127,6 +134,10 @@ const routeKey = (method: string, path: string) => {
     .replace(
       HOUSE_PATH,
       (_, __, rest: string | undefined) => `/v1/public/listings/:code${rest ?? ''}`,
+    )
+    .replace(
+      HOUSE_ROUTE,
+      (_, __, rest: string | undefined) => `/v1/staff/listings/:id${rest ?? ''}`,
     );
   return `${method} ${known}`;
 };
@@ -136,7 +147,12 @@ const routeKey = (method: string, path: string) => {
  * with the API's error format and status codes. Lets the HTTP adapter run the contract suites.
  */
 export const sampleServer = (api: Api): FetchLike => {
-  const routes = { ...areaRoutes(api), ...publicHouseRoutes(api), ...authRoutes(api) };
+  const routes = {
+    ...areaRoutes(api),
+    ...staffHouseRoutes(api.staff),
+    ...publicHouseRoutes(api),
+    ...authRoutes(api),
+  };
   return async (input, init) => {
     const url = new URL(input);
     const method = init.method ?? 'GET';
@@ -144,8 +160,8 @@ export const sampleServer = (api: Api): FetchLike => {
     if (route === undefined) return failed(new UplinkApiError('NOT_FOUND', 'No such route'));
     const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
     try {
-      const answer = await route(body, url);
-      const isCreate = method === 'POST' && url.pathname === '/v1/staff/areas';
+      const answer = await route(body, url, new Headers(init.headers));
+      const isCreate = method === 'POST' && /^\/v1\/staff\/(areas|listings)$/.test(url.pathname);
       return json(isCreate ? 201 : 200, answer);
     } catch (error) {
       return failed(error, error instanceof RefusedAtEdge ? 400 : undefined);

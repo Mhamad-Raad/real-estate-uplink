@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { moveItem } from '@/lib/move-item';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { toast } from '@/ui';
-import { type Reload, type SaveTrouble, saveTroubleOf } from '../form/use-listing-form';
+import { refusalReasonsOf, type SaveTrouble, saveTroubleOf } from '../form/refusal';
+import type { Reload } from '../form/use-listing-form';
 
 const sameOrder = (a: readonly Photo[], b: readonly Photo[]) =>
   a.length === b.length && a.every((photo, index) => photo.id === b[index]?.id);
@@ -48,7 +49,7 @@ const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
 /** Arranging and saving a house's photo order. */
 export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
   const { t } = useTranslation();
-  const reorder = useReorderListingPhotos(listing.id);
+  const reorder = useReorderListingPhotos(listing);
   const { order, setOrder, base, trouble, setTrouble, startFrom } = useOrderedHouse(
     listing,
     reorder.isPending,
@@ -79,7 +80,9 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
 
   const reload = () => {
     void onReload().then((fresh) => {
-      if (fresh !== undefined) startFrom(fresh);
+      if (fresh === undefined) return;
+      // Something else in the house changed, not its photos: the order made here still fits.
+      startFrom(fresh, sameOrder(base.photos, fresh.photos) ? base.photos : undefined);
     });
   };
 
@@ -94,5 +97,6 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
     isChanged,
     isSaving: reorder.isPending,
     trouble,
+    reasons: refusalReasonsOf(reorder.error),
   };
 };

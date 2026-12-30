@@ -13,10 +13,12 @@ import { formatNumber } from '@uplink/i18n';
 import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useCan, useStaffRole } from '@/lib/staff-role';
 import { Button, Dialog, Menu, MenuItem, Skeleton, toast } from '@/ui';
 import { HouseByCode } from '../shared/house-by-code';
 import { StatusBadge } from '../shared/status-badge';
 import { missingFrom } from './status-problems';
+import { roleMayMoveTo } from './status-steps';
 
 const ProblemList = ({ problems }: { readonly problems: readonly PublishProblem[] }) => {
   const { t } = useTranslation();
@@ -78,7 +80,7 @@ const ChangeError = ({ error }: { readonly error: unknown }) => {
               ? 'dashboardHouses.statusBar.notReady'
               : 'dashboardHouses.statusBar.invalid',
           )
-        : t('dashboardHouses.save.failed');
+        : t(`dashboardHouses.save.${code === 'FORBIDDEN' ? 'forbidden' : 'failed'}`);
   return (
     <div role="alert" className="flex flex-col gap-2 text-danger">
       <p className="text-body">{words}</p>
@@ -112,7 +114,10 @@ const StatusControls = ({
   readonly onConflict: () => void;
 }) => {
   const { t } = useTranslation();
-  const next = nextListingStatuses(listing);
+  const { role } = useStaffRole();
+  const isEditor = useCan('editHouses');
+  const possible = isEditor ? nextListingStatuses(listing) : [];
+  const next = possible.filter((status) => roleMayMoveTo(role, status));
   const problems = publishProblems(listing);
   const blocked = (status: ListingStatus) => status === 'published' && problems.length > 0;
   const { target, open, confirm, isPending, error } = useStatusChange(listing, onConflict);
@@ -122,9 +127,12 @@ const StatusControls = ({
       <div className="flex flex-wrap items-center gap-3">
         <span className="text-caption text-text-3">{t('dashboardHouses.statusBar.label')}</span>
         <StatusBadge status={listing.status} />
-        {next.length === 0 ? (
-          <span className="text-caption text-text-3">{t('dashboardHouses.statusBar.noSteps')}</span>
-        ) : (
+        {next.length === 0 && isEditor && (
+          <span className="text-caption text-text-3">
+            {t(`dashboardHouses.statusBar.${possible.length === 0 ? 'noSteps' : 'managerNext'}`)}
+          </span>
+        )}
+        {next.length > 0 && (
           <Menu
             trigger={
               <Button variant="secondary" size="sm">
@@ -147,7 +155,7 @@ const StatusControls = ({
           </Menu>
         )}
       </div>
-      {next.some(blocked) && (
+      {possible.some(blocked) && (
         <div className="flex flex-col items-end gap-1 text-end">
           <p className="text-caption text-warning">{t('dashboardHouses.statusBar.notReady')}</p>
           <ProblemList problems={problems} />

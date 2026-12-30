@@ -22,6 +22,7 @@ import type {
   Overview,
   Page,
   PageRequest,
+  PhotoOrder,
   PriceChange,
   ReorderHomeSectionsRequest,
   ReorderListingPhotosRequest,
@@ -122,12 +123,12 @@ export type StaffApi = {
     page: PageRequest,
     options?: CallOptions,
   ): Promise<Page<PriceChange>>;
-  /** The first photo is the cover. */
+  /** The first photo is the cover. Answers the new order and the house's version after it. */
   reorderListingPhotos(
     id: string,
     request: ReorderListingPhotosRequest,
     options?: CallOptions,
-  ): Promise<StaffListing>;
+  ): Promise<PhotoOrder>;
   /** Null when the house has no tour yet. */
   getTour(listingId: string, options?: CallOptions): Promise<StaffTour | null>;
   saveTour(listingId: string, request: SaveTourRequest, options?: CallOptions): Promise<StaffTour>;

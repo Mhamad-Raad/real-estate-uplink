@@ -7,9 +7,11 @@ import {
 import { z } from 'zod';
 import type { StaffApi } from '../port.ts';
 import { type HttpClient, route } from './http-client.ts';
+import { httpListingsApi, type HttpListingMethods } from './staff-listings.ts';
 
 /** The staff routes the API has so far; the rest of `StaffApi` follows as its routes land. */
 export type HttpStaffMethods =
+  | HttpListingMethods
   | 'listAreas'
   | 'createArea'
   | 'updateArea'
@@ -48,6 +50,7 @@ const areaCalls = (
 
 export const httpStaffApi = (client: HttpClient): Pick<StaffApi, HttpStaffMethods> => ({
   ...areaCalls(client),
+  ...httpListingsApi(client),
   inviteStaff: (request, options) =>
     route(client, 'POST', staffMemberSchema)(TEAM, request, options),
   updateStaff: (id, request, options) =>

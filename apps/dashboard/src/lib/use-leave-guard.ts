@@ -73,11 +73,12 @@ const guardHistory = (mayLeave: () => boolean) => {
 
 /**
  * Leaving a page with unsaved changes asks first: a reload or closing the tab through the browser's
- * own question; a link, Back or Forward inside the dashboard through ours.
+ * own question; a link, Back or Forward inside the dashboard through ours, or through `words` when
+ * more than the changes is at stake.
  */
-export const useLeaveGuard = (hasChanges: boolean) => {
+export const useLeaveGuard = (hasChanges: boolean, words?: string) => {
   const { t } = useTranslation();
-  const question = t('dashboard.leaveWarning');
+  const question = words ?? t('dashboard.leaveWarning');
   useEffect(() => {
     if (!hasChanges) return undefined;
     const mayLeave = () => window.confirm(question);
