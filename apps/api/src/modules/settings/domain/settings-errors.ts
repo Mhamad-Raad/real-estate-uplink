@@ -12,6 +12,15 @@ export class SettingsRuleError extends DomainError {
   }
 }
 
+/** The first settings are written once; after that only the Settings screen changes them. */
+export class SettingsExistError extends DomainError {
+  readonly code = 'VERSION_CONFLICT';
+  readonly kind = 'conflict';
+  constructor() {
+    super('This database already has settings; change them on the Settings screen');
+  }
+}
+
 /** The settings rows were never written, so the app cannot be told how to start. */
 export class SettingsMissingError extends DomainError {
   readonly code = 'INTERNAL';

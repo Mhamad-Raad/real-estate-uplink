@@ -13,6 +13,11 @@ export type SettingsRepository = {
     values: SettingsValues,
     changes: readonly (GroupChange & { readonly group: SettingsGroup })[],
   ) => Promise<boolean>;
+  /**
+   * Writes the first row of every group with one stamp. Answers false when any row was there
+   * already, so the caller undoes the work; a row that exists is never changed.
+   */
+  readonly create: (values: SettingsValues, stamp: GroupChange) => Promise<boolean>;
 };
 
 /** A city as the app gets it: its name, centre and map view. */
@@ -35,5 +40,11 @@ export type OfferedCity = {
 
 /** Reads cities from the areas: only active cities with a centre and a map view. */
 export type CityDirectory = {
-  readonly readyCities: (ids: readonly string[]) => Promise<OfferedCity[]>;
+  /** With `lock` the cities cannot be archived or changed until the work ends. */
+  readonly readyCities: (
+    ids: readonly string[],
+    options?: { readonly lock: boolean },
+  ) => Promise<OfferedCity[]>;
+  /** Every ready city, on offer or not. */
+  readonly allReadyCities: () => Promise<OfferedCity[]>;
 };

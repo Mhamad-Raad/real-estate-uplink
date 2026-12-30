@@ -3,7 +3,11 @@ import type {
   OfferedCity,
   SettingsRepository,
 } from '../../src/modules/settings/application/ports.ts';
-import type { Settings } from '../../src/modules/settings/domain/settings.ts';
+import type {
+  GroupChange,
+  Settings,
+  SettingsValues,
+} from '../../src/modules/settings/domain/settings.ts';
 
 /** Same rules as the Postgres repository: whole settings or nothing. */
 export class InMemorySettingsRepository implements SettingsRepository {
@@ -28,8 +32,22 @@ export class InMemorySettingsRepository implements SettingsRepository {
     this.stored = { values, changes: next };
     return Promise.resolve(true);
   };
+
+  readonly create = (values: SettingsValues, stamp: GroupChange) => {
+    if (this.stored !== null) return Promise.resolve(false);
+    const changes = {
+      contact: stamp,
+      minSupportedVersion: stamp,
+      usdToIqd: stamp,
+      featureFlags: stamp,
+      cityIds: stamp,
+    };
+    this.stored = { values, changes };
+    return Promise.resolve(true);
+  };
 }
 
 export const cityDirectory = (cities: readonly OfferedCity[]): CityDirectory => ({
   readyCities: (ids) => Promise.resolve(cities.filter(({ id }) => ids.includes(id))),
+  allReadyCities: () => Promise.resolve([...cities]),
 });

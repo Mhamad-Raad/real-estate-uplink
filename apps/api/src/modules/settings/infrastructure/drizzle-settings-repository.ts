@@ -11,7 +11,12 @@ import { z } from 'zod';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { SettingsRepository } from '../application/ports.ts';
-import type { GroupChange, SettingsGroup, SettingsValues } from '../domain/settings.ts';
+import {
+  type GroupChange,
+  SETTINGS_GROUPS,
+  type SettingsGroup,
+  type SettingsValues,
+} from '../domain/settings.ts';
 
 /** How each group is stored: its row key and the shape of its value. */
 const storedSchema = {
@@ -108,5 +113,18 @@ export const createDrizzleSettingsRepository = (executor: () => Executor): Setti
       written += saved.length;
     }
     return written === changes.length;
+  },
+  create: async (values, stamp) => {
+    const rows = SETTINGS_GROUPS.map((group) => ({
+      key: keyOf(group),
+      value: storedValue(values, group),
+      ...stamp,
+    }));
+    const added = await executor()
+      .insert(settings)
+      .values(rows)
+      .onConflictDoNothing()
+      .returning({ key: settings.key });
+    return added.length === rows.length;
   },
 });

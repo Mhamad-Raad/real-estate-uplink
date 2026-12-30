@@ -38,6 +38,7 @@ describe('the settings repository on PostgreSQL', () => {
     const staleRepository: SettingsRepository = {
       load: () => Promise.resolve(read),
       save: repository.save,
+      create: repository.create,
     };
     const update = createUpdateSettings({
       settings: staleRepository,
