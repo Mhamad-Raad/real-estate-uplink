@@ -1,5 +1,5 @@
 import type { I18nText, ListingWrite, Locale, StaffListing } from '@uplink/contracts';
-import type { FormSlice } from '../form/use-listing-form';
+import type { FormSlice } from '../form/form-slice';
 import { optionalText } from '../form/parse-input';
 
 type Texts = Record<Locale, string>;

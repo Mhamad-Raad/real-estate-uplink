@@ -6,10 +6,12 @@ import type { Photo, StaffListing } from '@uplink/contracts';
 import { formatNumber, isolateLtr } from '@uplink/i18n';
 import { GripVertical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useCan } from '@/lib/staff-role';
 import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { Badge, Button, buttonStyles, cn, EmptyState, HousePhoto } from '@/ui';
 import { SaveTroubleNote } from '../form/editor-form';
-import type { Reload, SaveTrouble } from '../form/use-listing-form';
+import type { RefusalReason, SaveTrouble } from '../form/refusal';
+import type { Reload } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
 import { usePhotoOrder } from './use-photo-order';
 import { useReduceMotion } from '../use-reduce-motion';
@@ -21,14 +23,17 @@ type PhotoCardProps = {
   readonly photo: Photo;
   readonly index: number;
   readonly code: string;
+  /** Off for a role that may only look. */
+  readonly canMove: boolean;
 };
 
-const PhotoCard = ({ photo, index, code }: PhotoCardProps) => {
+const PhotoCard = ({ photo, index, code, canMove }: PhotoCardProps) => {
   const { t } = useTranslation();
   const reduceMotion = useReduceMotion();
   const { ref, handleRef, isDragging } = useSortable({
     id: photo.id,
     index,
+    disabled: !canMove,
     ...(reduceMotion && { transition: null }),
   });
   const place = index + 1;
@@ -51,14 +56,19 @@ const PhotoCard = ({ photo, index, code }: PhotoCardProps) => {
       <div className="flex items-center justify-between gap-2 p-2">
         <span className="text-caption text-text-3">{number}</span>
         {place === 1 && <Badge tone="accent">{t('dashboardHouses.photos.cover')}</Badge>}
-        <button
-          type="button"
-          ref={handleRef}
-          aria-label={t('dashboardHouses.photos.move', { number })}
-          className={cn(buttonStyles({ variant: 'ghost', size: 'icon' }), 'cursor-grab touch-none')}
-        >
-          <GripVertical aria-hidden className="size-5" />
-        </button>
+        {canMove && (
+          <button
+            type="button"
+            ref={handleRef}
+            aria-label={t('dashboardHouses.photos.move', { number })}
+            className={cn(
+              buttonStyles({ variant: 'ghost', size: 'icon' }),
+              'cursor-grab touch-none',
+            )}
+          >
+            <GripVertical aria-hidden className="size-5" />
+          </button>
+        )}
       </div>
     </li>
   );
@@ -96,6 +106,7 @@ export const PhotosTab = ({
   const { t } = useTranslation();
   const photos = usePhotoOrder(listing, onReload);
   const { order } = photos;
+  const canMove = useCan('sendPhotos');
   const accessibility = useAnnouncements();
 
   if (listing.photos.length === 0) {
@@ -111,7 +122,7 @@ export const PhotosTab = ({
     <div data-reload-scope className="flex flex-col gap-6">
       <FormSection
         title={t('dashboardHouses.photos.heading')}
-        hint={`${t('dashboardHouses.photos.hint')} ${listing.isSample ? t('dashboardHouses.photos.samples') : ''}`.trim()}
+        hint={`${t(canMove ? 'dashboardHouses.photos.hint' : 'dashboardHouses.readOnly')} ${listing.isSample ? t('dashboardHouses.photos.samples') : ''}`.trim()}
         isWide
       >
         <DragDropProvider
@@ -124,25 +135,35 @@ export const PhotosTab = ({
         >
           <ol className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             {order.map((photo, index) => (
-              <PhotoCard key={photo.id} photo={photo} index={index} code={listing.code} />
+              <PhotoCard
+                key={photo.id}
+                photo={photo}
+                index={index}
+                code={listing.code}
+                canMove={canMove}
+              />
             ))}
           </ol>
         </DragDropProvider>
       </FormSection>
-      <PhotoSaveBar
-        trouble={photos.trouble}
-        isChanged={photos.isChanged}
-        isSaving={photos.isSaving}
-        onSave={photos.save}
-        onReset={photos.undo}
-        onReload={photos.reload}
-      />
+      {canMove && (
+        <PhotoSaveBar
+          trouble={photos.trouble}
+          reasons={photos.reasons}
+          isChanged={photos.isChanged}
+          isSaving={photos.isSaving}
+          onSave={photos.save}
+          onReset={photos.undo}
+          onReload={photos.reload}
+        />
+      )}
     </div>
   );
 };
 
 const PhotoSaveBar = ({
   trouble,
+  reasons,
   isChanged,
   isSaving,
   onSave,
@@ -150,6 +171,7 @@ const PhotoSaveBar = ({
   onReload,
 }: {
   readonly trouble: SaveTrouble;
+  readonly reasons: readonly RefusalReason[];
   readonly isChanged: boolean;
   readonly isSaving: boolean;
   readonly onSave: () => void;
@@ -159,7 +181,7 @@ const PhotoSaveBar = ({
   const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-4">
-      <SaveTroubleNote trouble={trouble} onReload={onReload} />
+      <SaveTroubleNote trouble={trouble} reasons={reasons} onReload={onReload} />
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <Button onClick={onSave} isLoading={isSaving} disabled={!isChanged}>
           {t('dashboardHouses.photos.saveOrder')}

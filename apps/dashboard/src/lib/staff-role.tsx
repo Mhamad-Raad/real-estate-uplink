@@ -6,6 +6,7 @@ import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 /** What the dashboard shows or hides by role (PLAN §7). The API checks the same rules itself. */
 export type StaffAction =
   | 'editHouses'
+  | 'sendPhotos'
   | 'publish'
   | 'buildTours'
   | 'handleInbox'
@@ -15,6 +16,7 @@ export type StaffAction =
 
 const ALLOWED: Readonly<Record<StaffAction, readonly StaffRole[]>> = {
   editHouses: ['owner', 'admin', 'agent'],
+  sendPhotos: ['owner', 'admin', 'agent', 'photographer'],
   publish: ['owner', 'admin'],
   buildTours: ['owner', 'admin', 'agent', 'photographer'],
   handleInbox: ['owner', 'admin', 'agent'],

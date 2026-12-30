@@ -2,7 +2,7 @@ import { listingWriteSchema, type StaffListing } from '@uplink/contracts';
 import { createSamples } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { writeOf } from '../form/listing-write';
-import type { FormSlice } from '../form/use-listing-form';
+import type { FormSlice } from '../form/form-slice';
 import { type DetailsValues, detailsSlice } from './details-values';
 import { locationSlice } from './location-values';
 import { type PricesValues, pricesSlice } from './prices-values';

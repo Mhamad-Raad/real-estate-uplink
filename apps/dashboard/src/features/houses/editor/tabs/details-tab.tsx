@@ -168,6 +168,21 @@ const OwnerSection = ({ form }: { readonly form: Form }) => {
   );
 };
 
+/** Type, area, facts, features, and for those who handle the deal, the private owner details. */
+export const DetailsFields = ({
+  form,
+  showsOwner,
+}: {
+  readonly form: Form;
+  readonly showsOwner: boolean;
+}) => (
+  <>
+    <AboutSection form={form} />
+    <FeaturesSection form={form} />
+    {showsOwner && <OwnerSection form={form} />}
+  </>
+);
+
 export const DetailsTab = ({
   listing,
   onReload,
@@ -179,10 +194,8 @@ export const DetailsTab = ({
   const state = useListingForm(listing, detailsSlice, onReload);
   return (
     <ListingFormFrame state={state} label={t('dashboardHouses.details.heading')}>
-      <AboutSection form={state.form} />
-      <FeaturesSection form={state.form} />
-      {/* Left out of the answer for roles that do not handle the deal: empty fields would mislead. */}
-      {listing.owner !== undefined && <OwnerSection form={state.form} />}
+      {/* The owner is left out of the answer for roles that do not handle the deal. */}
+      <DetailsFields form={state.form} showsOwner={listing.owner !== undefined} />
     </ListingFormFrame>
   );
 };

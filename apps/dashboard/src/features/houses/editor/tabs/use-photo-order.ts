@@ -7,7 +7,8 @@ import { useTranslation } from 'react-i18next';
 import { moveItem } from '@/lib/move-item';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { toast } from '@/ui';
-import { type Reload, type SaveTrouble, saveTroubleOf } from '../form/use-listing-form';
+import { refusalReasonsOf, type SaveTrouble, saveTroubleOf } from '../form/refusal';
+import type { Reload } from '../form/use-listing-form';
 
 const sameOrder = (a: readonly Photo[], b: readonly Photo[]) =>
   a.length === b.length && a.every((photo, index) => photo.id === b[index]?.id);
@@ -94,5 +95,6 @@ export const usePhotoOrder = (listing: StaffListing, onReload: Reload) => {
     isChanged,
     isSaving: reorder.isPending,
     trouble,
+    reasons: refusalReasonsOf(reorder.error),
   };
 };

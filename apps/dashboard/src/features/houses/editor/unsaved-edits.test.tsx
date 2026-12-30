@@ -5,6 +5,7 @@ import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { messages } from '@uplink/i18n/messages';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { HouseTab } from './house-tab';
 import { usePhotoOrder } from './tabs/use-photo-order';
@@ -15,7 +16,9 @@ const wrapperFor = (api: SampleApi) =>
   function Wrapper({ children }: { readonly children: ReactNode }) {
     return (
       <TranslatorProvider locale="en" words={messages.en}>
-        <UplinkApiProvider api={api}>{children}</UplinkApiProvider>
+        <StaffRoleProvider staff={undefined}>
+          <UplinkApiProvider api={api}>{children}</UplinkApiProvider>
+        </StaffRoleProvider>
       </TranslatorProvider>
     );
   };

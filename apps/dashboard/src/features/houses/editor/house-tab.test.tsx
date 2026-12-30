@@ -1,14 +1,21 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createQueryClient, queryKeys, UplinkApiProvider } from '@uplink/api-client';
+import {
+  createQueryClient,
+  queryKeys,
+  UplinkApiError,
+  UplinkApiProvider,
+} from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
-import type { ListingWrite, StaffListing } from '@uplink/contracts';
+import type { ListingWrite, StaffListing, StaffRole } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { describe, expect, it, vi } from 'vitest';
+import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { messages } from '@uplink/i18n/messages';
 import type * as Ui from '@/ui';
 import { toast } from '@/ui';
 import type { EditorTab } from '../editor-tabs';
+import { memberAs } from '../testing';
 import { writeOf } from './form/listing-write';
 import { HouseTab } from './house-tab';
 import { EditorStatus } from './status-bar';
@@ -37,14 +44,16 @@ vi.stubGlobal(
 
 const sampleApi = () => createSampleApi({ now: () => SAMPLE_EPOCH });
 
-const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001') => {
+const show = (api: SampleApi, tab: EditorTab, code = 'UPL-0001', role: StaffRole = 'owner') => {
   const queryClient = createQueryClient();
   const { unmount } = render(
     <TranslatorProvider locale="en" words={messages.en}>
-      <UplinkApiProvider api={api} queryClient={queryClient}>
-        <EditorStatus code={code} />
-        <HouseTab code={code} tab={tab} />
-      </UplinkApiProvider>
+      <StaffRoleProvider staff={memberAs(role)}>
+        <UplinkApiProvider api={api} queryClient={queryClient}>
+          <EditorStatus code={code} />
+          <HouseTab code={code} tab={tab} />
+        </UplinkApiProvider>
+      </StaffRoleProvider>
     </TranslatorProvider>,
   );
   /** What a window focus does after a minute: read the house again. */
@@ -228,5 +237,65 @@ describe('house editor tab', () => {
     await waitFor(async () => {
       expect((await houseOf(api, 'UPL-0010')).status).toBe('in_review');
     });
+  });
+
+  it('names the rule a refused save broke, and keeps what was typed', async () => {
+    const api = sampleApi();
+    show(api, 'prices', 'UPL-0010');
+    const ours = await screen.findByRole<HTMLInputElement>('textbox', { name: 'Price through us' });
+    const refusal = { details: { problems: ['deal_locked'] } };
+    vi.spyOn(api.staff, 'saveListing').mockRejectedValue(
+      new UplinkApiError('LISTING_PRICE_INVALID', 'Refused', refusal),
+    );
+    fireEvent.change(ours, { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(
+      await screen.findByText('A sold or rented house cannot change between sale and rent.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+    expect(ours.value).toBe('1000');
+  });
+
+  it('says when the API does not let this role save', async () => {
+    const api = sampleApi();
+    show(api, 'prices');
+    const ours = await screen.findByRole('textbox', { name: 'Price through us' });
+    api.controls.setFailure('FORBIDDEN');
+    fireEvent.change(ours, { target: { value: '1000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Your role cannot change this house.')).toBeTruthy();
+  });
+
+  it('lets a viewer look, with no way to save or change the status', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH, actAs: 'viewer' });
+    const { unmount } = show(api, 'prices', 'UPL-0010', 'viewer');
+    const ours = await screen.findByRole('textbox', { name: 'Price through us' });
+    expect(ours.matches(':disabled')).toBe(true);
+    expect(screen.getByText(messages.en.dashboardHouses.readOnly)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Change status' })).toBeNull();
+    unmount();
+    show(api, 'photos', 'UPL-0001', 'viewer');
+    expect(await screen.findByRole('img', { name: /^Photo 1 of/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Move photo 1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save order' })).toBeNull();
+  });
+
+  it('leaves publishing to the owner and admins', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH, actAs: 'agent' });
+    const house = await houseOf(api, 'UPL-0010');
+    await api.staff.changeListingStatus(house.id, { version: house.version, status: 'in_review' });
+    show(api, 'history', 'UPL-0010', 'agent');
+    expect(await screen.findByText('The owner or an admin takes the next step.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change status' })).toBeNull();
+  });
+
+  it('lists the price changes the API kept', async () => {
+    const api = sampleApi();
+    const { id, version, price } = await houseOf(api, 'UPL-0001');
+    await api.staff.setListingPrices(id, { version, price: { ...price, ours: 100_000 } });
+    show(api, 'history');
+    expect(await screen.findByRole('heading', { name: 'Price history' })).toBeTruthy();
+    expect(screen.getAllByText(/to .?\$1,000/).length).toBeGreaterThan(0);
   });
 });

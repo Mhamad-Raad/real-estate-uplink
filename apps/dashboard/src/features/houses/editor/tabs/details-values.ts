@@ -6,7 +6,7 @@ import {
   type StaffListing,
 } from '@uplink/contracts';
 import { normalizePhone } from '@uplink/i18n';
-import type { FormSlice } from '../form/use-listing-form';
+import type { FormSlice } from '../form/form-slice';
 import { countText, EMPTY_NUMBER, optionalText, parseCount } from '../form/parse-input';
 
 export type DetailsValues = {
