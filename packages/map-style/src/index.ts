@@ -6,7 +6,8 @@ import { labelLayers } from './label-layers.ts';
 
 export { FONTS } from './label-layers.ts';
 
-const OPENFREEMAP = 'https://tiles.openfreemap.org';
+/** Where the map's tiles and fonts come from; the dashboard's content policy allows it by name. */
+export const OPENFREEMAP = 'https://tiles.openfreemap.org';
 
 /** Their licences require this wherever the map is shown. */
 export const MAP_ATTRIBUTION =

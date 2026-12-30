@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { isPhone, setPreferenceCookies } from './helpers';
+import { expect, test } from './test';
 
 test('opens in Kurdish, right to left and dark', async ({ page }) => {
   await page.goto('/');
@@ -85,7 +85,6 @@ test('a failed save keeps the page and the old theme', async ({ page, context })
 
 test('sends the security headers', async ({ request }) => {
   const headers = (await request.get('/houses')).headers();
-  expect(headers['content-security-policy']).toContain("frame-ancestors 'none'");
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['x-robots-tag']).toBe('noindex, nofollow');
 });

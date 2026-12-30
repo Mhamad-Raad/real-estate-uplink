@@ -380,8 +380,8 @@ farms; bedrooms and bathrooms are optional for farms.
 - Map tiles and fonts load from OpenFreeMap (`tiles.openfreemap.org`), which sees the device's IP address
   and the area viewed. The privacy policy and store privacy forms must list it. The Android app declares
   approximate location (`ACCESS_COARSE_LOCATION`, from the map library; exact location is removed), and
-  the store form must say so. The dashboard CSP must allow `tiles.openfreemap.org` (`connect-src`) and
-  `worker-src blob:` for MapLibre GL JS.
+  the store form must say so. The dashboard CSP must allow `tiles.openfreemap.org` (`connect-src`);
+  the worker of MapLibre GL JS comes from our own host.
 
 ## 11. Hosting, environments, delivery
 

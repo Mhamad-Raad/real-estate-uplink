@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { setPreferenceCookies } from '../helpers';
+import { expect, test } from '../test';
 
 test.beforeEach(async ({ context }) => {
   await setPreferenceCookies(context, { locale: 'en' });

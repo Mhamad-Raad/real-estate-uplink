@@ -51,7 +51,7 @@ export const CityChoice = ({ onChosen }: CityChoiceProps) => {
         {t('cityPicker.orPick')}
       </AppText>
       {config.isPending && <CityListSkeleton />}
-      {config.isError && (
+      {config.isError && config.data === undefined && (
         <ErrorState
           onRetry={() => {
             void config.refetch();

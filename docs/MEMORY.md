@@ -36,8 +36,8 @@ Facts only. No secrets, keys, passwords or personal data.
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
-  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
+  production settings rows need a one-time bootstrap (#76); the dashboard archives and restores areas,
+  marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
@@ -143,16 +143,16 @@ Facts only. No secrets, keys, passwords or personal data.
 - Review rounds: one whole-repo review at the end; its fixes landed in `chore/i0-review-fixes` and two
   helper branches run beside it (docs and dependencies that disagreed, CI and security gaps, kit nits)
 - Left for the end of Iteration 1: real-phone numbers for spikes A–C and the look approval on the phone;
-  Renovate app install; the iOS location wording. Full dashboard CSP (#48), LCP and bundle size in CI (#49)
+  Renovate app install; the iOS location wording. LCP and bundle size in CI (#49)
 
 ## Things learned (gotchas)
 
 - 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
   tile folders `l_<n>` count levels from the smallest; tiles after the first in a row or column start with
   the overlap pixels. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
-- 2026-12-24: in `next dev` the tour editor's first room can stay on its loader: the strict-mode remount
-  aborts the first panorama request and the new viewer does not ask again. Opening another room loads
-  it; production builds are fine (#89).
+- 2026-12-30: the panorama library shares one request per image across the page. A room opened right after
+  its request was cancelled joins the cancelled one and never arrives, so `keepNewestLoad`
+  (`packages/tour-viewer/src/steady-loading.ts`) asks once more (#89, seen in `next dev`, which mounts twice).
 - 2026-12-24: sharp's `withExif` ignores `Orientation`; a test image turned by the camera needs
   `.withMetadata({ orientation })` (`apps/api/tests/support/test-images.ts`).
 - 2026-12-25: never call storage (or anything on the network) inside `transactions.run`: Postgres ends a
@@ -404,8 +404,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
 - 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy;
-  the dashboard CSP `connect-src` must add the
-  API origin in Iteration 2 and the media origin in place of the sample one (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
+  `src/lib/photo-source.ts` reads sample photos from
   `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
@@ -708,6 +707,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
   `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
   `dashboardSettings.rules`.
+- Dashboard content policy (#48): built in `src/lib/content-security-policy.ts`, sent by `proxy.ts` with a nonce
+  per request. A new outside host goes there by name, with its reason in DECISIONS. A library that adds a style
+  sheet needs `getNonce()` from `get-nonce` (set in `instrumentation-client.ts`); no nonce prop from the server,
+  as its later answers carry another nonce. After a `sonner` update a unit test may give a new hash to paste.
+  With the API, the dashboard needs `MEDIA_PUBLIC_ORIGIN` and `S3_ENDPOINT` too, the API's own values.
+- Dashboard Playwright specs import `test` from `e2e/test.ts`: it fails a test on any breach of the policy.
 - Dashboard Playwright: `window.uplinkSampleStaff` is the page's own sample API, for saving as someone else
   while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
@@ -724,6 +729,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - No plain `#place` links in the dashboard: they add a history entry the router ignores on Back. The skip
   link (`shell/skip-link.tsx`) moves the focus itself and stays a plain link without JavaScript (#109).
 
+- App config (mobile): `src/lib/app-config-copy.ts` keeps the last good answer on the phone (MMKV `app-config`),
+  checked with `appConfigSchema` when read and dropped when it does not match (#68). The app starts with it and
+  refreshes behind, so `useAppConfig` can have `isError` and `data` together: show an error only when `data` is
+  undefined. When the real API replaces the samples in the app: wrap it with `keepAppConfig` in `app/_layout.tsx`,
+  and rename the key, or a test phone starts once with the sample phone numbers. Also decide then how an old app
+  reads a config with a field it does not know: the strict schema refuses the whole answer, so that app would
+  keep its copy and never see a new minimum version.
+- Errors that must not stop the mobile app go to `reportError` (`src/lib/report-error.ts`), which passes them to
+  the app's global error handler. Sentry (Iteration 5) hooks that handler; check that these arrive.
 - Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
   card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with
   tests (`row-motion.ts`, `flight-path.ts`, `hero-motion.ts`). Only transforms and opacity move. The door into

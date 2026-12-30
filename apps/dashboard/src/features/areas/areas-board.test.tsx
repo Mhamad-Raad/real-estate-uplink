@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { UplinkApiError, UplinkApiProvider } from '@uplink/api-client';
-import { createSampleApi } from '@uplink/api-client/sample';
+import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { areaRuleCodes, type StaffArea } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { messages } from '@uplink/i18n/messages';
@@ -123,7 +123,7 @@ describe('editing an area someone else changed first', () => {
   const CONFLICT = 'Someone else changed this area first';
   const nameField = () => screen.getByLabelText<HTMLInputElement>('Name in English');
 
-  const conflicting = async ({ latency = 0 } = {}) => {
+  const conflicting = async (beforeSave?: (staff: SampleApi['staff']) => void) => {
     const api = createSampleApi({ now });
     show(api);
     await press('Edit Slemani');
@@ -134,7 +134,7 @@ describe('editing an area someone else changed first', () => {
     const area = { kind, parentId, name: { ...name, en: 'Theirs' }, aliases, centroid, mapView };
     await api.staff.updateArea(id, { version, area });
     fireEvent.change(nameField(), { target: { value: 'Mine' } });
-    api.controls.setLatency(latency);
+    beforeSave?.(api.staff);
     answer('Save the area');
     await screen.findByText(CONFLICT);
     return api;
@@ -160,8 +160,15 @@ describe('editing an area someone else changed first', () => {
   });
 
   it('never sends an old text with their version, when reopened during a Reload', async () => {
-    // Slow enough that the list still has the old name when the area is opened again.
-    const api = await conflicting({ latency: 200 });
+    // The list keeps the old name until the area is open again.
+    const { promise: isReopened, resolve: letListArrive } = Promise.withResolvers<undefined>();
+    const api = await conflicting((staff) => {
+      const read = staff.listAreas.bind(staff);
+      vi.spyOn(staff, 'listAreas').mockImplementation(async (...request) => {
+        await isReopened;
+        return read(...request);
+      });
+    });
     answer('Reload');
     answer('Close');
     await waitFor(() => {
@@ -169,6 +176,7 @@ describe('editing an area someone else changed first', () => {
     });
     await press('Edit Slemani');
     expect(nameField().value).toBe('Slemani');
+    letListArrive(undefined);
     // The tree has their name once the reload is done.
     await waitFor(() => {
       expect(screen.getAllByText(/Theirs/).length).toBeGreaterThan(0);

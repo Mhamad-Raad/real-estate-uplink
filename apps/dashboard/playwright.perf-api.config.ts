@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { API_PORT, DASHBOARD, MAIL_FILE, PORT } from './e2e/api/setup';
+import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT } from './e2e/api/setup';
 import perf from './playwright.perf.config';
 
 /**
@@ -28,7 +28,11 @@ export default defineConfig({
       port: PORT,
       timeout: 240_000,
       reuseExistingServer: false,
-      env: { NEXT_PUBLIC_SHOW_KIT: '', API_PRIVATE_ORIGIN: `http://127.0.0.1:${String(API_PORT)}` },
+      env: {
+        NEXT_PUBLIC_SHOW_KIT: '',
+        ...MEDIA_ENV,
+        API_PRIVATE_ORIGIN: `http://127.0.0.1:${String(API_PORT)}`,
+      },
     },
   ],
 });
