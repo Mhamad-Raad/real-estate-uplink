@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { setPreferenceCookies } from '../helpers';
+import { addsAndEditsAHouse, ordersPhotos } from './houses-flow';
 import { acceptInvite, signIn, turnOnTwoFactor } from './owner-flow';
 import { OWNER_EMAIL } from './setup';
 
@@ -63,7 +64,7 @@ const signOut = async (page: Page) => {
   await expect(page).toHaveURL(/\/login$/);
 };
 
-test('an invited owner sets a password, turns on two-factor, edits areas and signs out', async ({
+test('an invited owner sets a password, turns on two-factor, edits areas and houses, and signs out', async ({
   page,
   context,
 }) => {
@@ -103,4 +104,7 @@ test('an invited owner sets a password, turns on two-factor, edits areas and sig
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/areas');
   await expectGovernorate(page);
+
+  await test.step('adds and edits a house', () => addsAndEditsAHouse(page, context));
+  await test.step('orders the photos', () => ordersPhotos(page));
 });

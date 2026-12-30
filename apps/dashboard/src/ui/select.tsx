@@ -42,7 +42,8 @@ export const Select = <Value extends string>({
       <Radix.Content
         position="popper"
         sideOffset={6}
-        className="z-50 min-w-(--radix-select-trigger-width) rounded-input border border-line bg-surface p-1 text-text shadow-featured"
+        // A long list, such as the areas, scrolls inside the space there is.
+        className="z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) rounded-input border border-line bg-surface p-1 text-text shadow-featured"
       >
         <Radix.Viewport>
           {options.map((option) => (

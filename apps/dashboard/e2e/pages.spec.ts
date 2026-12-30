@@ -26,6 +26,7 @@ const PAGES = [
   '/login/forgot',
   '/login/password',
   ...SECTIONS,
+  '/houses/new',
   `/houses/${CODE}`,
   ...EDITOR_TABS.map((tab) => `/houses/${CODE}/${tab}`),
   `/tours/${CODE}`,

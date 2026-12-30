@@ -1,6 +1,7 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { startTestDatabase } from '@uplink/db/testing';
+import { createSamples } from '@uplink/contracts/samples';
+import { seedSamples, startTestDatabase } from '@uplink/db/testing';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
@@ -11,13 +12,14 @@ import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import { createLogger } from '../../src/shared/infrastructure/logger.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import type { Mailer } from '../../src/shared/kernel/mailer.ts';
-import { inMemoryMedia } from '../support/media-use-cases.ts';
+import { mediaRowsOnly } from '../support/media-rows.ts';
 import { TEST_LIMITS } from '../support/in-memory-app.ts';
 import { wireAuth } from '../../src/wiring.ts';
 
 // The real API on a throwaway database, for the dashboard's end-to-end run against it
-// (apps/dashboard/playwright.api.config.ts). One owner is invited; each email is written as a line
-// of JSON to the mail file, so the test can open the link in it.
+// (apps/dashboard/playwright.api.config.ts). It holds the sample houses, areas and settings, and one
+// owner is invited; each email is written as a line of JSON to the mail file, so the test can open
+// the link in it.
 //   node tests/e2e/serve.ts --port 3271 --dashboard http://localhost:3270 --mail mail.jsonl
 
 const { values } = parseArgs({
@@ -60,7 +62,7 @@ writeFileSync(mail, '');
 const database = await startTestDatabase();
 const background = createBackground(logger);
 
-const inviteOwner = async () => {
+const prepare = async () => {
   const asOwner = connectDatabase(
     { DATABASE_URL: database.ownerUrl, DATABASE_POOL_MAX: 1 },
     'api',
@@ -79,12 +81,14 @@ const inviteOwner = async () => {
       await auth.owner.bootstrapOwner({ name: 'E2E Owner', email: owner }),
     );
     await background.drain();
+    // After the invite: the first owner can only be made while there is none.
+    await seedSamples(asOwner.db, createSamples());
   } finally {
     await asOwner.close();
   }
 };
 
-await inviteOwner();
+await prepare();
 const api = connectDatabase({ DATABASE_URL: database.appUrl, DATABASE_POOL_MAX: 4 }, 'api', logger);
 const auth = wireAuth({ db: api.db, env: authEnv, logger, mailer, background, clock: systemClock });
 const app = createApp({
@@ -92,8 +96,8 @@ const app = createApp({
   logger,
   socketAddress: (c) => getConnInfo(c).remote.address,
   checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-  // The run sends no files yet, so it needs no storage.
-  useCases: createUseCases(api.db, systemClock, inMemoryMedia().useCases),
+  // The run orders photos and sends no files yet, so it needs no storage.
+  useCases: createUseCases(api.db, systemClock, mediaRowsOnly(api.db)),
   auth: auth.useCases,
   rateLimiter: auth.limiter,
   resolveActor: createResolveActor(auth.useCases),
