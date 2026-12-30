@@ -26,11 +26,9 @@ import { useRefusalWords } from './use-refusal-words';
 
 type AreaEditorProps = {
   /** The area being edited, or undefined for a new one. */
-  readonly area: StaffArea | undefined;
+  readonly opened: StaffArea | undefined;
   readonly start: AreaWrite;
   readonly areas: readonly StaffArea[];
-  /** Their version of the area, read again after a conflict. */
-  readonly onReloaded: (fresh: StaffArea) => void;
   readonly onDone: () => void;
 };
 
@@ -153,8 +151,10 @@ const useAreaSave = (area: StaffArea | undefined, onDone: () => void) => {
  * Adds an area, or edits one, with the version read. Closes once it is saved. When someone else
  * changed the area first, what was typed stays until the member reloads.
  */
-export const AreaEditor = ({ area, start, areas, onReloaded, onDone }: AreaEditorProps) => {
+export const AreaEditor = ({ opened, start, areas, onDone }: AreaEditorProps) => {
   const { t } = useTranslation();
+  // Changes only together with the draft, so an old text is never sent with a newer version.
+  const [area, setArea] = useState(opened);
   const { save, isSaving, refusal, hasConflict, reload, isReloading } = useAreaSave(area, onDone);
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
@@ -165,10 +165,10 @@ export const AreaEditor = ({ area, start, areas, onReloaded, onDone }: AreaEdito
     const fresh = await reload();
     if (fresh === undefined) return;
     const next = writableArea(fresh);
+    setArea(fresh);
     setDraft(next);
     setAliases(next.aliases.join('\n'));
     setShowProblems(false);
-    onReloaded(fresh);
   };
   return (
     <form
