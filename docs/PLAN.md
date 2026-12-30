@@ -213,8 +213,9 @@ monthly amount and months (1–360), a down payment below our price, and
 `down + monthly × months ≥ our_price`; rent needs a period. Every change writes `listing_prices`,
 months included; a change of currency, rent period or deal ends the old values and starts new ones.
 
-**Currency:** listings keep their currency. `price_usd_cents` is recomputed when the price or the
-`usdToIqd` setting changes (job). The dashboard warns if `usdToIqd` is older than 7 days. Apps show the
+**Currency:** listings keep their currency. `price_usd_cents` is written with the price, and every
+minute the worker brings any house that is off the `usdToIqd` setting back in line, without touching its
+version. The dashboard warns if `usdToIqd` is older than 7 days. Apps show the
 listing's own currency.
 
 ## 7. Roles and permissions
