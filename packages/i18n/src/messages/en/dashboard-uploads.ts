@@ -39,6 +39,13 @@ export const dashboardUploads = {
       remove: 'Remove {{file}}',
       left: 'Files still being sent: {{files}}',
       allSent: 'All files are sent',
+      failed: 'Files that were not added: {{files}}',
+      cancelledLate: '{{file}} had arrived before it was cancelled, so it is still on the house.',
+      removeTitle: 'Remove {{file}}?',
+      removeConfirm: 'Remove the file',
+      removeReplaced: 'This earlier signed agreement is deleted for good.',
+      removeUnfinished: 'Someone may still be sending this file. Removing it stops that.',
+      removeChecking: 'The file is deleted for good.',
     },
     problems: {
       empty: 'The file is empty.',

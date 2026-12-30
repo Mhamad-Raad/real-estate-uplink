@@ -82,6 +82,13 @@ const pick = async (kind: 'photo' | 'document', ...files: File[]) => {
   fireEvent.change(input, { target: { files } });
 };
 
+/** What a screen reader is told of the files on their way. */
+const announced = () => screen.getAllByRole('status').map(({ textContent }) => textContent);
+const confirmRemoval = async () => {
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('button', { name: words.rows.removeConfirm }));
+};
+
 const photosShown = () => screen.getAllByRole('img', { name: /^Photo \d+ of/ }).length;
 const openMenu = async (name: string) => {
   fireEvent.keyDown(await screen.findByRole('button', { name }), { key: 'Enter' });
@@ -131,6 +138,7 @@ describe('sending photos', () => {
     show(api);
     await pick('photo', jpeg('front.jpg'));
     await screen.findByText(words.problems.failed);
+    expect(announced()).toContain('Files that were not added: 1');
     fireEvent.click(screen.getByRole('button', { name: /^Try .*front\.jpg/ }));
     expect(document.activeElement?.textContent).toContain('front.jpg');
     await screen.findByText(words.rows.processing);
@@ -160,25 +168,61 @@ describe('sending photos', () => {
     expect(document.activeElement?.textContent).toBe(words.photos.heading);
   });
 
-  it.each([true, false])('removes an unfinished file, focus still there: %s', async (isStill) => {
+  it('asks before it removes an unfinished file, and keeps the place', async () => {
     const api = apiAs();
     const { id } = await houseOf(api);
     await api.staff.startMediaUpload(id, { kind: 'photo', contentType: 'image/jpeg', bytes: 8 });
     show(api);
     const remove = await screen.findByRole('button', { name: /^Remove .*Photo/ });
-    const elsewhere = screen.getByRole('button', { name: words.photos.pick });
-    remove.focus();
     fireEvent.click(remove);
-    if (!isStill) elsewhere.focus();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: messages.en.actions.cancel }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(remove);
+    });
+    expect(screen.getByText(words.rows.unfinished)).toBeTruthy();
+    fireEvent.click(remove);
+    await confirmRemoval();
     await waitFor(() => {
       expect(screen.queryByText(words.rows.unfinished)).toBeNull();
     });
     await waitFor(() => {
-      expect(document.activeElement?.textContent).toBe(
-        isStill ? words.photos.heading : elsewhere.textContent,
-      );
+      expect(document.activeElement?.textContent).toBe(words.photos.heading);
     });
   });
+
+  it.each([true, false])(
+    'removes a failed file at once, focus still there: %s',
+    async (isStill) => {
+      const api = apiAs();
+      const { id } = await houseOf(api);
+      const { media } = await api.staff.startMediaUpload(id, {
+        kind: 'photo',
+        contentType: 'image/jpeg',
+        bytes: 8,
+      });
+      const failed = { ...media, status: 'failed', failure: 'image_unreadable' } as const;
+      const list = api.staff.listListingMedia;
+      vi.spyOn(api.staff, 'listListingMedia').mockImplementation(async (...asked) =>
+        (await list(...asked)).map((file) => (file.id === media.id ? failed : file)),
+      );
+      show(api);
+      const remove = await screen.findByRole('button', { name: /^Remove .*Photo/ });
+      expect(announced()).toContain('Files that were not added: 1');
+      const elsewhere = screen.getByRole('button', { name: words.photos.pick });
+      remove.focus();
+      fireEvent.click(remove);
+      if (!isStill) elsewhere.focus();
+      await waitFor(() => {
+        expect(screen.queryByText(words.failures.image_unreadable)).toBeNull();
+      });
+      await waitFor(() => {
+        expect(document.activeElement?.textContent).toBe(
+          isStill ? words.photos.heading : elsewhere.textContent,
+        );
+      });
+    },
+  );
 
   it('says beside the missing photos that some are being checked', async () => {
     const api = apiAs();
@@ -271,7 +315,15 @@ describe('the owner agreement', () => {
     }, CHECKED);
     expect(screen.queryByText(words.rows.replaced)).toBeNull();
     await pick('document', pdf('newer.pdf'));
-    expect(await screen.findByText(words.rows.replaced, {}, CHECKED)).toBeTruthy();
+    const replaced = await screen.findByText(words.rows.replaced, {}, CHECKED);
+    fireEvent.click(
+      within(replaced.closest('li') ?? replaced).getByRole('button', { name: /^Remove/ }),
+    );
+    expect(await screen.findByText(words.rows.removeReplaced)).toBeTruthy();
+    await confirmRemoval();
+    await waitFor(() => {
+      expect(screen.queryByText(words.rows.replaced)).toBeNull();
+    });
     fireEvent.click(screen.getByRole('button', { name: words.agreement.open }));
     await waitFor(() => {
       expect(saveFile).toHaveBeenCalledTimes(1);
@@ -281,6 +333,27 @@ describe('the owner agreement', () => {
     expect(await file?.text()).toBe('%PDF-1.4 signed');
     expect(document.body.innerHTML).not.toContain('blob:');
   }, 20_000);
+
+  it('says so when cancelling came too late', async () => {
+    const api = apiAs();
+    vi.spyOn(api.staff, 'removeMedia').mockRejectedValue(
+      new UplinkApiError('VALIDATION_FAILED', 'no', { details: { rule: 'agreement_in_use' } }),
+    );
+    let finish: () => void = () => undefined;
+    const complete = api.staff.completeUpload;
+    vi.spyOn(api.staff, 'completeUpload').mockImplementation(async (id) => {
+      await new Promise<void>((resolve) => (finish = resolve));
+      return complete(id);
+    });
+    show(api);
+    await pick('document', pdf('wrong.pdf'));
+    await screen.findByText('100% sent');
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel .*wrong\.pdf/ }));
+    finish();
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('had arrived before'));
+    });
+  });
 
   it('is not shown to a photographer, who still sends photos', async () => {
     show(apiAs(), 'photographer');

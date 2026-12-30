@@ -34,3 +34,22 @@ export const focusBeside = (control: Element) => {
     else focusOn(heading);
   };
 };
+
+/**
+ * The same, for a row that asks before it goes: `restore` puts the focus back on `control`, or
+ * beside the row once that was removed.
+ */
+export const rowFocus = (control: HTMLElement) => {
+  const goBeside = focusBeside(control);
+  let isRemoved = false;
+  return {
+    markRemoved: () => {
+      isRemoved = true;
+    },
+    restore: () => {
+      if (!isRemoved && control.isConnected) control.focus();
+      else goBeside();
+    },
+  };
+};
+export type RowFocus = ReturnType<typeof rowFocus>;

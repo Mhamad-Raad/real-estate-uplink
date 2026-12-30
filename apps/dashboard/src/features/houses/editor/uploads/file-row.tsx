@@ -13,7 +13,7 @@ type FileRowProps = {
   readonly children: ReactNode;
   readonly percent?: number;
   readonly onRetry?: ((control: Element) => void) | undefined;
-  readonly close: { readonly label: string; readonly onClick: (control: Element) => void };
+  readonly close: { readonly label: string; readonly onClick: (control: HTMLElement) => void };
   readonly isBusy?: boolean;
 };
 

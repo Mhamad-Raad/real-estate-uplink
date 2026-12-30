@@ -1,9 +1,12 @@
 'use client';
 
-import { useRefreshListingMedia, useUplinkApi } from '@uplink/api-client';
+import { isUplinkApiError, useRefreshListingMedia, useUplinkApi } from '@uplink/api-client';
 import type { MediaContentType, StaffMedia } from '@uplink/contracts';
+import { isolate } from '@uplink/i18n';
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
+import { toast } from '@/ui';
 import { checkFile, type UploadKind } from './file-check';
 import { sendFile } from './send-file';
 import type { UploadProblem } from './upload-problem';
@@ -34,6 +37,7 @@ const checkAll = async (picked: readonly File[], kind: UploadKind) => {
 
 /** The queue of this page, loaded with the first file and closed when the page is left. */
 const useQueue = (listingId: string, kind: UploadKind) => {
+  const { t } = useTranslation();
   const api = useUplinkApi();
   const refresh = useRefreshListingMedia(listingId);
   const [rows, setRows] = useState<readonly UploadRow[]>([]);
@@ -48,9 +52,17 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     };
   }, []);
 
-  const discard = (mediaId: string) => {
-    // Best effort: the API clears an upload nobody finishes after an hour.
-    void api.staff.removeMedia(mediaId).then(refresh, refresh);
+  const discard = async (mediaId: string, file: { name: string; isWhole: boolean }) => {
+    try {
+      await api.staff.removeMedia(mediaId);
+    } catch (error) {
+      // A part of a file is cleared by the API after an hour. A whole one is there to stay.
+      const isGone = isUplinkApiError(error) && error.code === 'NOT_FOUND';
+      if (file.isWhole && !isGone) {
+        toast.error(t('dashboardUploads.rows.cancelledLate', { file: isolate(file.name) }));
+      }
+    }
+    await refresh();
   };
 
   const open = async (): Promise<UploadQueue | undefined> => {
@@ -60,7 +72,7 @@ const useQueue = (listingId: string, kind: UploadKind) => {
       send: (request) => sendFile({ api: api.staff, listingId, kind }, request),
       // The house's own list shows the file from here on.
       onArrived: refresh,
-      discard,
+      discard: (mediaId, file) => void discard(mediaId, file),
       onChange: setRows,
     });
     return queue.current;

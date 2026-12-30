@@ -3,11 +3,13 @@
 import { useRemoveMedia, useRetryMedia } from '@uplink/api-client';
 import type { StaffMedia } from '@uplink/contracts';
 import { formatNumber, isolate } from '@uplink/i18n';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { focusBeside, focusRow, focusSection } from '@/lib/focus-near';
+import { focusBeside, focusRow, focusSection, type RowFocus, rowFocus } from '@/lib/focus-near';
 import { Button, toast } from '@/ui';
 import type { UploadKind } from './file-check';
 import { FileRow } from './file-row';
+import { RemoveDialog } from './remove-dialog';
 import { canTryAgain } from './upload-problem';
 import type { UploadRow } from './upload-queue';
 import type { Uploads } from './use-uploads';
@@ -72,11 +74,55 @@ const StatusWords = ({ file }: { readonly file: StaffMedia }) => {
   return <span className="text-danger">{t(`dashboardUploads.failures.${failure}`)}</span>;
 };
 
+/** What goes when this file is removed; undefined for a failed one, which nobody can use. */
+const useRemoveWarning = ({ status }: StaffMedia) => {
+  const { t } = useTranslation();
+  switch (status) {
+    case 'ready':
+      return t('dashboardUploads.rows.removeReplaced');
+    case 'uploading':
+      return t('dashboardUploads.rows.removeUnfinished');
+    case 'processing':
+      return t('dashboardUploads.rows.removeChecking');
+    case 'failed':
+      return undefined;
+  }
+};
+
+/** Removes a failed file at once, and asks first for any other. */
+const useRemoval = (file: StaffMedia) => {
+  const { t } = useTranslation();
+  const remove = useRemoveMedia(file.listingId);
+  const warning = useRemoveWarning(file);
+  const [focus, setFocus] = useState<RowFocus>();
+  const removeAtOnce = (control: Element) => {
+    if (remove.isPending) return;
+    const goBeside = focusBeside(control);
+    const moveFocus = () => {
+      // Only when it was lost with this row, not when the person went on meanwhile.
+      const { activeElement } = document;
+      if (activeElement === control || activeElement === document.body) goBeside();
+    };
+    // Not callbacks of `mutate`: those are dropped, as this row is gone by then.
+    void remove
+      .mutateAsync(file.id)
+      .then(moveFocus, () => toast.error(t('dashboardUploads.removeProblems.failed')));
+  };
+  const start = (control: HTMLElement) => {
+    if (warning === undefined) removeAtOnce(control);
+    else setFocus(rowFocus(control));
+  };
+  const close = () => {
+    setFocus(undefined);
+  };
+  return { start, warning, focus, close };
+};
+
 /** A file the house has, but does not show: not ready yet, failed, or replaced. */
 const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name: string }) => {
   const { t } = useTranslation();
-  const remove = useRemoveMedia(file.listingId);
   const retry = useRetryMedia(file.listingId);
+  const { start, warning, focus, close } = useRemoval(file);
   return (
     <FileRow
       name={name}
@@ -91,24 +137,42 @@ const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name
       })}
       close={{
         label: t('dashboardUploads.rows.remove', { file: isolate(name) }),
-        onClick: (control) => {
-          if (remove.isPending) return;
-          const goBeside = focusBeside(control);
-          const moveFocus = () => {
-            // Only when it was lost with this row, not when the person went on meanwhile.
-            const { activeElement } = document;
-            if (activeElement === control || activeElement === document.body) goBeside();
-          };
-          // Not callbacks of `mutate`: those are dropped, as this row is gone by then.
-          void remove
-            .mutateAsync(file.id)
-            .then(moveFocus, () => toast.error(t('dashboardUploads.removeProblems.failed')));
-        },
+        onClick: start,
       }}
     >
       <StatusWords file={file} />
+      {focus !== undefined && warning !== undefined && (
+        <RemoveDialog
+          file={file}
+          title={t('dashboardUploads.rows.removeTitle', { file: isolate(name) })}
+          body={warning}
+          action={t('dashboardUploads.rows.removeConfirm')}
+          onRemoved={() => {
+            focus.markRemoved();
+            close();
+          }}
+          onReturnFocus={focus.restore}
+          onClose={close}
+        />
+      )}
     </FileRow>
   );
+};
+
+/** What a screen reader hears when it changes: files left, files that failed, or all done. */
+const useSummary = (rows: readonly UploadRow[], onHouse: readonly StaffMedia[]) => {
+  const { t } = useTranslation();
+  const count = (...states: UploadRow['state'][]) =>
+    rows.filter(({ state }) => states.includes(state)).length;
+  const left = count('waiting', 'sending');
+  const failed = count('failed') + onHouse.filter(({ status }) => status === 'failed').length;
+  const words = [];
+  if (left > 0) words.push(t('dashboardUploads.rows.left', { files: formatNumber(left) }));
+  if (failed > 0) words.push(t('dashboardUploads.rows.failed', { files: formatNumber(failed) }));
+  if (rows.length > 0 && left + count('failed') === 0) {
+    words.push(t('dashboardUploads.rows.allSent'));
+  }
+  return words.join('. ');
 };
 
 /**
@@ -135,14 +199,8 @@ export const FilesOnTheirWay = ({
   const onHouse = [...unready, ...replaced];
   const nameOf = (id: string) =>
     uploads.rows.find(({ mediaId }) => mediaId === id)?.name ?? t(`dashboardUploads.rows.${kind}`);
-  const left = picked.filter(({ state }) => state === 'waiting' || state === 'sending').length;
   const failed = picked.filter(({ problem }) => problem !== undefined && canTryAgain(problem));
-  const summary =
-    left > 0
-      ? t('dashboardUploads.rows.left', { files: formatNumber(left) })
-      : uploads.rows.length > 0 && picked.length === 0
-        ? t('dashboardUploads.rows.allSent')
-        : '';
+  const summary = useSummary(uploads.rows, unready);
   return (
     <>
       <p role="status" className="sr-only">

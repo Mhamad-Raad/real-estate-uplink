@@ -1,8 +1,7 @@
 'use client';
 
-import { useListingMedia, useRefreshListing } from '@uplink/api-client';
+import { useListingMedia, useRefreshListingOnNews } from '@uplink/api-client';
 import type { StaffListing, StaffMedia } from '@uplink/contracts';
-import { useEffect, useRef } from 'react';
 
 const newest = (files: readonly StaffMedia[]) =>
   files.reduce<StaffMedia | undefined>(
@@ -32,15 +31,6 @@ const newsFor = (listing: StaffListing, files: readonly StaffMedia[]) => {
 /** The files of a house. When one becomes ready or goes away, the house is read again too. */
 export const useHouseFiles = (listing: StaffListing) => {
   const media = useListingMedia(listing.id);
-  const refresh = useRefreshListing(listing.id);
-  const latest = useRef(refresh);
-  useEffect(() => {
-    latest.current = refresh;
-  });
-  const news = media.data === undefined ? '' : newsFor(listing, media.data);
-  // Once for each piece of news, so two answers that never agree cannot go round forever.
-  useEffect(() => {
-    if (news !== '') void latest.current();
-  }, [news]);
+  useRefreshListingOnNews(listing.id, media.data === undefined ? '' : newsFor(listing, media.data));
   return media;
 };

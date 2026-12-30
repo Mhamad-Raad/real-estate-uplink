@@ -8,7 +8,7 @@ const fileOf = (name: string) => new File(['12345678'], name, { type: 'image/jpe
 const setup = () => {
   let rows: readonly UploadRow[] = [];
   const running = new Map<string, { request: SendRequest; end: (error?: Error) => void }>();
-  const discard = vi.fn<(mediaId: string) => void>();
+  const discard = vi.fn<(mediaId: string, file: { name: string; isWhole: boolean }) => void>();
   const send = vi.fn(
     (request: SendRequest) =>
       new Promise<void>((resolve, reject) => {
@@ -106,7 +106,7 @@ describe('the upload queue', () => {
     queue.remove(row('d')?.id ?? '');
     queue.remove(row('a')?.id ?? '');
     await vi.waitFor(() => {
-      expect(discard).toHaveBeenCalledWith('media-a');
+      expect(discard).toHaveBeenCalledWith('media-a', expect.anything());
     });
     running.get('b')?.end();
     await isRunning('c');
@@ -180,7 +180,7 @@ describe('the upload queue', () => {
     queue.close();
     running.get('a')?.end();
     await vi.waitFor(() => {
-      expect(discard).toHaveBeenCalledWith('media-a');
+      expect(discard).toHaveBeenCalledWith('media-a', expect.anything());
     });
   });
 
@@ -194,8 +194,71 @@ describe('the upload queue', () => {
     await isRunning('a');
     running.get('a')?.end();
     await vi.waitFor(() => {
-      expect(discard).toHaveBeenCalledWith('media-a');
+      expect(discard).toHaveBeenCalledWith('media-a', expect.anything());
     });
+  });
+
+  it('clears a file cancelled at the end before anything else is read', async () => {
+    const { queue, add, row, send, onArrived, discard } = setup();
+    let end: () => void = () => undefined;
+    send.mockImplementation((request) => {
+      request.onStarted('media-a');
+      request.onProgress(8);
+      return new Promise((resolve) => (end = resolve));
+    });
+    add('a');
+    await vi.waitFor(() => {
+      expect(row('a')?.percent).toBe(100);
+    });
+    queue.remove(row('a')?.id ?? '');
+    end();
+    await vi.waitFor(() => {
+      expect(discard).toHaveBeenCalledExactlyOnceWith('media-a', { name: 'a', isWhole: true });
+    });
+    expect(onArrived).not.toHaveBeenCalled();
+  });
+
+  it('clears a file cancelled while the list is read, without waiting for the list', async () => {
+    const { queue, add, isRunning, running, row, onArrived, discard } = setup();
+    onArrived.mockReturnValue(new Promise(() => undefined));
+    add('a');
+    await isRunning('a');
+    running.get('a')?.end();
+    await vi.waitFor(() => {
+      expect(onArrived).toHaveBeenCalled();
+    });
+    queue.remove(row('a')?.id ?? '');
+    expect(discard).toHaveBeenCalledExactlyOnceWith('media-a', { name: 'a', isWhole: true });
+  });
+
+  it('clears a cancelled file also when the same one was picked again', async () => {
+    const { queue, row, send, discard } = setup();
+    const ends: (() => void)[] = [];
+    send.mockImplementation((request) => {
+      request.onStarted(`media-${String(ends.length + 1)}`);
+      request.onProgress(8);
+      return new Promise((resolve) => ends.push(resolve));
+    });
+    const item = { file: fileOf('a'), contentType: 'image/jpeg' } as const;
+    queue.add(item);
+    await vi.waitFor(() => {
+      expect(ends).toHaveLength(1);
+    });
+    queue.remove(row('a')?.id ?? '');
+    expect(queue.add(item)).toBe(true);
+    await vi.waitFor(() => {
+      expect(ends).toHaveLength(2);
+    });
+    ends[0]?.();
+    await vi.waitFor(() => {
+      expect(discard).toHaveBeenCalledExactlyOnceWith('media-1', { name: 'a', isWhole: true });
+    });
+    expect(row('a')).toMatchObject({ state: 'sending', mediaId: 'media-2' });
+    ends[1]?.();
+    await vi.waitFor(() => {
+      expect(row('a')?.state).toBe('sent');
+    });
+    expect(discard).toHaveBeenCalledOnce();
   });
 
   it('clears what was not finished when the page is left', async () => {
@@ -208,7 +271,7 @@ describe('the upload queue', () => {
     });
     queue.close();
     await vi.waitFor(() => {
-      expect(discard.mock.calls).toEqual([['media-b']]);
+      expect(discard.mock.calls.map(([id]) => id)).toEqual(['media-b']);
     });
   });
 });

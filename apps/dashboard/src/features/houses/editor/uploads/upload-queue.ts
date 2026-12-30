@@ -27,8 +27,11 @@ type QueueOptions = {
   readonly send: (request: SendRequest) => Promise<void>;
   /** The house has the whole file; the row stays until this is done, so nothing blinks. */
   readonly onArrived: () => Promise<void>;
-  /** Clears a file from the house that was started and will not be finished. */
-  readonly discard: (mediaId: string) => void;
+  /** Clears a file from the house that was cancelled, or started and will not be finished. */
+  readonly discard: (
+    mediaId: string,
+    file: { readonly name: string; readonly isWhole: boolean },
+  ) => void;
   readonly onChange: (rows: readonly UploadRow[]) => void;
 };
 
@@ -143,32 +146,48 @@ export class UploadQueue {
     if (item === undefined) return;
     this.items.delete(id);
     item.isCancelled = !this.isClosed;
+    // One that is being sent is cleared when that has ended.
     if (item.controller !== undefined) item.controller.abort();
-    else if (item.state === 'failed') this.discard(item);
+    else if (item.state !== 'sent') this.discard(item);
   }
 
   /** Clears what arrived of a file; leaving the page keeps one that may be whole. */
-  private discard({ mediaId, isWhole, isCancelled }: Item) {
-    if (mediaId === undefined || (isWhole === true && isCancelled !== true)) return;
-    this.options.discard(mediaId);
+  private discard({ file, mediaId, isWhole = false, isCancelled = false }: Item) {
+    if (mediaId === undefined || (isWhole && !isCancelled)) return;
+    this.options.discard(mediaId, { name: file.name, isWhole });
+  }
+
+  /** Still in the list itself; the same file picked again has the same id. */
+  private isListed(id: string, item: Item) {
+    return this.items.get(id) === item;
   }
 
   private async sendOne(id: string) {
     const item = this.items.get(id);
-    if (item === undefined) return;
+    // Also when a file cancelled in the queue was picked again: its first turn sends it.
+    if (item?.state !== 'waiting' || item.controller !== undefined) return;
+    const isSent = await this.trySending(id, item);
+    if (!this.isListed(id, item)) {
+      this.discard(item);
+    } else if (isSent) {
+      await this.options.onArrived();
+      if (this.isListed(id, item)) this.succeed(id, item);
+    }
+  }
+
+  private async trySending(id: string, item: Item) {
     const controller = new AbortController();
     item.controller = controller;
     try {
       if (this.isSignedOut) controller.abort();
       await this.run(id, item, controller.signal);
       item.isWhole = true;
-      await this.options.onArrived();
-      if (this.items.has(id)) this.succeed(id, item);
+      return true;
     } catch (error) {
-      if (this.items.has(id)) this.fail(id, item, error);
+      if (this.isListed(id, item)) this.fail(id, item, error);
+      return false;
     } finally {
       delete item.controller;
-      if (!this.items.has(id)) this.discard(item);
     }
   }
 
@@ -188,7 +207,7 @@ export class UploadQueue {
       },
       onProgress: (bytesUploaded) => {
         item.isWhole = bytesUploaded >= file.size;
-        if (!this.items.has(id)) return;
+        if (!this.isListed(id, item)) return;
         const progress = { uploadStarted: Date.now(), bytesUploaded, bytesTotal: file.size };
         this.uppy.emit('upload-progress', this.uppy.getFile(id), progress);
       },

@@ -39,6 +39,13 @@ export const dashboardUploads = {
       remove: 'حذف {{file}}',
       left: 'ملفات ما زالت تُرسل: {{files}}',
       allSent: 'أُرسلت كل الملفات',
+      failed: 'ملفات ما انضافت: {{files}}',
+      cancelledLate: 'وصل {{file}} قبل الإلغاء، لذلك بقي على العقار.',
+      removeTitle: 'حذف {{file}}؟',
+      removeConfirm: 'حذف الملف',
+      removeReplaced: 'تُحذف هذه الاتفاقية الموقعة السابقة نهائيًا.',
+      removeUnfinished: 'ممكن أحد ما زال يرسل هذا الملف. الحذف يوقف الإرسال.',
+      removeChecking: 'يُحذف الملف نهائيًا.',
     },
     problems: {
       empty: 'الملف فارغ.',

@@ -36,6 +36,13 @@ export const dashboardUploads = {
       remove: 'سڕینەوەی {{file}}',
       left: 'ئەو فایلانەی هێشتا دەنێردرێن: {{files}}',
       allSent: 'هەموو فایلەکان نێردران',
+      failed: 'ئەو فایلانەی زیاد نەکران: {{files}}',
+      cancelledLate: '{{file}} پێش هەڵوەشاندنەوە گەیشتبوو، بۆیە هێشتا لەسەر خانووەکەیە.',
+      removeTitle: '{{file}} بسڕدرێتەوە؟',
+      removeConfirm: 'سڕینەوەی فایلەکە',
+      removeReplaced: 'ئەم ڕێککەوتنە واژۆکراوەی پێشوو بۆ هەمیشە دەسڕدرێتەوە.',
+      removeUnfinished: 'لەوانەیە کەسێک هێشتا ئەم فایلە بنێرێت. سڕینەوە دەیوەستێنێت.',
+      removeChecking: 'فایلەکە بۆ هەمیشە دەسڕدرێتەوە.',
     },
     problems: {
       empty: 'فایلەکە بەتاڵە.',
