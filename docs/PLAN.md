@@ -183,8 +183,10 @@ apps/api/src/
 | `audit_log` | actor_id, action, entity, entity_id, before (jsonb), after (jsonb), ip, at |
 | `settings` | key, value (jsonb), version, updated_at, updated_by: one row per group (`contact`, `minSupportedVersion` per platform, `exchangeRate` with `usdToIqd`, `featureFlags`, `cities` = the ids of the cities on offer, in order). A row's updated_at and updated_by are its group's last change, so the rate's "last updated" is its row's |
 
-Indexes: GIST on `listings.location` and `listings.public_location`; partial indexes on `status = 'published'`; composite for common
-filters (deal, payment, property_type, area_id, price_usd_cents); trigram GIN on `search_text`;
+Indexes: GIST on `listings.location`; partial indexes on the houses customers can see (published, reserved,
+sold or rented, not deleted): GIST on `public_location::geometry` for the map box, composite for common filters
+(deal, payment, property_type, area_id, price_usd_cents), newest (`published_at` desc, code) and
+`price_usd_cents`; trigram GIN on `search_text`;
 staff list orders (updated, status and updated, USD price) on houses not deleted;
 `events (listing_id, created_at)`.
 

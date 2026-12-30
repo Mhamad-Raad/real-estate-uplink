@@ -64,7 +64,9 @@ const guardHistory = (mayLeave: () => boolean) => {
     isReturning = true;
     const now = historyPosition();
     // An entry without a position was not written by the router; take it for Back, the usual press.
-    window.history.go(position === undefined || now === undefined ? 1 : position - now);
+    // So is one with this page's own number: going nowhere would reload the page.
+    const steps = position === undefined || now === undefined ? 1 : position - now;
+    window.history.go(steps === 0 ? 1 : steps);
   };
   return setHistoryGuard(ask);
 };

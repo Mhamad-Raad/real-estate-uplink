@@ -75,6 +75,10 @@ const envShape = z.object({
   // networks, so the limits are high; they stop a single client flooding the API.
   RATE_LIMIT_APP_CONFIG_PER_MINUTE: perMinute.default(1200),
   RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE: perMinute.default(600),
+  RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE: perMinute.default(600),
   // Media storage: Cloudflare R2 through its S3 API on servers, MinIO locally (`pnpm db:up`).
   // The private bucket holds uploads and documents and is never public; the public one (house
   // photos, panoramas) is read at MEDIA_PUBLIC_ORIGIN: photo URLs are this plus the file's storage

@@ -1,13 +1,15 @@
 import type { ListingWrite } from '@uplink/contracts';
-import { sampleAreaId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { createSamples, sampleAreaId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { createHttpApi } from '../src/http/index.ts';
 import { createIdempotencyKey } from '../src/index.ts';
 import { createSampleApi, createSampleStaffAuth, SAMPLE_STAFF_AUTH } from '../src/sample/index.ts';
 import {
+  describePublicListingsContract,
   describeStaffAreasContract,
   describeStaffAuthContract,
   describeStaffListingsContract,
   describeStaffSettingsContract,
+  type PublicListingsApi,
 } from '../src/testing/index.ts';
 import { sampleServer } from './support/sample-server.ts';
 
@@ -15,7 +17,7 @@ const now = () => SAMPLE_EPOCH;
 const member = { ...SAMPLE_STAFF_AUTH, nextCode: () => SAMPLE_STAFF_AUTH.code };
 
 const sample = () => ({
-  staff: createSampleApi({ now }).staff,
+  ...createSampleApi({ now }),
   auth: createSampleStaffAuth({ now }),
 });
 
@@ -36,6 +38,24 @@ const newHouse = (): ListingWrite => ({
 /** The HTTP adapter against a stand-in API that answers from a fresh sample. */
 const overHttp = () =>
   createHttpApi({ baseUrl: 'https://api.test', fetch: sampleServer(sample()) });
+
+/** The farm UPL-0005 hides its place; UPL-0010 is a draft. */
+const hiddenHouse = () => {
+  const farm = createSamples().listings.find(({ code }) => code === 'UPL-0005');
+  if (farm === undefined) throw new Error('The samples have no UPL-0005');
+  return { code: farm.code, exact: farm.location };
+};
+const publicWorld = (api: PublicListingsApi) => () =>
+  Promise.resolve({
+    api,
+    cityId: sampleAreaId('slemani'),
+    otherCityId: sampleAreaId('erbil'),
+    shownCode: 'UPL-0001',
+    hidden: hiddenHouse(),
+    draftCode: 'UPL-0010',
+  });
+describePublicListingsContract('sample', publicWorld(sample().public));
+describePublicListingsContract('http on a stand-in API', publicWorld(overHttp().public));
 
 describeStaffAreasContract('sample', () => Promise.resolve(sample().staff));
 describeStaffSettingsContract('sample', () => Promise.resolve(sample().staff));

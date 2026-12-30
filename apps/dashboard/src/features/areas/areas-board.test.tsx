@@ -123,7 +123,7 @@ describe('editing an area someone else changed first', () => {
   const CONFLICT = 'Someone else changed this area first';
   const nameField = () => screen.getByLabelText<HTMLInputElement>('Name in English');
 
-  const conflicting = async () => {
+  const conflicting = async ({ latency = 0 } = {}) => {
     const api = createSampleApi({ now });
     show(api);
     await press('Edit Slemani');
@@ -134,6 +134,7 @@ describe('editing an area someone else changed first', () => {
     const area = { kind, parentId, name: { ...name, en: 'Theirs' }, aliases, centroid, mapView };
     await api.staff.updateArea(id, { version, area });
     fireEvent.change(nameField(), { target: { value: 'Mine' } });
+    api.controls.setLatency(latency);
     answer('Save the area');
     await screen.findByText(CONFLICT);
     return api;
@@ -156,6 +157,25 @@ describe('editing an area someone else changed first', () => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
     await areaNamed(api, 'Mine');
+  });
+
+  it('never sends an old text with their version, when reopened during a Reload', async () => {
+    // Slow enough that the list still has the old name when the area is opened again.
+    const api = await conflicting({ latency: 200 });
+    answer('Reload');
+    answer('Close');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    await press('Edit Slemani');
+    expect(nameField().value).toBe('Slemani');
+    // The tree has their name once the reload is done.
+    await waitFor(() => {
+      expect(screen.getAllByText(/Theirs/).length).toBeGreaterThan(0);
+    });
+    answer('Save the area');
+    await screen.findByText(CONFLICT);
+    await areaNamed(api, 'Theirs');
   });
 
   it('switches every field off while a save runs', async () => {
