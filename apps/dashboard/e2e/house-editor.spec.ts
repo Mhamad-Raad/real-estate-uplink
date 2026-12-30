@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { writeOf } from '../src/features/houses/editor/form/listing-write';
 import {
   answerLeaveQuestion,
@@ -7,6 +7,7 @@ import {
   setPreferenceCookies,
   THEMES,
 } from './helpers';
+import { expect, test } from './test';
 
 const CODE = 'UPL-0001';
 /** Codes are shown wrapped in direction marks, so they never flip in Kurdish or Arabic. */

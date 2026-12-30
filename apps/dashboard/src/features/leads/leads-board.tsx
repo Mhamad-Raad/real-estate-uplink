@@ -118,7 +118,7 @@ const Board = ({
   const accessibility = useAccessibility(leads);
   const columns = useMemo(() => leadColumns(leads), [leads]);
   return (
-    <DragDropProvider plugins={(defaults) => [...defaults, accessibility]}>
+    <DragDropProvider plugins={(defaults) => [...defaults, ...accessibility]}>
       <div
         role="region"
         aria-label={t('dashboardLeads.board')}

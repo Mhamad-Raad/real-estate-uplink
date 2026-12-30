@@ -1,5 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 // The sample sign-in (createSampleStaffAuth in packages/api-client). No real account is behind it.
 const EMAIL = 'team.sample@example.com';
