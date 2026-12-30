@@ -122,12 +122,21 @@ export const PricesTab = ({
 }) => {
   const { t } = useTranslation();
   const state = useListingForm(listing, pricesSlice, onReload);
-  const { form } = state;
+  return (
+    <ListingFormFrame state={state} label={t('dashboardHouses.prices.heading')}>
+      <PricesFields form={state.form} />
+    </ListingFormFrame>
+  );
+};
+
+/** Currency, both prices, how it is paid, and what customers will see. */
+export const PricesFields = ({ form }: { readonly form: Form }) => {
+  const { t } = useTranslation();
   const currency: Currency = useWatch({ control: form.control, name: 'price.currency' });
   const unit = t(`dashboardHouses.prices.currencies.${currency}`);
   const amountHint = t('dashboardHouses.prices.amountHint', { unit });
   return (
-    <ListingFormFrame state={state} label={t('dashboardHouses.prices.heading')}>
+    <>
       <FormSection title={t('dashboardHouses.prices.heading')}>
         <SelectField<PricesValues, Currency>
           form={form}
@@ -170,6 +179,6 @@ export const PricesTab = ({
         <TermsFields form={form} unit={unit} />
       </FormSection>
       <Preview form={form} />
-    </ListingFormFrame>
+    </>
   );
 };

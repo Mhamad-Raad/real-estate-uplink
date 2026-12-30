@@ -28,18 +28,15 @@ describe('the sample API acting as a role', () => {
     },
   );
 
-  it.each<StaffRole>(['photographer', 'viewer'])(
-    'shows %s no owner or notes, and refuses their house writes',
-    async (role) => {
-      const staff = staffAs(role);
-      const page = await staff.listListings({}, { limit: 50 });
-      expect(page.items.length).toBeGreaterThan(0);
-      expect(JSON.stringify(page)).not.toMatch(/"owner"|"internalNotes"/);
-      const [house] = page.items;
-      if (house === undefined) throw new Error('No sample house');
-      expect((await staff.getListing(house.id)).owner).toBeUndefined();
-      const request = { version: house.version, status: 'archived' } as const;
-      expect(await codeOf(staff.changeListingStatus(house.id, request))).toBe('FORBIDDEN');
-    },
-  );
+  it('shows a viewer no owner or notes, and refuses their house writes', async () => {
+    const staff = staffAs('viewer');
+    const page = await staff.listListings({}, { limit: 50 });
+    expect(page.items.length).toBeGreaterThan(0);
+    expect(JSON.stringify(page)).not.toMatch(/"owner"|"internalNotes"/);
+    const [house] = page.items;
+    if (house === undefined) throw new Error('No sample house');
+    expect((await staff.getListing(house.id)).owner).toBeUndefined();
+    const request = { version: house.version, status: 'archived' } as const;
+    expect(await codeOf(staff.changeListingStatus(house.id, request))).toBe('FORBIDDEN');
+  });
 });

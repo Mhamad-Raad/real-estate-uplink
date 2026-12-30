@@ -1,5 +1,10 @@
-import type { ListingWrite } from '@uplink/contracts';
-import { createSamples, sampleAreaId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import type { ListingWrite, StaffRole } from '@uplink/contracts';
+import {
+  createSamples,
+  sampleAreaId,
+  sampleListingId,
+  SAMPLE_EPOCH,
+} from '@uplink/contracts/samples';
 import { createHttpApi } from '../src/http/index.ts';
 import { createIdempotencyKey } from '../src/index.ts';
 import { createSampleApi, createSampleStaffAuth, SAMPLE_STAFF_AUTH } from '../src/sample/index.ts';
@@ -9,6 +14,7 @@ import {
   describeStaffAuthContract,
   describeStaffListingsContract,
   describeStaffSettingsContract,
+  type ListingsApi,
   type PublicListingsApi,
 } from '../src/testing/index.ts';
 import { sampleServer } from './support/sample-server.ts';
@@ -16,8 +22,8 @@ import { sampleServer } from './support/sample-server.ts';
 const now = () => SAMPLE_EPOCH;
 const member = { ...SAMPLE_STAFF_AUTH, nextCode: () => SAMPLE_STAFF_AUTH.code };
 
-const sample = () => ({
-  ...createSampleApi({ now }),
+const sample = (actAs: StaffRole = 'owner') => ({
+  ...createSampleApi({ now, actAs }),
   auth: createSampleStaffAuth({ now }),
 });
 
@@ -36,8 +42,8 @@ const newHouse = (): ListingWrite => ({
 });
 
 /** The HTTP adapter against a stand-in API that answers from a fresh sample. */
-const overHttp = () =>
-  createHttpApi({ baseUrl: 'https://api.test', fetch: sampleServer(sample()) });
+const overHttp = (actAs?: StaffRole) =>
+  createHttpApi({ baseUrl: 'https://api.test', fetch: sampleServer(sample(actAs)) });
 
 /** The farm UPL-0005 hides its place; UPL-0010 is a draft. */
 const hiddenHouse = () => {
@@ -60,12 +66,20 @@ describePublicListingsContract('http on a stand-in API', publicWorld(overHttp().
 describeStaffAreasContract('sample', () => Promise.resolve(sample().staff));
 describeStaffSettingsContract('sample', () => Promise.resolve(sample().staff));
 describeStaffAuthContract('sample', () => Promise.resolve({ auth: sample().auth, member }));
-// Only the sample adapter has the house calls so far; the HTTP adapter runs this once it has them.
-describeStaffListingsContract('sample', () =>
-  Promise.resolve({ staff: sample().staff, write: newHouse, newKey: createIdempotencyKey }),
-);
+const listingsWorld = (as: (role: StaffRole) => { readonly staff: ListingsApi }) => ({
+  staff: as('owner').staff,
+  viewer: as('viewer').staff,
+  photographer: as('photographer').staff,
+  houseWithPhotos: () => Promise.resolve(sampleListingId(1)),
+  write: newHouse,
+  newKey: createIdempotencyKey,
+});
+describeStaffListingsContract('sample', () => Promise.resolve(listingsWorld(sample)));
 
 describeStaffAreasContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
+describeStaffListingsContract('http on a stand-in API', () =>
+  Promise.resolve(listingsWorld(overHttp)),
+);
 describeStaffSettingsContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
 describeStaffAuthContract('http on a stand-in API', () =>
   Promise.resolve({ auth: overHttp().auth, member }),

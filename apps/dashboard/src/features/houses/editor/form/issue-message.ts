@@ -62,6 +62,7 @@ export const issueMessage = (issue: Issue, t: TFunction): string => {
         ? t('dashboardHouses.errors.amountTooBig')
         : t('dashboardHouses.errors.max', { max: formatNumber(Number(issue.maximum)) });
     case 'invalid_format':
+      if (issue.input === '') return t('dashboardHouses.errors.required');
       return isPhone ? t('dashboardHouses.errors.phone') : t('dashboardHouses.errors.invalid');
     case 'custom':
       if (isPhone) return t('dashboardHouses.errors.phone');

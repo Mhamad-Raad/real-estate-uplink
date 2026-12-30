@@ -17,7 +17,7 @@ import type { StaffContext } from '../../src/shared/kernel/staff-context.ts';
 import { CITY_ID, NEIGHBOURHOOD_ID } from './area-fixtures.ts';
 import { listingWrite } from './listing-fixtures.ts';
 import { inMemoryMedia } from './media-use-cases.ts';
-import { routeDatabase } from './route-database.ts';
+import { routeDatabase, type RouteDatabaseOptions } from './route-database.ts';
 
 export const as = (actor: Actor): StaffContext => ({
   actor,
@@ -36,8 +36,8 @@ export const houseIn = (title: string, overrides: Partial<ListingWrite> = {}): L
  * The route database with the listings use cases on it, as `createUseCases` wires them, and the
  * write dependencies on the same transactions, for tests that swap one of them for a failing one.
  */
-export const listingDatabase = async (name: string) => {
-  const database = await routeDatabase(name);
+export const listingDatabase = async (name: string, options: RouteDatabaseOptions = {}) => {
+  const database = await routeDatabase(name, options);
   const { db } = database;
   const clock = { now: () => new Date() };
   const { transactions, executor } = createDrizzleTransactions(db);

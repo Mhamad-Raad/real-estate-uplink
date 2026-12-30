@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT } from './e2e/api/setup';
 
 // The dashboard against the real API on a throwaway database (apps/api/tests/e2e/serve.ts): sign-in,
-// two-factor setup, areas and sign-out, through the dashboard's own `/v1/staff/*`. One flow, in
+// two-factor setup, areas, houses and sign-out, through the dashboard's own `/v1/staff/*`. One flow, in
 // order, on one database, so a single worker.
 export default defineConfig({
   testDir: 'e2e/api',
@@ -10,8 +10,10 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
+  // The whole flow is one test: sign-in, areas and houses share one database.
+  timeout: 120_000,
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: DASHBOARD, trace: 'retain-on-failure' },
+  use: { baseURL: DASHBOARD, actionTimeout: 15_000, trace: 'retain-on-failure' },
   projects: [
     {
       name: 'desktop',

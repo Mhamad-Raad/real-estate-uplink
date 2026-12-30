@@ -35,7 +35,7 @@ export const HousePhoto = ({ photo, alt, sizes, className, isEager = false }: Ho
           fill
           sizes={sizes}
           loading={loading}
-          // Remote media has no image host in the config yet (Iteration 3).
+          // The worker already made every size and the media domain caches them.
           unoptimized
           className="object-cover"
         />

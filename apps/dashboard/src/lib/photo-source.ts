@@ -14,7 +14,7 @@ export type PhotoSource =
 
 /**
  * What `next/image` shows for a photo: the bundled file for a sample photo, or the largest size
- * the API offers. Real media gets its own image host in Iteration 3.
+ * the API offers, straight from the media domain.
  */
 export const photoSource = ({ variants, width, height }: Photo): PhotoSource => {
   const [smallest] = variants;

@@ -25,6 +25,7 @@ Facts only. No secrets, keys, passwords or personal data.
   for example the contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
+  (newest there: the new house page, the refusal reasons, the view-only and price history words),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
@@ -40,9 +41,11 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
-  on samples (Iteration 5 connects it). Next for listings: the dashboard
-  houses table and editor on the real API through the HTTP adapter (it must add the new port methods and
-  the create key)
+  on samples (Iteration 5 connects it). The dashboard houses table, the editor, photo order and the new
+  "Add a house" page (`/houses/new`) use the API when it is configured. **Left of #94, on its own branch:**
+  photo upload (Uppy: progress, retry, cancel, limits, processing state), photo removal and cover, the
+  private owner agreement with its short-lived link, their api-client calls, and the end-to-end run that
+  uploads and publishes. Until then a house added on the API cannot be published (it has no photos)
 - **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
@@ -698,9 +701,25 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard houses table keeps its filters and sort in the URL (`table-query.ts`), the page in local state;
   a neighbourhood filter counts only with a city.
 - Dashboard house editor: each tab is a `FormSlice` (`toValues`, `toWrite`) checked against
-  `listingWriteSchema` by one resolver (`editor/form/use-listing-form.ts`). A save sends the version the
+  `listingWriteSchema` by one resolver (`editor/form/listing-resolver.ts`). A save sends the version the
   fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
   is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
+- Dashboard new house page: one form per editor tab (`src/features/houses/new`), the same `*Fields` and
+  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `use-adding-house.ts` adds it
+  once: while an answer is lost, the fields are off and only the same house goes again with the same key; a
+  refusal switches them on and drops the key (the API keeps a refusal for its key for a day). It notes who
+  is signed in when it sends, and never sends again as another member or after 23 hours, as the API then no
+  longer knows the key. In those cases, after a `FORBIDDEN` or after three failed tries the page asks to look
+  in the Houses table and offers to start over with a new key.
+- Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
+  `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
+- A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
+  role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
+- With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
+  team and the activity log, so sample links between them and real houses do not match. A real house has no
+  tour, and its History tab lists only price changes until the log has a route.
+- `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
+  test: house steps are in `e2e/api/houses-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.

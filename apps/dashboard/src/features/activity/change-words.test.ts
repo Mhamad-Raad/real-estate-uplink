@@ -1,3 +1,4 @@
+import { createTranslator } from '@uplink/i18n/messages';
 import { describe, expect, it } from 'vitest';
 import { isChangeOnly, isKnownField, moneyOf, valueText } from './change-words';
 
@@ -48,5 +49,16 @@ describe('fields', () => {
     expect(isKnownField('somethingNew')).toBe(false);
     expect(isChangeOnly('terms')).toBe(true);
     expect(isChangeOnly('status')).toBe(false);
+  });
+});
+
+describe('the activity line of a change', () => {
+  it('says a status that starts with its own preposition once in Kurdish', () => {
+    const { t } = createTranslator('ckb');
+    const before = t('dashboardHouses.status.in_review');
+    const after = t('dashboardHouses.status.published');
+    expect(t('dashboardActivity.change', { field: 'بار', before, after })).toBe(
+      'بار: لە پشکنیندا بۆ بڵاوکراوە',
+    );
   });
 });

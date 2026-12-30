@@ -16,6 +16,8 @@ type LocationMapProps = {
   readonly start: Point;
   readonly label: string;
   readonly pinLabel: string;
+  /** Off for a role that may only look: the pin stays where it is. */
+  readonly canPick: boolean;
   readonly onPick: (point: Point) => void;
   /** Called when the map cannot draw, and with false once it has drawn. */
   readonly onFail: (hasFailed: boolean) => void;
@@ -40,6 +42,7 @@ export const LocationMap = ({
   start,
   label,
   pinLabel,
+  canPick,
   onPick,
   onFail,
 }: LocationMapProps) => {
@@ -49,7 +52,7 @@ export const LocationMap = ({
   const callbacks = useRef({ onPick, onFail });
   const scheme = useScheme();
   const locale = useUiLocale();
-  const first = useRef({ center: point ?? start, scheme, locale, pinLabel });
+  const first = useRef({ point, start, canPick, scheme, locale, pinLabel });
 
   useEffect(() => {
     callbacks.current = { onPick, onFail };
@@ -58,7 +61,8 @@ export const LocationMap = ({
   useEffect(() => {
     const element = container.current;
     if (!element) return undefined;
-    const { center, scheme: firstScheme, locale: firstLocale, pinLabel: firstPin } = first.current;
+    const { scheme: firstScheme, locale: firstLocale, ...opened } = first.current;
+    const center = opened.point ?? opened.start;
     let created: MapLibreMap;
     try {
       created = new MapLibreMap({
@@ -73,15 +77,18 @@ export const LocationMap = ({
       callbacks.current.onFail(true);
       return undefined;
     }
-    const pin = new Marker({ draggable: true, color: themes[firstScheme].color.accent })
-      .setLngLat([center.lng, center.lat])
-      .addTo(created);
-    pin.getElement().setAttribute('aria-label', firstPin);
+    const pin = new Marker({
+      draggable: opened.canPick,
+      color: themes[firstScheme].color.accent,
+    }).setLngLat([center.lng, center.lat]);
+    // No pin until there is a position, or the map would look answered when it is not.
+    if (opened.point !== undefined) pin.addTo(created);
+    pin.getElement().setAttribute('aria-label', opened.pinLabel);
     pin.on('dragend', () => {
       callbacks.current.onPick(toPoint(pin.getLngLat()));
     });
     created.on('click', (event) => {
-      pin.setLngLat(event.lngLat);
+      if (!opened.canPick) return;
       callbacks.current.onPick(toPoint(event.lngLat));
     });
     // After the first draw, an error is one tile or label that did not come; the map still works.
@@ -114,8 +121,12 @@ export const LocationMap = ({
   }, [scheme, locale]);
 
   useEffect(() => {
-    if (point === undefined) return;
-    marker.current?.setLngLat([point.lng, point.lat]);
+    if (point === undefined) {
+      marker.current?.remove();
+      return;
+    }
+    const pin = marker.current?.setLngLat([point.lng, point.lat]);
+    if (map.current && pin?.getElement().isConnected === false) pin.addTo(map.current);
     if (map.current && !map.current.getBounds().contains([point.lng, point.lat])) {
       map.current.setCenter([point.lng, point.lat]);
     }

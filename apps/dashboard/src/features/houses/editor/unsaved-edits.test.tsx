@@ -5,6 +5,7 @@ import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { messages } from '@uplink/i18n/messages';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
+import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { HouseTab } from './house-tab';
 import { useListingForm } from './form/use-listing-form';
@@ -17,7 +18,9 @@ const wrapperFor = (api: SampleApi) =>
   function Wrapper({ children }: { readonly children: ReactNode }) {
     return (
       <TranslatorProvider locale="en" words={messages.en}>
-        <UplinkApiProvider api={api}>{children}</UplinkApiProvider>
+        <StaffRoleProvider staff={undefined}>
+          <UplinkApiProvider api={api}>{children}</UplinkApiProvider>
+        </StaffRoleProvider>
       </TranslatorProvider>
     );
   };
@@ -158,6 +161,44 @@ describe('unsaved edits in the house editor', () => {
     expect(result.current.order.map(({ id }) => id)).toEqual(arranged);
     expect(result.current.isChanged).toBe(true);
     expect(result.current.trouble).toBeNull();
+  });
+
+  it('keeps a new photo order through a reload after someone changed the price', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    if (!house) throw new Error('No sample house');
+    const read = () => api.staff.getListing(house.id);
+    const useLoadedOrder = () => {
+      const { data = house, refetch } = useStaffListing(house.id);
+      return usePhotoOrder(data, async () => (await refetch()).data);
+    };
+    const { result } = renderHook(useLoadedOrder, { wrapper: wrapperFor(api) });
+    const ids = () => result.current.order.map(({ id }) => id);
+    act(() => {
+      result.current.move(0, 1);
+    });
+    const moved = ids();
+    const price = { ...house.price, ours: house.price.ours - 100 };
+    await api.staff.setListingPrices(house.id, { version: house.version, price });
+    act(() => {
+      result.current.save();
+    });
+    await waitFor(() => {
+      expect(result.current.trouble).toBe('conflict');
+    });
+    act(() => {
+      result.current.reload();
+    });
+    await waitFor(() => {
+      expect(result.current.trouble).toBeNull();
+    });
+    expect(ids()).toEqual(moved);
+    act(() => {
+      result.current.save();
+    });
+    await waitFor(async () => {
+      expect((await read()).photos.map(({ id }) => id)).toEqual(moved);
+    });
   });
 
   it('keeps what was typed when the reload after a conflict fails', async () => {
