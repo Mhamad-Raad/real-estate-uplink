@@ -81,12 +81,6 @@ const mountFollowing = async () => {
   return tour;
 };
 
-/** The page removes the viewer itself, so the clean-up after the test must not do it again. */
-const takeAway = (viewer: (typeof mounted)[number]) => {
-  viewer.destroy();
-  mounted.splice(mounted.indexOf(viewer), 1);
-};
-
 beforeEach(() => {
   FakeViewer.inFlight.clear();
   // As on an iPhone where the visitor allowed motion access.
@@ -201,17 +195,54 @@ describe('mountTourViewer taken away and put back', () => {
   it('opens the first room, and the one taken away stays silent', async () => {
     const first = mount();
     await settle();
-    takeAway(first.viewer);
+    first.viewer.destroy();
+    mounted.length = 0;
     const second = mount();
     await second.arrive();
     expect(second.heard).toMatchObject({ scenes: ['hall'], errors: [] });
     expect(first.heard).toMatchObject({ scenes: [], errors: [] });
+    // One request that ended with the first viewer's, and one of its own.
+    expect(second.page.loads).toHaveLength(2);
+  });
+
+  it('opens the first room again after going away on the way through a door', async () => {
+    const first = mount();
+    await first.arrive();
+    await first.tapDoor();
+    expect(first.loading()).toBe('kitchen');
+    first.viewer.destroy();
+    mounted.length = 0;
+    const second = mount();
+    await second.arrive();
+    await second.tapDoor();
+    await second.arrive();
+    expect(second.heard).toMatchObject({ scenes: ['hall', 'kitchen'], errors: [] });
+    expect(first.heard).toMatchObject({ scenes: ['hall'], errors: [] });
+  });
+
+  it('says once that the room it asked for again failed, and stops asking', async () => {
+    const first = mount();
+    await settle();
+    first.viewer.destroy();
+    mounted.length = 0;
+    const { page, heard } = mount();
+    await settle();
+    expect(page.loads).toHaveLength(2);
+    // The library leaves this rejection to the page, which reports each failure once.
+    const ignore = () => undefined;
+    process.on('unhandledRejection', ignore);
+    page.loads.at(-1)?.fail(new Error('Tile 0_0'));
+    await settle();
+    process.off('unhandledRejection', ignore);
+    expect(page.loads).toHaveLength(2);
+    expect(heard).toMatchObject({ scenes: [], errors: ['panorama'] });
   });
 
   // An error nobody catches fails the run.
   it('goes quietly before its first room was even asked for', async () => {
     const { viewer, page, heard } = mount();
-    takeAway(viewer);
+    viewer.destroy();
+    mounted.length = 0;
     await settle();
     expect(page.loads).toHaveLength(0);
     expect(heard).toMatchObject({ scenes: [], errors: [] });
@@ -219,6 +250,30 @@ describe('mountTourViewer taken away and put back', () => {
 });
 
 describe('mountTourViewer changing rooms', () => {
+  it('opens the first room with small tiles after a memory warning while it loads', async () => {
+    const { viewer, page, heard, arrive } = mount();
+    await settle();
+    viewer.switchToLowMemory();
+    await settle();
+    await arrive();
+    expect(heard).toMatchObject({ scenes: ['hall'], errors: [] });
+    expect(page.loads.at(-1)?.panorama).toMatchObject({ levels: [{ width: 4096 }] });
+  });
+
+  it('opens a room asked for again while the one asked for in between loads', async () => {
+    const { viewer, heard, loading, arrive } = mount();
+    await arrive();
+    viewer.goToScene('kitchen');
+    await settle();
+    viewer.goToScene('hall');
+    viewer.goToScene('kitchen');
+    await settle();
+    expect(loading()).toBe('kitchen');
+    await arrive();
+    expect(heard.scenes.at(-1)).toBe('kitchen');
+    expect(heard.errors).toEqual([]);
+  });
+
   it('opens the room behind the tapped door after a memory warning on the way', async () => {
     const { viewer, heard, loading, arrive, tapDoor } = mount();
     await arrive();

@@ -48,7 +48,10 @@ export const mediaSources = (): MediaSources => {
   };
 };
 
-/** Checked once when the server starts, so a missing or odd setting stops it there. */
+/**
+ * Checked once when the server starts. With a missing or odd setting the server stays up, but
+ * answers every request with a 500 and logs which one it is.
+ */
 export const assertMediaConfig = () => {
   mediaSources();
 };

@@ -10,7 +10,7 @@ import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.t
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
-import { forgetRoomOnItsWay, keepNewestLoad } from './steady-loading.ts';
+import { keepNewestLoad } from './steady-loading.ts';
 import { transitionFor, zoomsThrough } from './transition.ts';
 
 export type TourViewerEvents = {
@@ -296,21 +296,6 @@ const roomChanger = (
   };
 };
 
-const doorZoomFor = (viewer: Viewer) => {
-  const doorZoom = createDoorZoom(viewer);
-  viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
-  return doorZoom;
-};
-
-/** Keeps rooms loading through a cancelled request; what it returns gives up the one on its way. */
-const steadyLoading = (viewer: Viewer, tour: VirtualTourPlugin) => {
-  const stopLoading = keepNewestLoad(viewer);
-  return () => {
-    stopLoading();
-    forgetRoomOnItsWay(tour);
-  };
-};
-
 /** Shows a tour in `container`. Errors go to `onError`; nothing is thrown after this returns. */
 export const mountTourViewer = (
   container: HTMLElement,
@@ -328,9 +313,10 @@ export const mountTourViewer = (
     },
     isLowMemory: () => isLowMemory,
   });
-  const doorZoom = doorZoomFor(viewer);
+  keepNewestLoad(viewer);
+  const doorZoom = createDoorZoom(viewer);
+  viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
-  const stopLoading = steadyLoading(viewer, tour);
   const { announceWhenDrawn, cancel, stop } = announcerFor(viewer, rooms, events);
   const onFailure = (error: unknown) => {
     if (isAbortError(error)) return;
@@ -359,7 +345,6 @@ export const mountTourViewer = (
     destroy: () => {
       doorZoom.stop();
       stop();
-      stopLoading();
       viewer.destroy();
     },
   };

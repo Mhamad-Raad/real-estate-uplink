@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { FILE_POLICY, pagePolicy, TOAST_STYLES } from './content-security-policy';
 
 const directivesOf = (policy: string) =>
-  new Map(
+  Object.fromEntries(
     policy.split('; ').map((directive) => {
       const [name = '', ...sources] = directive.split(' ');
       return [name, sources];
@@ -23,54 +23,51 @@ const page = (isDevelopment = false) =>
     }),
   );
 
+/** The whole policy on purpose: a directive removed, added or loosened must fail here. */
+const PAGE = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'", "'nonce-abc123'", "'strict-dynamic'"],
+  'style-src': ["'self'", "'nonce-abc123'", ...TOAST_STYLES],
+  'style-src-attr': ["'unsafe-inline'"],
+  'img-src': ["'self'", 'data:', 'blob:', 'https://media.example.com'],
+  'font-src': ["'self'"],
+  'connect-src': [
+    "'self'",
+    'https://tiles.openfreemap.org',
+    'https://media.example.com',
+    'https://storage.example.com',
+  ],
+  'worker-src': ["'self'"],
+  'frame-src': ["'none'"],
+  'object-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'self'"],
+  'frame-ancestors': ["'none'"],
+};
+
 describe('the policy of a page', () => {
-  it('runs only scripts with the nonce, and what they load', () => {
-    expect(page().get('script-src')).toEqual(["'self'", "'nonce-abc123'", "'strict-dynamic'"]);
-    expect(page().get('object-src')).toEqual(["'none'"]);
-    expect(page().get('base-uri')).toEqual(["'self'"]);
+  it('allows our own files, and each outside host only for what it is for', () => {
+    expect(page()).toEqual(PAGE);
   });
 
-  it('takes style sheets from us, with the nonce, or the toast one', () => {
-    expect(page().get('style-src')).toEqual(["'self'", "'nonce-abc123'", ...TOAST_STYLES]);
-  });
-
-  it('shows media from its host, and uploads only by request', () => {
-    expect(page().get('img-src')).toEqual([
-      "'self'",
-      'data:',
-      'blob:',
-      'https://media.example.com',
-    ]);
-    expect(page().get('connect-src')).toEqual([
-      "'self'",
-      'https://tiles.openfreemap.org',
-      'https://media.example.com',
-      'https://storage.example.com',
-    ]);
-  });
-
-  it('is never framed, and has no wildcard or open scheme', () => {
-    expect(page().get('frame-ancestors')).toEqual(["'none'"]);
-    const sources = [...page().values()].flat();
-    expect(sources.filter((source) => source.includes('*'))).toEqual([]);
-    expect(sources).not.toContain('https:');
-    expect(sources).not.toContain('http:');
-  });
-
-  it('allows eval and loose styles in development only', () => {
-    const loose = (isDevelopment: boolean) =>
-      ["'unsafe-eval'", "'unsafe-inline'"].map((source) =>
-        ['script-src', 'style-src'].some((name) => page(isDevelopment).get(name)?.includes(source)),
-      );
-    expect(loose(false)).toEqual([false, false]);
-    expect(loose(true)).toEqual([true, true]);
+  it('in development also allows eval and loose styles, and nothing else', () => {
+    expect(page(true)).toEqual({
+      ...PAGE,
+      'script-src': [...PAGE['script-src'], "'unsafe-eval'"],
+      'style-src': ["'self'", "'unsafe-inline'"],
+    });
   });
 });
 
-it('answers that are not pages load nothing but the map tiles', () => {
-  const policy = directivesOf(FILE_POLICY);
-  expect(policy.get('default-src')).toEqual(["'none'"]);
-  expect(policy.get('connect-src')).toEqual(['https://tiles.openfreemap.org']);
+it('answers that are not pages load nothing but own scripts and the map tiles', () => {
+  expect(directivesOf(FILE_POLICY)).toEqual({
+    'default-src': ["'none'"],
+    'script-src': ["'self'"],
+    'connect-src': ['https://tiles.openfreemap.org'],
+    'base-uri': ["'none'"],
+    'form-action': ["'none'"],
+    'frame-ancestors': ["'none'"],
+  });
 });
 
 it('names the style sheet of the installed toast library', () => {

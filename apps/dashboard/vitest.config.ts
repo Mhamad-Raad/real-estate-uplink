@@ -11,6 +11,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}', 'e2e/perf/**/*.test.ts'],
     setupFiles: ['./tests/setup.ts'],
+    // The first test of a file also loads the screen it tests, which takes long on a busy CI machine.
+    testTimeout: 20_000,
     // React Query is bundled, so its React import goes through `dedupe` too.
     server: { deps: { inline: ['@tanstack/react-query'] } },
   },

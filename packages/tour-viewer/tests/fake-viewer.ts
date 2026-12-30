@@ -148,11 +148,11 @@ export class FakeViewer extends EventTarget {
     FakeViewer.inFlight.set(image, waiting);
     // Those waiting hear of it a moment later, and until then new requests still join.
     return () => {
-      queueMicrotask(() => {
+      setTimeout(() => {
         if (FakeViewer.inFlight.get(image) !== waiting) return;
         FakeViewer.inFlight.delete(image);
         for (const cancelled of waiting) cancelled();
-      });
+      }, 0);
     };
   }
 

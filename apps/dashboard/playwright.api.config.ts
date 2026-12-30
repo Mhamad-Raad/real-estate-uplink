@@ -2,8 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT, STORAGE_PORT } from './e2e/api/setup';
 
 // The dashboard against the real API on a throwaway database (apps/api/tests/e2e/serve.ts): sign-in,
-// two-factor setup, areas, houses, their files and sign-out, through the dashboard's own `/v1/staff/*`. One flow, in
-// order, on one database, so a single worker.
+// two-factor setup, areas, houses, their files and sign-out, through the dashboard's own
+// `/v1/staff/*`. One flow, in order, on one database, so a single worker.
 export default defineConfig({
   testDir: 'e2e/api',
   fullyParallel: false,
