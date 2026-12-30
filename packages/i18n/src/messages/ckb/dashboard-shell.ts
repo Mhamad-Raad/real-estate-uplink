@@ -3,6 +3,7 @@ export const dashboardShell = {
     skipToContent: 'بازدان بۆ ناوەڕۆک',
     notifications: 'ئاگادارکردنەوەکان',
     leaveWarning: 'بەبێ هەڵگرتنی گۆڕانکارییەکانت دەڕۆیت؟',
+    sampleNote: 'داتای نموونەیە: ڕاستەقینە نییە، و هیچ گۆڕانکارییەک لێرە هەڵناگیرێت.',
     nav: {
       label: 'بەشەکان',
       open: 'کردنەوەی بەشەکان',

@@ -1,5 +1,17 @@
 import type { UplinkApi } from '@uplink/api-client';
 import type { HttpApi } from '@uplink/api-client/http';
+import type { SampleSection } from '@/lib/sample-sections';
+
+/** The sections `withRealStaff` leaves on samples; take one out when its calls go to the API. */
+export const SAMPLE_SECTIONS: readonly SampleSection[] = [
+  'overview',
+  'tours',
+  'submissions',
+  'leads',
+  'home-sections',
+  'team',
+  'activity',
+];
 
 /**
  * What the API already serves (houses, areas and settings) comes from it; everything else stays on

@@ -1,7 +1,7 @@
 'use client';
 
 import type { ApiErrorCode } from '@uplink/contracts';
-import { type StaffApi, UplinkApiProvider } from '@uplink/api-client';
+import { createQueryClient, queryKeys, type StaffApi, UplinkApiProvider } from '@uplink/api-client';
 import { createHttpApi } from '@uplink/api-client/http';
 import {
   createSampleApi,
@@ -11,8 +11,10 @@ import {
 } from '@uplink/api-client/sample';
 import { type ReactNode, useState } from 'react';
 import type { ApiMode } from '@/lib/api-config';
+import { SampleSectionsProvider } from '@/lib/sample-sections';
+import { currentPage, signInPath } from '@/lib/sign-in-path';
 import { StaffAuthProvider } from '@/lib/staff-auth';
-import { withRealStaff } from './real-staff';
+import { SAMPLE_SECTIONS, withRealStaff } from './real-staff';
 
 /** A little delay, so loading states show as they will on a real network. */
 const LATENCY_MS = 300;
@@ -49,7 +51,9 @@ const createSample = (privateHouses: readonly PrivateSampleHouse[]) => {
 
 /** A session that ended while a page was open: start again at sign-in. */
 const toSignIn = () => {
-  if (!window.location.pathname.startsWith('/login')) window.location.assign('/login');
+  if (!window.location.pathname.startsWith('/login')) {
+    window.location.assign(signInPath(currentPage()));
+  }
 };
 
 const createApis = (mode: ApiMode, privateHouses: readonly PrivateSampleHouse[]) => {
@@ -63,6 +67,20 @@ const createApis = (mode: ApiMode, privateHouses: readonly PrivateSampleHouse[])
       return { api: withRealStaff(sample, http), auth: http.auth };
     }
   }
+};
+
+/**
+ * A server render reads a sample copy of its own, which knows nothing of what was changed in this
+ * tab. It serves for the first paint only: the browser's copy is read at once.
+ */
+const createClient = (mode: ApiMode) => {
+  const client = createQueryClient();
+  const sampled =
+    mode === 'sample'
+      ? [queryKeys.staff.all()]
+      : [queryKeys.staff.overview(), queryKeys.staff.activity()];
+  for (const queryKey of sampled) client.setQueryDefaults(queryKey, { initialDataUpdatedAt: 0 });
+  return client;
 };
 
 /**
@@ -80,9 +98,12 @@ export const DashboardApiProvider = ({
   readonly children: ReactNode;
 }) => {
   const [{ api, auth }] = useState(() => createApis(mode, privateHouses));
+  const [queryClient] = useState(() => createClient(mode));
   return (
-    <UplinkApiProvider api={api}>
-      <StaffAuthProvider auth={auth}>{children}</StaffAuthProvider>
+    <UplinkApiProvider api={api} queryClient={queryClient}>
+      <SampleSectionsProvider sections={mode === 'api' ? SAMPLE_SECTIONS : []}>
+        <StaffAuthProvider auth={auth}>{children}</StaffAuthProvider>
+      </SampleSectionsProvider>
     </UplinkApiProvider>
   );
 };

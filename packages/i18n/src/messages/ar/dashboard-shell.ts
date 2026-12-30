@@ -6,6 +6,7 @@ export const dashboardShell = {
     skipToContent: 'انتقل إلى المحتوى',
     notifications: 'الإشعارات',
     leaveWarning: 'تطلع بدون ما تحفظ تغييراتك؟',
+    sampleNote: 'بيانات تجريبية: مو حقيقية، وأي تغيير تسويه هنا ما ينحفظ.',
     nav: {
       label: 'الأقسام',
       open: 'فتح الأقسام',

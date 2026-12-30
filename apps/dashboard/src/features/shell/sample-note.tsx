@@ -1,0 +1,20 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useTranslation } from 'react-i18next';
+import { useIsSampleSection } from '@/lib/sample-sections';
+
+/** On the real API, says which pages still show made-up data, so nobody takes it for ours. */
+export const SampleNote = () => {
+  const { t } = useTranslation();
+  const isSample = useIsSampleSection(usePathname().split('/')[1] ?? '');
+  if (!isSample) return null;
+  return (
+    <p
+      role="note"
+      className="mb-6 rounded-input border border-warning bg-surface-2 p-3 text-body text-text"
+    >
+      {t('dashboard.sampleNote')}
+    </p>
+  );
+};
