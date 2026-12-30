@@ -17,6 +17,11 @@
       "allowedVersions": "<6.1"
     },
     {
+      "description": "Keep the map style types on the version the phone map library is built with",
+      "matchPackageNames": ["@maplibre/maplibre-gl-style-spec"],
+      "allowedVersions": "<27"
+    },
+    {
       "description": "Stay on the Node version the repo runs on",
       "matchPackageNames": ["node", "@types/node"],
       "allowedVersions": "<25"

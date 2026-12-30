@@ -483,6 +483,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@uplink/map-style':
+        specifier: workspace:*
+        version: link:../../packages/map-style
       '@uplink/tour-viewer':
         specifier: workspace:*
         version: link:../../packages/tour-viewer
@@ -823,8 +826,8 @@ importers:
   packages/map-style:
     dependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: ^27.6.0
-        version: 27.7.0
+        specifier: ~26.4.4
+        version: 26.4.4
       '@uplink/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens

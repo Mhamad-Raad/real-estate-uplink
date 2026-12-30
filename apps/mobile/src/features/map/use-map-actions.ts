@@ -8,7 +8,6 @@ import { duration } from '@uplink/design-tokens';
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 import { useReduceMotion } from '@/lib/reduce-motion';
-import type { City } from './cities';
 import { CLUSTER_LAYER, CLUSTER_MAX_ZOOM, MAX_ZOOM } from './pin-layers';
 import {
   clusterZoom,
@@ -16,7 +15,7 @@ import {
   pressedFeature,
   type PressedFeature,
 } from './pressed-feature';
-import type { PricePin } from './sample-pins';
+import type { City, PricePin } from './shapes';
 
 /** Past the last cluster zoom every pin stands alone, so this zoom always opens a cluster. */
 const OPENS_EVERY_CLUSTER = CLUSTER_MAX_ZOOM + 1;
