@@ -78,8 +78,9 @@ const ActivityHistory = ({ listing }: { readonly listing: StaffListing }) => {
     if (listing.version > 1) {
       return <p className="text-body text-text-2">{t('dashboardHouses.history.pricesOnly')}</p>;
     }
-    // Until the prices above are read, and when there are any, "nothing changed" would be wrong.
-    if (prices.data?.pages.some(({ items }) => items.length > 0) ?? prices.isPending) return null;
+    // Only once the prices above were read and there are none is it true that nothing changed.
+    const hasNoPrices = prices.data?.pages.every(({ items }) => items.length === 0) ?? false;
+    if (!hasNoPrices) return null;
     return (
       <EmptyState
         title={t('dashboardHouses.history.emptyTitle')}

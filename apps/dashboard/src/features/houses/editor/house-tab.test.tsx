@@ -272,6 +272,24 @@ describe('house editor tab', () => {
     expect(screen.queryByText('Nothing has changed yet')).toBeNull();
   });
 
+  it('does not say nothing changed when the prices could not be read', async () => {
+    const api = sampleApi();
+    const listing = { ...writeOf(await houseOf(api, 'UPL-0001')), featured: null };
+    const house = await api.staff.createListing(listing, {
+      idempotencyKey: 'a-key-for-one-new-house',
+    });
+    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    vi.spyOn(api.staff, 'listListingPrices').mockRejectedValue(
+      new UplinkApiError('FORBIDDEN', 'Not read'),
+    );
+    show(api, 'history', house.code);
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+    await waitFor(() => {
+      expect(document.querySelector('[aria-busy]')).toBeNull();
+    });
+    expect(screen.queryByText('Nothing has changed yet')).toBeNull();
+  });
+
   it('says when the API does not let this role save', async () => {
     const api = sampleApi();
     show(api, 'prices');

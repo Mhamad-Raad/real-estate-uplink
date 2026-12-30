@@ -14,10 +14,11 @@ export const dashboardHouses = {
       save: 'Add the house',
       added: 'House {{code}} added',
       failed: 'The house was not added. Please try again.',
-      unknown: 'We cannot tell if the house was added. Try again: it will not be added twice.',
-      unsaved: 'The house was added, but your last changes were not saved. Please try again.',
-      changed:
-        'The house was added, and someone else has changed it since. Open it from the Houses page to make your changes.',
+      unknown:
+        'We do not know yet if the house was added. Try again to find out: it will not be added twice. You can make changes once it opens.',
+      checkFirst:
+        'We could not find out if the house was added. Look for it on the Houses page first. If it is not there, add it again.',
+      openHouses: 'Open the Houses page',
       readOnly: 'Your role cannot add houses.',
     },
     status: {

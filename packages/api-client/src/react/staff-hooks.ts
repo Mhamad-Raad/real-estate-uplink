@@ -103,17 +103,6 @@ export const useCreateListing = () => {
   });
 };
 
-/** Saves onto a house added a moment ago, whose id was not known when the page opened. */
-export const useSaveAddedListing = () => {
-  const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: ({ id, ...request }: SaveListingRequest & { id: string }) =>
-      api.staff.saveListing(id, request),
-    onSuccess,
-  });
-};
-
 export const useSetListingPrices = (id: string) => {
   const api = useUplinkApi();
   const onSuccess = useListingSaved();

@@ -1,8 +1,7 @@
 'use client';
 
-import { useCreateListing, useSaveAddedListing } from '@uplink/api-client';
 import { type ListingWrite, listingWriteSchema, type StaffListing } from '@uplink/contracts';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { type DefaultValues, type FieldValues, useForm, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { FormSlice } from '../editor/form/form-slice';
@@ -19,7 +18,7 @@ import {
   NEW_PRICES,
   NEW_TRANSLATIONS,
 } from './new-house-values';
-import { createNewHouseSender, type NewHouseTrouble } from './send-new-house';
+import { useAddingHouse } from './use-adding-house';
 
 /** One part of the new house: the same fields and checks as its editor tab. */
 const usePart = <Values extends FieldValues>(
@@ -73,55 +72,30 @@ const useParts = () => {
   return { forms: { details, prices, location, translations }, allPass, writeNow };
 };
 
-type Failure = { readonly trouble: NewHouseTrouble; readonly error?: unknown };
-
 /** A new house on one page, sent as one draft. `onAdded` gets it once it is saved. */
 export const useNewHouse = (onAdded: (house: StaffListing) => void) => {
-  const { mutateAsync: create } = useCreateListing();
-  const { mutateAsync: save } = useSaveAddedListing();
-  const [send] = useState(() => createNewHouseSender({ create, save }));
-  const [progress, setProgress] = useState<'editing' | 'saving' | 'added'>('editing');
-  const [failure, setFailure] = useState<Failure>();
-  // A second press can come before the page is drawn again, so the state alone does not stop it.
-  const isBusy = useRef(false);
   const { forms, allPass, writeNow } = useParts();
+  const { submit, progress, trouble, error } = useAddingHouse(onAdded);
+  const [isWholeRefused, setIsWholeRefused] = useState(false);
 
-  const sendNow = async () => {
-    setFailure(undefined);
-    if (!(await allPass())) return false;
+  const read = async () => {
+    setIsWholeRefused(false);
+    if (!(await allPass())) return undefined;
     const whole = writeNow();
-    if (!whole.success) {
-      setFailure({ trouble: 'refused' });
-      return false;
-    }
-    setProgress('saving');
-    const result = await send(whole.data);
-    setProgress(result.kind === 'added' ? 'added' : 'editing');
-    if (result.kind === 'added') onAdded(result.house);
-    else setFailure(result);
-    return result.kind === 'added';
-  };
-
-  const submit = async () => {
-    if (isBusy.current) return;
-    isBusy.current = true;
-    let isAdded = false;
-    try {
-      isAdded = await sendNow();
-    } finally {
-      // Once added, the page is on its way to the editor: nothing more to send.
-      isBusy.current = isAdded;
-    }
+    setIsWholeRefused(!whole.success);
+    return whole.data;
   };
 
   const states = Object.values(forms).map(({ formState }) => formState);
   return {
     ...forms,
-    submit,
-    trouble: failure?.trouble ?? null,
-    reasons: refusalReasonsOf(failure?.error),
+    submit: () => submit(read),
+    trouble: isWholeRefused ? 'refused' : trouble,
+    reasons: refusalReasonsOf(error),
     isSaving: progress === 'saving',
     isAdded: progress === 'added',
+    /** The house may be there as it was sent, so what is typed must stay the same. */
+    isLocked: trouble === 'unknown' || trouble === 'checkFirst',
     isDirty: states.some(({ isDirty }) => isDirty),
     hasErrors: states.some(
       ({ submitCount, errors }) => submitCount > 0 && Object.keys(errors).length > 0,

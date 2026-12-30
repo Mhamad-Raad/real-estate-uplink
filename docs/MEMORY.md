@@ -696,10 +696,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   fields were read from, never the latest fetched one; a newer house is taken only when the tab's own part
   is unchanged, else the conflict box shows. Rule codes in issue `params.problem` pick the words.
 - Dashboard new house page: one form per editor tab (`src/features/houses/new`), the same `*Fields` and
-  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `send-new-house.ts` adds it
-  once: the same house keeps its create key until the API refuses it (the API keeps a refusal for its key for
-  a day, so the next try needs a new key). After a lost answer, the first house goes again with its old key
-  and later edits are saved onto the house that comes back.
+  `FormSlice`s, checked with `outside: 'ignored'` and sent as one draft. `use-adding-house.ts` adds it
+  once: while an answer is lost, the fields are off and only the same house goes again with the same key; a
+  refusal switches them on and drops the key (the API keeps a refusal for its key for a day). It never sends
+  again as another member or after 23 hours, as the API then no longer knows the key.
 - Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
   `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
