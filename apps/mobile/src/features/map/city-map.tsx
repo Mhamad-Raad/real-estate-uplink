@@ -1,16 +1,15 @@
 import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
+import { createMapStyle } from '@uplink/map-style';
 import { useMemo, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { useTheme } from '@/lib/theme';
 import { ErrorState, LogoGridLoader } from '@/ui';
-import type { City } from './cities';
 import { MapAttribution } from './map-attribution';
-import { createMapStyle } from './map-style';
 import { MAX_ZOOM } from './pin-layers';
 import { PinsSource } from './pins-source';
-import type { PricePin } from './sample-pins';
+import type { City, MapBounds, MapStart, PricePin } from './shapes';
 import { useMapActions, type CityMapHandle, type OpenedCluster } from './use-map-actions';
 import { useMapLoad } from './use-map-load';
 
@@ -22,10 +21,23 @@ type CityMapProps = {
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
   readonly onClusterOpen?: (opened: OpenedCluster) => void;
+  /** Opens here and not on the whole city. Read once, when the map opens. */
+  readonly start?: MapStart | undefined;
+  /** The visitor moved the map by hand; what it shows now. */
+  readonly onMove?: (shown: MapBounds) => void;
   readonly ref?: Ref<CityMapHandle>;
 };
 
-const CityMapView = ({ city, pins, selectedId, onSelect, onClusterOpen, ref }: CityMapProps) => {
+const CityMapView = ({
+  city,
+  pins,
+  selectedId,
+  onSelect,
+  onClusterOpen,
+  start = city,
+  onMove,
+  ref,
+}: CityMapProps) => {
   const { t } = useTranslation();
   const { color } = useTheme();
   const locale = useLocale();
@@ -57,13 +69,16 @@ const CityMapView = ({ city, pins, selectedId, onSelect, onClusterOpen, ref }: C
         onPress={() => {
           onSelect(undefined);
         }}
+        onRegionDidChange={({ nativeEvent: { bounds, userInteraction } }) => {
+          if (userInteraction) onMove?.(bounds);
+        }}
         onDidFinishRenderingMapFully={load.onDrawn}
         onDidFailLoadingMap={load.onFailed}
         testID="city-map"
       >
         <Camera
           ref={camera}
-          initialViewState={{ center: city.center, zoom: city.zoom }}
+          initialViewState={{ center: start.center, zoom: start.zoom }}
           minZoom={MIN_ZOOM}
           maxZoom={MAX_ZOOM}
           maxBounds={city.bounds}

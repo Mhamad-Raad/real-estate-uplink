@@ -58,6 +58,8 @@ export const search = {
     view: 'Show as',
     list: 'List',
     map: 'Map',
+    searchArea: 'Search this area',
+    mapArea: 'Map area',
     pinGone: 'This house is no longer listed.',
     noMatchTitle: 'No houses match',
     noMatchBody: 'Try removing a few filters.',

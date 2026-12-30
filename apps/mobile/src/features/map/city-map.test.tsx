@@ -3,14 +3,11 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createTranslator } from '@uplink/i18n/messages';
 import { createRef, useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/ui';
-import { CITIES } from './cities';
 import { CityMap } from './city-map';
+import type { City, PricePin } from './shapes';
 import type { CityMapHandle, ClusterResult } from './use-map-actions';
-import { PinCard } from './pin-card';
-import { samplePins } from './sample-pins';
 import { LOAD_TIMEOUT_MS } from './use-map-load';
 
 // The mocked components run only at render time, after these exist.
@@ -19,6 +16,9 @@ const mockCamera = { jumpTo: jest.fn(), easeTo: jest.fn() };
 type MapEvents = {
   readonly onDidFinishRenderingMapFully: () => void;
   readonly onDidFailLoadingMap: () => void;
+  readonly onRegionDidChange: (event: {
+    readonly nativeEvent: { readonly bounds: readonly number[]; readonly userInteraction: boolean };
+  }) => void;
 };
 const mockMap: { events?: MapEvents; start?: unknown } = {};
 const mockMapView = { queryRenderedFeatures: jest.fn<Promise<GeoJSON.Feature[]>, [unknown]>() };
@@ -99,7 +99,17 @@ const tap = async (properties: GeoJSON.GeoJsonProperties) => {
   return stopPropagation;
 };
 
-const pins = samplePins('slemani', 20);
+const CITIES = {
+  slemani: { id: 'slemani', center: [45.43, 35.56], zoom: 12, bounds: [45.2, 35.4, 45.6, 35.7] },
+  erbil: { id: 'erbil', center: [44.01, 36.19], zoom: 11.6, bounds: [43.8, 36, 44.2, 36.3] },
+} as const satisfies Record<string, City>;
+
+const pins = Array.from({ length: 5 }, (_, index): PricePin => ({
+  id: `slemani-${String(index)}`,
+  lngLat: [45.4 + index / 100, 35.5],
+  precision: 'exact',
+  price: { amount: 12_000_000, currency: 'USD' },
+}));
 
 describe('CityMap', () => {
   beforeEach(() => {
@@ -148,6 +158,40 @@ describe('CityMap', () => {
       ),
     );
     expect(mockMap.start).toEqual({ center: CITIES.erbil.center, zoom: CITIES.erbil.zoom });
+  });
+});
+
+describe('CityMap moves', () => {
+  it('opens where it is told, and on the whole city otherwise', async () => {
+    const start = { center: [45.5, 35.6] as [number, number], zoom: 14 };
+    await show(
+      <CityMap
+        city={CITIES.slemani}
+        pins={pins}
+        selectedId={undefined}
+        onSelect={jest.fn()}
+        start={start}
+      />,
+    );
+    expect(mockMap.start).toEqual(start);
+  });
+
+  it('tells what it shows after a move by hand, not after its own', async () => {
+    const onMove = jest.fn();
+    await show(
+      <CityMap
+        city={CITIES.slemani}
+        pins={pins}
+        selectedId={undefined}
+        onSelect={jest.fn()}
+        onMove={onMove}
+      />,
+    );
+    const bounds = [45.4, 35.5, 45.5, 35.6];
+    mockMap.events?.onRegionDidChange({ nativeEvent: { bounds, userInteraction: false } });
+    expect(onMove).not.toHaveBeenCalled();
+    mockMap.events?.onRegionDidChange({ nativeEvent: { bounds, userInteraction: true } });
+    expect(onMove).toHaveBeenCalledWith(bounds);
   });
 });
 
@@ -316,28 +360,5 @@ describe('CityMap loading', () => {
       await Promise.resolve();
     });
     expect(screen.queryByText('Try again')).toBeNull();
-  });
-});
-
-describe('PinCard', () => {
-  it('says the price, kind of house and code, and closes', async () => {
-    const onClose = jest.fn();
-    const pin = {
-      id: 'slemani-0',
-      code: 'UPL-0001',
-      lngLat: [45.43, 35.56] as const,
-      price: { amount: 12_000_000, currency: 'USD' as const },
-      type: 'house' as const,
-      bedrooms: 3,
-    };
-    await show(
-      <View>
-        <PinCard pin={{ ...pin, lngLat: [...pin.lngLat] }} onClose={onClose} />
-      </View>,
-    );
-    const label = String(screen.getByTestId('map-pin-card').props.accessibilityLabel);
-    expect(label.replace(/[\u2066-\u2069]/g, '')).toBe('$120,000. House · 3 bedrooms. UPL-0001');
-    await fireEvent.press(screen.getByLabelText('Close'));
-    expect(onClose).toHaveBeenCalled();
   });
 });

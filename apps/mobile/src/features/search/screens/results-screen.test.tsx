@@ -5,6 +5,7 @@ import { storage } from '@/lib/storage';
 import { useFilterStore } from '../filter-store';
 import { EMPTY_FILTERS } from '../filters';
 import {
+  mockDraggedTo,
   mockGestures,
   MockCityMap,
   mockNetwork,
@@ -164,6 +165,63 @@ describe('ResultsScreen', () => {
     });
     await screen.findByTestId(`pin-${first.id}`);
     expect(screen.queryByTestId('pin-sheet')).toBeNull();
+  });
+
+  it('searches the part of the map on screen, until its chip or the screen goes', async () => {
+    const api = sampleApiForTests();
+    const all = await api.public.listMapPins({ cityId: slemani });
+    const [west, south, east, north] = mockDraggedTo.shown;
+    const inside = all.filter(
+      ({ point: { lng, lat } }) => lng >= west && lng <= east && lat >= south && lat <= north,
+    );
+    expect(inside.length).toBeGreaterThan(0);
+    expect(inside.length).toBeLessThan(all.length);
+    const pinCount = () => screen.getByTestId('stub-map-count').props.children as unknown;
+    useFilterStore.setState({ view: 'map' });
+    const view = await renderScreen(<ResultsScreen />, { api });
+    await waitFor(() => {
+      expect(pinCount()).toBe(String(all.length));
+    });
+    expect(screen.queryByText('Search this area')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('stub-map-drag'));
+    await fireEvent.press(screen.getByText('Search this area'));
+    expect(screen.queryByText('Search this area')).toBeNull();
+    await waitFor(() => {
+      expect(pinCount()).toBe(String(inside.length));
+    });
+    expect(countText()).toContain(String(inside.length));
+
+    // The list shows the same houses, and the map opens on the same part again.
+    await fireEvent.press(screen.getByText('List'));
+    expect(await screen.findByLabelText('Remove Map area')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Map'));
+    expect(screen.getByTestId('stub-map-start')).toHaveTextContent('part');
+
+    await fireEvent.press(screen.getByLabelText('Remove Map area'));
+    await waitFor(() => {
+      expect(pinCount()).toBe(String(all.length));
+    });
+
+    await fireEvent.press(screen.getByTestId('stub-map-drag'));
+    await fireEvent.press(screen.getByText('Search this area'));
+    expect(useFilterStore.getState().filters.bbox).toBeDefined();
+    await view.unmount();
+    expect(useFilterStore.getState().filters.bbox).toBeUndefined();
+  });
+
+  it('replaces a card with the reason when its house is gone on a refresh', async () => {
+    const api = sampleApiForTests();
+    const [first] = await api.public.listMapPins({ cityId: slemani });
+    if (!first) throw new Error('The samples have houses in Slemani.');
+    useFilterStore.setState({ view: 'map' });
+    const { client } = await renderScreen(<ResultsScreen />, { api });
+    await fireEvent.press(await screen.findByTestId(`pin-${first.id}`));
+    await screen.findByLabelText(/Save this house/);
+    api.controls.setFailure('NOT_FOUND');
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText('This house is no longer listed.')).toBeTruthy();
+    expect(screen.queryByLabelText(/Save this house/)).toBeNull();
   });
 
   it('drops areas picked in another city', async () => {

@@ -2,6 +2,7 @@ import { useMapPins } from '@uplink/api-client';
 import type { City } from '@uplink/contracts';
 import { screenPadding, space } from '@uplink/design-tokens';
 import { useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -14,7 +15,7 @@ import { ResultsMap } from '../components/results-map';
 import { ViewToggle } from '../components/view-toggle';
 import { useCurrentCity } from '../current-city';
 import { useCityFilters, useFilterStore } from '../filter-store';
-import { clearFilters, toQuery, type SearchFilters } from '../filters';
+import { clearFilters, setFilter, toQuery, type SearchFilters } from '../filters';
 
 type ResultsTopProps = {
   readonly cityId: string;
@@ -75,6 +76,9 @@ const ResultsBody = ({ city }: { readonly city: City }) => {
   const { filters, setFilters } = useCityFilters(city.id);
   const view = useFilterStore((state) => state.view);
   const setView = useFilterStore((state) => state.setView);
+  const dropMapArea = useFilterStore((state) => state.dropMapArea);
+  // A part of the map means something only here: a new search from Home looks in the whole city.
+  useEffect(() => dropMapArea, [dropMapArea]);
   const query = toQuery(city.id, filters);
   const count = useMapPins(query).data?.length;
   const clear = () => {
@@ -86,7 +90,14 @@ const ResultsBody = ({ city }: { readonly city: City }) => {
       {view === 'list' ? (
         <ResultsList query={query} onClearFilters={clear} />
       ) : (
-        <ResultsMap city={city} query={query} onClearFilters={clear} />
+        <ResultsMap
+          city={city}
+          query={query}
+          onClearFilters={clear}
+          onSearchArea={(area) => {
+            setFilters(setFilter(filters, 'bbox', area));
+          }}
+        />
       )}
       <ViewToggle view={view} onChange={setView} />
     </View>

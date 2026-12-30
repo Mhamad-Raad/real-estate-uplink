@@ -58,6 +58,8 @@ export const search = {
     view: 'العرض',
     list: 'قائمة',
     map: 'خريطة',
+    searchArea: 'ابحث في هذه المنطقة',
+    mapArea: 'منطقة الخريطة',
     pinGone: 'هذا البيت لم يعد معروضاً.',
     noMatchTitle: 'لا توجد بيوت مطابقة',
     noMatchBody: 'جرّب إزالة بعض الفلاتر.',
