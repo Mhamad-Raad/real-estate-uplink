@@ -4,6 +4,7 @@ import { photoSchema } from './listing/photo.ts';
 import {
   dealSchema,
   propertyTypeSchema,
+  type SubmissionStatus,
   submissionStatusSchema,
   currencySchema,
 } from './shared/enums.ts';
@@ -53,6 +54,21 @@ export type SubmissionPlaceRuleCode = (typeof submissionPlaceRuleCodes)[number];
 export const createSubmissionResponseSchema = z.strictObject({
   reference: submissionReferenceSchema,
 });
+
+/**
+ * Where a submission can go next: new → contacted → visit planned → became a house, and a
+ * rejection (with a reason) from any open step. Converted and rejected are the end. The sample API
+ * enforces it and the dashboard offers only these steps.
+ */
+const NEXT: Readonly<Record<SubmissionStatus, readonly SubmissionStatus[]>> = {
+  new: ['contacted', 'rejected'],
+  contacted: ['visit_planned', 'rejected'],
+  visit_planned: ['converted', 'rejected'],
+  converted: [],
+  rejected: [],
+};
+
+export const nextSubmissionStatuses = (status: SubmissionStatus) => NEXT[status];
 
 type SubmissionRulesInput = {
   readonly status: z.infer<typeof submissionStatusSchema>;

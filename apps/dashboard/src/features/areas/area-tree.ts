@@ -1,5 +1,6 @@
 import {
   AREA_NAME_LENGTH,
+  AREA_PARENT_KIND,
   type AreaKind,
   type AreaWrite,
   areaWriteSchema,
@@ -9,22 +10,6 @@ import {
   type StaffArea,
 } from '@uplink/contracts';
 import { normalizeSearchText } from '@uplink/i18n';
-
-/**
- * What each kind sits inside: a governorate at the top, a city in a governorate, a neighbourhood
- * in a city. The API holds the same rule.
- */
-export const PARENT_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
-  governorate: null,
-  city: 'governorate',
-  neighborhood: 'city',
-};
-
-export const CHILD_KIND: Readonly<Record<AreaKind, AreaKind | null>> = {
-  governorate: 'city',
-  city: 'neighborhood',
-  neighborhood: null,
-};
 
 export type AreaNode = {
   readonly area: StaffArea;
@@ -62,7 +47,8 @@ export const parentChoices = (
   keepId: string | null = null,
 ) =>
   areas.filter(
-    (area) => area.kind === PARENT_KIND[kind] && (area.archivedAt === null || area.id === keepId),
+    (area) =>
+      area.kind === AREA_PARENT_KIND[kind] && (area.archivedAt === null || area.id === keepId),
   );
 
 /** Other spellings typed one per line: trimmed, blank lines and repeats dropped. */
@@ -84,7 +70,7 @@ export const areaProblems = (area: AreaWrite): AreaProblem[] => {
   if (area.name.ckb.trim() === '') problems.add('missingName');
   if (area.aliases.length > MAX_AREA_ALIASES) problems.add('tooManyAliases');
   if (area.aliases.some((alias) => alias.length > AREA_NAME_LENGTH)) problems.add('aliasTooLong');
-  if ((PARENT_KIND[area.kind] === null) !== (area.parentId === null)) problems.add('noParent');
+  if ((AREA_PARENT_KIND[area.kind] === null) !== (area.parentId === null)) problems.add('noParent');
   if (problems.size === 0 && !areaWriteSchema.safeParse(area).success) problems.add('invalid');
   return [...problems];
 };
