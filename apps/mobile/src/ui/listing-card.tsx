@@ -2,8 +2,10 @@ import type { ListingCard as ListingCardContract } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
 import { formatArea } from '@uplink/i18n';
 import { Image, type ImageProps } from 'expo-image';
+import type { ComponentRef, Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { SharedValue } from 'react-native-reanimated';
 import { haptics } from '@/lib/haptics';
 import { useLocale } from '@/lib/locale';
 import { createStyles } from '@/lib/theme';
@@ -12,6 +14,7 @@ import { Badge360 } from './badge-360';
 import { FactsRow } from './facts-row';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
+import { ParallaxPhoto } from './parallax-photo';
 import { describePrice } from './price';
 import { PriceTag } from './price-tag';
 
@@ -27,6 +30,10 @@ type ListingCardProps = {
   readonly size?: 'large' | 'compact';
   readonly isSaved: boolean;
   readonly isGlowing?: boolean;
+  /** The frame around the photo, for a transition that starts from it. */
+  readonly photoRef?: Ref<ComponentRef<typeof View>> | undefined;
+  /** Large cards in a carousel: how far the photo lags behind its card. */
+  readonly photoShift?: SharedValue<number> | undefined;
   readonly onPress: () => void;
   readonly onToggleSaved: () => void;
 };
@@ -74,11 +81,21 @@ const SaveButton = ({
   );
 };
 
-const LargeBody = ({ listing, isGlowing }: { listing: ListingCardData; isGlowing: boolean }) => {
+type LargeBodyProps = Pick<ListingCardProps, 'listing' | 'photoRef' | 'photoShift'> & {
+  readonly isGlowing: boolean;
+};
+
+const LargeBody = ({ listing, isGlowing, photoRef, photoShift }: LargeBodyProps) => {
   const styles = useStyles();
   return (
     <>
-      <Image source={listing.photo} contentFit="cover" transition={160} style={styles.largePhoto} />
+      <View ref={photoRef} collapsable={false} style={styles.largePhoto}>
+        {photoShift ? (
+          <ParallaxPhoto source={listing.photo} shift={photoShift} />
+        ) : (
+          <Image source={listing.photo} contentFit="cover" transition={160} style={styles.fill} />
+        )}
+      </View>
       <View style={styles.shape} />
       {listing.hasTour && (
         <View style={styles.badge}>
@@ -103,11 +120,13 @@ const LargeBody = ({ listing, isGlowing }: { listing: ListingCardData; isGlowing
   );
 };
 
-const CompactBody = ({ listing }: { listing: ListingCardData }) => {
+const CompactBody = ({ listing, photoRef }: Pick<ListingCardProps, 'listing' | 'photoRef'>) => {
   const styles = useStyles();
   return (
     <View style={styles.compactRow}>
-      <Image source={listing.photo} contentFit="cover" transition={160} style={styles.smallPhoto} />
+      <View ref={photoRef} collapsable={false} style={styles.smallPhoto}>
+        <Image source={listing.photo} contentFit="cover" transition={160} style={styles.fill} />
+      </View>
       <View style={styles.compactText}>
         <View style={styles.besideHeart}>
           <AppText variant="title3" numberOfLines={2}>
@@ -124,11 +143,16 @@ const CompactBody = ({ listing }: { listing: ListingCardData }) => {
   );
 };
 
+/** The photo's corners, for a transition that starts from the card. */
+export const PHOTO_CORNER = { large: radius.card, compact: radius.input } as const;
+
 export const ListingCard = ({
   listing,
   size = 'large',
   isSaved,
   isGlowing = false,
+  photoRef,
+  photoShift,
   onPress,
   onToggleSaved,
 }: ListingCardProps) => {
@@ -148,9 +172,14 @@ export const ListingCard = ({
         ]}
       >
         {isLarge ? (
-          <LargeBody listing={listing} isGlowing={isGlowing} />
+          <LargeBody
+            listing={listing}
+            isGlowing={isGlowing}
+            photoRef={photoRef}
+            photoShift={photoShift}
+          />
         ) : (
-          <CompactBody listing={listing} />
+          <CompactBody listing={listing} photoRef={photoRef} />
         )}
       </Pressable>
       {/* Beside the card and not inside it, so screen readers can reach it. */}
@@ -178,13 +207,14 @@ const useStyles = createStyles(({ color }) => ({
     padding: space[2],
     paddingTop: space[18],
   },
-  largePhoto: StyleSheet.absoluteFill,
+  largePhoto: { ...StyleSheet.absoluteFill, overflow: 'hidden' },
+  fill: { width: '100%', height: '100%' },
   badge: { position: 'absolute', top: space[4], start: space[4] },
   largeHeart: { position: 'absolute', top: space[3], end: space[3] },
   panel: { gap: space[2], padding: space[4] },
   compact: { padding: space[3], borderWidth: 1, borderColor: color.line },
   compactRow: { flexDirection: 'row', gap: space[4] },
-  smallPhoto: { width: 112, height: 112, borderRadius: radius.input },
+  smallPhoto: { width: 112, height: 112, borderRadius: radius.input, overflow: 'hidden' },
   compactText: { flex: 1, gap: space[2] },
   besideHeart: { paddingEnd: space[10] },
   compactHeart: { position: 'absolute', top: space[1], end: space[1] },

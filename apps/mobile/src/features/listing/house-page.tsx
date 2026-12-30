@@ -20,6 +20,7 @@ import { PhotoGallery } from './photo-gallery';
 import { PriceSection } from './price-section';
 import { Section } from './section';
 import { SimilarHouses } from './similar-houses';
+import { TourDoor, useTourDoor } from './tour-door';
 
 export type HouseNavigation = {
   readonly onBack: () => void;
@@ -90,6 +91,7 @@ export const HousePage = ({
   const styles = useStyles();
   const locale = useLocale();
   const scrollY = useSharedValue(0);
+  const door = useTourDoor(navigation.onTour);
   const [barHeight, setBarHeight] = useState(0);
   const onScroll = useAnimatedScrollHandler((event) => {
     scrollY.set(event.contentOffset.y);
@@ -104,11 +106,12 @@ export const HousePage = ({
         contentContainerStyle={{ paddingBottom: barHeight + space[6] }}
       >
         <PhotoGallery
+          code={house.code}
           photos={house.photos}
           status={house.status}
           isSample={house.isSample}
           scrollY={scrollY}
-          onWalkInside={house.tour ? navigation.onTour : undefined}
+          onWalkInside={house.tour ? door.open : undefined}
         />
         <View style={styles.body}>
           <HouseBody house={house} onOpenHouse={navigation.onOpenHouse} />
@@ -121,6 +124,7 @@ export const HousePage = ({
         actions={<SaveButton code={house.code} />}
       />
       <ContactBar code={house.code} onMore={navigation.onContact} onHeight={setBarHeight} />
+      {door.doorY !== null && <TourDoor y={door.doorY} onOpened={door.enter} />}
     </View>
   );
 };
