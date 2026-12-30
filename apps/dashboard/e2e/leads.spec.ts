@@ -29,6 +29,8 @@ const dragToContacted = async (page: Page) => {
     /^Drag the lead for (.*) to another column$/,
     '$1',
   );
+  // On a phone an earlier drag leaves the board scrolled to the next column.
+  await handle.scrollIntoViewIfNeeded();
   const from = await handle.boundingBox();
   const to = await column(page, 'Contacted').boundingBox();
   if (!from || !to) throw new Error('The board is on screen.');
