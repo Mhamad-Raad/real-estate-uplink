@@ -429,13 +429,19 @@ describe('the new house form', () => {
     const sample = api();
     const { unmount } = show(sample);
     await fillIn();
-    sample.controls.setLatency(60);
-    const create = vi.spyOn(sample.staff, 'createListing');
+    const { promise: isLeft, resolve: leave } = Promise.withResolvers<undefined>();
+    const createNow = sample.staff.createListing.bind(sample.staff);
+    const create = vi.spyOn(sample.staff, 'createListing').mockImplementation(async (...asked) => {
+      const answer = await createNow(...asked);
+      await isLeft;
+      return answer;
+    });
     add();
     await waitFor(() => {
       expect(create).toHaveBeenCalledOnce();
     });
     unmount();
+    leave(undefined);
     await create.mock.results[0]?.value;
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(push).not.toHaveBeenCalled();
