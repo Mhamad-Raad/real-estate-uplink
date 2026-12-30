@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible, isPhone, setPreferenceCookies, THEMES } from './helpers';
+import { expect, test } from './test';
 
 for (const theme of THEMES) {
   test(`settings and not-found in ckb, ${theme}: accessible`, async ({ page, context }) => {

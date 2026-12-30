@@ -1,36 +1,9 @@
-import { expect, test } from '@playwright/test';
 import { expectAccessible, isPhone, setPreferenceCookies, THEMES } from './helpers';
+import { CODE, PAGES, SECTIONS } from './pages';
+import { expect, test } from './test';
 
-const CODE = 'UPL-0001';
 /** Codes are shown wrapped in direction marks, so they never flip in Kurdish or Arabic. */
 const SHOWN_CODE = `\u2066${CODE}\u2069`;
-const EDITOR_TABS = ['prices', 'location', 'photos', 'tour', 'translations', 'history'];
-
-const SECTIONS = [
-  '/overview',
-  '/houses',
-  '/tours',
-  '/submissions',
-  '/leads',
-  '/home-sections',
-  '/areas',
-  '/team',
-  '/activity',
-  '/settings',
-];
-
-const PAGES = [
-  '/login',
-  '/login/code',
-  '/login/two-factor',
-  '/login/forgot',
-  '/login/password',
-  ...SECTIONS,
-  `/houses/${CODE}`,
-  ...EDITOR_TABS.map((tab) => `/houses/${CODE}/${tab}`),
-  `/tours/${CODE}`,
-];
-
 for (const theme of THEMES) {
   for (const path of PAGES) {
     test(`${path} in ckb, ${theme}: opens and is accessible`, async ({ page, context }) => {

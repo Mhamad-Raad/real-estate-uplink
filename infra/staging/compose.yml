@@ -2,7 +2,8 @@
 #   docker compose -f infra/staging/compose.yml up -d --build --wait
 # Values come from two files next to this one, on the server only, never in the repo:
 #   .env      what this file reads: hosts, image tag, the database password (letters and digits
-#             only, as it goes into a URL: `openssl rand -hex 32`), the backup bucket
+#             only, as it goes into a URL: `openssl rand -hex 32`), the backup bucket,
+#             and the API's media address and storage endpoint for the dashboard
 #   .env.api  the API's own settings (names in apps/api/.env.example)
 # Only Caddy publishes ports; the API and the dashboard only `expose` theirs to the other
 # containers. The dashboard reaches the API at http://api:4000 (API_PRIVATE_ORIGIN).
@@ -130,6 +131,9 @@ services:
       PORT: '3000'
       # The staff API on the private network; without it the dashboard refuses to start.
       API_PRIVATE_ORIGIN: http://api:4000
+      # The API's values from .env.api: the pages may load media from the first and upload to the second.
+      MEDIA_PUBLIC_ORIGIN: ${MEDIA_PUBLIC_ORIGIN:?set in infra/staging/.env}
+      S3_ENDPOINT: ${S3_ENDPOINT:?set in infra/staging/.env}
     networks: [edge]
     depends_on:
       api:

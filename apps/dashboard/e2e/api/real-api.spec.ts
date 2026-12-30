@@ -1,7 +1,8 @@
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import { setPreferenceCookies } from '../helpers';
 import { acceptInvite, signIn, turnOnTwoFactor } from './owner-flow';
-import { OWNER_EMAIL } from './setup';
+import { MEDIA_ENV, OWNER_EMAIL } from './setup';
+import { expect, test } from '../test';
 
 const TREE = 'Governorates, cities and neighbourhoods';
 
@@ -103,4 +104,33 @@ test('an invited owner sets a password, turns on two-factor, edits areas and sig
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/areas');
   await expectGovernorate(page);
+});
+
+test("pages may load media from the API's media host and upload to its storage", async ({
+  page,
+}) => {
+  const headers = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT' };
+  const upload = `${MEDIA_ENV.S3_ENDPOINT}/private/uploads/part-1?signature=sample`;
+  const photo = `${MEDIA_ENV.MEDIA_PUBLIC_ORIGIN}/photos/one.svg`;
+  await page.route(upload, (route) => route.fulfill({ headers, body: '' }));
+  await page.route(photo, (route) =>
+    route.fulfill({
+      headers,
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>',
+    }),
+  );
+  await page.goto('/login');
+  const seen = await page.evaluate(
+    async ([to = '', from = '']) => {
+      const image = new Image();
+      image.src = from;
+      await image.decode();
+      const panorama = await fetch(from);
+      const sent = await fetch(to, { method: 'PUT', body: 'bytes' });
+      return { width: image.width, panorama: panorama.status, upload: sent.status };
+    },
+    [upload, photo],
+  );
+  expect(seen).toEqual({ width: 4, panorama: 200, upload: 200 });
 });

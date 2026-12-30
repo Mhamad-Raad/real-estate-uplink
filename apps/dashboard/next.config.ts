@@ -1,28 +1,13 @@
 import type { NextConfig } from 'next';
+import { FILE_POLICY } from './src/lib/content-security-policy';
 import { isKitEnabled } from './src/lib/kit-enabled';
 import { privateSamplesOrigin } from './src/mocks/private-samples-origin';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
-// A staff tool that will hold personal data: never framed, never indexed.
-// The full policy with nonces: https://github.com/Mhamad-Raad/real-estate-uplink/issues/48
-const contentSecurityPolicy = (privateOrigin: string) =>
-  [
-    "frame-ancestors 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "object-src 'none'",
-    // The staff API is served from this origin (`/v1/staff/*`, passed on to the API by the server),
-    // so 'self' covers it and the API host is never listed.
-    // The house map loads its tiles, style and fonts from OpenFreeMap and draws in blob workers. The
-    // tour viewer fetches panoramas, for now from the sample media origin (`SAMPLE_MEDIA_ORIGIN` in
-    // packages/contracts); the real media origin replaces it with uploads (Iteration 3).
-    `connect-src 'self' https://tiles.openfreemap.org https://samples.uplink.invalid${privateOrigin === '' ? '' : ` ${privateOrigin}`}`,
-    "worker-src 'self' blob:",
-  ].join('; ');
-
-const securityHeaders = (privateOrigin: string) => [
-  { key: 'Content-Security-Policy', value: contentSecurityPolicy(privateOrigin) },
+// A staff tool that will hold personal data: never framed, never indexed. The content policy of the
+// pages has a nonce per request, so it comes from proxy.ts.
+const securityHeaders = [
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
@@ -54,7 +39,13 @@ const config = (phase: string): NextConfig => {
     poweredByHeader: false,
     env: { UPLINK_PRIVATE_SAMPLES_ORIGIN: privateOrigin },
     headers: () =>
-      Promise.resolve([{ source: '/:path*', headers: securityHeaders(privateOrigin) }]),
+      Promise.resolve([
+        { source: '/:path*', headers: securityHeaders },
+        ...['/_next/static/:path*', '/v1/:path*'].map((source) => ({
+          source,
+          headers: [{ key: 'Content-Security-Policy', value: FILE_POLICY }],
+        })),
+      ]),
     // The kit page calls notFound() too, but inside the streamed shell that answers 200. Sending /kit to a
     // path with no page makes it a real 404 before anything renders.
     rewrites: () =>

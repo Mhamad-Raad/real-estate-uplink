@@ -10,6 +10,7 @@ import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.t
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
+import { keepNewestLoad } from './steady-loading.ts';
 import { transitionFor, zoomsThrough } from './transition.ts';
 
 export type TourViewerEvents = {
@@ -312,6 +313,7 @@ export const mountTourViewer = (
     },
     isLowMemory: () => isLowMemory,
   });
+  keepNewestLoad(viewer);
   const doorZoom = createDoorZoom(viewer);
   viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
