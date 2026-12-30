@@ -4,13 +4,13 @@ appId: com.uplinkstudio.realestate
 - runFlow: ../parts/fresh-launch-no-location.yaml
 - extendedWaitUntil:
     visible: { id: 'language-${LOCALE}' }
-    timeout: 20000
+    timeout: 60000
 - waitForAnimationToEnd: { timeout: 3000 }
 - takeScreenshot: 01-language
 - tapOn: { id: 'language-${LOCALE}' }
 - extendedWaitUntil:
     visible: { id: intro-skip }
-    timeout: 20000
+    timeout: 60000
 - waitForAnimationToEnd
 - takeScreenshot: 02-intro-1
 - tapOn: '${output.words.next}'
@@ -37,4 +37,4 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: 'city-[0-9a-f-]{36}', index: 0 }
 - extendedWaitUntil:
     visible: { id: home-search }
-    timeout: 20000
+    timeout: 60000

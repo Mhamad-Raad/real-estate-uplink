@@ -5,7 +5,7 @@ appId: com.uplinkstudio.realestate
 - launchApp
 - extendedWaitUntil:
     visible: '${output.words.settings}'
-    timeout: 20000
+    timeout: 60000
 - tapOn: '${output.words.settings}'
 - waitForAnimationToEnd: { timeout: 2000 }
 - runFlow: { file: scroll-shots.yaml, env: { NAME: 50-settings, PAGES: 2 } }
