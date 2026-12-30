@@ -1,0 +1,48 @@
+import { z } from 'zod';
+
+/**
+ * Servers on this computer (the local storage, test servers), as a browser, the simulator and the
+ * Android emulator (`10.0.2.2`) reach it.
+ */
+const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '10.0.2.2']);
+
+// Read with a pattern, not `URL`, which React Native implements only in part. The host allows no
+// `@`, so a URL with a user name or password does not match.
+const MEDIA_URL = /^(https?):\/\/([^/?#@:]+)(:\d{1,5})?(?:\/[^?#]*)?(\?[^#]*)?(#.*)?$/;
+
+type MediaUrlParts = {
+  readonly isHttps: boolean;
+  readonly host: string;
+  readonly origin: string;
+  readonly hasExtra: boolean;
+};
+
+export const mediaUrlParts = (url: string): MediaUrlParts | undefined => {
+  const match = MEDIA_URL.exec(url);
+  if (!match) return undefined;
+  const [, scheme = '', host = '', port = '', query, hash] = match;
+  return {
+    isHttps: scheme === 'https',
+    host,
+    origin: `${scheme}://${host}${port}`,
+    hasExtra: query !== undefined || hash !== undefined,
+  };
+};
+
+/**
+ * The scheme, host and port of a media URL, as in `https://media.example.com`. Anything that is not
+ * an http(s) URL, such as `about:blank`, has none.
+ */
+export const mediaOrigin = (url: string): string | undefined => mediaUrlParts(url)?.origin;
+
+/**
+ * The one rule for the address of a photo or a tour image. The API serves https; plain http is only
+ * for servers on this computer. Printable ASCII (the API percent-encodes the rest), and no login.
+ */
+export const mediaUrlSchema = z
+  .url({ protocol: /^https?$/ })
+  .regex(/^[!#-[\]-~]+$/, { error: 'Media URLs are printable ASCII without quotes.' })
+  .refine((url) => {
+    const parts = mediaUrlParts(url);
+    return parts !== undefined && (parts.isHttps || LOCAL_HOSTS.has(parts.host));
+  }, 'Media URLs use https, except on this computer, and hold no login.');

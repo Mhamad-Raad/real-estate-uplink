@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { decimalParam } from './decimal.ts';
 
 export const PAGE_LIMIT = { default: 20, max: 50 } as const;
 
@@ -24,7 +25,7 @@ export const pageSchema = <Item extends z.ZodType>(item: Item) =>
 /** A page request as a URL's query sends it: every value is text. */
 export const pageQuerySchema = z.strictObject({
   cursor: cursorSchema.optional(),
-  limit: z.coerce.number().int().min(1).max(PAGE_LIMIT.max).optional(),
+  limit: decimalParam.pipe(z.int().min(1).max(PAGE_LIMIT.max)).optional(),
 });
 
 /** The query values of a page request, to put in a URL. */

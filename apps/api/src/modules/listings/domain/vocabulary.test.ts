@@ -19,6 +19,7 @@ import {
   nextListingStatuses,
   priceProblems as contractPriceProblems,
   propertyTypeSchema,
+  publicListingStatusSchema,
   publishProblemCodes,
   rentPeriodSchema,
   toUsdCents as contractToUsdCents,
@@ -42,6 +43,7 @@ import {
   LISTING_STATUSES,
   LOCATION_PRECISIONS,
   PROPERTY_TYPES,
+  PUBLIC_LISTING_STATUSES,
   RENT_PERIODS,
 } from './vocabulary.ts';
 
@@ -56,6 +58,7 @@ describe('the listing vocabulary', () => {
     expect(LOCATION_PRECISIONS).toEqual(locationPrecisionSchema.options);
     expect(DEED_TYPES).toEqual(deedTypeSchema.options);
     expect(LISTING_STATUSES).toEqual(listingStatusSchema.options);
+    expect(PUBLIC_LISTING_STATUSES).toEqual(publicListingStatusSchema.options);
     expect(FEATURE_CODES).toEqual(featureCodeSchema.options);
     const kinds: readonly AreaKind[] = areaKindSchema.options;
     expect(kinds).toEqual(['governorate', 'city', 'neighborhood']);

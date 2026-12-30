@@ -1,23 +1,63 @@
-import { appConfigSchema, areaSchema } from '@uplink/contracts';
+import {
+  appConfigSchema,
+  areaSchema,
+  listingCardSchema,
+  listingDetailSchema,
+  listingSearchParams,
+  mapPinSchema,
+  pageSchema,
+} from '@uplink/contracts';
 import { z } from 'zod';
 import type { PublicApi } from '../port.ts';
-import type { HttpClient } from './http-client.ts';
+import { type HttpClient, route } from './http-client.ts';
 
 /** The public routes the API has so far; the rest of `PublicApi` follows as its routes land. */
-export type HttpPublicMethods = 'getAppConfig' | 'listAreas';
+export type HttpPublicMethods =
+  'getAppConfig' | 'listAreas' | 'searchListings' | 'listMapPins' | 'getListing' | 'listSimilar';
 
 const areasSchema = z.array(areaSchema);
+const cardsSchema = z.array(listingCardSchema);
+const cardPageSchema = pageSchema(listingCardSchema);
+const pinsSchema = z.array(mapPinSchema);
+const LISTINGS = '/v1/public/listings';
+const houseAt = (code: string, rest = '') => `${LISTINGS}/${encodeURIComponent(code)}${rest}`;
 
-export const httpPublicApi = ({ call }: HttpClient): Pick<PublicApi, HttpPublicMethods> => ({
+const houseCalls = (
+  client: HttpClient,
+): Pick<PublicApi, 'searchListings' | 'listMapPins' | 'getListing' | 'listSimilar'> => ({
+  searchListings: (filters, page, options) =>
+    client.call({
+      method: 'GET',
+      path: LISTINGS,
+      query: listingSearchParams(filters, page),
+      answer: cardPageSchema,
+      signal: options?.signal,
+    }),
+  listMapPins: (filters, options) =>
+    client.call({
+      method: 'GET',
+      path: '/v1/public/map-pins',
+      query: listingSearchParams(filters),
+      answer: pinsSchema,
+      signal: options?.signal,
+    }),
+  getListing: (code, options) =>
+    route(client, 'GET', listingDetailSchema)(houseAt(code), undefined, options),
+  listSimilar: (code, options) =>
+    route(client, 'GET', cardsSchema)(houseAt(code, '/similar'), undefined, options),
+});
+
+export const httpPublicApi = (client: HttpClient): Pick<PublicApi, HttpPublicMethods> => ({
+  ...houseCalls(client),
   getAppConfig: (options) =>
-    call({
+    client.call({
       method: 'GET',
       path: '/v1/public/app-config',
       answer: appConfigSchema,
       signal: options?.signal,
     }),
   listAreas: (cityId, options) =>
-    call({
+    client.call({
       method: 'GET',
       path: '/v1/public/areas',
       query: { cityId },

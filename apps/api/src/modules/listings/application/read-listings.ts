@@ -1,5 +1,4 @@
 import type { StaffListingQuery } from '@uplink/contracts';
-import { normalizeSearchText } from '@uplink/i18n';
 import { NotFoundError } from '../../../shared/kernel/errors.ts';
 import { can, viewScope } from '../../../shared/kernel/permissions/index.ts';
 import type { StaffContext } from '../../../shared/kernel/staff-context.ts';
@@ -17,6 +16,7 @@ import type {
   StaffListingOrder,
   StaffListingSearch,
 } from './read-ports.ts';
+import { searchWordsOf } from './search-words.ts';
 
 /**
  * A house as one staff member may see it: with its photos, and whether the owner's name and
@@ -57,10 +57,6 @@ export const createListingViews =
     );
   };
 
-/** The words a search looks for, in the one normalised form of search text. */
-const wordsOf = (q: string | undefined) =>
-  q === undefined ? [] : normalizeSearchText(q).split(' ').filter(Boolean);
-
 /** The Houses table: every role sees it, photographers only the houses assigned to them. */
 export const createListStaffListings =
   (deps: ListingReadDependencies) =>
@@ -71,7 +67,7 @@ export const createListStaffListings =
   ): Promise<ListingViewPage> => {
     const scope = viewScope(context.actor);
     const { q, sort, ...filters } = query;
-    const filter = { ...filters, words: wordsOf(q) };
+    const filter = { ...filters, words: searchWordsOf(q) };
     const page = await deps.search.list(filter, sort ?? NEWEST_CHANGE_FIRST, scope, slice);
     return { items: page.items.map((item) => viewOf(context, item)), next: page.next };
   };
