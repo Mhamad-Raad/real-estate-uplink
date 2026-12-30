@@ -93,7 +93,12 @@ const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name
         label: t('dashboardUploads.rows.remove', { file: isolate(name) }),
         onClick: (control) => {
           if (remove.isPending) return;
-          const moveFocus = focusBeside(control);
+          const goBeside = focusBeside(control);
+          const moveFocus = () => {
+            // Only when it was lost with this row, not when the person went on meanwhile.
+            const { activeElement } = document;
+            if (activeElement === control || activeElement === document.body) goBeside();
+          };
           // Not callbacks of `mutate`: those are dropped, as this row is gone by then.
           void remove
             .mutateAsync(file.id)

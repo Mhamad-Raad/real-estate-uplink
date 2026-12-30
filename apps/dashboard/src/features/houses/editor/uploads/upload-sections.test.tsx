@@ -160,6 +160,26 @@ describe('sending photos', () => {
     expect(document.activeElement?.textContent).toBe(words.photos.heading);
   });
 
+  it.each([true, false])('removes an unfinished file, focus still there: %s', async (isStill) => {
+    const api = apiAs();
+    const { id } = await houseOf(api);
+    await api.staff.startMediaUpload(id, { kind: 'photo', contentType: 'image/jpeg', bytes: 8 });
+    show(api);
+    const remove = await screen.findByRole('button', { name: /^Remove .*Photo/ });
+    const elsewhere = screen.getByRole('button', { name: words.photos.pick });
+    remove.focus();
+    fireEvent.click(remove);
+    if (!isStill) elsewhere.focus();
+    await waitFor(() => {
+      expect(screen.queryByText(words.rows.unfinished)).toBeNull();
+    });
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe(
+        isStill ? words.photos.heading : elsewhere.textContent,
+      );
+    });
+  });
+
   it('says beside the missing photos that some are being checked', async () => {
     const api = apiAs();
     const { id, code, version } = await api.staff.createListing(

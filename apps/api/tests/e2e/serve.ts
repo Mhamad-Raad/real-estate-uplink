@@ -24,8 +24,8 @@ import { startStorage } from './storage.ts';
 
 // The real API on a throwaway database, for the dashboard's end-to-end run against it
 // (apps/dashboard/playwright.api.config.ts). It holds the sample houses, areas and settings, one owner
-// is invited, and files go to a throwaway storage and through the worker's jobs; each email is written as a line of JSON to the mail file, so the test can open
-// the link in it.
+// is invited, and files go to a throwaway storage and through the worker's jobs. Each email is written
+// as a line of JSON to the mail file, so the test can open the link in it.
 //   node tests/e2e/serve.ts --port 3271 --storage-port 3272 --dashboard http://localhost:3270 --mail mail.jsonl
 
 const { values } = parseArgs({
