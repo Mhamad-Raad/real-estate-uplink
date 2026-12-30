@@ -10,22 +10,14 @@ import {
   formatPhone,
   LOCALE_NAMES,
 } from '@uplink/i18n';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAreaNames, useMembers } from '@/lib/directory';
 import { useCan } from '@/lib/staff-role';
 import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
-import { AssigneeSelect, Badge, ErrorState, LoadingRows, toast } from '@/ui';
+import { AssigneeSelect, Badge, ErrorState, Fact, LoadingRows, toast } from '@/ui';
 import { NextSteps } from './next-steps';
 import { STATUS_TONE, submissionUpdate } from './submission-status';
-
-const Fact = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
-  <div className="flex flex-col gap-0.5">
-    <dt className="text-caption text-text-3">{label}</dt>
-    <dd className="text-body">{children}</dd>
-  </div>
-);
 
 const Facts = ({ submission }: { readonly submission: StaffSubmission }) => {
   const { t } = useTranslation();
@@ -68,37 +60,30 @@ const Facts = ({ submission }: { readonly submission: StaffSubmission }) => {
   );
 };
 
-/** Sends one change with the version read; a conflict reloads the submission and says so. */
-const useUpdate = (submission: StaffSubmission, refetch: () => unknown) => {
+/** Sends one change with the version read, and says how it went. */
+const useUpdate = (submission: StaffSubmission) => {
   const { t } = useTranslation();
   const update = useUpdateSubmission(submission.id);
   const send = (request: UpdateSubmissionRequest) => {
     update.mutate(request, {
       onSuccess: () => toast.success(t('dashboardSubmissions.saved')),
       onError: (error) => {
-        const kind = writeErrorOf(error);
+        const isConflict = writeErrorOf(error) === 'conflict';
         toast.error(
-          t(kind === 'conflict' ? 'dashboardSubmissions.conflict' : 'dashboardSubmissions.failed'),
+          t(isConflict ? 'dashboardSubmissions.conflict' : 'dashboardSubmissions.failed'),
         );
-        if (kind === 'conflict') void refetch();
       },
     });
   };
   return { send, isPending: update.isPending };
 };
 
-const Loaded = ({
-  submission,
-  refetch,
-}: {
-  readonly submission: StaffSubmission;
-  readonly refetch: () => unknown;
-}) => {
+const Loaded = ({ submission }: { readonly submission: StaffSubmission }) => {
   const { t } = useTranslation();
   const locale = useLocale();
   const canEdit = useCan('handleInbox');
   const { choicesFor, nameOf } = useMembers();
-  const { send, isPending } = useUpdate(submission, refetch);
+  const { send, isPending } = useUpdate(submission);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -159,5 +144,5 @@ export const SubmissionDetail = ({ id }: { readonly id: string }) => {
   if (submission.isPending) return <LoadingRows rows={8} />;
   if (submission.data === undefined)
     return <ErrorState onRetry={() => void submission.refetch()} />;
-  return <Loaded submission={submission.data} refetch={submission.refetch} />;
+  return <Loaded submission={submission.data} />;
 };
