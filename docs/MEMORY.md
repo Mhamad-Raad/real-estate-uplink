@@ -716,8 +716,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
-  settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
-  is in the sample adapter and the areas screen; move it to contracts when the API gets it.
+  settings and activity screens are drafts for the owner to check. Area nesting
+  (`AREA_PARENT_KIND`), the submission flow (`nextSubmissionStatuses`) and `keepsAnOwner` live in contracts
+  for the sample API and the dashboard; the API domain writes nesting and the owner rule out itself, and
+  `areas/domain/vocabulary.test.ts` and `auth/domain/staff-changes.test.ts` keep them in step. The
+  submissions module (Iteration 6) does the same for the flow.
+- No plain `#place` links in the dashboard: they add a history entry the router ignores on Back. The skip
+  link (`shell/skip-link.tsx`) moves the focus itself and stays a plain link without JavaScript (#109).
 
 - Motion (mobile): open a house from a card with `useOpenHouse` (`src/features/photo-flight`), which flies the
   card's photo to the hero; `PhotoFlight` in `app/_layout.tsx` draws it. Sums live in plain worklet files with

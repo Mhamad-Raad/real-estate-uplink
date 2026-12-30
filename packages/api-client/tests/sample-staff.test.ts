@@ -322,19 +322,37 @@ describe('sample staff records', () => {
       rejectReason: 'Too far.',
     });
     expect(saved).toMatchObject({ status: 'rejected', rejectReason: 'Too far.', version: 2 });
-    const reopened = await api.staff.updateSubmission(submission.id, {
-      version: 2,
-      status: 'contacted',
+  });
+
+  it('moves a submission only along the shared flow', async () => {
+    const api = fresh();
+    const [submission] = (await api.staff.listSubmissions({ status: 'new' }, {})).items;
+    if (!submission) throw new Error('The samples have new submissions.');
+    const move = (version: number, status: 'contacted' | 'visit_planned') =>
+      api.staff.updateSubmission(submission.id, {
+        version,
+        status,
+        assignedTo: null,
+        listingId: null,
+      });
+    expect(await codeOf(move(1, 'visit_planned'))).toBe('VALIDATION_FAILED');
+    expect((await move(1, 'contacted')).status).toBe('contacted');
+    // The same step again changes who has it, not where it is.
+    expect((await move(2, 'contacted')).version).toBe(3);
+    await api.staff.updateSubmission(submission.id, {
+      version: 3,
+      status: 'rejected',
+      rejectReason: 'Too far.',
       assignedTo: null,
       listingId: null,
     });
-    expect(reopened.rejectReason).toBeUndefined();
+    expect(await codeOf(move(4, 'contacted'))).toBe('VALIDATION_FAILED');
   });
 
   it('converts a submission into the draft house made from it', async () => {
     const api = fresh();
-    const [submission] = (await api.staff.listSubmissions({ status: 'contacted' }, {})).items;
-    if (!submission) throw new Error('The samples have contacted submissions.');
+    const [submission] = (await api.staff.listSubmissions({ status: 'visit_planned' }, {})).items;
+    if (!submission) throw new Error('The samples have a planned visit.');
     const convert = { version: 1, status: 'converted', assignedTo: null } as const;
     const missing = api.staff.updateSubmission(submission.id, { ...convert, listingId: null });
     expect(await codeOf(missing)).toBe('VALIDATION_FAILED');

@@ -6,6 +6,7 @@ import {
   type StaffMember,
   type UpdateStaffRequest,
   inviteStaffRequestSchema,
+  keepsAnOwner,
   reorderHomeSectionsRequestSchema,
   saveHomeSectionRequestSchema,
   updateStaffRequestSchema,
@@ -109,7 +110,7 @@ const updateStaff = (store: SampleStore, id: string, request: UpdateStaffRequest
     if (!current) throw notFound('The team member');
     return { ...current, role, isActive, version: current.version + 1 };
   });
-  if (!items.some((member) => member.role === 'owner' && member.isActive)) {
+  if (!keepsAnOwner(store.state.team, id, { role, isActive })) {
     throw sampleError('VALIDATION_FAILED', 'The team needs an active owner.');
   }
   store.state.team = items;

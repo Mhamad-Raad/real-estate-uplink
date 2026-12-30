@@ -1,6 +1,6 @@
 import { createSampleApi } from '@uplink/api-client/sample';
 import { describe, expect, it } from 'vitest';
-import { isTaken, keepsAnOwner, memberUpdate, needsTwoStep } from './team-rules';
+import { isTaken, memberUpdate, needsTwoStep } from './team-rules';
 
 const sampleTeam = () => createSampleApi().staff.listTeam();
 
@@ -10,19 +10,6 @@ describe('needsTwoStep', () => {
     expect(needsTwoStep({ role: 'owner', hasTotp: true, isActive: true })).toBe(false);
     expect(needsTwoStep({ role: 'agent', hasTotp: false, isActive: true })).toBe(false);
     expect(needsTwoStep({ role: 'admin', hasTotp: false, isActive: false })).toBe(false);
-  });
-});
-
-describe('keepsAnOwner', () => {
-  it('refuses to take away the last active owner', async () => {
-    const team = await sampleTeam();
-    const owner = team.find(({ role }) => role === 'owner');
-    if (!owner) throw new Error('The samples have an owner.');
-    expect(keepsAnOwner(team, owner.id, { role: 'admin', isActive: true })).toBe(false);
-    expect(keepsAnOwner(team, owner.id, { role: 'owner', isActive: false })).toBe(false);
-    const admin = team.find(({ role }) => role === 'admin');
-    if (!admin) throw new Error('The samples have an admin.');
-    expect(keepsAnOwner(team, admin.id, { role: 'owner', isActive: true })).toBe(true);
   });
 });
 
