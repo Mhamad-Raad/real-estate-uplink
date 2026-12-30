@@ -83,11 +83,14 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
           setEditing({ area, start: writableArea(area) });
         }}
         onAdd={onAdd}
+        onConflict={() => void areas.refetch()}
       />
     );
   };
-  const title = editing?.area
-    ? t('dashboardAreas.editTitle', { name: pickText(editing.area.name, locale) })
+  // As the list has it now: someone else may have renamed it.
+  const named = areas.data?.find(({ id }) => id === editing?.area?.id) ?? editing?.area;
+  const title = named
+    ? t('dashboardAreas.editTitle', { name: pickText(named.name, locale) })
     : t(`dashboardAreas.newTitle.${editing?.start.kind ?? 'governorate'}`);
   return (
     <div className="flex flex-col gap-6">
@@ -135,7 +138,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
         {editing && areas.data && (
           <AreaEditor
             key={editing.area?.id ?? 'new'}
-            area={editing.area}
+            opened={editing.area}
             start={editing.start}
             areas={areas.data}
             onDone={close}

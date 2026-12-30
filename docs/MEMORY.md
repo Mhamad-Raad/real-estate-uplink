@@ -37,6 +37,8 @@ Facts only. No secrets, keys, passwords or personal data.
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
   production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
+  bootstrap (#76); the dashboard archives and restores areas, marks archived ones and shows
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
@@ -402,8 +404,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy; the editor
-  drops unsaved edits when leaving a tab without a warning; the dashboard CSP `connect-src` must add the
+- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy;
+  the dashboard CSP `connect-src` must add the
   API origin in Iteration 2 and the media origin in place of the sample one (`next.config.ts`); `src/lib/photo-source.ts` reads sample photos from
   `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
@@ -696,9 +698,22 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
 - Dashboard roles: `useCan(action)` (`src/lib/staff-role.tsx`) hides what a role may not do; the account
   menu has "Act as (sample)" to switch roles until real sign-in. The API use cases still decide.
+- Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
+  on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
+  listener before the router's). It does not see `router.push`; ask before calling that.
+- Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
+  on a conflict; what was typed stays until Reload (house editor, company settings, area editor). When the
+  note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
+- The house and tour editors stay open for typing while a save runs: later edits stay as new changes on top
+  of what was saved. The settings and area forms switch their fields off instead.
+- A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
+  `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
+  `dashboardSettings.rules`.
+- Dashboard Playwright: `window.uplinkSampleStaff` is the page's own sample API, for saving as someone else
+  while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
   explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
-  read again and the editor closes. The activity log stores money as `"<smallest unit> <currency>"`.
+  read again. The activity log stores money as `"<smallest unit> <currency>"`.
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,

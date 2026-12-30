@@ -1,7 +1,7 @@
 'use client';
 
 import type { ApiErrorCode } from '@uplink/contracts';
-import { UplinkApiProvider } from '@uplink/api-client';
+import { type StaffApi, UplinkApiProvider } from '@uplink/api-client';
 import { createHttpApi } from '@uplink/api-client/http';
 import {
   createSampleApi,
@@ -28,6 +28,8 @@ declare global {
     uplinkSampleSetup?: SampleSetup;
     /** The sample API's switches, so tests can heal a failure and check the retry. */
     uplinkSampleControls?: SampleApiControls;
+    /** The sample API itself, so tests can save as someone else while a page is open. */
+    uplinkSampleStaff?: StaffApi;
   }
 }
 
@@ -38,7 +40,10 @@ const createSample = (privateHouses: readonly PrivateSampleHouse[]) => {
     failure: setup?.failure ?? null,
     privateHouses,
   });
-  if (typeof window !== 'undefined') window.uplinkSampleControls = api.controls;
+  if (typeof window !== 'undefined') {
+    window.uplinkSampleControls = api.controls;
+    window.uplinkSampleStaff = api.staff;
+  }
   return api;
 };
 
