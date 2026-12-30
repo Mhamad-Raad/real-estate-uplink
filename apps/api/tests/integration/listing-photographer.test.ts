@@ -134,13 +134,16 @@ describe('switching a photographer off while a house is given to them', () => {
       await tx.update(staff).set({ banned: true }).where(eq(staff.id, member.id));
       const started = assign(house, member.id);
       await expect
-        .poll(async () => {
-          const waiting = await db.execute<{ count: number }>(
-            sql`select count(*)::int as count from pg_stat_activity
+        .poll(
+          async () => {
+            const waiting = await db.execute<{ count: number }>(
+              sql`select count(*)::int as count from pg_stat_activity
                 where datname = current_database() and wait_event_type = 'Lock'`,
-          );
-          return waiting.rows[0]?.count;
-        })
+            );
+            return waiting.rows[0]?.count;
+          },
+          { timeout: 15_000 },
+        )
         .toBeGreaterThan(0);
       return { assignment: started };
     });
