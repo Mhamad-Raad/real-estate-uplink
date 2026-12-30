@@ -1,13 +1,13 @@
 'use client';
 
 import { useTeam, useUpdateStaff } from '@uplink/api-client';
-import { type StaffMember, type StaffRole, staffRoleSchema } from '@uplink/contracts';
+import { keepsAnOwner, type StaffMember, type StaffRole, staffRoleSchema } from '@uplink/contracts';
 import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
 import { Badge, Select, Switch, TableCell, TableRow, toast } from '@/ui';
-import { keepsAnOwner, memberUpdate, needsTwoStep } from './team-rules';
+import { memberUpdate, needsTwoStep } from './team-rules';
 
 type MemberRowProps = {
   readonly member: StaffMember;
