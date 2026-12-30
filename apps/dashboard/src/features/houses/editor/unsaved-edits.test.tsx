@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { HouseTab } from './house-tab';
+import { useListingForm } from './form/use-listing-form';
+import { pricesSlice } from './tabs/prices-values';
 import { usePhotoOrder } from './tabs/use-photo-order';
 
 const CODE = 'UPL-0001';
@@ -90,6 +92,40 @@ describe('unsaved edits in the house editor', () => {
     fireEvent.change(ours, { target: { value: '1000' } });
     await waitFor(() => {
       expect(asksOnClose()).toBe(false);
+    });
+  });
+
+  it('keeps an amount the save left out when its choice comes back meanwhile', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    if (!house) throw new Error(`No sample house ${CODE}.`);
+    const useLoadedForm = () => {
+      const { data = house } = useStaffListing(house.id);
+      return useListingForm(data, pricesSlice, () => Promise.resolve(house));
+    };
+    const { result } = renderHook(useLoadedForm, { wrapper: wrapperFor(api) });
+    const choose = (kind: 'cash' | 'rent') => {
+      act(() => {
+        result.current.form.setValue('price.terms.kind', kind, { shouldDirty: true });
+      });
+    };
+    api.controls.setLatency(60);
+    choose('rent');
+    act(() => {
+      result.current.form.setValue('price.terms.deposit', '500', { shouldDirty: true });
+    });
+    choose('cash');
+    await act(() => result.current.submit());
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    choose('rent');
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.form.getValues('price.terms')).toMatchObject({
+      kind: 'rent',
+      deposit: '500',
     });
   });
 
