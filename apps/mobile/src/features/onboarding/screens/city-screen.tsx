@@ -8,8 +8,8 @@ import { storeCityId, useCityId } from '../first-launch';
 import { takeHouseLink } from '../house-link';
 
 /**
- * The city step of the first launch, then Home or the house whose link opened the app. Opened later from the app (Settings), it changes the city
- * and goes back.
+ * The city step of the first launch, then Home, or the house whose link opened the app. Opened
+ * later from the app (Settings), it changes the city and goes back.
  */
 export const CityScreen = () => {
   const { t } = useTranslation();
