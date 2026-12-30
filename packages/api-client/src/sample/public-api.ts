@@ -113,11 +113,16 @@ const home = (store: SampleStore, cityId: string): Home => {
   return { cityId, sections };
 };
 
+type Terms = StaffListing['price']['terms'];
+
+/** A monthly rent and a yearly one are not comparable amounts. */
+const isOnSameTerms = (a: Terms, b: Terms) =>
+  a.kind === 'rent' && b.kind === 'rent' ? a.period === b.period : a.kind === b.kind;
+
 const similar = (store: SampleStore, code: string): ListingCard[] => {
   const { listing, detail } = findPublic(store, code);
-  const kind = listing.price.terms.kind;
   const matches = search(store, { cityId: detail.area.cityId, sort: 'newest' }).filter(
-    (other) => other.id !== listing.id && other.price.terms.kind === kind,
+    (other) => other.id !== listing.id && isOnSameTerms(other.price.terms, listing.price.terms),
   );
   const distance = (other: StaffListing) =>
     Math.abs(other.priceUsdCents - listing.priceUsdCents) *

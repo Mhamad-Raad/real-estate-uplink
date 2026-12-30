@@ -22,6 +22,7 @@ import { inMemoryTransactions } from './in-memory-transactions.ts';
 import { inMemoryMedia } from './media-use-cases.ts';
 import { InMemoryIdempotencyStore } from './in-memory-idempotency-store.ts';
 import { InMemoryListingStore } from './in-memory-listings.ts';
+import { InMemoryPublicHouses } from './in-memory-public-houses.ts';
 import { AREAS as LISTING_AREAS } from './listing-fixtures.ts';
 import { createChangeListingStatus } from '../../src/modules/listings/application/change-listing-status.ts';
 import { createCreateListing } from '../../src/modules/listings/application/create-listing.ts';
@@ -35,6 +36,12 @@ import {
   createListPriceHistory,
   createListStaffListings,
 } from '../../src/modules/listings/application/read-listings.ts';
+import {
+  createGetPublicListing,
+  createListMapPins,
+  createListSimilarListings,
+  createSearchPublicListings,
+} from '../../src/modules/listings/application/read-public-listings.ts';
 import { createSetListingPrices } from '../../src/modules/listings/application/set-listing-prices.ts';
 import { createUpdateListing } from '../../src/modules/listings/application/update-listing.ts';
 import type { ListingUseCases } from '../../src/modules/listings/interface/http/listing-routes.ts';
@@ -76,6 +83,8 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   for (const area of Object.values(LISTING_AREAS)) listingStore.areas.set(area.id, area);
   const usage = { isInUse: (id: string) => Promise.resolve(inUse.has(id)) };
   const writes = { areas, offeredCities: offered, usage, audit, transactions };
+  const publicHouses = new InMemoryPublicHouses();
+  const publicReads = publicHouses.dependencies(clock.now);
   const media = inMemoryMedia();
   const useCases: UseCases = {
     areas: {
@@ -91,8 +100,14 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
       getAppConfig: createGetAppConfig(settings, cities),
     },
     listings: listingUseCases(listingStore, clock.now),
+    publicListings: {
+      searchListings: createSearchPublicListings(publicReads),
+      listMapPins: createListMapPins(publicReads),
+      getListing: createGetPublicListing(publicReads),
+      listSimilar: createListSimilarListings(publicReads),
+    },
     idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
     media: media.useCases,
   };
-  return { useCases, areas, settings, log, inUse, listingStore, media };
+  return { useCases, areas, settings, log, inUse, listingStore, publicHouses, media };
 };

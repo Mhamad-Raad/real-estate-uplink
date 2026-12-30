@@ -11,6 +11,12 @@ import {
   createListPriceHistory,
   createListStaffListings,
 } from './modules/listings/application/read-listings.ts';
+import {
+  createGetPublicListing,
+  createListMapPins,
+  createListSimilarListings,
+  createSearchPublicListings,
+} from './modules/listings/application/read-public-listings.ts';
 import { createSetListingPrices } from './modules/listings/application/set-listing-prices.ts';
 import { createUpdateListing } from './modules/listings/application/update-listing.ts';
 import { createDrizzleListingAreas } from './modules/listings/infrastructure/drizzle-listing-areas.ts';
@@ -18,11 +24,13 @@ import { createDrizzleListingPhotos } from './modules/listings/infrastructure/dr
 import { createDrizzleListingRepository } from './modules/listings/infrastructure/drizzle-listing-repository.ts';
 import { createDrizzleListingSearch } from './modules/listings/infrastructure/drizzle-listing-search.ts';
 import { createDrizzlePriceHistory } from './modules/listings/infrastructure/drizzle-price-history.ts';
+import { createDrizzlePublicHouses } from './modules/listings/infrastructure/drizzle-public-houses.ts';
 import { createSettingsExchangeRate } from './modules/listings/infrastructure/settings-exchange-rate.ts';
 import type { AuditTrail } from './modules/audit/application/audit-trail.ts';
 import type { Transactions } from './shared/kernel/transactions.ts';
 import type { Executor } from './shared/infrastructure/drizzle-transactions.ts';
 import type { ListingUseCases } from './modules/listings/interface/http/listing-routes.ts';
+import type { PublicListingUseCases } from './modules/listings/interface/http/public-listing-routes.ts';
 import type { Env } from './config/env.ts';
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
@@ -165,5 +173,23 @@ export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => 
     changeListingStatus: createChangeListingStatus(writes),
     featureListing: createFeatureListing(writes),
     unfeatureListing: createUnfeatureListing(writes),
+  };
+};
+
+/** What customers read of houses: its own adapter, which selects no private column. */
+export const createPublicListingUseCases = ({
+  executor,
+  clock,
+}: Pick<ModuleWiring, 'executor' | 'clock'>): PublicListingUseCases => {
+  const reads = {
+    houses: createDrizzlePublicHouses(executor),
+    exchangeRate: createSettingsExchangeRate(executor),
+    clock,
+  };
+  return {
+    searchListings: createSearchPublicListings(reads),
+    listMapPins: createListMapPins(reads),
+    getListing: createGetPublicListing(reads),
+    listSimilar: createListSimilarListings(reads),
   };
 };

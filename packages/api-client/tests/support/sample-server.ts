@@ -2,6 +2,10 @@ import {
   type ApiErrorCode,
   archiveAreaRequestSchema,
   createAreaRequestSchema,
+  listingFiltersOf,
+  listingSearchParamsSchema,
+  listingSearchRequestOf,
+  mapPinSearchParamsSchema,
   passwordConfirmationSchema,
   passwordResetConfirmSchema,
   passwordResetRequestSchema,
@@ -56,7 +60,7 @@ const parsed = <Schema extends z.ZodType>(schema: Schema, body: unknown): z.outp
 };
 
 type Route = (body: unknown, url: URL) => Promise<unknown>;
-type Api = { readonly staff: UplinkApi['staff']; readonly auth: StaffAuthApi };
+type Api = UplinkApi & { readonly auth: StaffAuthApi };
 
 const ACCEPTED = { accepted: true };
 
@@ -81,6 +85,23 @@ const areaRoutes = ({ staff }: Api): Record<string, Route> => ({
     staff.updateSettings(parsed(updateSettingsRequestSchema, body)),
 });
 
+const HOUSE_PATH = /^\/v1\/public\/listings\/([^/]+)(\/similar)?$/;
+const codeIn = (url: URL) => decodeURIComponent(HOUSE_PATH.exec(url.pathname)?.[1] ?? '');
+
+const publicHouseRoutes = ({ public: api }: Api): Record<string, Route> => ({
+  'GET /v1/public/listings': (_, url) => {
+    const params = parsed(listingSearchParamsSchema, Object.fromEntries(url.searchParams));
+    const { filters, page } = listingSearchRequestOf(params);
+    return api.searchListings(filters, page);
+  },
+  'GET /v1/public/map-pins': (_, url) => {
+    const params = parsed(mapPinSearchParamsSchema, Object.fromEntries(url.searchParams));
+    return api.listMapPins(listingFiltersOf(params));
+  },
+  'GET /v1/public/listings/:code': (_, url) => api.getListing(codeIn(url)),
+  'GET /v1/public/listings/:code/similar': (_, url) => api.listSimilar(codeIn(url)),
+});
+
 const authRoutes = ({ auth }: Api): Record<string, Route> => ({
   'POST /v1/staff/auth/sign-in': (body) => auth.signIn(parsed(signInRequestSchema, body)),
   'POST /v1/staff/auth/two-factor/verify': (body) =>
@@ -97,15 +118,25 @@ const authRoutes = ({ auth }: Api): Record<string, Route> => ({
 
 const AREA_PATH = /^\/v1\/staff\/areas\/([^/]+)(\/archive)?$/;
 const idIn = (url: URL) => decodeURIComponent(AREA_PATH.exec(url.pathname)?.[1] ?? '');
-const routeKey = (method: string, path: string) =>
-  `${method} ${path.replace(AREA_PATH, (_, __, archive: string | undefined) => `/v1/staff/areas/:id${archive ?? ''}`)}`;
+const routeKey = (method: string, path: string) => {
+  const known = path
+    .replace(
+      AREA_PATH,
+      (_, __, archive: string | undefined) => `/v1/staff/areas/:id${archive ?? ''}`,
+    )
+    .replace(
+      HOUSE_PATH,
+      (_, __, rest: string | undefined) => `/v1/public/listings/:code${rest ?? ''}`,
+    );
+  return `${method} ${known}`;
+};
 
 /**
  * A stand-in for the API, in memory: answers the HTTP adapter's calls from the sample adapter,
  * with the API's error format and status codes. Lets the HTTP adapter run the contract suites.
  */
 export const sampleServer = (api: Api): FetchLike => {
-  const routes = { ...areaRoutes(api), ...authRoutes(api) };
+  const routes = { ...areaRoutes(api), ...publicHouseRoutes(api), ...authRoutes(api) };
   return async (input, init) => {
     const url = new URL(input);
     const method = init.method ?? 'GET';

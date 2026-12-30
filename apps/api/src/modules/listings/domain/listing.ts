@@ -199,6 +199,10 @@ export const withFeatured = (listing: Listing, slot: FeaturedSlot | null, now: D
   return { ...listing, featured: slot };
 };
 
+/** Whether a Featured place still runs: it ends by itself at its time. */
+export const isFeaturedAt = (until: Date | null, now: Date) =>
+  until !== null && until.getTime() > now.getTime();
+
 /** The house as saved by `actorId` now: the next version. */
 export const stamped = (listing: Listing, { actorId, now }: Stamp): Listing => ({
   ...listing,
