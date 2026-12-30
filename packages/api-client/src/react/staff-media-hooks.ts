@@ -1,27 +1,17 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { StaffMedia } from '@uplink/contracts';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
 import { queryKeys } from '../query-keys.ts';
+import { createPauses } from './media-pauses.ts';
 import { useUplinkApi } from './provider.tsx';
 
-/** How often the files are read again: soon while one is being checked, seldom while one is sent. */
-const CHECKING_MS = 3000;
-const SENDING_MS = 15_000;
-
-const pauseFor = (files: readonly StaffMedia[]) => {
-  if (files.some(({ status }) => status === 'processing')) return CHECKING_MS;
-  return files.some(({ status }) => status === 'uploading') ? SENDING_MS : false;
-};
-
-/**
- * Every file of a house, read again every few seconds while one is being sent or processed. It
- * stops after a failure (a session that ended would fail every time), until it is asked again.
- */
+/** Every file of a house, read again while one is on its way (`createPauses`). */
 export const useListingMedia = (listingId: string) => {
   const api = useUplinkApi();
+  const [pauseFor] = useState(createPauses);
   return useQuery({
     queryKey: queryKeys.staff.listingMedia(listingId),
     queryFn: ({ signal }) => api.staff.listListingMedia(listingId, { signal }),
-    refetchInterval: ({ state }) => (state.status === 'error' ? false : pauseFor(state.data ?? [])),
+    refetchInterval: ({ state }) => pauseFor(state, Date.now()),
   });
 };
 
@@ -35,6 +25,34 @@ export const useRefreshListing = (listingId: string) => {
       ),
     );
   };
+};
+
+/** The news each house was last read for, so two places that show its files ask once. */
+const askedFor = new WeakMap<QueryClient, Map<string, string>>();
+
+const isFirstToAsk = (client: QueryClient, listingId: string, news: string) => {
+  const asked = askedFor.get(client) ?? new Map<string, string>();
+  askedFor.set(client, asked);
+  if (asked.get(listingId) === news) return false;
+  asked.set(listingId, news);
+  return true;
+};
+
+/**
+ * Reads the house again when `news` changes: what its files say that the house does not yet, empty
+ * when both agree. Once for each piece of news, so two answers that never agree cannot go round
+ * forever.
+ */
+export const useRefreshListingOnNews = (listingId: string, news: string) => {
+  const client = useQueryClient();
+  const refresh = useRefreshListing(listingId);
+  const latest = useRef(refresh);
+  useEffect(() => {
+    latest.current = refresh;
+  });
+  useEffect(() => {
+    if (isFirstToAsk(client, listingId, news) && news !== '') void latest.current();
+  }, [client, listingId, news]);
 };
 
 /** Reads the files and the house again: a file that is added, done or gone changes both. */

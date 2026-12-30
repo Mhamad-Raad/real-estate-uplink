@@ -2,9 +2,8 @@ import { UplinkApiError } from '../errors.ts';
 import type { CallOptions, SendPartOptions } from '../port.ts';
 import type { FetchLike } from './http-client.ts';
 
-/** A part that moves no byte for this long is given up; a slow line that still moves is not. */
+/** A file that moves no byte for this long is given up; a slow line that still moves is not. */
 const STALLED_MS = 60_000;
-const DOCUMENT_TIMEOUT_MS = 60_000;
 
 const lostConnection = () => new UplinkApiError('NETWORK', 'No connection to the storage');
 
@@ -17,30 +16,39 @@ const refusal = (status: number) => {
 
 const isOk = (status: number) => status >= 200 && status < 300;
 
+/** Calls `onStalled` once nothing moved for a while. */
+const watchMoving = (onStalled: () => void) => {
+  let stalled: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    clearTimeout(stalled);
+  };
+  const isMoving = () => {
+    stop();
+    stalled = setTimeout(onStalled, STALLED_MS);
+  };
+  isMoving();
+  return { isMoving, stop };
+};
+
 /** Ends the request when the caller gives up, or when no byte moved for a while. */
 const watchOver = (
   request: XMLHttpRequest,
   signal: AbortSignal | undefined,
   onEnded: (error: Error) => void,
 ) => {
-  let stalled: ReturnType<typeof setTimeout> | undefined;
   const cancel = () => {
     request.abort();
     onEnded(new DOMException('The upload was cancelled', 'AbortError'));
   };
   signal?.addEventListener('abort', cancel);
-  const isMoving = () => {
-    clearTimeout(stalled);
-    stalled = setTimeout(() => {
-      request.abort();
-      onEnded(lostConnection());
-    }, STALLED_MS);
-  };
-  isMoving();
+  const { isMoving, stop } = watchMoving(() => {
+    request.abort();
+    onEnded(lostConnection());
+  });
   return {
     isMoving,
     stop: () => {
-      clearTimeout(stalled);
+      stop();
       signal?.removeEventListener('abort', cancel);
     },
   };
@@ -112,14 +120,37 @@ export const sendPart = async (
   onProgress?.(part.size);
 };
 
-export const readPrivateFile = (
+/** The bytes as they come, telling after each piece. */
+const readPieces = async (response: Response, onPiece: () => void): Promise<Blob> => {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return response.blob();
+  const pieces: Uint8Array<ArrayBuffer>[] = [];
+  for (let next = await reader.read(); !next.done; next = await reader.read()) {
+    pieces.push(next.value);
+    onPiece();
+  }
+  return new Blob(pieces, { type: response.headers.get('content-type') ?? '' });
+};
+
+export const readPrivateFile = async (
   storageFetch: FetchLike | undefined,
   url: string,
   options?: CallOptions,
 ): Promise<Blob> => {
-  const timeout = AbortSignal.timeout(DOCUMENT_TIMEOUT_MS);
+  const stalled = new AbortController();
+  const watch = watchMoving(() => {
+    stalled.abort();
+  });
   const signal =
-    options?.signal === undefined ? timeout : AbortSignal.any([options.signal, timeout]);
+    options?.signal === undefined
+      ? stalled.signal
+      : AbortSignal.any([options.signal, stalled.signal]);
   const fetcher = storageFetch ?? ((input, init) => globalThis.fetch(input, init));
-  return fetchPrivately(fetcher, url, { method: 'GET', signal }, (response) => response.blob());
+  try {
+    return await fetchPrivately(fetcher, url, { method: 'GET', signal }, (response) =>
+      readPieces(response, watch.isMoving),
+    );
+  } finally {
+    watch.stop();
+  }
 };

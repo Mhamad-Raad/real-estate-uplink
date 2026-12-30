@@ -108,6 +108,40 @@ describe('reading a private document', () => {
     );
   });
 
+  it('waits for a slow line that still moves, and gives up one that stopped', async () => {
+    vi.useFakeTimers();
+    let source: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const storageFetch = (_url: string, init: RequestInit) => {
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          source = controller;
+        },
+      });
+      init.signal?.addEventListener('abort', () => source?.error(new Error('stopped')));
+      return Promise.resolve(
+        new Response(body, { headers: { 'content-type': 'application/pdf' } }),
+      );
+    };
+    const api = createHttpApi({
+      baseUrl: 'https://api.test',
+      fetch: () => Promise.resolve(link()),
+      storageFetch,
+    });
+    const bytes = new TextEncoder().encode('%PDF-');
+    const reading = api.staff.readDocument(MEDIA);
+    for (let slow = 0; slow < 3; slow += 1) {
+      await vi.advanceTimersByTimeAsync(50_000);
+      source?.enqueue(bytes);
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    source?.close();
+    const file = await reading;
+    expect([file.size, file.type]).toEqual([15, 'application/pdf']);
+    const failing = failureOf(api.staff.readDocument(MEDIA));
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect((await failing).code).toBe('NETWORK');
+  });
+
   it('says only that the connection failed, not where it went', async () => {
     const api = createHttpApi({
       baseUrl: 'https://api.test',
