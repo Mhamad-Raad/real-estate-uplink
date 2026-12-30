@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { createQueryClient, queryKeys } from '@uplink/api-client';
 import { createSampleApi } from '@uplink/api-client/sample';
 import { createSamples } from '@uplink/contracts/samples';
 import {
@@ -7,6 +8,7 @@ import {
   PermissionStatus,
   requestForegroundPermissionsAsync,
 } from 'expo-location';
+import { createAppQueryClient } from '@/lib/app-config-copy';
 import { storage } from '@/lib/storage';
 import { renderOnboarding } from '../tests/render';
 import { CityChoice } from './city-choice';
@@ -173,4 +175,38 @@ it('shows placeholders while the cities load, and a retry when they fail', async
   api.controls.setFailure(null);
   await fireEvent.press(screen.getByText('Try again'));
   expect(await screen.findByText('Slemani')).toBeTruthy();
+});
+
+it.each([
+  ['ckb', 'سەرکەوتوو نەبوو', 'دووبارە هەوڵ بدەوە', 'سلێمانی'],
+  ['ar', 'ما نجحت العملية', 'حاول مرة ثانية', 'السليمانية'],
+  ['en', 'That did not work', 'Try again', 'Slemani'],
+] as const)(
+  'says so and offers a retry on a first launch offline (%s)',
+  async (locale, title, retry, city) => {
+    const api = createSampleApi({ failure: 'NETWORK' });
+    const client = createQueryClient();
+    client.setDefaultOptions({ queries: { retry: false } });
+    await renderOnboarding(<CityChoice onChosen={jest.fn()} />, { api, locale, client });
+    expect(await screen.findByText(title)).toBeTruthy();
+    api.controls.setFailure(null);
+    await fireEvent.press(screen.getByText(retry));
+    expect(await screen.findByText(city)).toBeTruthy();
+    expect(screen.queryByText(title)).toBeNull();
+  },
+);
+
+it('shows the kept cities and no error when the refresh fails', async () => {
+  storage.set('app-config', JSON.stringify(createSamples().appConfig));
+  const client = createAppQueryClient();
+  client.setDefaultOptions({ queries: { retry: false } });
+  const api = createSampleApi({ failure: 'NETWORK' });
+  const onChosen = jest.fn();
+  await renderOnboarding(<CityChoice onChosen={onChosen} />, { api, client });
+  await waitFor(() => {
+    expect(client.getQueryState(queryKeys.public.appConfig())?.status).toBe('error');
+  });
+  expect(screen.queryByText('Try again')).toBeNull();
+  await fireEvent.press(screen.getByText('Erbil'));
+  expect(onChosen).toHaveBeenCalledTimes(1);
 });

@@ -1,8 +1,11 @@
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import type { AppConfig } from '@uplink/contracts';
+import { createSamples } from '@uplink/contracts/samples';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
 import RootLayout from '../../../../app/_layout';
 import { storage } from '@/lib/storage';
+import { sampleApi } from '@/mocks';
 import { markIntroSeen } from '../first-launch';
 import { CityScreen } from '../screens/city-screen';
 
@@ -50,8 +53,21 @@ const routes = {
   'update-required': stub('update screen'),
 };
 
+const LATENCY_MS = 300;
+const keepCopy = (changes: Partial<AppConfig> = {}) => {
+  storage.set('app-config', JSON.stringify({ ...createSamples().appConfig, ...changes }));
+};
+const everyVersion = { ios: '0.0.1', android: '0.0.1' };
+const finishFirstLaunch = () => {
+  storage.set('locale', 'en');
+  storage.set('introSeen', true);
+  storage.set('cityId', 'any-city');
+};
+
 beforeEach(() => {
   storage.clearAll();
+  sampleApi.controls.setFailure(null);
+  sampleApi.controls.setLatency(LATENCY_MS);
   mockBuild.version = '0.1.0';
 });
 
@@ -96,4 +112,62 @@ it('shows only the update screen to a build below the minimum', async () => {
   await renderRouter(routes);
   expect(await screen.findByText('update screen')).toBeTruthy();
   expect(screen).toHavePathname('/update-required');
+});
+
+it('opens on the kept config while the server is slow, then obeys a fresh "update required"', async () => {
+  mockBuild.version = '0.0.9';
+  finishFirstLaunch();
+  keepCopy({ minSupportedVersion: everyVersion });
+  sampleApi.controls.setLatency(700);
+  await renderRouter(routes);
+  expect(screen.getByText('home screen')).toBeTruthy();
+  expect(await screen.findByText('update screen', {}, { timeout: 3000 })).toBeTruthy();
+  expect(screen).toHavePathname('/update-required');
+});
+
+it('stays on "update required" offline once the app was told', async () => {
+  mockBuild.version = '0.0.9';
+  finishFirstLaunch();
+  keepCopy();
+  sampleApi.controls.setFailure('NETWORK');
+  await renderRouter(routes);
+  expect(screen).toHavePathname('/update-required');
+});
+
+it('lets an updated app in although its copy is from before the update', async () => {
+  finishFirstLaunch();
+  keepCopy();
+  sampleApi.controls.setFailure('SERVER_BUSY');
+  await renderRouter(routes);
+  expect(screen).toHavePathname('/');
+});
+
+it.each(['NETWORK', 'RATE_LIMITED', 'INTERNAL'] as const)(
+  'lists the cities from the kept config on %s',
+  async (failure) => {
+    storage.set('locale', 'en');
+    storage.set('introSeen', true);
+    keepCopy();
+    sampleApi.controls.setFailure(failure);
+    await renderRouter(routes);
+    expect(screen).toHavePathname('/city');
+    expect(screen.getByText('Slemani')).toBeTruthy();
+  },
+);
+
+it('opens as on a first launch when the copy is broken', async () => {
+  storage.set('locale', 'en');
+  storage.set('introSeen', true);
+  storage.set('app-config', '{"contact":');
+  await renderRouter(routes);
+  expect(screen).toHavePathname('/city');
+  expect(await screen.findByText('Slemani')).toBeTruthy();
+});
+
+it('obeys an API that refuses this build, whatever the copy says', async () => {
+  finishFirstLaunch();
+  keepCopy({ minSupportedVersion: everyVersion });
+  sampleApi.controls.setFailure('UPDATE_REQUIRED');
+  await renderRouter(routes);
+  expect(await screen.findByText('update screen')).toBeTruthy();
 });

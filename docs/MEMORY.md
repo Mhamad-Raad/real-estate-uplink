@@ -35,8 +35,7 @@ Facts only. No secrets, keys, passwords or personal data.
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
   dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
   recomputed when the exchange rate changes (#67);
-  the app keeps no cached config when the API is down (#68); production settings rows need a one-time
-  bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
+  production settings rows need a one-time bootstrap (#76); the dashboard does not yet archive or restore areas, mark archived ones, or show
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). Next for listings: the dashboard
@@ -678,6 +677,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   settings and activity screens are drafts for the owner to check. The area nesting rule (`PARENT_KIND`)
   is in the sample adapter and the areas screen; move it to contracts when the API gets it.
 
+- App config (mobile): `src/lib/app-config-copy.ts` keeps the last good answer on the phone (MMKV `app-config`),
+  checked with `appConfigSchema` when read and dropped when it does not match (#68). The app starts with it and
+  refreshes behind, so `useAppConfig` can have `isError` and `data` together: show an error only when `data` is
+  undefined. When the real API replaces the samples in the app: wrap it with `keepAppConfig` in `app/_layout.tsx`,
+  and rename the key, or a test phone starts once with the sample phone numbers. Also decide then how an old app
+  reads a config with a field it does not know: the strict schema refuses the whole answer, so that app would
+  keep its copy and never see a new minimum version.
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked

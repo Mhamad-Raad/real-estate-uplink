@@ -1,10 +1,13 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createQueryClient, queryKeys, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
+import { createSamples } from '@uplink/contracts/samples';
 import { createTranslator } from '@uplink/i18n/messages';
 import { I18nextProvider } from 'react-i18next';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { createAppQueryClient } from '@/lib/app-config-copy';
+import { storage } from '@/lib/storage';
 import { ToastProvider } from '@/ui';
 import { ContactSheet } from './screens/contact-sheet';
 
@@ -26,8 +29,7 @@ const metrics = {
   insets: { top: 47, bottom: 34, left: 0, right: 0 },
 };
 
-const testClient = () => {
-  const client = createQueryClient();
+const testClient = (client = createQueryClient()) => {
   client.setDefaultOptions({
     queries: { retry: false, gcTime: Infinity },
     mutations: { retry: false, gcTime: Infinity },
@@ -35,10 +37,10 @@ const testClient = () => {
   return client;
 };
 
-const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en') =>
+const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en', client = testClient()) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
-      <UplinkApiProvider api={api} queryClient={testClient()}>
+      <UplinkApiProvider api={api} queryClient={client}>
         <I18nextProvider i18n={createTranslator(locale)}>
           <ToastProvider>
             <ContactSheet />
@@ -62,10 +64,32 @@ const fill = async (name: string, phone: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  storage.clearAll();
   mockParams.code = 'UPL-0001';
 });
 
 describe('ContactSheet', () => {
+  it.each(['NETWORK', 'RATE_LIMITED', 'INTERNAL'] as const)(
+    'calls and opens WhatsApp from the kept numbers after a cold start on %s',
+    async (failure) => {
+      storage.set('app-config', JSON.stringify(createSamples().appConfig));
+      const client = testClient(createAppQueryClient());
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await show(createSampleApi({ failure }), 'en', client);
+      await waitFor(() => {
+        expect(client.getQueryState(queryKeys.public.appConfig())?.status).toBe('error');
+      });
+      await fireEvent.press(screen.getByRole('button', { name: 'Call us', busy: false }));
+      expect(openURL).toHaveBeenLastCalledWith('tel:+9647500000100');
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await fireEvent.press(screen.getByRole('button', { name: /WhatsApp/, busy: false }));
+      expect(openURL.mock.calls.at(-1)?.[0]).toContain('https://wa.me/9647500000101');
+      expect(screen.queryByTestId('contact-problem')).toBeNull();
+    },
+  );
+
   it('dials our number and opens WhatsApp with the code in the app language', async () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     await show(createSampleApi(), 'ckb');
