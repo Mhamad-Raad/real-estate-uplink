@@ -12,6 +12,7 @@ import { createLogger } from '../../src/shared/infrastructure/logger.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import type { Mailer } from '../../src/shared/kernel/mailer.ts';
 import { inMemoryMedia } from '../support/media-use-cases.ts';
+import { TEST_LIMITS } from '../support/in-memory-app.ts';
 import { wireAuth } from '../../src/wiring.ts';
 
 // The real API on a throwaway database, for the dashboard's end-to-end run against it
@@ -43,8 +44,7 @@ const env = {
   // New for each run: the database is thrown away with it.
   AUTH_SECRET: randomBytes(48).toString('base64'),
   MEDIA_PUBLIC_ORIGIN: 'https://media.example.com',
-  RATE_LIMIT_APP_CONFIG_PER_MINUTE: 1200,
-  RATE_LIMIT_PUBLIC_AREAS_PER_MINUTE: 600,
+  ...TEST_LIMITS,
 };
 // Sign-in runs with the production cookies (`__Host-`, Secure), as on staging: browsers accept
 // Secure cookies from http://localhost, so the run checks the real names, paths and prefixes.

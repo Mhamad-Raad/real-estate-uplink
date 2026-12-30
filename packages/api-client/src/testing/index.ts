@@ -18,6 +18,12 @@ export {
   type ListingsContractWorld,
 } from './listings-contract.ts';
 export {
+  describePublicListingsContract,
+  type PublicListingsApi,
+  type PublicListingsContractSetup,
+  type PublicListingsContractWorld,
+} from './public-listings-contract.ts';
+export {
   describeStaffSettingsContract,
   type SettingsApi,
   type SettingsContractSetup,

@@ -75,7 +75,12 @@ describe('migrations', () => {
     expect(byName.get('listings_location_gist_idx')).toContain('USING gist (location)');
     expect(byName.get('listings_search_text_trgm_idx')).toContain('gin_trgm_ops');
     expect(byName.get('areas_search_text_trgm_idx')).toContain('gin_trgm_ops');
-    expect(byName.get('listings_published_filters_idx')).toContain("'published'");
+    expect(byName.get('listings_public_map_idx')).toContain('((public_location)::geometry)');
+    for (const name of ['map', 'filters', 'newest', 'price']) {
+      expect(byName.get(`listings_public_${name}_idx`)).toMatch(
+        /published.*reserved.*sold.*rented/,
+      );
+    }
     expect(byName.get('events_listing_id_created_at_index')).toContain('(listing_id, created_at)');
     expect(byName.get('events_once_per_hour_idx')).toContain('UNIQUE');
   });

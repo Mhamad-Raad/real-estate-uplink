@@ -1,7 +1,12 @@
 import { ListingStatusError, type PublishProblem } from './listing-errors.ts';
 import type { PlaceArea } from './listing-place.ts';
 import { dealOf, priceProblems, type ListingPrice } from './listing-price.ts';
-import type { I18nText, ListingStatus } from './vocabulary.ts';
+import {
+  type I18nText,
+  type ListingStatus,
+  PUBLIC_LISTING_STATUSES,
+  type PublicListingStatus,
+} from './vocabulary.ts';
 
 /** A house needs this many ready photos before it can be published. */
 export const MIN_PHOTOS_TO_PUBLISH = 5;
@@ -32,6 +37,10 @@ export const nextStatuses = ({ status, price }: StatusSubject): ListingStatus[] 
 
 /** Sold and rented houses are closed: their deal is done. */
 export const isClosed = (status: ListingStatus) => status === 'sold' || status === 'rented';
+
+/** Customers see a house only in these statuses; a draft, a rejected or an archived one is gone. */
+export const isPublicStatus = (status: ListingStatus): status is PublicListingStatus =>
+  PUBLIC_LISTING_STATUSES.some((shown) => shown === status);
 
 export type PublishSubject = StatusSubject & {
   readonly title: I18nText;
