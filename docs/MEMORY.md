@@ -27,6 +27,8 @@ Facts only. No secrets, keys, passwords or personal data.
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+- **Owner to review:** the Kurdish and Arabic words of the backup emails
+  (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
