@@ -1,6 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   expectAccessible,
+  isPhone,
   setPreferenceCookies,
   setSampleFailure,
   setUpSample,
@@ -18,6 +19,25 @@ const openInEnglish = async (page: Page, context: BrowserContext) => {
 
 const column = (page: Page, status: string) =>
   page.getByRole('region', { name: BOARD }).getByRole('region', { name: status, exact: true });
+
+/** Drags the first new lead to the Contacted column. */
+const dragToContacted = async (page: Page) => {
+  const handle = column(page, 'New')
+    .getByRole('button', { name: /^Drag the lead for/ })
+    .first();
+  const code = ((await handle.getAttribute('aria-label')) ?? '').replace(
+    /^Drag the lead for (.*) to another column$/,
+    '$1',
+  );
+  const from = await handle.boundingBox();
+  const to = await column(page, 'Contacted').boundingBox();
+  if (!from || !to) throw new Error('The board is on screen.');
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 12 });
+  await page.mouse.up();
+  return { code };
+};
 
 for (const theme of THEMES) {
   test(`leads in ckb, ${theme}: accessible`, async ({ page, context }) => {
@@ -61,25 +81,30 @@ test.describe('in English', () => {
   });
 
   test('moves a lead by drag and drop', async ({ page }) => {
-    const handle = column(page, 'New')
-      .getByRole('button', { name: /^Drag the lead for/ })
-      .first();
-    const code = ((await handle.getAttribute('aria-label')) ?? '').replace(
-      /^Drag the lead for (.*) to another column$/,
-      '$1',
-    );
-    const target = column(page, 'Contacted');
-    const from = await handle.boundingBox();
-    const to = await target.boundingBox();
-    if (!from || !to) throw new Error('The board is on screen.');
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + 40, { steps: 12 });
-    await page.mouse.up();
+    const { code } = await dragToContacted(page);
     await expect(page.getByText('Lead moved to Contacted')).toBeVisible();
     await expect(
-      target.getByRole('button', { name: `Open the lead for ${code}` }).first(),
+      column(page, 'Contacted')
+        .getByRole('button', { name: `Open the lead for ${code}` })
+        .first(),
     ).toBeVisible();
+  });
+
+  test('a lead someone else changed first moves on the second drag', async ({ page }) => {
+    await page.evaluate(async () => {
+      const staff = window.uplinkSampleStaff;
+      const lead = (await staff?.listLeads({ status: 'new' }, {}))?.items[0];
+      if (!staff || !lead) throw new Error('The samples have a new lead.');
+      const { version, status, assignedTo } = lead;
+      await staff.updateLead(lead.id, { version, status, assignedTo, notes: 'Theirs' });
+    });
+    await dragToContacted(page);
+    await expect(page.getByText(/^Someone else changed this lead first/)).toBeVisible();
+    // The board reads the lead again; the sample API answers after a short wait.
+    await expect(async () => {
+      await dragToContacted(page);
+      await expect(page.getByText('Lead moved to Contacted')).toBeVisible({ timeout: 2000 });
+    }).toPass({ timeout: 15_000 });
   });
 });
 
@@ -90,6 +115,18 @@ test('leads: filters by channel', async ({ page, context }) => {
   const board = page.getByRole('region', { name: BOARD });
   await expect(board.getByText('Called', { exact: false })).toHaveCount(0);
   await expect(board.getByText(/^WhatsApp ·/).first()).toBeVisible();
+});
+
+test('leads: can be filtered by a member who was switched off', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/team');
+  await page.getByRole('switch', { name: 'Shilan Sample can sign in' }).click();
+  await expect(page.getByText('Team member updated')).toBeVisible();
+  // Moving inside the app keeps the sample data; a reload would start it over.
+  if (isPhone(page)) await page.getByRole('button', { name: 'Open sections' }).click();
+  await page.getByRole('link', { name: 'Leads' }).first().click();
+  await page.getByRole('combobox', { name: 'Assigned to' }).click();
+  await expect(page.getByRole('option', { name: 'Shilan Sample' })).toBeVisible();
 });
 
 test('leads: a viewer can look but not move', async ({ page, context }) => {
