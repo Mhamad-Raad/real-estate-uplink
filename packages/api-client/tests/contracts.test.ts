@@ -66,20 +66,19 @@ describePublicListingsContract('http on a stand-in API', publicWorld(overHttp().
 describeStaffAreasContract('sample', () => Promise.resolve(sample().staff));
 describeStaffSettingsContract('sample', () => Promise.resolve(sample().staff));
 describeStaffAuthContract('sample', () => Promise.resolve({ auth: sample().auth, member }));
-const listingsWorld = (staff: ListingsApi, viewer: ListingsApi) => ({
-  staff,
-  viewer,
+const listingsWorld = (as: (role: StaffRole) => { readonly staff: ListingsApi }) => ({
+  staff: as('owner').staff,
+  viewer: as('viewer').staff,
+  photographer: as('photographer').staff,
   houseWithPhotos: () => Promise.resolve(sampleListingId(1)),
   write: newHouse,
   newKey: createIdempotencyKey,
 });
-describeStaffListingsContract('sample', () =>
-  Promise.resolve(listingsWorld(sample().staff, sample('viewer').staff)),
-);
+describeStaffListingsContract('sample', () => Promise.resolve(listingsWorld(sample)));
 
 describeStaffAreasContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
 describeStaffListingsContract('http on a stand-in API', () =>
-  Promise.resolve(listingsWorld(overHttp().staff, overHttp('viewer').staff)),
+  Promise.resolve(listingsWorld(overHttp)),
 );
 describeStaffSettingsContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
 describeStaffAuthContract('http on a stand-in API', () =>

@@ -36,7 +36,7 @@ const database = () => {
 };
 
 /** Signed in as that role's member through the test header, on this file's database. */
-const apiAs = (role: 'owner' | 'viewer') => {
+const apiAs = (role: 'owner' | 'viewer' | 'photographer') => {
   const origin = TEST_ADDRESSES.DASHBOARD_ORIGIN;
   const fetch = browserFetch(database().app, { origin, extra: { 'X-Test-Staff': role } });
   return createHttpApi({ baseUrl: origin, fetch }).staff;
@@ -51,6 +51,7 @@ describeStaffListingsContract('http on the API', () => {
   return Promise.resolve({
     staff,
     viewer: apiAs('viewer'),
+    photographer: apiAs('photographer'),
     houseWithPhotos: async () => {
       const { id } = await staff.createListing(write(), { idempotencyKey: randomUUID() });
       await database().addPhoto(id);
