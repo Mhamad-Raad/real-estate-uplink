@@ -1,4 +1,4 @@
-export { isRetryable, isUplinkApiError, UplinkApiError } from './errors.ts';
+export { isRetryable, isRefusedByApi, isUplinkApiError, UplinkApiError } from './errors.ts';
 export { createIdempotencyKey } from './idempotency.ts';
 export type { StaffAuthApi } from './auth-port.ts';
 export type { CallOptions, PublicApi, StaffApi, UplinkApi, WriteOptions } from './port.ts';

@@ -35,10 +35,10 @@ const seesHouse = ({ actor }: SampleStore, { photographerId }: StaffListing) =>
 export const listingsInReach = (store: SampleStore): readonly StaffListing[] =>
   store.state.listings.filter((listing) => seesHouse(store, listing));
 
-/** Refuses media work to a viewer, and to a photographer on a house that is not theirs. */
+/** Refuses work on photos and tours to a viewer, and to a photographer on a house that is not theirs. */
 export const ensureWorksOnMedia = (store: SampleStore, listing: StaffListing) => {
   if (!editsHouses(store) && store.actor.role !== 'photographer') {
-    throw sampleError('FORBIDDEN', 'This role cannot change photos.');
+    throw sampleError('FORBIDDEN', 'This role cannot change photos or tours.');
   }
   ensureSeesHouse(store, listing);
 };
