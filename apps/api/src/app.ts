@@ -30,6 +30,12 @@ import {
 } from './modules/areas/interface/http/area-routes.ts';
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
+import {
+  type CheckBackups,
+  createCheckBackups,
+} from './modules/backups/application/check-backups.ts';
+import { createDrizzleBackupRecords } from './modules/backups/infrastructure/drizzle-backup-records.ts';
+import { createBackupRoutes } from './modules/backups/interface/http/backup-routes.ts';
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
 import type { MediaUseCases } from './modules/media/application/media-use-cases.ts';
@@ -102,6 +108,7 @@ export type UseCases = {
   readonly publicListings: PublicListingUseCases;
   readonly media: MediaUseCases;
   readonly idempotency: StaffIdempotency;
+  readonly checkBackups: CheckBackups;
 };
 
 /**
@@ -138,6 +145,7 @@ export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases)
     listings: createListingUseCases({ executor, transactions, audit, clock }),
     publicListings: createPublicListingUseCases({ executor, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
+    checkBackups: createCheckBackups(createDrizzleBackupRecords(db), clock),
   };
 };
 
@@ -268,6 +276,7 @@ export const createApp = (dependencies: AppDependencies) => {
 
   const guard = createSessionGuard(auth);
   app.route('/', createHealthRoutes(checkReadiness));
+  app.route('/', createBackupRoutes(dependencies.useCases.checkBackups));
   app.route('/v1/staff/auth', createSignInRoutes(auth));
   app.route('/v1/staff/auth', createAccountRoutes(auth, guard));
   app.route('/v1/staff/auth', createTwoFactorRoutes(auth, guard));
