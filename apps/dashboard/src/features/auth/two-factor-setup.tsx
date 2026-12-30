@@ -3,10 +3,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TwoFactorSetupResponse } from '@uplink/contracts';
 import type { Route } from 'next';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { loadPage } from '@/lib/load-page';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { BackToSignIn } from './auth-links';
@@ -58,7 +58,6 @@ const ConfirmPassword = ({
   const fieldError = useFieldError();
   const errorWords = useProblemWords();
   const auth = useStaffAuth();
-  const router = useRouter();
   const [problem, setProblem] = useState<AuthProblem>();
   const { register, handleSubmit, formState, resetField, setFocus } = useForm<ConfirmPasswordForm>({
     resolver: zodResolver(confirmPasswordFormSchema),
@@ -71,7 +70,7 @@ const ConfirmPassword = ({
       onStarted(await auth.startTwoFactor(password));
     } catch (error) {
       if (isTwoFactorAlreadyOn(error)) {
-        router.push(returnTo ?? '/overview');
+        loadPage(returnTo ?? '/overview');
         return;
       }
       setProblem(noticeProblem(error));
@@ -160,7 +159,6 @@ const FirstCode = ({ returnTo }: ReturnTo) => {
   const { t } = useTranslation();
   const errorWords = useProblemWords();
   const auth = useStaffAuth();
-  const router = useRouter();
   const [problem, setProblem] = useState<AuthProblem>();
   const [isLeaving, setIsLeaving] = useState(false);
   const { register, handleSubmit, formState, resetField, setFocus } = useForm<CodeForm>({
@@ -171,7 +169,7 @@ const FirstCode = ({ returnTo }: ReturnTo) => {
     setProblem(undefined);
     const leave = () => {
       setIsLeaving(true);
-      router.push(returnTo ?? '/overview');
+      loadPage(returnTo ?? '/overview');
     };
     try {
       await auth.confirmTwoFactor({ code });

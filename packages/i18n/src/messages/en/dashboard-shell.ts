@@ -26,6 +26,8 @@ export const dashboardShell = {
       staff: 'Staff',
       signOut: 'Sign out',
       signOutFailed: 'Could not sign out. Check the connection and try again.',
+      changed:
+        'Someone else signed in here, or your role changed. Copy what you typed, then reload the page.',
     },
     soon: { title: 'This part is coming soon', body: 'We build it in the next step.' },
     notFound: {

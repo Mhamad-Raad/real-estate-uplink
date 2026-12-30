@@ -2,8 +2,11 @@ import { fireEvent, render } from '@testing-library/react';
 import type { StaffAuthApi } from '@uplink/api-client';
 import { createSampleStaffAuth, SAMPLE_STAFF_AUTH } from '@uplink/api-client/sample';
 import type { SignedInStaff } from '@uplink/contracts';
+import { messages } from '@uplink/i18n/messages';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { setSigningOut } from '@/lib/signing-out';
 import { StaffAuthProvider } from '@/lib/staff-auth';
+import { TranslatorProvider } from '@/lib/translator-provider';
 import { SESSION_READ_INTERVAL_MS, SessionKeepAlive } from './session-keep-alive';
 
 const loadPage = vi.fn<(path: string) => void>();
@@ -24,9 +27,11 @@ type Member = Pick<SignedInStaff, 'id' | 'role'>;
 const SOMEONE: Member = { id: '01a2a6d3-f21e-7648-93db-c8e13c41fd28', role: 'agent' };
 
 const tab = (auth: StaffAuthApi, member: Member) => (
-  <StaffAuthProvider auth={auth}>
-    <SessionKeepAlive memberId={member.id} role={member.role} />
-  </StaffAuthProvider>
+  <TranslatorProvider locale="en" words={messages.en}>
+    <StaffAuthProvider auth={auth}>
+      <SessionKeepAlive memberId={member.id} role={member.role} />
+    </StaffAuthProvider>
+  </TranslatorProvider>
 );
 const signIn = async (auth: StaffAuthApi) => {
   const { email, password, code } = SAMPLE_STAFF_AUTH;
@@ -110,6 +115,24 @@ describe('SessionKeepAlive', () => {
       await vi.waitFor(() => {
         expect(reloadPage).toHaveBeenCalledOnce();
       });
+      expect(loadPage).not.toHaveBeenCalled();
+      // Still here: they stayed for unsaved text, and are not asked again.
+      await settled();
+      fireEvent.focus(window);
+      await settled();
+      expect(getSession).toHaveBeenCalledTimes(3);
+      expect(reloadPage).toHaveBeenCalledOnce();
+    });
+
+    it('leaves a sign-out that runs to finish on its own', async () => {
+      const { getSession } = await openTab();
+      getSession.mockResolvedValue(null);
+      setSigningOut(true);
+      onTestFinished(() => {
+        setSigningOut(false);
+      });
+      fireEvent.focus(window);
+      await settled();
       expect(loadPage).not.toHaveBeenCalled();
     });
 

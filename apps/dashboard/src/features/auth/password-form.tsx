@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { loadPage } from '@/lib/load-page';
 import { pageAfterSignIn, signInPath } from '@/lib/sign-in-path';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
@@ -36,11 +37,9 @@ export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefin
     try {
       const result = await auth.signIn(details);
       setIsLeaving(true);
-      router.push(
-        result.status === 'signedIn'
-          ? pageAfterSignIn(result.session, returnTo)
-          : signInPath(returnTo, '/login/code'),
-      );
+      // Signed in: a fresh load, so nothing the last member had open is left for this one.
+      if (result.status === 'signedIn') loadPage(pageAfterSignIn(result.session, returnTo));
+      else router.push(signInPath(returnTo, '/login/code'));
     } catch (error) {
       setProblem(noticeProblem(error));
       resetField('password');

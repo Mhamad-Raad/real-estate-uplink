@@ -58,7 +58,7 @@ const focusHeading = () => {
   const heading = document.querySelector<HTMLElement>('main h1');
   if (heading === null) return;
   heading.tabIndex = -1;
-  heading.focus();
+  heading.focus({ preventScroll: true });
 };
 
 type PanelProps = {
@@ -76,7 +76,7 @@ const Panel = ({ hasTrigger, onReturnFocus, ...content }: PanelProps) => {
     if (hasTrigger && !onReturnFocus) return;
     event.preventDefault();
     if (onReturnFocus) onReturnFocus();
-    else if (opener.current instanceof HTMLElement) opener.current.focus();
+    else if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
     // What opened the window may be gone, or switched off.
     if (document.activeElement === document.body) focusHeading();
   };
