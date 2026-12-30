@@ -1,21 +1,16 @@
-import type { I18nText, Photo, PriceChange, StaffListing } from '@uplink/contracts';
+import type { PriceChange, StaffListing } from '@uplink/contracts';
 import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import { assertNever } from '../../../../shared/kernel/assert-never.ts';
 import type { ListingView } from '../../application/read-listings.ts';
-import type { ListingPhoto, PriceHistoryRecord } from '../../application/read-ports.ts';
+import type { PriceHistoryRecord } from '../../application/read-ports.ts';
 import type { Listing } from '../../domain/listing.ts';
 import type { ListingPrice } from '../../domain/listing-price.ts';
+import { copyFacts, copyText, presentPhoto } from './presenter-parts.ts';
 
 /*
  * Staff presenters. Every field is copied by name, so nothing reaches an answer by accident, and
  * the owner and the internal notes only reach those the use case says may see them.
  */
-
-const copyText = ({ ckb, ar, en }: I18nText): I18nText => ({
-  ckb,
-  ...(ar !== undefined && { ar }),
-  ...(en !== undefined && { en }),
-});
 
 const copyPrice = ({ currency, official, ours, terms }: ListingPrice): StaffListing['price'] => {
   const base = { currency, official, ours };
@@ -39,27 +34,6 @@ const copyPrice = ({ currency, official, ours, terms }: ListingPrice): StaffList
       return assertNever(terms);
   }
 };
-
-const copyFacts = (facts: Listing['facts']): StaffListing['facts'] => ({
-  ...(facts.bedrooms !== undefined && { bedrooms: facts.bedrooms }),
-  ...(facts.bathrooms !== undefined && { bathrooms: facts.bathrooms }),
-  sizeM2: facts.sizeM2,
-  ...(facts.landM2 !== undefined && { landM2: facts.landM2 }),
-  ...(facts.floors !== undefined && { floors: facts.floors }),
-  ...(facts.floorNumber !== undefined && { floorNumber: facts.floorNumber }),
-  ...(facts.yearBuilt !== undefined && { yearBuilt: facts.yearBuilt }),
-  furnished: facts.furnished,
-});
-
-const presentPhoto =
-  (mediaUrl: MediaUrl) =>
-  ({ id, width, height, placeholder, variants }: ListingPhoto): Photo => ({
-    id,
-    width,
-    height,
-    placeholder,
-    variants: variants.map((variant) => ({ width: variant.width, url: mediaUrl(variant.key) })),
-  });
 
 const instant = (at: Date | null) => (at === null ? null : at.toISOString());
 

@@ -1,12 +1,6 @@
 import { z } from 'zod';
 import { localeSchema } from '../shared/text.ts';
-import {
-  mediaUrlSchema,
-  sceneIdSchema,
-  TOUR_LIMITS,
-  tourItemIdSchema,
-  tourSchema,
-} from './tour.ts';
+import { tourUrlSchema, sceneIdSchema, TOUR_LIMITS, tourItemIdSchema, tourSchema } from './tour.ts';
 
 // Room for a key with its quotes, colon and comma, or for the brackets around an object.
 const KEY = 24;
@@ -81,7 +75,7 @@ export const tourCommandSchema = z.discriminatedUnion('type', [
    * A file the app already has, such as a bundled sample room, for one media URL. Sent before the
    * `load` that uses it; the page then draws it instead of asking the network for that URL.
    */
-  z.object({ type: z.literal('localFile'), url: mediaUrlSchema, data: localFileDataSchema }),
+  z.object({ type: z.literal('localFile'), url: tourUrlSchema, data: localFileDataSchema }),
   z.object({ type: z.literal('gyroscope'), isOn: z.boolean() }),
 ]);
 
