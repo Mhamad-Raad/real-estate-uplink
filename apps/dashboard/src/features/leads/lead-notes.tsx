@@ -5,6 +5,7 @@ import { LEAD_LIMITS, type StaffLead, type UpdateLeadRequest } from '@uplink/con
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useKeptFocus } from '@/lib/use-kept-focus';
+import { useReportChanges } from '@/lib/use-report-changes';
 import { Button, Field, ReloadNote, Textarea, toast } from '@/ui';
 import { leadUpdate } from './lead-board';
 
@@ -13,6 +14,8 @@ type LeadNotesProps = {
   readonly isSaving: boolean;
   /** `onConflict` replaces the usual message when someone else changed the lead first. */
   readonly onSend: (request: UpdateLeadRequest, onConflict: () => void) => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 };
 
 const notesOf = (lead: StaffLead) => lead.notes ?? '';
@@ -47,10 +50,12 @@ const useNotesDraft = (lead: StaffLead) => {
 };
 
 /** The team's notes on a lead. What is typed stays until it is saved or theirs are loaded. */
-export const LeadNotes = ({ lead, isSaving, onSend }: LeadNotesProps) => {
+export const LeadNotes = ({ lead, isSaving, onSend, onChanged }: LeadNotesProps) => {
   const { t } = useTranslation();
   const { refetch } = useStaffLead(lead.id);
   const { base, notes, setNotes, hasConflict, startOver } = useNotesDraft(lead);
+  const hasChanges = notes.trim() !== notesOf(base);
+  useReportChanges(hasChanges, onChanged);
   const keepFocus = useKeptFocus(isSaving);
   /** Changed notes show the reload note; anything else they changed only needs a second try. */
   const explainConflict = async () => {
@@ -95,7 +100,7 @@ export const LeadNotes = ({ lead, isSaving, onSend }: LeadNotesProps) => {
         type="submit"
         variant="secondary"
         isLoading={isSaving}
-        disabled={notes.trim() === notesOf(base)}
+        disabled={!hasChanges}
         className="self-start"
       >
         {t('dashboardLeads.saveNotes')}

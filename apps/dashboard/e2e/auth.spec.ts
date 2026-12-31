@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expectAccessible, setPreferenceCookies, THEMES } from './helpers';
+import { answerLeaveQuestion, expectAccessible, setPreferenceCookies, THEMES } from './helpers';
 import { expect, test } from './test';
 
 // The sample sign-in (createSampleStaffAuth in packages/api-client). No real account is behind it.
@@ -10,8 +10,8 @@ const CODE = '123456';
 const BACKUP_CODE = 'SAMPL-00001';
 const RESET_TOKEN = 'sample-reset-token-0000000000000000';
 
-const passwordStep = async (page: Page, email: string) => {
-  await page.goto('/login');
+const passwordStep = async (page: Page, email: string, at = '/login') => {
+  await page.goto(at);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Next' }).click();
@@ -149,5 +149,45 @@ for (const theme of THEMES) {
     await page.getByRole('button', { name: 'دەست پێ بکە' }).click();
     await expect(page.getByRole('img', { name: 'کۆدی QR بۆ ئەپی ناسینەوەکەت' })).toBeVisible();
     await expectAccessible(page);
+  });
+}
+
+test('signing out with unsaved changes asks before the session ends', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/houses/UPL-0001/translations');
+  const field = page.getByRole('main').getByRole('textbox').first();
+  await field.fill('Not saved yet');
+  const signOut = async () => {
+    await page.getByRole('button', { name: 'Your account' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  };
+  await answerLeaveQuestion(page, 'stay', signOut);
+  await expect(field).toHaveValue('Not saved yet');
+  await expect(page).toHaveURL(/\/translations$/);
+  // A yes is asked for once: a second question would keep the page here.
+  await answerLeaveQuestion(page, 'leave', signOut);
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test('sign-in goes back to the page the session ended on', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await passwordStep(page, EMAIL, '/login?from=%2Fhouses%3Fstatus%3Dpublished');
+  await page.getByLabel('Six-digit code').fill(CODE);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/houses\?status=published$/);
+});
+
+for (const from of [
+  'https://evil.example',
+  '//evil.example',
+  '/\\evil.example',
+  '/.//evil.example',
+]) {
+  test(`sign-in never goes on to another site: ${from}`, async ({ page, context }) => {
+    await setPreferenceCookies(context, { locale: 'en' });
+    await passwordStep(page, EMAIL, `/login?from=${encodeURIComponent(from)}`);
+    await expect(page).toHaveURL(/\/login\/code$/);
+    await page.goto(`/login/code?from=${encodeURIComponent(from)}`);
+    await expect(page.getByRole('link', { name: 'Back' })).toHaveAttribute('href', '/login');
   });
 }

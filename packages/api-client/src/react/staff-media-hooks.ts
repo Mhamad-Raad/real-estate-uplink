@@ -1,10 +1,12 @@
 'use client';
 
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { StaffMedia } from '@uplink/contracts';
 import { useEffect, useRef, useState } from 'react';
 import { queryKeys } from '../query-keys.ts';
 import { createPauses } from './media-pauses.ts';
 import { useUplinkApi } from './provider.tsx';
+import { showAnswer } from './record-cache.ts';
 
 /** Every file of a house, read again while one is on its way (`createPauses`). */
 export const useListingMedia = (listingId: string) => {
@@ -18,14 +20,16 @@ export const useListingMedia = (listingId: string) => {
 };
 
 /** Reads the house again wherever it shows: its files changed, so its photos or agreement did. */
-export const useRefreshListing = (listingId: string) => {
+const useRefreshListing = (listingId: string) => {
   const client = useQueryClient();
-  return async () => {
-    await Promise.all(
-      [queryKeys.staff.listing(listingId), queryKeys.staff.listings(), queryKeys.public.all()].map(
-        (queryKey) => client.invalidateQueries({ queryKey }),
-      ),
-    );
+  return () => {
+    for (const queryKey of [
+      queryKeys.staff.listing(listingId),
+      queryKeys.staff.listings(),
+      queryKeys.public.all(),
+    ]) {
+      void client.invalidateQueries({ queryKey });
+    }
   };
 };
 
@@ -53,7 +57,7 @@ export const useRefreshListingOnNews = (listingId: string, news: string) => {
     latest.current = refresh;
   });
   useEffect(() => {
-    if (isFirstToAsk(client, listingId, news) && news !== '') void latest.current();
+    if (isFirstToAsk(client, listingId, news) && news !== '') latest.current();
   }, [client, listingId, news]);
 };
 
@@ -87,29 +91,52 @@ export const useAskWhileRefused = (listingId: string, refusedAt: number | undefi
 export const useRefreshListingMedia = (listingId: string) => {
   const client = useQueryClient();
   const refreshListing = useRefreshListing(listingId);
-  return async () => {
-    const queryKey = queryKeys.staff.listingMedia(listingId);
-    await Promise.all([client.invalidateQueries({ queryKey }), refreshListing()]);
+  return () => {
+    void client.invalidateQueries({ queryKey: queryKeys.staff.listingMedia(listingId) });
+    refreshListing();
   };
 };
 
-const useMediaWrite = <Result>(listingId: string, write: (mediaId: string) => Promise<Result>) => {
+/**
+ * Shows a file the house has now, as the API answered it, and reads the rest again without waiting:
+ * a slow list must not hold up the next file.
+ */
+export const useFileArrived = (listingId: string) => {
+  const client = useQueryClient();
+  const refresh = useRefreshListingMedia(listingId);
+  return async (file: StaffMedia) => {
+    await showAnswer(client, [queryKeys.staff.listingMedia(listingId)], file);
+    refresh();
+  };
+};
+
+export const useRemoveMedia = (listingId: string) => {
+  const api = useUplinkApi();
+  const client = useQueryClient();
   const refresh = useRefreshListingMedia(listingId);
   return useMutation({
-    mutationFn: write,
+    networkMode: 'always',
+    mutationFn: (mediaId: string) => api.staff.removeMedia(mediaId),
+    onSuccess: async (_, mediaId) => {
+      const queryKey = queryKeys.staff.listingMedia(listingId);
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<readonly StaffMedia[]>(queryKey, (files) =>
+        files?.filter(({ id }) => id !== mediaId),
+      );
+    },
     // After a refusal too: the file may be gone, or someone else changed it.
     onSettled: refresh,
   });
 };
 
-export const useRemoveMedia = (listingId: string) => {
-  const api = useUplinkApi();
-  return useMediaWrite(listingId, (mediaId) => api.staff.removeMedia(mediaId));
-};
-
 export const useRetryMedia = (listingId: string) => {
   const api = useUplinkApi();
-  return useMediaWrite(listingId, (mediaId) => api.staff.retryMedia(mediaId));
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: (mediaId: string) => api.staff.retryMedia(mediaId),
+    onSuccess: useFileArrived(listingId),
+    onError: useRefreshListingMedia(listingId),
+  });
 };
 
 /**
@@ -119,6 +146,7 @@ export const useRetryMedia = (listingId: string) => {
 export const useReadDocument = (onRead: (document: Blob) => void) => {
   const api = useUplinkApi();
   return useMutation({
+    networkMode: 'always',
     mutationFn: async (mediaId: string) => {
       onRead(await api.staff.readDocument(mediaId));
     },

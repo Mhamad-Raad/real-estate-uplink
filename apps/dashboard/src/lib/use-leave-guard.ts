@@ -105,3 +105,15 @@ export const useLeaveGuard = (hasChanges: boolean, words?: string) => {
   const question = words ?? t('dashboard.leaveWarning');
   useEffect(() => (hasChanges ? addGuard(question) : undefined), [hasChanges, question]);
 };
+
+/** After a "yes" that was acted on: the page goes without a second question. */
+export const dropLeaveGuards = () => {
+  guards.clear();
+  stopWatching?.();
+  stopWatching = undefined;
+};
+
+/** The same question, before something that ends more than the page (signing out), or less (a sheet). */
+export const askToLeave = () => guards.size === 0 || mayLeave();
+
+export const hasUnsavedChanges = () => guards.size > 0;

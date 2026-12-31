@@ -5,6 +5,7 @@ import { getTranslate } from '@/lib/translate';
 import { readPreferences } from '@/lib/read-preferences';
 import { Brand } from './brand';
 import { NavList } from './nav-list';
+import { SampleNote } from './sample-note';
 import { SessionKeepAlive } from './session-keep-alive';
 import { SkipLink } from './skip-link';
 import { TopBar } from './top-bar';
@@ -20,7 +21,7 @@ export const Shell = async ({ staff, children }: ShellProps) => {
   const t = await getTranslate();
   return (
     <StaffRoleProvider staff={staff}>
-      {staff === undefined ? null : <SessionKeepAlive />}
+      {staff === undefined ? null : <SessionKeepAlive memberId={staff.id} role={staff.role} />}
       <SkipLink
         targetId="main"
         className="sr-only rounded-pill bg-accent text-body-strong text-on-accent focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:px-5 focus:py-3"
@@ -43,6 +44,7 @@ export const Shell = async ({ staff, children }: ShellProps) => {
             tabIndex={-1}
             className="outline-none mx-auto w-full max-w-6xl flex-1 px-4 py-8 lg:px-8"
           >
+            <SampleNote />
             {children}
           </main>
         </div>

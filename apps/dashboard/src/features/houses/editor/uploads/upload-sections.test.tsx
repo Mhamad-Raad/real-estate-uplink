@@ -126,6 +126,22 @@ describe('sending photos', () => {
     expect(screen.queryByText('front.jpg')).toBeNull();
   }, 15_000);
 
+  it('sends the next files while the list of the first ones hangs', async () => {
+    const api = apiAs();
+    const { id } = await houseOf(api);
+    show(api);
+    await screen.findByRole('button', { name: words.photos.pick });
+    const files = api.staff.listListingMedia;
+    vi.spyOn(api.staff, 'listListingMedia').mockReturnValue(new Promise(() => undefined));
+    await pick('photo', ...['a', 'b', 'c', 'd'].map((name) => jpeg(`${name}.jpg`)));
+    await waitFor(() => {
+      expect(screen.getAllByText(words.rows.processing)).toHaveLength(4);
+    });
+    expect(announced()).toContain(words.rows.allSent);
+    const stored = (await files(id)).filter(({ status }) => status !== 'ready');
+    expect(stored).toHaveLength(4);
+  });
+
   it('names each refused file and sends the good one', async () => {
     const api = apiAs();
     const start = vi.spyOn(api.staff, 'startMediaUpload');

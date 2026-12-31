@@ -3,6 +3,7 @@
 import {
   isRefusedByApi,
   isUplinkApiError,
+  useFileArrived,
   useRefreshListingMedia,
   useUplinkApi,
 } from '@uplink/api-client';
@@ -41,24 +42,12 @@ const checkAll = async (picked: readonly File[], kind: UploadKind) => {
   return { good, refused };
 };
 
-/** The queue of this page, loaded with the first file and closed when the page is left. */
-const useQueue = (listingId: string, kind: UploadKind) => {
+/** Clears a file from the house that was cancelled, and says so when it stays. */
+const useDiscard = (listingId: string) => {
   const { t } = useTranslation();
   const api = useUplinkApi();
   const refresh = useRefreshListingMedia(listingId);
-  const [rows, setRows] = useState<readonly UploadRow[]>([]);
-  const queue = useRef<UploadQueue | null>(null);
-  const isHere = useRef(false);
-  useEffect(() => {
-    isHere.current = true;
-    return () => {
-      isHere.current = false;
-      queue.current?.close();
-      queue.current = null;
-    };
-  }, []);
-
-  const discard = async (mediaId: string, file: { name: string; isWhole: boolean }) => {
+  return async (mediaId: string, file: { name: string; isWhole: boolean }) => {
     try {
       await api.staff.removeMedia(mediaId);
     } catch (error) {
@@ -73,8 +62,27 @@ const useQueue = (listingId: string, kind: UploadKind) => {
         );
       }
     }
-    await refresh();
+    refresh();
   };
+};
+
+/** The queue of this page, loaded with the first file and closed when the page is left. */
+const useQueue = (listingId: string, kind: UploadKind) => {
+  const api = useUplinkApi();
+  const refresh = useRefreshListingMedia(listingId);
+  const arrived = useFileArrived(listingId);
+  const discard = useDiscard(listingId);
+  const [rows, setRows] = useState<readonly UploadRow[]>([]);
+  const queue = useRef<UploadQueue | null>(null);
+  const isHere = useRef(false);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+      queue.current?.close();
+      queue.current = null;
+    };
+  }, []);
 
   const open = async (): Promise<UploadQueue | undefined> => {
     const { UploadQueue: Queue } = await import('./upload-queue');
@@ -82,15 +90,18 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     queue.current ??= new Queue({
       send: async (request) => {
         try {
-          await sendFile({ api: api.staff, listingId, kind }, request);
+          return await sendFile({ api: api.staff, listingId, kind }, request);
         } catch (error) {
           // The house may have been taken from this photographer; reading it again tells.
-          if (isRefusedByApi(error)) void refresh();
+          if (isRefusedByApi(error)) refresh();
           throw error;
         }
       },
       // The house's own list shows the file from here on.
-      onArrived: refresh,
+      onArrived: async (file) => {
+        if (file === undefined) refresh();
+        else await arrived(file);
+      },
       discard: (mediaId, file) => void discard(mediaId, file),
       onChange: setRows,
     });
