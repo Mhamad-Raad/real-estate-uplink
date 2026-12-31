@@ -115,3 +115,5 @@ export const dropLeaveGuards = () => {
 
 /** The same question, before something that ends more than the page (signing out), or less (a sheet). */
 export const askToLeave = () => guards.size === 0 || mayLeave();
+
+export const hasUnsavedChanges = () => guards.size > 0;

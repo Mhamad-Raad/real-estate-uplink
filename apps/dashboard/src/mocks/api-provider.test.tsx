@@ -33,7 +33,6 @@ describe('pages still on samples beside the real API', () => {
 
   it.each([
     ['/overview', true],
-    ['/tours/UPL-0001', true],
     ['/submissions', true],
     ['/leads', true],
     ['/home-sections', true],
@@ -46,6 +45,13 @@ describe('pages still on samples beside the real API', () => {
     path = at;
     show('api', <SampleNote />);
     expect(screen.queryByText(NOTE) !== null).toBe(isSample);
+  });
+
+  it.each(['/tours', '/tours/UPL-0001'])('%s has real houses: only the tours are samples', (at) => {
+    path = at;
+    show('api', <SampleNote />);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(screen.getByText(messages.en.dashboard.sampleToursNote)).toBeTruthy();
   });
 
   it('say nothing when everything is sample data', () => {

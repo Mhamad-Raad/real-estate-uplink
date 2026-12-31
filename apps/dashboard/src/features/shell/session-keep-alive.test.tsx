@@ -1,12 +1,14 @@
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import type { StaffAuthApi } from '@uplink/api-client';
 import { createSampleStaffAuth, SAMPLE_STAFF_AUTH } from '@uplink/api-client/sample';
 import type { SignedInStaff } from '@uplink/contracts';
 import { messages } from '@uplink/i18n/messages';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { leaveForSignIn } from '@/lib/leave-for-sign-in';
 import { setSigningOut } from '@/lib/signing-out';
 import { StaffAuthProvider } from '@/lib/staff-auth';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { SESSION_READ_INTERVAL_MS, SessionKeepAlive } from './session-keep-alive';
 
 const loadPage = vi.fn<(path: string) => void>();
@@ -26,10 +28,19 @@ vi.mock('next/navigation', () => ({ usePathname: () => path }));
 type Member = Pick<SignedInStaff, 'id' | 'role'>;
 const SOMEONE: Member = { id: '01a2a6d3-f21e-7648-93db-c8e13c41fd28', role: 'agent' };
 
-const tab = (auth: StaffAuthApi, member: Member) => (
+const toasts = vi.hoisted(() => ({ error: vi.fn(), dismiss: vi.fn() }));
+vi.mock('@/ui', () => ({ toast: toasts }));
+
+const Unsaved = () => {
+  useLeaveGuard(true);
+  return null;
+};
+
+const tab = (auth: StaffAuthApi, member: Member, hasChanges = false) => (
   <TranslatorProvider locale="en" words={messages.en}>
     <StaffAuthProvider auth={auth}>
       <SessionKeepAlive memberId={member.id} role={member.role} />
+      {hasChanges && <Unsaved />}
     </StaffAuthProvider>
   </TranslatorProvider>
 );
@@ -42,6 +53,8 @@ const signIn = async (auth: StaffAuthApi) => {
 beforeEach(() => {
   loadPage.mockReset();
   reloadPage.mockReset();
+  toasts.error.mockReset();
+  toasts.dismiss.mockReset();
   path = '/overview';
 });
 
@@ -76,21 +89,28 @@ describe('SessionKeepAlive', () => {
   });
 
   describe('in a tab that stays open', () => {
-    const openTab = async () => {
+    const openTab = async (hasChanges = false) => {
       vi.useFakeTimers({ toFake: ['Date'] });
       const auth = createSampleStaffAuth();
       const session = await signIn(auth);
       const getSession = vi.spyOn(auth, 'getSession').mockResolvedValue(session);
-      const { rerender } = render(tab(auth, session.staff));
+      const { rerender } = render(tab(auth, session.staff, hasChanges));
       const goTo = (next: string) => {
         path = next;
-        rerender(tab(auth, session.staff));
+        rerender(tab(auth, session.staff, hasChanges));
       };
       await settled();
-      return { getSession, goTo, session };
+      const dropChanges = () => {
+        rerender(tab(auth, session.staff));
+      };
+      return { getSession, goTo, session, dropChanges };
     };
     /** Lets the read that runs come back. */
-    const settled = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const settled = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    const comeBack = async () => {
+      fireEvent.focus(window);
+      await settled();
+    };
     const wait = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
     it('reads it again on every focus, one read at a time', async () => {
@@ -116,12 +136,50 @@ describe('SessionKeepAlive', () => {
         expect(reloadPage).toHaveBeenCalledOnce();
       });
       expect(loadPage).not.toHaveBeenCalled();
-      // Still here: they stayed for unsaved text, and are not asked again.
-      await settled();
-      fireEvent.focus(window);
-      await settled();
-      expect(getSession).toHaveBeenCalledTimes(3);
+      // Nothing was at stake, so there is nothing to say.
+      expect(toasts.error).not.toHaveBeenCalled();
+    });
+
+    it('asks once when someone else signed in, tells whoever stays, and sees the next change', async () => {
+      const { getSession, session } = await openTab(true);
+      const other = { ...session, staff: { ...session.staff, id: SOMEONE.id } };
+      getSession.mockResolvedValue(other);
+      await comeBack();
+      await comeBack();
       expect(reloadPage).toHaveBeenCalledOnce();
+      expect(toasts.error).toHaveBeenLastCalledWith(
+        messages.en.dashboard.account.changed,
+        expect.anything(),
+      );
+      // The first member is back: all is well, and a second change counts again.
+      getSession.mockResolvedValue(session);
+      await comeBack();
+      expect(toasts.dismiss).toHaveBeenCalled();
+      getSession.mockResolvedValue(other);
+      await comeBack();
+      expect(reloadPage).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks once when the session ended, also when a refused save says so too', async () => {
+      const { getSession } = await openTab(true);
+      getSession.mockResolvedValue(null);
+      await comeBack();
+      act(leaveForSignIn);
+      await comeBack();
+      expect(loadPage).toHaveBeenCalledOnce();
+      expect(toasts.error).toHaveBeenLastCalledWith(
+        messages.en.dashboard.account.ended,
+        expect.anything(),
+      );
+    });
+
+    it('leaves after all once the unsaved text is gone', async () => {
+      const { getSession, dropChanges } = await openTab(true);
+      getSession.mockResolvedValue(null);
+      await comeBack();
+      dropChanges();
+      await comeBack();
+      expect(loadPage).toHaveBeenCalledTimes(2);
     });
 
     it('leaves a sign-out that runs to finish on its own', async () => {
@@ -131,8 +189,8 @@ describe('SessionKeepAlive', () => {
       onTestFinished(() => {
         setSigningOut(false);
       });
-      fireEvent.focus(window);
-      await settled();
+      await comeBack();
+      act(leaveForSignIn);
       expect(loadPage).not.toHaveBeenCalled();
     });
 

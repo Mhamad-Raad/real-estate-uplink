@@ -11,8 +11,8 @@ import {
 } from '@uplink/api-client/sample';
 import { type ReactNode, useState } from 'react';
 import type { ApiMode } from '@/lib/api-config';
+import { leaveForSignIn } from '@/lib/leave-for-sign-in';
 import { SampleSectionsProvider } from '@/lib/sample-sections';
-import { currentPage, signInPath } from '@/lib/sign-in-path';
 import { StaffAuthProvider } from '@/lib/staff-auth';
 import { SAMPLE_SECTIONS, withRealStaff } from './real-staff';
 
@@ -49,13 +49,6 @@ const createSample = (privateHouses: readonly PrivateSampleHouse[]) => {
   return api;
 };
 
-/** A session that ended while a page was open: start again at sign-in. */
-const toSignIn = () => {
-  if (!window.location.pathname.startsWith('/login')) {
-    window.location.assign(signInPath(currentPage()));
-  }
-};
-
 const createApis = (mode: ApiMode, privateHouses: readonly PrivateSampleHouse[]) => {
   const sample = createSample(privateHouses);
   switch (mode) {
@@ -63,7 +56,7 @@ const createApis = (mode: ApiMode, privateHouses: readonly PrivateSampleHouse[])
       return { api: sample, auth: createSampleStaffAuth({ latencyMs: SIGN_IN_LATENCY_MS }) };
     case 'api': {
       // Same origin: the dashboard passes `/v1/staff/*` on to the API.
-      const http = createHttpApi({ baseUrl: '', onUnauthenticated: toSignIn });
+      const http = createHttpApi({ baseUrl: '', onUnauthenticated: leaveForSignIn });
       return { api: withRealStaff(sample, http), auth: http.auth };
     }
   }
