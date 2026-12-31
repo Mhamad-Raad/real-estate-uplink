@@ -164,6 +164,7 @@ const styles = StyleSheet.create({
     paddingBottom: space[4],
   },
   row: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], flexShrink: 1 },
+  // All the free width: one measured to fit can round down and push the last badge to a second row.
+  badges: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   pill: { justifyContent: 'center', minHeight: 32, paddingHorizontal: space[3] },
 });
