@@ -53,6 +53,17 @@ const purgeWritten = ({ jobs }: MediaJobDependencies, mediaId: string) =>
     publicPrefixes: [publicPrefixOf(mediaId)],
   });
 
+/**
+ * For a file that was not there to be moved on: clears what this run wrote when it was removed. When
+ * another run of the same job finished first (the queue delivers at least once), its files are these
+ * very files, under the same content-hashed keys, so they stay.
+ */
+const purgeIfRemoved = async (dependencies: MediaJobDependencies, mediaId: string) => {
+  if ((await dependencies.media.findById(mediaId)) === null) {
+    await purgeWritten(dependencies, mediaId);
+  }
+};
+
 /** Under the house lock, moves a file still `processing` on, or answers null when it is not. */
 const settle = async (
   { media, listings, audit }: MediaJobDependencies,
@@ -82,10 +93,7 @@ const finishReady = async (
     const settled = await settle(dependencies, current, { status: 'ready', ...ready });
     const { jobs, listings, audit, media } = dependencies;
     if (settled === null) {
-      // Another run of the same job finished first (the queue delivers at least once): its files
-      // are these very files, under the same content-hashed keys, so they stay.
-      if ((await media.findById(current.id)) !== null) return;
-      await purgeWritten(dependencies, current.id);
+      await purgeIfRemoved(dependencies, current.id);
       return;
     }
     // The upload still holds the camera's metadata (location included): it goes now.
@@ -134,8 +142,12 @@ const fail = async (
 ) =>
   dependencies.transactions.run(async () => {
     const settled = await settle(dependencies, current, { status: 'failed', failure });
+    if (settled === null) {
+      await purgeIfRemoved(dependencies, current.id);
+      return;
+    }
     // A refused file is never tried again, so its upload goes; one that may be retried stays.
-    if (settled !== null && !keepUpload) {
+    if (!keepUpload) {
       await dependencies.jobs.purge({ ...NOTHING, privateKeys: [current.storageKey] });
     }
   });

@@ -36,7 +36,7 @@ export class FakeImageProcessor implements ImageProcessor {
     return Promise.resolve(this.size);
   };
 
-  readonly photo: ImageProcessor['photo'] = (bytes, widths) => {
+  photo: ImageProcessor['photo'] = (bytes, widths) => {
     this.#check(bytes);
     const formats = [
       ['avif', 'image/avif'],

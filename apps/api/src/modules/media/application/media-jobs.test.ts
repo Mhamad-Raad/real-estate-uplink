@@ -1,3 +1,4 @@
+import { MediaRejection } from '../domain/media-errors.ts';
 import { describe, expect, it } from 'vitest';
 import { LISTING_ID, MEDIA_AT, mediaOf } from '../../../../tests/support/media-fixtures.ts';
 import {
@@ -23,6 +24,17 @@ describe('a file removed while the worker had it', () => {
     expect(env.store.state.jobs).toEqual([
       { name: 'purge', objects: writtenBy('00000000-0000-7000-8000-00000000dead') },
     ]);
+  });
+
+  it('leaves nothing behind when it is refused halfway', async () => {
+    const env = inMemoryMedia();
+    const photo = queued(env, {}, bodyOf(JPEG_HEAD));
+    env.images.photo = () => {
+      env.store.state.media.delete(photo.id);
+      return Promise.reject(new MediaRejection('image_unreadable'));
+    };
+    await env.worker.processMedia(photo.id);
+    expect(env.store.state.jobs).toEqual([{ name: 'purge', objects: writtenBy(photo.id) }]);
   });
 });
 
