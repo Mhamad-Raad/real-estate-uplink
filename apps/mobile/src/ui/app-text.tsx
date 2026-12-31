@@ -1,8 +1,9 @@
 import { fontFamily, typography, type ColorToken, type TextVariant } from '@uplink/design-tokens';
 import { directionOf, type Locale } from '@uplink/i18n';
-import { Text, type TextProps } from 'react-native';
+import { Platform, Text, type TextProps } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { useTheme } from '@/lib/theme';
+import { markRightToLeft } from './rtl-mark';
 
 type AppTextProps = TextProps & {
   readonly variant?: TextVariant;
@@ -17,11 +18,14 @@ export const AppText = ({
   tone = 'text',
   language,
   style,
+  children,
   ...props
 }: AppTextProps) => {
   const { color } = useTheme();
   const appLanguage = useLocale();
   const script = directionOf(language ?? appLanguage) === 'rtl' ? 'arabic' : 'latin';
+  const needsMark =
+    Platform.OS === 'android' && typeof children === 'string' && directionOf(appLanguage) === 'rtl';
   const { family, size, lineHeight, weight, letterSpacing, uppercase } =
     typography[script][variant];
   return (
@@ -41,6 +45,8 @@ export const AppText = ({
         },
         style,
       ]}
-    />
+    >
+      {needsMark ? markRightToLeft(children) : children}
+    </Text>
   );
 };
