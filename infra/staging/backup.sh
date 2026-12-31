@@ -11,8 +11,16 @@ in_postgres() {
 }
 
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+exit_code=0
+in_postgres postgres pgbackrest --stanza=uplink --type=full backup </dev/null || exit_code=$?
+# pgBackRest allows one backup at a time and exits with 50 when its lock is taken. This run did
+# nothing then, so it says nothing about the backups: the one that holds the lock will.
+if [ "$exit_code" -eq 50 ]; then
+  echo 'Another backup is already running. Nothing was written down.' >&2
+  exit 50
+fi
 succeeded=true
-in_postgres postgres pgbackrest --stanza=uplink --type=full backup </dev/null || succeeded=false
+[ "$exit_code" -eq 0 ] || succeeded=false
 
 # In the container, so the login and the database are the ones it was set up with.
 # shellcheck disable=SC2016

@@ -57,3 +57,10 @@ test('a result that cannot be written down fails the script', () => {
   assert.equal(status, 1);
   assert.match(stderr, /could not be written down/);
 });
+
+test('a run that finds another one busy writes nothing down', () => {
+  const { status, calls, stderr } = run({ backup: 50 });
+  assert.equal(status, 50);
+  assert.doesNotMatch(calls, /psql/);
+  assert.match(stderr, /already running/);
+});
