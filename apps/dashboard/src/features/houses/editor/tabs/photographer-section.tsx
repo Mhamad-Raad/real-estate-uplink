@@ -66,8 +66,8 @@ const useAssigning = ({ listing, onReload }: SectionProps) => {
   const isSaving = picked !== null;
   const current = isSaving ? picked.id : listing.photographerId;
   // A choice whose answer was lost shows up once the house is read again: then nothing is wrong.
-  const troubleShown = trouble?.id === listing.photographerId ? undefined : trouble?.words;
-  return { current, isSaving, trouble: troubleShown, pick };
+  if (trouble?.id === listing.photographerId) setTrouble(undefined);
+  return { current, isSaving, trouble: trouble?.words, pick };
 };
 
 const PhotographerChoice = ({

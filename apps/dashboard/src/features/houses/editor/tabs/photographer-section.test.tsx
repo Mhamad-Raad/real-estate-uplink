@@ -232,6 +232,75 @@ describe('the photographer of a house', () => {
     expect(screen.queryByText(messages.en.dashboardHouses.statusBar.label)).toBeNull();
   });
 
+  it('stays away from them when the next read fails in another way', async () => {
+    const api = sampleApi();
+    const { id } = await assign(api, rebin.id);
+    const reader = api.actingAs('photographer');
+    const client = show(reader, 'photographer');
+    const size = messages.en.dashboardHouses.details.size;
+    await screen.findByRole('textbox', { name: size });
+    const read = () =>
+      client.refetchQueries({ queryKey: queryKeys.staff.listing(id), exact: true });
+    await assign(api, null);
+    await read();
+    await screen.findByText(messages.en.dashboardHouses.notFound.title);
+
+    const proxy = new UplinkApiError('FORBIDDEN', 'The API answered 403');
+    const get = vi.spyOn(reader.staff, 'getListing').mockRejectedValue(proxy);
+    await read();
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(screen.queryByRole('textbox', { name: size })).toBeNull();
+
+    get.mockRestore();
+    await assign(api, rebin.id);
+    await read();
+    expect(await screen.findByRole('textbox', { name: size })).toBeTruthy();
+  });
+
+  it('does not bring an old trouble back once the choice was seen on the house', async () => {
+    const api = sampleApi();
+    const answer = api.staff.assignPhotographer.bind(api.staff);
+    vi.spyOn(api.staff, 'assignPhotographer').mockImplementationOnce(async (...sent) => {
+      await answer(...sent);
+      throw new UplinkApiError('NETWORK', 'No connection');
+    });
+    const client = show(api);
+    await pick(rebin.name);
+    await waitFor(async () => {
+      expect(savingNote().textContent).toBe('');
+      expect((await choice()).textContent).toBe(rebin.name);
+    });
+    const { id } = await assign(api, null);
+    await client.refetchQueries({ queryKey: queryKeys.staff.listing(id), exact: true });
+    await waitFor(async () => {
+      expect((await choice()).textContent).toBe(words.nobody);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leaves a saved form alone when a read from before the save arrives late', async () => {
+    const api = sampleApi();
+    show(api);
+    const size = messages.en.dashboardHouses.details.size;
+    const field = await screen.findByRole<HTMLInputElement>('textbox', { name: size });
+    fireEvent.change(field, { target: { value: '321' } });
+    const old = await houseOf(api);
+    const held = Promise.withResolvers<undefined>();
+    vi.spyOn(api.staff, 'getListing').mockImplementationOnce(() => held.promise.then(() => old));
+    vi.spyOn(api.staff, 'assignPhotographer').mockRejectedValueOnce(
+      new UplinkApiError('NETWORK', 'No connection'),
+    );
+    await pick(rebin.name);
+    await screen.findByRole('alert');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(messages.en.dashboardHouses.save.saved);
+    });
+    held.resolve(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(field.value).toBe('321');
+  });
+
   it.each<[StaffRole, string | undefined]>([
     ['agent', 'from-the-api'],
     ['photographer', undefined],

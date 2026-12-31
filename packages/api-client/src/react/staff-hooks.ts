@@ -1,14 +1,7 @@
-import {
-  keepPreviousData,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   type ActivityEntry,
   type ActivityQuery,
-  type AssignPhotographerRequest,
   type ChangeListingStatusRequest,
   type FeatureListingRequest,
   type ListingWrite,
@@ -31,6 +24,7 @@ import {
 import type { CallOptions } from '../port.ts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
+import { keepAnswer, useRefreshAround } from './record-cache.ts';
 
 /** The first page has no cursor. */
 const firstPage = (): string | null => null;
@@ -82,20 +76,13 @@ export const useStaffListing = (id: string) => {
   });
 };
 
-/** After a listing changes: its page is updated, lists, counts and the history are refreshed. */
+/** After a listing changes: its page shows what was saved, and everything around it is refreshed. */
 const useListingSaved = () => {
   const client = useQueryClient();
+  const refresh = useRefreshAround();
   return async (listing: StaffListing) => {
-    client.setQueryData(queryKeys.staff.listing(listing.id), listing);
-    await Promise.all(
-      [
-        queryKeys.staff.listings(),
-        queryKeys.staff.listingPrices(listing.id),
-        queryKeys.staff.overview(),
-        queryKeys.staff.activity(),
-        queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
-    );
+    await keepAnswer(client, queryKeys.staff.listing(listing.id), listing);
+    await refresh(listing.id);
   };
 };
 
@@ -134,41 +121,6 @@ export const useUnfeatureListing = (id: string) => {
   return useMutation({
     mutationFn: (request: UnfeatureListingRequest) => api.staff.unfeatureListing(id, request),
     onSuccess,
-  });
-};
-
-/** Who `house` can go to, and who has it. The names on screen stay while new ones load. */
-export const useHousePhotographers = ({
-  id,
-  photographerId,
-}: Pick<StaffListing, 'id' | 'photographerId'>) => {
-  const api = useUplinkApi();
-  return useQuery({
-    queryKey: queryKeys.staff.housePhotographers(id, photographerId),
-    queryFn: ({ signal }) => api.staff.listHousePhotographers(id, { signal }),
-    placeholderData: keepPreviousData,
-  });
-};
-
-/**
- * After a failure the house and the names are read again: only the answer may have been lost, or
- * someone was switched off. The save never waits for these reads, and offline it fails at once
- * instead of waiting for the connection.
- */
-export const useAssignPhotographer = (id: string) => {
-  const api = useUplinkApi();
-  const client = useQueryClient();
-  const onSaved = useListingSaved();
-  return useMutation({
-    networkMode: 'always',
-    mutationFn: (request: AssignPhotographerRequest) => api.staff.assignPhotographer(id, request),
-    onSuccess: (listing) => {
-      void onSaved(listing);
-    },
-    onError: () => {
-      // The key of the names starts with the house's, so this reads both.
-      void client.invalidateQueries({ queryKey: queryKeys.staff.listing(id) });
-    },
   });
 };
 
@@ -228,7 +180,7 @@ export const useStaffTour = (listingId: string) => {
 const useTourSaved = (listingId: string) => {
   const client = useQueryClient();
   return async (tour: StaffTour) => {
-    client.setQueryData(queryKeys.staff.tour(listingId), tour);
+    await keepAnswer(client, queryKeys.staff.tour(listingId), tour);
     await Promise.all(
       [
         queryKeys.staff.listing(listingId),
