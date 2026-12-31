@@ -25,7 +25,8 @@ const useRefresh = () => {
 
 /**
  * A staff write: on success it refreshes what it changed, the Overview numbers and the activity
- * log (every staff write is recorded there).
+ * log (every staff write is recorded there). Offline it fails at once: held back until the
+ * connection returns, it would leave the member without an answer.
  */
 const useStaffWrite = <Variables, Result>(
   write: (variables: Variables) => Promise<Result>,
@@ -34,6 +35,7 @@ const useStaffWrite = <Variables, Result>(
 ) => {
   const refresh = useRefresh();
   return useMutation({
+    networkMode: 'always',
     mutationFn: write,
     onSuccess: () => refresh([...changed, queryKeys.staff.overview(), queryKeys.staff.activity()]),
     ...(onError !== undefined && { onError }),

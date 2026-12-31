@@ -9,14 +9,20 @@ import { queryKeys } from '../query-keys.ts';
  * Keeps what a save answered as the record on screen. A read still under way may have started
  * before the save, and would put the old values back, so it is cancelled first. Lists need no such
  * step: they are read again after a save, which replaces a read under way.
+ *
+ * Only a record that is still there is replaced. One that was dropped (the next member signed in, or
+ * the house was taken from its reader) must not come back with an answer meant for someone else.
  */
 export const keepAnswer = async (
   client: QueryClient,
   queryKey: readonly unknown[],
   answer: StaffListing | StaffTour,
 ) => {
+  if (client.getQueryData(queryKey) === undefined) return;
   await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData(queryKey, answer);
+  client.setQueryData(queryKey, (old?: StaffListing | StaffTour) =>
+    old === undefined ? undefined : answer,
+  );
 };
 
 /** After a listing changes, its lists, counts and history are read again. */
