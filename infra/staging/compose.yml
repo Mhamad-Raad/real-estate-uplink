@@ -42,6 +42,10 @@ services:
     # The same image as local development: PostGIS plus pgBackRest (infra/docker/postgres).
     build: ../docker/postgres
     image: uplink-postgres:staging
+    # pgBackRest pushes WAL from a process of its own, which passes to process 1 when its parent
+    # ends. Were that Postgres, a failed push (storage unreachable) would count as a crash of one
+    # of its own processes, and it would restart the whole database every few seconds.
+    init: true
     environment:
       POSTGRES_USER: uplink
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/staging/.env}
