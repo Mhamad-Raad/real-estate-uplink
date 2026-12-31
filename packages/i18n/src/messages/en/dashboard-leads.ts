@@ -54,6 +54,10 @@ export const dashboardLeads = {
     saveNotes: 'Save notes',
     saved: 'Lead updated',
     conflict: 'Someone else changed this lead first. It now shows their version; try again.',
+    notesConflictTitle: 'Someone else changed these notes first',
+    notesConflictBody:
+      'What you typed is still here. Reload to see their version, then make your changes again.',
+    reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
     readOnly: 'Your role can look at leads but not change them.',
   },
