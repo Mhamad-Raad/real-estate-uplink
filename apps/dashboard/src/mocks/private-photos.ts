@@ -1,4 +1,4 @@
-import { privatePhotoPath } from '@uplink/api-client/sample';
+import { privatePhotoPath } from '@uplink/contracts/samples/photo-urls';
 
 /**
  * The local address of a private sample photo, or undefined for any other photo. The origin is
