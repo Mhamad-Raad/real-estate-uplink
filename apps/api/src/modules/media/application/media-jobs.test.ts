@@ -16,6 +16,16 @@ const writtenBy = (mediaId: string) => ({
   uploads: [],
 });
 
+describe('a file removed while the worker had it', () => {
+  it('leaves nothing behind when the queue gives up on it', async () => {
+    const env = inMemoryMedia();
+    await env.worker.failMedia('00000000-0000-7000-8000-00000000dead');
+    expect(env.store.state.jobs).toEqual([
+      { name: 'purge', objects: writtenBy('00000000-0000-7000-8000-00000000dead') },
+    ]);
+  });
+});
+
 describe('processing a photo', () => {
   it('writes every format at each width up to the source, and marks it ready', async () => {
     const env = inMemoryMedia();

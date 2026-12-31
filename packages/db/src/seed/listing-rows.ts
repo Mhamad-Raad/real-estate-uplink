@@ -145,7 +145,7 @@ export const agreementRow = (listing: StaffListing): Insert<typeof media> | unde
       };
 
 export type TourRows = {
-  readonly tour: Insert<typeof tours>;
+  readonly tour: Insert<typeof tours> & { readonly id: string };
   readonly panoramas: Insert<typeof media>[];
   readonly scenes: Insert<typeof tourScenes>[];
   readonly links: Insert<typeof tourLinks>[];

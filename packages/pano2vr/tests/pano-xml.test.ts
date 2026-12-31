@@ -1,6 +1,7 @@
+import { PANO_XML_MAX_BYTES } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { Pano2vrError, type Pano2vrProblem } from '../src/errors.ts';
-import { MAX_XML_BYTES, parsePanoXml } from '../src/pano-xml.ts';
+import { parsePanoXml } from '../src/pano-xml.ts';
 import { roomFiles } from '../src/room-files.ts';
 import { FIXTURE_FACTS, FIXTURE_XML } from '../src/testing.ts';
 
@@ -73,9 +74,9 @@ describe('parsePanoXml', () => {
     ]);
     const padded = (character: string, count: number) =>
       `${FIXTURE_XML}<!--${character.repeat(count)}-->`;
-    expect(problemOf(padded(' ', MAX_XML_BYTES))).toEqual(['too_large', null]);
-    expect(problemOf(padded('ک', MAX_XML_BYTES / 2))).toEqual(['too_large', null]);
-    expect(problemOf(padded(' ', MAX_XML_BYTES - 10_000))).toBe('read');
+    expect(problemOf(padded(' ', PANO_XML_MAX_BYTES))).toEqual(['too_large', null]);
+    expect(problemOf(padded('ک', PANO_XML_MAX_BYTES / 2))).toEqual(['too_large', null]);
+    expect(problemOf(padded(' ', PANO_XML_MAX_BYTES - 10_000))).toBe('read');
   });
 
   it('takes 60 rooms and refuses more, thousands included', () => {
@@ -121,7 +122,7 @@ describe('parsePanoXml', () => {
       1,
     ]);
     for (const [written, pan] of [
-      ['-355.09', -355.09],
+      ['-123.45', -123.45],
       ['360', 360],
       ['1.5e-05', 0.000_015],
       [' 12.5 ', 12.5],

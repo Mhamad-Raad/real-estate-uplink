@@ -5,6 +5,7 @@ import {
   draftOf,
   IDLE_AFTER_SECONDS,
   importSnapshot,
+  isIdle,
   type TourImport,
 } from '../domain/tour-import.ts';
 import type { TourDependencies } from './tour-access.ts';
@@ -44,13 +45,10 @@ export const createRoomPacks = (dependencies: TourDependencies): RoomPacks => ({
     if (tourImport?.status !== 'running') return;
     const current = await tours.findByListing(listingId);
     const draft = draftOf(tourImport, current);
-    if (draft === null) {
-      await imports.touch(tourImport.id);
-      return;
-    }
+    if (draft === null) return;
     const tour = await storeDraft(dependencies, tourImport, current, draft);
     const ended = await imports.end(tourImport.id, 'finished');
-    await removeUnusedRooms(dependencies, listingId, { tour, tourImport: ended });
+    await removeUnusedRooms(dependencies, listingId, { before: current, tour, tourImport: ended });
     await audit.recordSystemWrite({
       action: 'tour.import.finish',
       entity: 'tourImport',
@@ -77,10 +75,10 @@ export const createExpireTourImports =
         if ((await listings.lockForMedia(listingId, { deleted: true })) === null) return 0;
         const current = await imports.findById(id);
         // Something arrived, or it ended, while we waited for the house.
-        if (current?.status !== 'running' || current.updatedAt >= before) return 0;
+        if (current?.status !== 'running' || !isIdle(current, before)) return 0;
         const ended = await imports.end(id, 'expired');
         const tour = await tours.findByListing(listingId);
-        await removeUnusedRooms(dependencies, listingId, { tour, tourImport: ended });
+        await removeUnusedRooms(dependencies, listingId, { before: tour, tour, tourImport: ended });
         await audit.recordSystemWrite({
           action: 'tour.import.expire',
           entity: 'tourImport',

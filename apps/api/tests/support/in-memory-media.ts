@@ -75,6 +75,9 @@ export class InMemoryMediaStore {
 
   readonly isInUnitOfWork = () => this.#depth > 0;
 
+  /** The database's clock, for when a file last changed. */
+  now = () => MEDIA_AT;
+
   /** Set to make every audit entry fail, as when the database refuses it. */
   failAudit = false;
 
@@ -197,7 +200,7 @@ export class InMemoryMediaStore {
         documentKey: null,
         checksum: null,
         createdAt: MEDIA_AT,
-        updatedAt: MEDIA_AT,
+        updatedAt: this.now(),
       };
       this.state.media.set(media.id, row);
       return Promise.resolve(row);
@@ -215,6 +218,7 @@ export class InMemoryMediaStore {
         ...change,
         failure: change.status === 'failed' ? change.failure : null,
         uploadId: change.status === 'processing' ? null : current.uploadId,
+        updatedAt: this.now(),
       };
       this.state.media.set(id, updated);
       return Promise.resolve(updated);
@@ -248,7 +252,7 @@ export class InMemoryMediaStore {
   readonly inTour = new Set<string>();
 
   readonly jobs: MediaJobs = {
-    process: (mediaId) => {
+    process: ({ id: mediaId }) => {
       this.state.jobs.push({ name: 'process', mediaId });
       return Promise.resolve();
     },

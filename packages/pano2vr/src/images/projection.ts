@@ -6,6 +6,9 @@
 
 import { CHANNELS, type RawImage, createImage } from './raw-image.ts';
 
+/** A constant of this file: the test runner looks an imported one up again for every pixel. */
+const PER_PIXEL: typeof CHANNELS = CHANNELS;
+
 /** The six faces in Pano2VR's order (`cf_0` … `cf_5`), each a square of the same size. */
 export type CubeFaces = readonly [
   front: RawImage,
@@ -37,11 +40,11 @@ const bilinear = (
     wrapX ? ((c % width) + width) % width : Math.min(width - 1, Math.max(0, c));
   const a = column(x0);
   const b = column(x0 + 1);
-  for (let channel = 0; channel < CHANNELS; channel++) {
-    const p00 = data[(y0 * width + a) * CHANNELS + channel] ?? 0;
-    const p10 = data[(y0 * width + b) * CHANNELS + channel] ?? 0;
-    const p01 = data[(y1 * width + a) * CHANNELS + channel] ?? 0;
-    const p11 = data[(y1 * width + b) * CHANNELS + channel] ?? 0;
+  for (let channel = 0; channel < PER_PIXEL; channel++) {
+    const p00 = data[(y0 * width + a) * PER_PIXEL + channel] ?? 0;
+    const p10 = data[(y0 * width + b) * PER_PIXEL + channel] ?? 0;
+    const p01 = data[(y1 * width + a) * PER_PIXEL + channel] ?? 0;
+    const p11 = data[(y1 * width + b) * PER_PIXEL + channel] ?? 0;
     const top = p00 + (p10 - p00) * fx;
     const bottom = p01 + (p11 - p01) * fx;
     out[at + channel] = Math.round(top + (bottom - top) * fy);
@@ -111,7 +114,7 @@ export const stitchRows = (
         ((v + 1) / 2) * size - 0.5,
         false,
         out.data,
-        (row * width + col) * CHANNELS,
+        (row * width + col) * PER_PIXEL,
       );
     }
   }
@@ -155,7 +158,7 @@ export const equirectToFlat = (panorama: RawImage, view: FlatView): RawImage => 
         ((Math.PI / 2 - lat) / Math.PI) * panorama.height - 0.5,
         true,
         out.data,
-        (row * width + col) * CHANNELS,
+        (row * width + col) * PER_PIXEL,
       );
     }
   }

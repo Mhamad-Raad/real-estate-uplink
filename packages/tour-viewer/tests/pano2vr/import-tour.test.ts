@@ -7,15 +7,17 @@ import { FIXTURE_XML, LOGO_COLOUR, colourAt, fixtureFace } from '@uplink/pano2vr
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { insideExport, readRoomFaces } from '../../scripts/pano2vr/cube-faces.ts';
-import { importPano2vr, levelsFor } from '../../scripts/pano2vr/import-tour.ts';
+import { importPano2vr, levelsFor, tourToWrite } from '../../scripts/pano2vr/import-tour.ts';
 import { writeFixtureExport } from './fixture.ts';
 
 const MEDIA = 'http://127.0.0.1:8790/private/house-9';
+/** The fixture's first room alone: making panoramas is slow, and one shows all there is to see. */
+const ONE_ROOM_XML = FIXTURE_XML.replace(/<panorama id="node5">[\s\S]*?<\/panorama>/, '');
 let exportDir = '';
 let outDir = '';
 
 beforeAll(async () => {
-  exportDir = await writeFixtureExport();
+  exportDir = await writeFixtureExport(ONE_ROOM_XML);
   outDir = await mkdtemp(join(tmpdir(), 'pano2vr-out-'));
 });
 
@@ -76,14 +78,11 @@ describe('levelsFor', () => {
   });
 });
 
-describe('importPano2vr', () => {
-  it('writes a tour that passes the contract, with rooms, doors, start views and names', async () => {
-    const tour = await importPano2vr(exportDir, outDir, {
-      mediaUrl: MEDIA,
-      nadir: { radius: 15, feather: 3 },
-    });
-    const written: unknown = JSON.parse(await readFile(join(outDir, 'tour.json'), 'utf8'));
-    expect(tourWriteSchema.parse(written)).toEqual(tour);
+describe('tourToWrite', () => {
+  const tour = tourToWrite(parsePanoXml(FIXTURE_XML), { mediaUrl: `${MEDIA}/` });
+
+  it('makes a tour that passes the contract, with rooms, doors, start views and names', () => {
+    expect(tourWriteSchema.parse(tour)).toEqual(tour);
     expect(tour.startSceneId).toBe('room-1');
     const [living, bedroom] = tour.scenes;
     expect(living).toMatchObject({
@@ -104,12 +103,22 @@ describe('importPano2vr', () => {
     expect(bedroom?.links[0]?.yaw).toBeCloseTo(Math.PI / 2);
   });
 
-  it('leaves out info points, sounds and user data', async () => {
-    const text = await readFile(join(outDir, 'tour.json'), 'utf8');
+  it('leaves out info points, sounds and user data', () => {
+    const text = JSON.stringify(tour);
     for (const leak of ['example.com', '+964', 'Secret', '12.3456', 'song', 'غرفة']) {
       expect(text).not.toContain(leak);
     }
+  });
+});
+
+describe('importPano2vr', () => {
+  it('writes the tour and its rooms, and nothing else', async () => {
+    const options = { mediaUrl: MEDIA, nadir: { radius: 15, feather: 3 } };
+    const tour = await importPano2vr(exportDir, outDir, options);
+    expect(tour).toEqual(tourToWrite(parsePanoXml(ONE_ROOM_XML), options));
+    expect(JSON.parse(await readFile(join(outDir, 'tour.json'), 'utf8'))).toEqual(tour);
     expect((await readdir(outDir)).sort()).toEqual(['rooms', 'tour.json']);
+    expect(await readdir(join(outDir, 'rooms'))).toEqual(['room-1']);
   });
 
   it('writes the panorama with the front in the middle, plus the base and every tile', async () => {

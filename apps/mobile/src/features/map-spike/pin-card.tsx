@@ -4,11 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { AppText, Glass, IconButton, PriceText } from '@/ui';
-import type { MapPin } from './sample-pins';
+import type { SamplePin } from './sample-pins';
 
-type PinCardProps = { readonly pin: MapPin; readonly onClose: () => void };
+type PinCardProps = { readonly pin: SamplePin; readonly onClose: () => void };
 
-/** The small card a tapped pin raises. Sample data until the API sends real houses. */
+/** The small card a tapped pin raises. */
 export const PinCard = ({ pin, onClose }: PinCardProps) => {
   const { t } = useTranslation();
   const locale = useLocale();

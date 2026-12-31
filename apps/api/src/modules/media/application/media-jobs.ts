@@ -174,12 +174,19 @@ export const createProcessMedia =
     }
   };
 
-/** The queue gave up on a file after its last retry: it fails, and staff can try it again. */
+/**
+ * The queue gave up on a file after its last retry: it fails, and staff can try it again. When the
+ * file was removed meanwhile, what an attempt that was cut off wrote goes.
+ */
 export const createFailMedia =
   (dependencies: MediaJobDependencies) =>
   async (mediaId: string): Promise<void> => {
     const current = await dependencies.media.findById(mediaId);
-    if (current?.status !== 'processing') return;
+    if (current === null) {
+      await dependencies.transactions.run(() => purgeWritten(dependencies, mediaId));
+      return;
+    }
+    if (current.status !== 'processing') return;
     await fail(dependencies, current, 'processing_failed', true);
   };
 

@@ -68,7 +68,7 @@ export type FileDependencies = MediaDependencies &
  */
 export const wireMediaDependencies = (options: MediaWiringOptions): FileDependencies => {
   const { db, env, boss, background, clock } = options;
-  const { transactions, executor } = createDrizzleTransactions(db);
+  const { transactions, executor, snapshot } = createDrizzleTransactions(db);
   const settings = s3SettingsOf(env);
   const client = createS3Client(settings);
   return {
@@ -81,8 +81,8 @@ export const wireMediaDependencies = (options: MediaWiringOptions): FileDependen
     transactions,
     clock,
     background,
-    tours: createDrizzleTourRepository(executor),
-    imports: createDrizzleTourImportRepository(executor),
+    tours: createDrizzleTourRepository(executor, snapshot),
+    imports: createDrizzleTourImportRepository(executor, snapshot),
     hashText: sha256Text,
   };
 };

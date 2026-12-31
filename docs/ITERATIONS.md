@@ -155,7 +155,7 @@ Estimates are working days for one developer with coding agents.
 
 ## Iteration 4: 360° tours end to end (6–8 days)
 
-- [ ] Tours module: scenes, links, hotspots, start view, validation, publish with version.
+- [x] Tours module: scenes, links, hotspots, start view, validation, publish with version.
 - [ ] `packages/tour-viewer` final: tiles adapter, transitions, gyroscope, door markers, room list,
       info points, low-memory mode, no-WebGL gallery fallback, typed bridge for the WebView.
 - [x] Dashboard tour editor on real data; preview identical to mobile.

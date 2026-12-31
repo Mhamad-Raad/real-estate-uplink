@@ -21,7 +21,7 @@ import {
  * photos of a house and send no file.
  */
 export const mediaRowsOnly = (db: Database) => {
-  const { transactions, executor } = createDrizzleTransactions(db);
+  const { transactions, executor, snapshot } = createDrizzleTransactions(db);
   const store = new InMemoryMediaStore();
   return createFileUseCases({
     media: createDrizzleMediaRepository(executor),
@@ -33,8 +33,8 @@ export const mediaRowsOnly = (db: Database) => {
     jobs: store.jobs,
     clock: systemClock,
     background: inMemoryBackground().background,
-    tours: createDrizzleTourRepository(executor),
-    imports: createDrizzleTourImportRepository(executor),
+    tours: createDrizzleTourRepository(executor, snapshot),
+    imports: createDrizzleTourImportRepository(executor, snapshot),
     hashText: sha256Text,
   });
 };

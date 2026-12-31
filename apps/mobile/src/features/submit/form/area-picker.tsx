@@ -107,12 +107,17 @@ const AreaList = ({ isOpen, cityId, areaId, onClose, onPick }: AreaListProps) =>
           autoCorrect={false}
         />
         {areas.isPending ? (
-          <View style={styles.skeletons} accessibilityLabel={t('states.loading')}>
+          <View
+            accessible
+            accessibilityLabel={t('states.loading')}
+            accessibilityState={{ busy: true }}
+            style={styles.skeletons}
+          >
             {SKELETON_ROWS.map((row) => (
               <Skeleton key={row} height={minTouchTarget + space[2]} corner={radius.input} />
             ))}
           </View>
-        ) : areas.isError ? (
+        ) : areas.data === undefined ? (
           <ErrorState onRetry={() => void areas.refetch()} />
         ) : (
           <FlatList

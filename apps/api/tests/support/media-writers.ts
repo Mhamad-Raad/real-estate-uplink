@@ -120,7 +120,7 @@ const mediaWriters = (db: Database, boss: PgBoss) => {
     ];
     return { listingId, writes };
   };
-  return { houseWithWrites, addFile, fileUseCases, useCases, context };
+  return { houseWithWrites, addFile, fileUseCases, useCases, context, worker, storage, files };
 };
 
 /** `mediaWriters` on a database of the file's own, and a second connection to watch it from. */

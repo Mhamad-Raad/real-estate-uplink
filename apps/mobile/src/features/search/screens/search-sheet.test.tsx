@@ -70,6 +70,16 @@ describe('SearchSheet', () => {
     expect(useFilterStore.getState().filters.areaIds).toEqual([sampleAreaId('bakhtiari')]);
   });
 
+  it('shows that only a part of the map is searched, and looks in the whole city again', async () => {
+    useFilterStore.setState({
+      filters: { ...EMPTY_FILTERS, bbox: { west: 45.4, south: 35.55, east: 45.45, north: 35.6 } },
+    });
+    await renderScreen(<SearchSheet />);
+    await fireEvent.press(await screen.findByLabelText('Remove Map area'));
+    await fireEvent.press(await screen.findByText(/^Show \d+ houses$/));
+    expect(useFilterStore.getState().filters).toEqual(EMPTY_FILTERS);
+  });
+
   it('shows an error when the city list cannot load', async () => {
     const api = sampleApiForTests();
     api.controls.setFailure('NETWORK');

@@ -49,7 +49,7 @@ const writeTour = (
     if (changed === before) return before;
     const saved = await tours.save(changed);
     const tourImport = await imports.findByListing(listingId);
-    await removeUnusedRooms(dependencies, listingId, { tour: saved, tourImport });
+    await removeUnusedRooms(dependencies, listingId, { before, tour: saved, tourImport });
     await audit.recordStaffWrite(context, {
       action: auditAction,
       entity: 'tour',

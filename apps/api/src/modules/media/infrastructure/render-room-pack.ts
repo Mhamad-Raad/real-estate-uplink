@@ -5,20 +5,25 @@ import type { EncodedFile, RoomPackFacts } from '../application/ports.ts';
 import { detectContentType } from '../domain/file-type.ts';
 import { tilePath } from '../domain/image-plan.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
-import { decode, fromRaw, jpeg, open, type Raw, readUpload, sizeOf } from './sharp-pixels.ts';
+import { decode, fromRaw, headerOf, jpeg, open, type Raw, readUpload } from './sharp-pixels.ts';
 
 const refuse = (reason: string): never => {
   throw new MediaRejection('image_unreadable', { cause: new Error(reason) });
 };
 
-/** The pixels of one tile, opened only when it is a JPEG of exactly the size its place needs. */
+/**
+ * The pixels of one tile, opened only when it is a JPEG of exactly the size its place needs. Pano2VR
+ * writes no progressive ones, and a small progressive file can hold thousands of scans: decoding
+ * would take hours, in native code that ending the thread waits for.
+ */
 const readTile = async (
   bytes: Uint8Array,
   expected: { readonly width: number; readonly height: number },
 ): Promise<Raw> => {
   if (detectContentType(bytes) !== 'image/jpeg') refuse('a tile is not a JPEG');
-  const size = await sizeOf(bytes);
-  if (size.width !== expected.width || size.height !== expected.height) {
+  const header = await headerOf(bytes);
+  if (header.isProgressive) refuse('a tile is a progressive JPEG');
+  if (header.width !== expected.width || header.height !== expected.height) {
     refuse('a tile has another size than the room says');
   }
   return readUpload(() => decode(open(bytes, expected.width * expected.height)));
