@@ -1,4 +1,4 @@
-import type { StaffMedia } from '@uplink/contracts';
+import type { StaffMedia, TourImport } from '@uplink/contracts';
 import { isRetryable } from '../errors.ts';
 
 const SOON_MS = 3000;
@@ -9,6 +9,15 @@ const SOON_FOR_MS = 60_000;
 type LastRead = {
   readonly data: readonly Pick<StaffMedia, 'id' | 'status'>[] | undefined;
   readonly error: Error | null;
+};
+
+/** The rooms of an import as files on their way: while it runs, someone may be sending any of them. */
+export const roomsOnTheirWay = (tourImport: TourImport | null | undefined): LastRead['data'] => {
+  if (tourImport?.status !== 'running') return [];
+  return tourImport.rooms.map(({ id, status }) => ({
+    id,
+    status: status === 'processing' ? status : 'uploading',
+  }));
 };
 
 /**

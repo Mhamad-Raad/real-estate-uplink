@@ -83,6 +83,8 @@ export const findFile = (store: SampleStore, id: string): StaffMedia => {
 /** What the worker does: a sent photo joins the house, and a newer agreement becomes its own. */
 const finish = (store: SampleStore, { media }: SampleUpload): StaffMedia => {
   const house = findListing(store, media.listingId);
+  // A room: its import builds the tour once every room is ready.
+  if (media.kind === 'panorama') return { ...media, status: 'ready' };
   if (media.kind === 'document') {
     replaceListing(store, stamped(store, house, { ...house, ownerAgreementMediaId: media.id }));
     return { ...media, status: 'ready' };

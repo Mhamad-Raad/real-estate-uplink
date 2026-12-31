@@ -634,6 +634,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../i18n
+      '@uplink/pano2vr':
+        specifier: workspace:*
+        version: link:../pano2vr
       zod:
         specifier: 'catalog:'
         version: 4.6.7

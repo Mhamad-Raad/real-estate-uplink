@@ -31,6 +31,12 @@ export {
   type PublicListingsContractWorld,
 } from './public-listings-contract.ts';
 export {
+  describeStaffToursContract,
+  type ToursApi,
+  type ToursContractSetup,
+  type ToursContractWorld,
+} from './tours-contract.ts';
+export {
   describeStaffSettingsContract,
   type SettingsApi,
   type SettingsContractSetup,

@@ -4,6 +4,7 @@ import {
   MEDIA_TYPES,
   type MediaContentType,
   type MediaKind,
+  type MediaUpload,
   MIN_PHOTOS_TO_PUBLISH,
   PHOTO_LIMITS,
   type StaffListing,
@@ -65,14 +66,19 @@ const ensureAllowed = (store: SampleStore, house: StaffListing, sent: Sent) => {
   if (sameKind.length >= limit) throw broken('too_many_files');
 };
 
-const start = (store: SampleStore, listingId: string, sent: Sent) => {
+const start = (store: SampleStore, listingId: string, sent: Sent): MediaUpload => {
   const house = findListing(store, listingId);
   ensureAllowed(store, house, sent);
+  return openUpload(store, house, sent);
+};
+
+/** Takes a file for the house. The caller checked its own rules: a tour import has others. */
+export const openUpload = (store: SampleStore, house: StaffListing, sent: Sent): MediaUpload => {
   const at = store.now().toISOString();
   const media: StaffMedia = {
     ...sent,
     id: store.newId('media'),
-    listingId,
+    listingId: house.id,
     status: 'uploading',
     failure: null,
     width: null,

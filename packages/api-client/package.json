@@ -19,6 +19,7 @@
     "@tanstack/react-query": "^5.108.9",
     "@uplink/contracts": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/pano2vr": "workspace:*",
     "zod": "catalog:"
   },
   "peerDependencies": {

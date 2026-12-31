@@ -2,40 +2,59 @@ import {
   type ChangeTourStatusRequest,
   type SaveTourRequest,
   type StaffTour,
+  type StaffTourScene,
+  type TourRuleCode,
   changeTourStatusRequestSchema,
   saveTourRequestSchema,
+  tourGraphProblems,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
-import { ensureSeesHouse, ensureWorksOnMedia } from './staff-listing-view.ts';
-import { findListing, replaceListing } from './staff-listings.ts';
-import { type SampleStore, answer, checkVersion, notFound, parseInput, record } from './store.ts';
+import { ensurePublishes, ensureSeesHouse, ensureWorksOnMedia } from './staff-listing-view.ts';
+import { findListing } from './staff-listings.ts';
+import {
+  type SampleStore,
+  answer,
+  checkVersion,
+  notFound,
+  parseInput,
+  record,
+  sampleError,
+} from './store.ts';
+
+const findTour = (store: SampleStore, listingId: string) => {
+  const tour = store.state.tours.find((item) => item.listingId === listingId);
+  if (!tour) throw notFound('The tour');
+  return tour;
+};
+
+/** Named as the API names it, for the dashboard to pick its words by. */
+export const tourRuleBroken = (rule: TourRuleCode) =>
+  sampleError('VALIDATION_FAILED', `Tour rule broken: ${rule}`, { rule });
+
+/** The rooms sent, each with the images it has: the ones sent back are not read. */
+const roomsOf = (current: StaffTour, sent: readonly StaffTourScene[]): StaffTourScene[] => {
+  const tiles = new Map(current.scenes.map((scene) => [scene.id, scene.tiles]));
+  return sent.map((scene) => {
+    const own = tiles.get(scene.id);
+    if (own === undefined) throw tourRuleBroken('room_unknown');
+    return { ...scene, tiles: own };
+  });
+};
 
 const saveTour = (store: SampleStore, listingId: string, request: SaveTourRequest): StaffTour => {
   const { version, tour } = parseInput(saveTourRequestSchema, request);
   const listing = findListing(store, listingId);
-  const current = store.state.tours.find((item) => item.listingId === listingId);
-  if (current) checkVersion(current, version);
-  const at = store.now().toISOString();
-  const saved: StaffTour = current
-    ? {
-        ...current,
-        ...tour,
-        hasUnpublishedChanges: current.status === 'published',
-        version: version + 1,
-        updatedAt: at,
-      }
-    : {
-        ...tour,
-        id: store.newId('tour'),
-        listingId,
-        status: 'draft',
-        hasUnpublishedChanges: false,
-        version: 1,
-        publishedAt: null,
-        updatedAt: at,
-      };
-  store.state.tours = [saved, ...store.state.tours.filter((item) => item.id !== saved.id)];
-  if (listing.tourId !== saved.id) replaceListing(store, { ...listing, tourId: saved.id });
+  const current = findTour(store, listingId);
+  checkVersion(current, version);
+  const saved: StaffTour = {
+    ...current,
+    startSceneId: tour.startSceneId,
+    scenes: roomsOf(current, tour.scenes),
+    hasUnpublishedChanges: current.status === 'published',
+    version: version + 1,
+    updatedAt: store.now().toISOString(),
+  };
+  store.state.tours = store.state.tours.map((item) => (item.id === saved.id ? saved : item));
   record(store, {
     action: 'update',
     entity: 'tour',
@@ -44,12 +63,6 @@ const saveTour = (store: SampleStore, listingId: string, request: SaveTourReques
     changes: [],
   });
   return saved;
-};
-
-const findTour = (store: SampleStore, listingId: string) => {
-  const tour = store.state.tours.find((item) => item.listingId === listingId);
-  if (!tour) throw notFound('The tour');
-  return tour;
 };
 
 const changeTourStatus = (
@@ -61,6 +74,10 @@ const changeTourStatus = (
   const listing = findListing(store, listingId);
   const current = findTour(store, listingId);
   checkVersion(current, version);
+  if (status === 'draft' && current.status === 'draft') return current;
+  if (status === 'published' && tourGraphProblems(current).length > 0) {
+    throw tourRuleBroken('tour_not_walkable');
+  }
   const at = store.now().toISOString();
   const saved: StaffTour = {
     ...current,
@@ -71,6 +88,8 @@ const changeTourStatus = (
     updatedAt: at,
   };
   store.state.tours = store.state.tours.map((item) => (item.id === saved.id ? saved : item));
+  if (status === 'published') store.state.publishedTours.set(listingId, saved);
+  else store.state.publishedTours.delete(listingId);
   record(store, {
     action: status === 'published' ? 'publish' : 'change_status',
     entity: 'tour',
@@ -96,7 +115,7 @@ export const sampleToursApi = (
     }),
   changeTourStatus: (listingId, request, options) =>
     answer(store, options, () => {
-      ensureWorksOnMedia(store, findListing(store, listingId));
+      ensurePublishes(store);
       return changeTourStatus(store, listingId, request);
     }),
 });
