@@ -37,17 +37,20 @@ export const useRefreshAround = () => {
 /**
  * Drops the copies of a house and of its files once `isTaken`: their reader may no longer see them.
  * They stay gone when the next read fails in some other way, until one succeeds. The queries stay,
- * with their errors; removing them would make the page ask again at once, over and over.
+ * with their errors; removing them would make the page ask again at once, over and over. A read
+ * under way is stopped first: stopped later, it would put back what was there when it began.
  */
-export const useDropTakenListing = (id: string, isTaken: boolean) => {
+export const useDropTakenListing = (id: string | undefined, isTaken: boolean) => {
   const client = useQueryClient();
   useEffect(() => {
-    if (!isTaken) return;
+    if (id === undefined || !isTaken) return;
     for (const queryKey of [queryKeys.staff.listing(id), queryKeys.staff.listingMedia(id)]) {
-      client
-        .getQueryCache()
-        .find({ queryKey, exact: true })
-        ?.setState({ data: undefined, dataUpdatedAt: 0 });
+      void client.cancelQueries({ queryKey, exact: true }).then(() => {
+        client
+          .getQueryCache()
+          .find({ queryKey, exact: true })
+          ?.setState({ data: undefined, dataUpdatedAt: 0 });
+      });
     }
   }, [client, id, isTaken]);
 };

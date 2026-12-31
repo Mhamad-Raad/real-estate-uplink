@@ -11,6 +11,7 @@ import {
 } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import { Download } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { saveFile } from '@/lib/save-file';
 import { useCan } from '@/lib/staff-role';
@@ -141,21 +142,35 @@ const OwnerAgreement = ({ listing, files }: SectionProps) => {
   );
 };
 
+/**
+ * Until the files are there. An error of this visit stays while they are asked for again, or the
+ * keyboard would lose its place; one of an earlier visit does not count. The button shows only a
+ * try the person asked for, not the ones the page makes by itself.
+ */
+const FilesMissing = ({ media }: { readonly media: ReturnType<typeof useHouseFiles> }) => {
+  const [failuresBefore] = useState(media.errorUpdateCount);
+  const [isRetrying, setIsRetrying] = useState(false);
+  if (!media.isError && media.errorUpdateCount === failuresBefore) {
+    return <Skeleton className="h-48 w-full rounded-card" />;
+  }
+  return (
+    <ErrorState
+      isRetrying={isRetrying}
+      onRetry={() => {
+        setIsRetrying(true);
+        void media.refetch().finally(() => {
+          setIsRetrying(false);
+        });
+      }}
+    />
+  );
+};
+
 /** Sending photos, and the owner's agreement for those who may see it. */
 export const UploadSections = ({ listing }: { readonly listing: StaffListing }) => {
   const media = useHouseFiles(listing);
   const canEdit = useCan('editHouses');
-  if (media.data === undefined) {
-    // Not `isPending`: looking again would take the error away, and the keyboard's place with it.
-    if (media.errorUpdateCount === 0) return <Skeleton className="h-48 w-full rounded-card" />;
-    return (
-      <ErrorState
-        onRetry={() => {
-          void media.refetch();
-        }}
-      />
-    );
-  }
+  if (media.data === undefined) return <FilesMissing media={media} />;
   return (
     <>
       <AddPhotos listing={listing} files={media.data} />

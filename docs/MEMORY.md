@@ -315,9 +315,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
   `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
+- 2026-12-31: to empty a cached query, cancel its read first (`cancelQueries`, then `setState`): React Query
+  puts the old data back when a read is stopped, also by a page that goes away (`useDropTakenListing`).
 - 2026-12-31: a query whose first load failed is `isPending` again while it looks again. A page that shows
   a skeleton for `isPending` then loses its error, the Retry button and the keyboard's place; with a query
-  that asks again by itself, check `data` and `errorUpdateCount` (`upload-sections.tsx`).
+  that asks again by itself, check `data` and `errorUpdateCount` against its value when the page opened
+  (`FilesMissing` in `upload-sections.tsx`).
 - 2026-12-31: in the dashboard's browser code, import nothing by value from `@uplink/api-client/sample` or
   `@uplink/contracts/samples` outside `src/mocks/sample-adapter.ts`: one small helper puts all sample houses
   back in every page (25 KB). Photo addresses have their own entry, `@uplink/contracts/samples/photo-urls`.
