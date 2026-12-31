@@ -8,16 +8,22 @@ describe('parseApiUrl', () => {
     expect(parseApiUrl(value, STORE)).toBeUndefined();
   });
 
-  it('takes an https origin in every build', () => {
-    expect(parseApiUrl('https://api.example.com', STORE)).toBe('https://api.example.com');
+  it('takes an https origin', () => {
+    expect(parseApiUrl('https://api.example.com', TEAM)).toBe('https://api.example.com');
     expect(parseApiUrl('https://api.example.com:8443', TEAM)).toBe('https://api.example.com:8443');
   });
 
   it.each(['http://localhost:4100', 'http://10.0.2.2:4100', 'http://192.168.1.20:4100'])(
-    'takes %s in a team build only',
+    'takes %s on the local network',
     (value) => {
       expect(parseApiUrl(value, TEAM)).toBe(value);
-      expect(() => parseApiUrl(value, STORE)).toThrow('must use https');
+    },
+  );
+
+  it.each(['https://api.example.com', 'http://192.168.1.20:4100'])(
+    'refuses %s in a store build, which could lose what customers send',
+    (value) => {
+      expect(() => parseApiUrl(value, STORE)).toThrow('only for team builds');
     },
   );
 
