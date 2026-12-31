@@ -34,12 +34,20 @@ export const readUpload = async <T>(read: () => Promise<T>): Promise<T> => {
   }
 };
 
-/** The size as shown. Only the header is read, so it is safe before any pixel limit is checked. */
-export const sizeOf = async (bytes: Uint8Array): Promise<ImageSize> => {
-  const { autoOrient } = await readUpload(() =>
+/** What the header says. No pixel is read, so it is safe before any pixel limit is checked. */
+export const headerOf = async (
+  bytes: Uint8Array,
+): Promise<ImageSize & { readonly isProgressive: boolean }> => {
+  const { autoOrient, isProgressive } = await readUpload(() =>
     sharp(bytes, { limitInputPixels: false }).metadata(),
   );
-  return { width: autoOrient.width, height: autoOrient.height };
+  return { width: autoOrient.width, height: autoOrient.height, isProgressive };
+};
+
+/** The size as shown. */
+export const sizeOf = async (bytes: Uint8Array): Promise<ImageSize> => {
+  const { width, height } = await headerOf(bytes);
+  return { width, height };
 };
 
 export const decode = async (image: Sharp): Promise<Raw> => {

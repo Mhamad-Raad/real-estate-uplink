@@ -4,7 +4,12 @@ import { colourAt, FIXTURE_FACTS, LOGO_COLOUR } from '@uplink/pano2vr/testing';
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
 import { roomPack, roomPackWith, roomTiles } from '../../../../tests/support/room-packs.ts';
-import { cameraJpeg, carriesMetadata, plainPng } from '../../../../tests/support/test-images.ts';
+import {
+  cameraJpeg,
+  carriesMetadata,
+  manyScanJpeg,
+  plainPng,
+} from '../../../../tests/support/test-images.ts';
 import type { EncodedFile, RoomPackFacts } from '../application/ports.ts';
 import { planPanorama } from '../domain/image-plan.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
@@ -114,10 +119,26 @@ describe('a room pack', () => {
       'image_unreadable',
       'a tile has another size than the room says',
     ]);
+    const tiles = await roomTiles();
+    const progressive = await sharp(tiles[7]).jpeg({ progressive: true }).toBuffer();
+    expect(await refusalOf(await roomPackWith(7, () => progressive))).toEqual([
+      'image_unreadable',
+      'a tile is a progressive JPEG',
+    ]);
     const cut = await roomPackWith(53, (tile) => tile.subarray(0, tile.byteLength / 2));
     expect((await refusalOf(cut))?.[0]).toBe('image_unreadable');
     const noise = await roomPackWith(0, () => Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]));
     expect((await refusalOf(noise))?.[0]).toBe('image_unreadable');
+  });
+
+  it('is refused before decoding when a small tile has thousands of scans', async () => {
+    // Each scan goes over the whole image again, in native code that nothing can stop.
+    const facts = { faceSize: 4096, tileSize: 4096, overlap: 0 };
+    const pack = encodeRoomPack(Array.from({ length: 6 }, () => manyScanJpeg(4096, 10_000)));
+    expect(await refusalOf(pack, facts)).toEqual([
+      'image_unreadable',
+      'a tile is a progressive JPEG',
+    ]);
   });
 
   it('lets a failed write through as it is, so the queue tries again', async () => {
