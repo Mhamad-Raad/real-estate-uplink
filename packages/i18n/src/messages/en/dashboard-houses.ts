@@ -227,7 +227,6 @@ export const dashboardHouses = {
       noneBody: 'Add the rooms in the tour editor.',
       rooms: 'Rooms: {{rooms}}',
       statusLabel: 'Tour status',
-      statuses: { draft: 'Draft', published: 'Published' },
     },
     translations: {
       heading: 'Text in three languages',
