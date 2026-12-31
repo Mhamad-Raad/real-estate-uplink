@@ -5,6 +5,7 @@ export * from './lead.ts';
 export * from './listing/facts.ts';
 export * from './listing/filter-listings.ts';
 export * from './listing/filters.ts';
+export * from './listing/house-photographer.ts';
 export * from './listing/listing-public.ts';
 export * from './listing/listing-search-params.ts';
 export * from './listing/listing-staff.ts';

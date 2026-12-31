@@ -6,6 +6,7 @@ import {
   saveTourRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
+import { ensureSeesHouse, ensureWorksOnMedia } from './staff-listing-view.ts';
 import { findListing, replaceListing } from './staff-listings.ts';
 import { type SampleStore, answer, checkVersion, notFound, parseInput, record } from './store.ts';
 
@@ -77,11 +78,17 @@ export const sampleToursApi = (
 ): Pick<StaffApi, 'getTour' | 'saveTour' | 'changeTourStatus'> => ({
   getTour: (listingId, options) =>
     answer(store, options, () => {
-      findListing(store, listingId);
+      ensureSeesHouse(store, findListing(store, listingId));
       return store.state.tours.find((tour) => tour.listingId === listingId) ?? null;
     }),
   saveTour: (listingId, request, options) =>
-    answer(store, options, () => saveTour(store, listingId, request)),
+    answer(store, options, () => {
+      ensureWorksOnMedia(store, findListing(store, listingId));
+      return saveTour(store, listingId, request);
+    }),
   changeTourStatus: (listingId, request, options) =>
-    answer(store, options, () => changeTourStatus(store, listingId, request)),
+    answer(store, options, () => {
+      ensureWorksOnMedia(store, findListing(store, listingId));
+      return changeTourStatus(store, listingId, request);
+    }),
 });

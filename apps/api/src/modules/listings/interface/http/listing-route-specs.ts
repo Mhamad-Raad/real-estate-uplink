@@ -1,8 +1,10 @@
 import { createRoute, z } from '@hono/zod-openapi';
 import {
+  assignPhotographerRequestSchema,
   changeListingStatusRequestSchema,
   createListingRequestSchema,
   featureListingRequestSchema,
+  housePhotographersSchema,
   idSchema,
   pageQuerySchema,
   pageSchema,
@@ -52,7 +54,7 @@ const write = <Body extends z.ZodType>(
     responses: { 200: listing('The house as saved'), ...WRITE_FAILURES },
   });
 
-/** The reads: the Houses table, one house, and its price history. */
+/** The reads: the Houses table, one house, its price history and who it can go to. */
 export const listingReadSpecs = {
   list: createRoute({
     method: 'get',
@@ -85,6 +87,18 @@ export const listingReadSpecs = {
       ...READ_FAILURES,
       404: errorContent('No such house'),
       422: errorContent('The cursor is not valid for this list'),
+    },
+  }),
+  photographers: createRoute({
+    method: 'get',
+    path: '/v1/staff/listings/{id}/photographers',
+    tags: ['listings'],
+    summary: 'Who the house can go to, and who has it, by name',
+    request: { params: idParams },
+    responses: {
+      200: jsonContent(housePhotographersSchema, 'The photographers'),
+      ...READ_FAILURES,
+      404: errorContent('No such house'),
     },
   }),
 };
@@ -126,6 +140,13 @@ export const listingWriteSpecs = (
     `${PATH}/unfeature`,
     'Take the house out of the Featured row',
     unfeatureListingRequestSchema,
+    writes,
+  ),
+  assignPhotographer: write(
+    'put',
+    `${PATH}/photographer`,
+    'Give the house to a photographer, or to nobody',
+    assignPhotographerRequestSchema,
     writes,
   ),
 });

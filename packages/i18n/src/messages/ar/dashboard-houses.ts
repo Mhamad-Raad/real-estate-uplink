@@ -92,6 +92,7 @@ export const dashboardHouses = {
       featured_until_too_far: 'يُميَّز العقار لمدة سنة على الأكثر.',
       featured_rank: 'مكان العقار بين المميزة غير صحيح.',
       featured_not_on_market: 'التمييز فقط للعقار المنشور أو المحجوز.',
+      photographer_unavailable: 'هذا المصوّر لم يعد متاحاً. اختر غيره.',
       amount_invalid: 'أحد المبالغ غير صحيح.',
       months_invalid: 'عدد الأشهر غير صحيح.',
       deal_locked: 'العقار المباع أو المؤجّر ما يتحوّل من بيع إلى إيجار أو بالعكس.',
@@ -141,6 +142,14 @@ export const dashboardHouses = {
       ownerPhone: 'رقم موبايل المالك',
       notes: 'ملاحظات داخلية',
       notesHint: 'فريقنا فقط يشوف هذه الملاحظات.',
+    },
+    photographer: {
+      label: 'المصوّر',
+      hint: 'الاختيار ينحفظ فوراً. المصوّر يشوف هذا العقار ما دام مختاراً هنا.',
+      nobody: 'لا أحد',
+      saving: 'جارٍ الحفظ…',
+      saved: 'تم حفظ المصوّر',
+      unavailable: 'هذا الشخص ما يقدر يستلم عقارات بعد. اختر غيره.',
     },
     deeds: {
       title_deed: 'سند طابو',

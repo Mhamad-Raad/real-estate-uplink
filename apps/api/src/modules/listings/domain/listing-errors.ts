@@ -20,6 +20,7 @@ export const LISTING_RULES = [
   'featured_until_too_far',
   'featured_rank',
   'featured_not_on_market',
+  'photographer_unavailable',
 ] as const;
 export type ListingRule = (typeof LISTING_RULES)[number];
 

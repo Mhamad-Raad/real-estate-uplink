@@ -4,12 +4,17 @@ import type { AuditEntry } from '../../src/modules/audit/domain/audit-entry.ts';
 import type { ListingWriteDependencies } from '../../src/modules/listings/application/listing-writes.ts';
 import type {
   DerivedColumns,
+  HousePhotographers,
   ListingAreas,
   ListingPriceHistory,
   ListingRepository,
   PriceHistoryEntry,
 } from '../../src/modules/listings/application/ports.ts';
 import type { Listing } from '../../src/modules/listings/domain/listing.ts';
+import {
+  canTakeHouses,
+  type HousePhotographer,
+} from '../../src/modules/listings/domain/listing-photographer.ts';
 import type { ListingReadDependencies } from '../../src/modules/listings/application/read-listings.ts';
 import type { ListingPhotos } from '../../src/modules/listings/application/read-ports.ts';
 import type { PlaceArea } from '../../src/modules/listings/domain/listing-place.ts';
@@ -50,6 +55,7 @@ export class InMemoryListingStore {
     lastCodeNumber: 0,
   };
   readonly areas = new Map<string, PlaceArea>();
+  readonly photographers: HousePhotographer[] = [];
   readonly steps: string[] = [];
   /** Areas locked by the open unit of work. */
   readonly locked = new Set<string>();
@@ -117,6 +123,19 @@ export class InMemoryListingStore {
       this.locked.add(areaId);
       return Promise.resolve(this.areas.get(areaId) ?? null);
     },
+  };
+
+  #photographer(id: string) {
+    return Promise.resolve(this.photographers.find((one) => one.id === id) ?? null);
+  }
+
+  readonly housePhotographers: HousePhotographers = {
+    lockForHouse: (id) => {
+      this.#inUnit(`lock photographer ${id}`);
+      return this.#photographer(id);
+    },
+    find: (id) => this.#photographer(id),
+    listAvailable: () => Promise.resolve(this.photographers.filter(canTakeHouses)),
   };
 
   readonly priceHistory: ListingPriceHistory = {

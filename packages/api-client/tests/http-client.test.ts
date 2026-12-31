@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { describe, expect, it, vi } from 'vitest';
-import { isRetryable, type UplinkApiError } from '../src/errors.ts';
+import { isRefusedByApi, isRetryable, type UplinkApiError } from '../src/errors.ts';
 import { createHttpApi, createHttpClient, type FetchLike } from '../src/http/index.ts';
 import { failureOf } from '../src/testing/index.ts';
 
@@ -92,6 +92,19 @@ describe('the HTTP client', () => {
     expect((await failureOf(client.call({ method: 'GET', path: '/x', answer }))).code).toBe(
       'INTERNAL',
     );
+  });
+
+  it('tells a refusal by the API from a 403 of a proxy or a firewall', async () => {
+    const answers = [
+      json(403, apiError('FORBIDDEN')),
+      new Response('<html>Blocked</html>', { status: 403 }),
+      json(404, apiError('NOT_FOUND')),
+    ];
+    const fetch = fakeFetch(() => answers.shift() ?? json(500, {})).fetch;
+    const client = createHttpClient({ baseUrl: '', fetch });
+    const refused = async () =>
+      isRefusedByApi(await failureOf(client.call({ method: 'GET', path: '/x', answer })));
+    expect([await refused(), await refused(), await refused()]).toEqual([true, false, false]);
   });
 
   it('refuses an answer that does not match its contract', async () => {

@@ -1,4 +1,5 @@
 import {
+  assignPhotographerRequestSchema,
   changeListingStatusRequestSchema,
   createListingRequestSchema,
   featureListingRequestSchema,
@@ -43,6 +44,9 @@ export const staffHouseRoutes = (staff: StaffApi): Record<string, Route> => ({
     staff.featureListing(idIn(url), parsed(featureListingRequestSchema, body)),
   [`POST ${HOUSE}/unfeature`]: (body, url) =>
     staff.unfeatureListing(idIn(url), parsed(unfeatureListingRequestSchema, body)),
+  [`GET ${HOUSE}/photographers`]: (_, url) => staff.listHousePhotographers(idIn(url)),
+  [`PUT ${HOUSE}/photographer`]: (body, url) =>
+    staff.assignPhotographer(idIn(url), parsed(assignPhotographerRequestSchema, body)),
   [`PUT ${HOUSE}/media/order`]: (body, url) =>
     staff.reorderListingPhotos(idIn(url), parsed(reorderListingPhotosRequestSchema, body)),
 });
