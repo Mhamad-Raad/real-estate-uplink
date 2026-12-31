@@ -81,9 +81,11 @@ type EditProps = {
   readonly lead: StaffLead;
   readonly isSaving: boolean;
   readonly onSend: (request: UpdateLeadRequest, onConflict?: () => void) => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 };
 
-const Edit = ({ lead, isSaving, onSend }: EditProps) => {
+const Edit = ({ lead, isSaving, onSend, onChanged }: EditProps) => {
   const { t } = useTranslation();
   const { choicesFor } = useMembers();
   // One change at a time: each one needs the version the last one returned.
@@ -115,7 +117,7 @@ const Edit = ({ lead, isSaving, onSend }: EditProps) => {
         }}
       />
       {/* Not keyed by version: a status or assignee change must not wipe notes being typed. */}
-      <LeadNotes lead={lead} isSaving={isSaving} onSend={onSend} />
+      <LeadNotes lead={lead} isSaving={isSaving} onSend={onSend} onChanged={onChanged} />
     </fieldset>
   );
 };
@@ -147,21 +149,28 @@ const ReadOnly = ({ lead }: { readonly lead: StaffLead }) => {
   );
 };
 
-const Loaded = ({ lead }: { readonly lead: StaffLead }) => {
+const Loaded = ({ lead, onChanged }: Pick<EditProps, 'lead' | 'onChanged'>) => {
   const canEdit = useCan('handleInbox');
   const { send, isPending } = useSend(lead);
   return (
     <div className="flex flex-col gap-6">
       <Facts lead={lead} />
-      {canEdit ? <Edit lead={lead} isSaving={isPending} onSend={send} /> : <ReadOnly lead={lead} />}
+      {canEdit ? (
+        <Edit lead={lead} isSaving={isPending} onSend={send} onChanged={onChanged} />
+      ) : (
+        <ReadOnly lead={lead} />
+      )}
     </div>
   );
 };
 
 /** One lead: who reached us about which house, and where it stands. */
-export const LeadDetail = ({ id }: { readonly id: string }) => {
+export const LeadDetail = ({
+  id,
+  onChanged,
+}: { readonly id: string } & Pick<EditProps, 'onChanged'>) => {
   const lead = useStaffLead(id);
   if (lead.isPending) return <LoadingRows rows={8} />;
   if (lead.data === undefined) return <ErrorState onRetry={() => void lead.refetch()} />;
-  return <Loaded lead={lead.data} />;
+  return <Loaded lead={lead.data} onChanged={onChanged} />;
 };

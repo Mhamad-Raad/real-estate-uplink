@@ -6,12 +6,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withText } from '@/lib/i18n-text';
 import { useKeptFocus } from '@/lib/use-kept-focus';
+import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
 import { Button, LanguageFields, ReloadNote, toast } from '@/ui';
 import { FilterFields } from './filter-fields';
 import { ManualHouses } from './manual-houses';
 import {
   addHouse,
+  isSameSection,
   newSection,
   type SectionProblem,
   sectionProblems,
@@ -138,10 +140,13 @@ const DraftFields = ({
 export const SectionEditor = ({
   opened,
   onDone,
+  onChanged,
 }: {
   /** The section being edited, or undefined for a new one. */
   readonly opened: StaffHomeSection | undefined;
   readonly onDone: () => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 }) => {
   const { t } = useTranslation();
   // Changes only together with the draft, so an old text is never sent with a newer version.
@@ -149,6 +154,8 @@ export const SectionEditor = ({
   const { send, isSaving, hasConflict, reload, isReloading } = useSectionSave(section, onDone);
   const keepFocus = useKeptFocus(isSaving);
   const [draft, setDraft] = useState(() => (opened ? writableSection(opened) : newSection()));
+  const saved = section ? writableSection(section) : newSection();
+  useReportChanges(!isSameSection(draft, saved), onChanged);
   const [showProblems, setShowProblems] = useState(false);
   const problems = sectionProblems(draft);
   const startOver = async () => {

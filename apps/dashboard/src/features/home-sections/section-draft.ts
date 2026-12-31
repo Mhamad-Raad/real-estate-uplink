@@ -34,6 +34,16 @@ export const writableSection = (section: StaffHomeSection): HomeSectionWrite => 
   isActive: section.isActive,
 });
 
+/** The same values give the same text, whatever order they were set in; an unset one is left out. */
+const textOf = (section: HomeSectionWrite) =>
+  JSON.stringify(section, (_, value: unknown) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).toSorted(([a], [b]) => (a < b ? -1 : 1)))
+      : value,
+  );
+
+export const isSameSection = (a: HomeSectionWrite, b: HomeSectionWrite) => textOf(a) === textOf(b);
+
 /**
  * Changing what a section shows keeps only what the new kind uses: houses for hand-picked, a
  * filter for a saved search. Switching away from hand-picked clears its houses, so a saved search

@@ -41,6 +41,7 @@ vi.stubGlobal(
 );
 
 type Sample = ReturnType<typeof createSampleApi>;
+const onChanged = vi.fn();
 const HOUSE = 'UPL-0001';
 
 const firstLead = async (api: Sample) => (await api.staff.listLeads({}, FIRST_PAGE)).items[0];
@@ -54,11 +55,15 @@ const SCREENS: Record<string, (api: Sample) => ReactNode | Promise<ReactNode>> =
   'house details': () => <HouseTab code={HOUSE} tab="details" />,
   'house history': () => <HouseTab code={HOUSE} tab="history" />,
   'house tour': () => <HouseTab code={HOUSE} tab="tour" />,
-  'one lead': async (api) => <LeadDetail id={(await firstLead(api))?.id ?? ''} />,
+  'one lead': async (api) => (
+    <LeadDetail id={(await firstLead(api))?.id ?? ''} onChanged={onChanged} />
+  ),
   leads: () => <LeadsBoard />,
   overview: () => <OverviewDashboard />,
   settings: () => <CompanySettings />,
-  'one submission': async (api) => <SubmissionDetail id={(await firstSubmission(api))?.id ?? ''} />,
+  'one submission': async (api) => (
+    <SubmissionDetail id={(await firstSubmission(api))?.id ?? ''} onChanged={onChanged} />
+  ),
   submissions: () => <SubmissionsBoard />,
   team: () => <TeamBoard />,
   'tour editor': () => <TourEditorScreen code={HOUSE} />,

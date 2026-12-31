@@ -78,7 +78,15 @@ const useUpdate = (submission: StaffSubmission) => {
   return { send, isPending: update.isPending };
 };
 
-const Loaded = ({ submission }: { readonly submission: StaffSubmission }) => {
+type OnChanged = {
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
+};
+
+const Loaded = ({
+  submission,
+  onChanged,
+}: OnChanged & { readonly submission: StaffSubmission }) => {
   const { t } = useTranslation();
   const locale = useLocale();
   const canEdit = useCan('handleInbox');
@@ -122,7 +130,12 @@ const Loaded = ({ submission }: { readonly submission: StaffSubmission }) => {
               send(submissionUpdate(submission, { assignedTo }));
             }}
           />
-          <NextSteps submission={submission} isSaving={isPending} onSend={send} />
+          <NextSteps
+            submission={submission}
+            isSaving={isPending}
+            onSend={send}
+            onChanged={onChanged}
+          />
         </fieldset>
       ) : (
         <>
@@ -139,10 +152,10 @@ const Loaded = ({ submission }: { readonly submission: StaffSubmission }) => {
 };
 
 /** One submission with everything the owner told us, and its next step. */
-export const SubmissionDetail = ({ id }: { readonly id: string }) => {
+export const SubmissionDetail = ({ id, onChanged }: OnChanged & { readonly id: string }) => {
   const submission = useStaffSubmission(id);
   if (submission.isPending) return <LoadingRows rows={8} />;
   if (submission.data === undefined)
     return <ErrorState onRetry={() => void submission.refetch()} />;
-  return <Loaded submission={submission.data} />;
+  return <Loaded submission={submission.data} onChanged={onChanged} />;
 };
