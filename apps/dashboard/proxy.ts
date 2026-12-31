@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { pagePolicy } from '@/lib/content-security-policy';
+import { PAGE_PATH_HEADER } from '@/lib/sign-in-path';
 import { mediaSources } from '@/lib/media-config';
 
 /**
@@ -15,6 +16,8 @@ export const proxy = (request: NextRequest) => {
   });
   const headers = new Headers(request.headers);
   headers.set('Content-Security-Policy', policy);
+  // A layout is not told its address, and needs it to bring a member back after sign-in.
+  headers.set(PAGE_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
   const response = NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   return response;

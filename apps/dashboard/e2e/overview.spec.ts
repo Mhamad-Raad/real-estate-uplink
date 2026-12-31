@@ -1,3 +1,4 @@
+import { isolateLtr } from '@uplink/i18n';
 import { expectAccessible, isPhone, LOCALES, setPreferenceCookies, THEMES } from './helpers';
 import { expect, test } from './test';
 
@@ -62,3 +63,17 @@ for (const locale of LOCALES) {
     });
   }
 }
+
+test('counts what was just changed on another page', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/submissions');
+  await page.getByRole('button', { name: `Open ${isolateLtr('SUB-0001')}` }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'We called the owner' }).click();
+  await expect(page.getByText('Submission updated')).toBeVisible();
+  await page.keyboard.press('Escape');
+  if (isPhone(page)) await page.getByRole('button', { name: 'Open sections' }).click();
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  const numbers = page.getByRole('list', { name: 'Numbers' });
+  await expect(numbers.getByRole('link', { name: /New submissions/ })).toContainText('1');
+});

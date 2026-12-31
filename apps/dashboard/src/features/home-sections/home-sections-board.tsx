@@ -21,6 +21,7 @@ export const HomeSectionsBoard = () => {
   const canEdit = useCan('editHome');
   const sections = useHomeSections();
   const [editing, setEditing] = useState<Editing>();
+  const [hasChanges, setHasChanges] = useState(false);
   const close = () => {
     setEditing(undefined);
   };
@@ -72,12 +73,14 @@ export const HomeSectionsBoard = () => {
           if (!isOpen) close();
         }}
         title={title}
+        hasChanges={hasChanges}
       >
         {editing && (
           <SectionEditor
             key={editing.section?.id ?? 'new'}
             opened={editing.section}
             onDone={close}
+            onChanged={setHasChanges}
           />
         )}
       </Sheet>

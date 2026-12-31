@@ -15,7 +15,7 @@ export { Menu, MenuChoice, MenuItem, MenuLabel, MenuSeparator } from './menu';
 export { LoadMore } from './load-more';
 export { EmptyState, ErrorState } from './message-state';
 export { PageHeader } from './page-header';
-export { Dialog, OverlayClose, Sheet } from './overlay';
+export { Dialog, OverlayClose, Sheet, useHoldSheet } from './overlay';
 export { ReloadNote } from './reload-note';
 export { Select } from './select';
 export { Skeleton } from './skeleton';

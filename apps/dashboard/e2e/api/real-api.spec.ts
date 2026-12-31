@@ -1,10 +1,11 @@
 import type { BrowserContext, Page } from '@playwright/test';
-import { setPreferenceCookies } from '../helpers';
+import { expectAccessible, setPreferenceCookies } from '../helpers';
 import { addsAndEditsAHouse, ordersPhotos } from './houses-flow';
-import { acceptInvite, signIn, turnOnTwoFactor } from './owner-flow';
+import { acceptInvite, fillSignIn, signIn, turnOnTwoFactor } from './owner-flow';
 import { MEDIA_ENV, OWNER_EMAIL } from './setup';
 import { expect, test } from '../test';
 
+const SAMPLE_NOTE = 'Sample data: made up, and nothing you change here is saved.';
 const TREE = 'Governorates, cities and neighbourhoods';
 
 const addGovernorate = async (page: Page) => {
@@ -72,15 +73,16 @@ test('an invited owner sets a password, turns on two-factor, edits areas and hou
   await setPreferenceCookies(context, { locale: 'en' });
   // Nobody is signed in: the dashboard sends us to sign in.
   await page.goto('/areas');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?from=%2Fareas$/);
   await acceptInvite(page);
 
   // An owner without two-factor must turn it on first, even when opening another page.
   await signIn(page);
   await expect(page).toHaveURL(/\/login\/two-factor$/);
   await page.goto('/areas');
-  await expect(page).toHaveURL(/\/login\/two-factor$/);
-  const backupCode = await turnOnTwoFactor(page);
+  await expect(page).toHaveURL(/\/login\/two-factor\?from=%2Fareas$/);
+  // Then the page they wanted opens.
+  const backupCode = await turnOnTwoFactor(page, /\/areas$/);
 
   // Areas are stored by the API: a new governorate is still there after a reload.
   await addGovernorate(page);
@@ -90,21 +92,29 @@ test('an invited owner sets a password, turns on two-factor, edits areas and hou
 
   await signOut(page);
   await page.goto('/areas');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?from=%2Fareas$/);
 
   // Signing in again needs the second step; a backup code from the setup does it.
-  await signIn(page);
-  await expect(page).toHaveURL(/\/login\/code$/);
+  await fillSignIn(page);
+  await expect(page).toHaveURL(/\/login\/code\?from=%2Fareas$/);
   await page.getByRole('button', { name: 'Use a backup code' }).click();
   await page.getByLabel('Backup code').fill(backupCode);
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page).toHaveURL(/\/areas$/);
   await expectProductionCookies(context);
   // Signed in, the sign-in page sends us on.
   await page.goto('/login');
   await expect(page).toHaveURL(/\/overview$/);
   await page.goto('/areas');
   await expectGovernorate(page);
+  await expect(page.getByText(SAMPLE_NOTE)).toHaveCount(0);
+
+  await test.step('says what is still sample data, and sends no invites from it', async () => {
+    await page.goto('/team');
+    await expect(page.getByText(SAMPLE_NOTE)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Invite someone' })).toBeDisabled();
+    await expectAccessible(page);
+  });
 
   await test.step('adds and edits a house', () => addsAndEditsAHouse(page, context));
   await test.step('orders the photos', () => ordersPhotos(page));
