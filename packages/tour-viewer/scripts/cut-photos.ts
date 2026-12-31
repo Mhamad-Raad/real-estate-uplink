@@ -12,9 +12,9 @@ import { access, mkdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { assertOutsideRepo } from '@uplink/contracts/samples/outside-repo';
+import { equirectToFlat } from '@uplink/pano2vr/images';
 import sharp from 'sharp';
 import { roomFolder } from './pano2vr/import-tour.ts';
-import { equirectToFlat } from './pano2vr/projection.ts';
 import { JPEG } from './tile-cutter.ts';
 
 const WIDTH = 1600;

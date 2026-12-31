@@ -6,8 +6,6 @@ import { FIXTURE_XML } from '@uplink/pano2vr/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { checkTiles, insideExport } from '../../scripts/pano2vr/cube-faces.ts';
 import { importPano2vr } from '../../scripts/pano2vr/import-tour.ts';
-import { coverNadir } from '../../scripts/pano2vr/nadir.ts';
-import { createImage } from '../../scripts/pano2vr/projection.ts';
 import { writeFixtureExport } from './fixture.ts';
 
 const OPTIONS = {
@@ -32,21 +30,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await rm(exportDir, { recursive: true, force: true });
   await rm(outDir, { recursive: true, force: true });
-});
-
-describe('coverNadir', () => {
-  it('refuses a patch that does not fit on the bottom face, or a face too small to sample', () => {
-    const face = createImage(64, 64);
-    expect(() => {
-      coverNadir(face, { radius: 40, feather: 3 });
-    }).toThrow(/must fit/);
-    expect(() => {
-      coverNadir(face, { radius: -1, feather: 0 });
-    }).toThrow(/must fit/);
-    expect(() => {
-      coverNadir(createImage(1, 1), { radius: 10, feather: 0 });
-    }).toThrow(/too small/);
-  });
 });
 
 describe('tiles', () => {
