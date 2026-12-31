@@ -22,7 +22,6 @@ export const common = {
     sentBody: 'سنتصل بك قريباً.',
     offline: 'أنت غير متصل بالإنترنت. هذه آخر معلومات عندنا.',
   },
-  building: { title: 'نعمل على هذه الشاشة', body: 'ستكون جاهزة قريباً.' },
   types: { house: 'بيت', apartment: 'شقة', farm: 'مزرعة' },
   deal: { buy: 'شراء', installments: 'أقساط', rent: 'إيجار' },
   status: { new: 'جديد', reserved: 'محجوز', sold: 'مباع', rented: 'مؤجّر' },

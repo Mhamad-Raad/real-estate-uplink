@@ -81,6 +81,7 @@ describe('filter rules', () => {
       monthlyMaxUsdCents: 1,
       propertyTypes: ['house', 'farm'],
       areaIds: ['a'],
+      bbox: { west: 45.4, south: 35.5, east: 45.5, north: 35.6 },
       priceUsdCents: price,
       bedroomsMin: 2,
       bathroomsMin: 1,
@@ -90,7 +91,7 @@ describe('filter rules', () => {
       hasTour: true,
     };
     const active = activeFilters(filters);
-    expect(active).toHaveLength(15);
+    expect(active).toHaveLength(16);
     const cleared = active.reduce(removeActive, filters);
     expect(activeFilters(cleared)).toEqual([]);
     expect(cleared.sort).toBe('price_asc');

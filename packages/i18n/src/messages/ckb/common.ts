@@ -19,7 +19,6 @@ export const common = {
     sentBody: 'بەم زووانە پەیوەندیت پێوە دەکەین.',
     offline: 'ئینتەرنێتت نییە. ئەمە دوایین زانیارییە کە هەمانە.',
   },
-  building: { title: 'ئەم شاشەیە دروست دەکرێت', body: 'بەم زووانە ئامادە دەبێت.' },
   types: { house: 'خانوو', apartment: 'شوقە', farm: 'باخ' },
   deal: { buy: 'کڕین', installments: 'قیست', rent: 'کرێ' },
   status: { new: 'نوێ', reserved: 'حیجزکراوە', sold: 'فرۆشراوە', rented: 'بەکرێ دراوە' },

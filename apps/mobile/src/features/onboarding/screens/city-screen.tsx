@@ -8,8 +8,8 @@ import { storeCityId, useCityId } from '../first-launch';
 import { takeHouseLink } from '../house-link';
 
 /**
- * The city step of the first launch, then Home, or the house whose link opened the app. Opened
- * later from the app (Settings), it changes the city and goes back.
+ * The city step of the first launch, then Home, with the house on top if its link opened the app.
+ * Opened later from the app (Settings), it changes the city and goes back.
  */
 export const CityScreen = () => {
   const { t } = useTranslation();
@@ -19,7 +19,10 @@ export const CityScreen = () => {
   const leave = useLeave();
   // The stored choice opens the app. Waits for the render that also opens the app's routes.
   useEffect(() => {
-    if (isFirstLaunch && cityId !== null) router.replace(takeHouseLink() ?? '/');
+    if (!isFirstLaunch || cityId === null) return;
+    router.replace('/');
+    const house = takeHouseLink();
+    if (house !== null) router.push(house);
   }, [cityId, isFirstLaunch, router]);
   return (
     <Screen title={t('cityPicker.title')}>

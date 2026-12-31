@@ -20,6 +20,7 @@ const ICONS = {
   deed: { ios: 'doc.text', android: 'description' },
   error: { ios: 'exclamationmark.triangle.fill', android: 'warning' },
   floors: { ios: 'square.stack.3d.up', android: 'layers' },
+  forward: { ios: 'chevron.right', android: 'arrow_forward' },
   furnished: { ios: 'sofa', android: 'chair' },
   gyroscope: { ios: 'gyroscope', android: 'screen_rotation' },
   heart: { ios: 'heart', android: 'favorite' },
@@ -39,7 +40,7 @@ const ICONS = {
 export type IconName = keyof typeof ICONS;
 
 /** Icons that point somewhere, drawn for left-to-right. Neither platform mirrors them for us. */
-const DIRECTIONAL: ReadonlySet<IconName> = new Set(['back']);
+const DIRECTIONAL: ReadonlySet<IconName> = new Set(['back', 'forward']);
 
 type IconProps = {
   readonly name: IconName;
