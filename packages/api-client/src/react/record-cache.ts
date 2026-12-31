@@ -1,3 +1,5 @@
+'use client';
+
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import type { StaffListing, StaffTour } from '@uplink/contracts';
 import { useEffect } from 'react';
