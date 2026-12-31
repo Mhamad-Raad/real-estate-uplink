@@ -161,7 +161,9 @@ const showLoaded = async ({ element, open }: Case) => {
         setTimeout(resolve, 50);
       });
     });
+  // A slow machine can have the answer before the screen shows it or asks for the next one.
   const isSettled = () =>
+    screen.queryAllByLabelText('Loading').length === 0 &&
     queries().length > 0 &&
     queries().every(({ state }) => state.status === 'success' && state.fetchStatus === 'idle');
   // One answer can start another read (the city, then its houses), so it must stay settled.
