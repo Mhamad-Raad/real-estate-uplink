@@ -1,7 +1,7 @@
 import { formatDateTime } from '@uplink/i18n';
 import { createTranslator } from '@uplink/i18n/messages';
 import type { MailMessage } from '../../../shared/kernel/mailer.ts';
-import type { BackupStatus } from './check-backups.ts';
+import type { OpenProblems } from '../domain/backup-watch.ts';
 import type { AlertRecipient } from './ports.ts';
 
 const PROBLEM_KEYS = {
@@ -12,7 +12,8 @@ const PROBLEM_KEYS = {
 
 /** `server` is the dashboard's host, so staging and production are told apart. */
 export const problemEmail = (
-  { problems, lastGoodAt }: BackupStatus,
+  problems: OpenProblems,
+  lastGoodAt: Date | null,
   { email, locale }: AlertRecipient,
   server: string,
 ): MailMessage => {
@@ -25,7 +26,7 @@ export const problemEmail = (
     to: email,
     subject: t('backupEmail.problem.subject'),
     text: [
-      problems.map((problem) => t(PROBLEM_KEYS[problem])).join('\n'),
+      [...problems.keys()].map((problem) => t(PROBLEM_KEYS[problem])).join('\n'),
       `${lastGood}\n${t('backupEmail.server', { server })}`,
       t('backupEmail.problem.next'),
     ].join('\n\n'),

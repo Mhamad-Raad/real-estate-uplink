@@ -1,4 +1,5 @@
-import { boolean, index, pgTable } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { boolean, check, index, jsonb, pgTable, smallint } from 'drizzle-orm/pg-core';
 import { at, id } from './columns.ts';
 
 /**
@@ -15,4 +16,18 @@ export const backupRuns = pgTable(
     succeeded: boolean().notNull(),
   },
   (t) => [index().on(t.succeeded, t.finishedAt)],
+);
+
+/**
+ * What the worker's watch on the backups remembers: the open problems, since when, and what each
+ * owner was told. One row, which it locks while it changes it, so a restart or a second worker
+ * neither loses nor repeats an email. The API module that writes it checks its shape.
+ */
+export const backupWatch = pgTable(
+  'backup_watch',
+  {
+    id: smallint().primaryKey().default(1),
+    state: jsonb().notNull(),
+  },
+  (t) => [check('backup_watch_one_row', sql`${t.id} = 1`)],
 );

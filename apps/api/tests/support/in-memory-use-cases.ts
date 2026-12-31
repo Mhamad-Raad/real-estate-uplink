@@ -8,7 +8,7 @@ import {
   createCreateArea,
   createUpdateArea,
 } from '../../src/modules/areas/application/save-area.ts';
-import type { BackupStatus } from '../../src/modules/backups/application/check-backups.ts';
+import type { BackupHealth } from '../../src/modules/backups/application/backup-health.ts';
 import { createAuditTrail } from '../../src/modules/audit/application/audit-trail.ts';
 import { createGetAppConfig } from '../../src/modules/settings/application/get-app-config.ts';
 import {
@@ -87,7 +87,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   const publicHouses = new InMemoryPublicHouses();
   const publicReads = publicHouses.dependencies(clock.now);
   const media = inMemoryMedia();
-  const backups: { status: BackupStatus } = { status: { problems: [], lastGoodAt: now } };
+  const backups: { health: BackupHealth } = { health: { ok: true } };
   const useCases: UseCases = {
     areas: {
       listStaffAreas: createListStaffAreas(areas),
@@ -110,7 +110,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
     },
     idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
     media: media.useCases,
-    checkBackups: () => Promise.resolve(backups.status),
+    getBackupHealth: () => Promise.resolve(backups.health),
   };
   return { useCases, areas, settings, log, inUse, listingStore, publicHouses, media, backups };
 };

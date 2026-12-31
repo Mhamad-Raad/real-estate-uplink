@@ -1,5 +1,5 @@
 {
-  "id": "f6982255-7b82-466f-a1dc-a06fedc30f83",
+  "id": "8b2ddc09-6b40-4a13-876f-6c0fab7a52ce",
   "prevId": "04527032-f867-4b06-94ea-cb2b08395341",
   "version": "7",
   "dialect": "postgresql",
@@ -385,6 +385,37 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.backup_watch": {
+      "name": "backup_watch",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "smallint",
+          "primaryKey": true,
+          "notNull": true,
+          "default": 1
+        },
+        "state": {
+          "name": "state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "backup_watch_one_row": {
+          "name": "backup_watch_one_row",
+          "value": "\"backup_watch\".\"id\" = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.events": {

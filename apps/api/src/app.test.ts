@@ -161,10 +161,18 @@ describe('GET /health/backups', () => {
     expect(fine.status).toBe(200);
     expect(await fine.json()).toEqual({ status: 'ok' });
     expect(fine.headers.get('Cache-Control')).toBe('no-store');
-    memory.backups.status = { problems: ['late', 'changesNotSaved'], lastGoodAt: null };
+    memory.backups.health = { ok: false, problems: ['late', 'changesNotSaved'] };
     const wrong = await app.request('/health/backups');
     expect(wrong.status).toBe(503);
     expect(await wrong.json()).toEqual({ status: 'problem' });
+  });
+
+  it('logs a problem when it starts, not on every request', async () => {
+    const memory = inMemoryUseCases();
+    const { app, lines } = build({ useCases: memory.useCases });
+    memory.backups.health = { ok: false, problems: ['late'] };
+    for (let count = 0; count < 5; count += 1) await app.request('/health/backups');
+    expect(lines.filter((line) => line.message === 'backup problem')).toHaveLength(1);
   });
 });
 

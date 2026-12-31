@@ -31,10 +31,10 @@ import {
 import { createAuditTrail } from './modules/audit/application/audit-trail.ts';
 import { createDrizzleAuditLog } from './modules/audit/infrastructure/drizzle-audit-log.ts';
 import {
-  type CheckBackups,
-  createCheckBackups,
-} from './modules/backups/application/check-backups.ts';
-import { createDrizzleBackupRecords } from './modules/backups/infrastructure/drizzle-backup-records.ts';
+  createGetBackupHealth,
+  type GetBackupHealth,
+} from './modules/backups/application/backup-health.ts';
+import { createDrizzleWatchStore } from './modules/backups/infrastructure/drizzle-watch-store.ts';
 import { createBackupRoutes } from './modules/backups/interface/http/backup-routes.ts';
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
@@ -101,6 +101,8 @@ type Database = Parameters<typeof createDrizzleTransactions>[0];
  */
 export type StaffIdempotency = Pick<IdempotencyOptions, 'store' | 'transactions' | 'clock'>;
 
+const BACKUP_HEALTH = { timeoutMs: 2000, keepMs: 30_000 };
+
 export type UseCases = {
   readonly areas: AreaUseCases;
   readonly settings: SettingsUseCases;
@@ -108,7 +110,7 @@ export type UseCases = {
   readonly publicListings: PublicListingUseCases;
   readonly media: MediaUseCases;
   readonly idempotency: StaffIdempotency;
-  readonly checkBackups: CheckBackups;
+  readonly getBackupHealth: GetBackupHealth;
 };
 
 /**
@@ -145,7 +147,11 @@ export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases)
     listings: createListingUseCases({ executor, transactions, audit, clock }),
     publicListings: createPublicListingUseCases({ executor, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
-    checkBackups: createCheckBackups(createDrizzleBackupRecords(db), clock),
+    getBackupHealth: createGetBackupHealth({
+      ...BACKUP_HEALTH,
+      store: createDrizzleWatchStore(db),
+      clock,
+    }),
   };
 };
 
@@ -276,7 +282,7 @@ export const createApp = (dependencies: AppDependencies) => {
 
   const guard = createSessionGuard(auth);
   app.route('/', createHealthRoutes(checkReadiness));
-  app.route('/', createBackupRoutes(dependencies.useCases.checkBackups));
+  app.route('/', createBackupRoutes(dependencies.useCases.getBackupHealth));
   app.route('/v1/staff/auth', createSignInRoutes(auth));
   app.route('/v1/staff/auth', createAccountRoutes(auth, guard));
   app.route('/v1/staff/auth', createTwoFactorRoutes(auth, guard));

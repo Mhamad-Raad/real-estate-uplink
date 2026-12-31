@@ -2,75 +2,63 @@ import type { Clock } from '../../../shared/kernel/clock.ts';
 import { describeError } from '../../../shared/kernel/describe-error.ts';
 import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { Mailer, MailMessage } from '../../../shared/kernel/mailer.ts';
-import type { BackupProblem } from '../domain/backup-health.ts';
+import { planAlerts, settleAlert } from '../domain/alert-plan.ts';
+import { observeBackups } from '../domain/backup-watch.ts';
 import { problemEmail, recoveredEmail } from './backup-emails.ts';
-import type { CheckBackups } from './check-backups.ts';
-import type { AlertRecipient } from './ports.ts';
+import type { AlertRecipient, BackupRecords, WatchStore } from './ports.ts';
 
 export type WatchBackupsDependencies = {
-  readonly checkBackups: CheckBackups;
+  readonly records: BackupRecords;
+  readonly store: WatchStore;
   readonly recipients: () => Promise<readonly AlertRecipient[]>;
   readonly mailer: Mailer;
   readonly clock: Clock;
   readonly logger: Logger;
+  /** The dashboard's host, so staging and production are told apart. */
   readonly server: string;
 };
 
-const REPEAT_MS = 24 * 3_600_000;
-
-type Told = { readonly problems: readonly BackupProblem[]; readonly at: Date };
-
-const needsEmail = (told: Told | undefined, problems: readonly BackupProblem[], now: Date) =>
-  told === undefined ||
-  problems.some((problem) => !told.problems.includes(problem)) ||
-  now.getTime() - told.at.getTime() >= REPEAT_MS;
-
 /**
- * Run by the worker every minute. Each recipient hears about a problem once, again when another
- * one joins it, once a day while it lasts, and when it is over. An email that failed is sent on
- * the next round. What was told is kept in memory: after a restart they hear once more.
+ * Run by the worker every minute. Each owner hears about a problem once, again when another one
+ * joins it, once a day while it lasts, and when it is over. What it knows is in the database, so
+ * a restart forgets nothing, and with two workers each email is still sent once.
  */
 export const createWatchBackups = (deps: WatchBackupsDependencies) => {
-  const told = new Map<string, Told>();
+  const { records, store, clock, logger, server } = deps;
 
   const send = async (message: MailMessage) => {
     try {
       await deps.mailer.send(message);
       return true;
     } catch (error) {
-      deps.logger.error({ error: describeError(error) }, 'backup alert email failed');
+      logger.error({ error: describeError(error) }, 'backup alert email failed');
       return false;
     }
   };
 
-  const sayRecovered = async () => {
-    if (told.size === 0) return;
-    const recipients = await deps.recipients();
-    for (const email of told.keys()) {
-      const recipient = recipients.find((candidate) => candidate.email === email);
-      const isDone =
-        recipient === undefined || (await send(recoveredEmail(recipient, deps.server)));
-      if (isDone) told.delete(email);
-    }
-  };
-
   return async () => {
-    const status = await deps.checkBackups();
-    const { problems } = status;
-    if (problems.length === 0) {
-      await sayRecovered();
-      return;
-    }
+    // The moment comes first: what is read after it is at least that new.
+    const now = clock.now();
+    const facts = await records.read();
     const recipients = await deps.recipients();
-    if (recipients.length === 0) throw new Error('Backup problem, and no active owner to tell');
-    const now = deps.clock.now();
-    const due = recipients.filter(({ email }) => needsEmail(told.get(email), problems, now));
-    if (due.length > 0) deps.logger.error({ problems }, 'backup problem');
-    for (const recipient of due) {
-      if (await send(problemEmail(status, recipient, deps.server))) {
-        told.set(recipient.email, { problems, at: now });
-      }
+    const ids = recipients.map(({ id }) => id);
+    const { open, alerts } = await store.update((before) => {
+      const seen = observeBackups(before, facts, now);
+      const plan = planAlerts(seen, ids, now);
+      return { state: plan.state, result: { open: seen.open, alerts: plan.alerts } };
+    });
+    for (const { to, kind } of alerts) {
+      const recipient = recipients.find(({ id }) => id === to);
+      if (recipient === undefined) continue;
+      const message =
+        kind === 'recovered'
+          ? recoveredEmail(recipient, server)
+          : problemEmail(open, facts.lastGood?.finishedAt ?? null, recipient, server);
+      if (!(await send(message))) continue;
+      await store.update((state) => ({ state: settleAlert(state, to, open, now), result: null }));
     }
-    if (told.size === 0) throw new Error('No backup alert could be sent');
+    if (open.size > 0 && recipients.length === 0) {
+      throw new Error('Backup problem, and no active owner to tell');
+    }
   };
 };

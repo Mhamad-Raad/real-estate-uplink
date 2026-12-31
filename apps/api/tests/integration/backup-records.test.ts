@@ -3,6 +3,7 @@ import { createScratchDatabase } from '@uplink/db/testing';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { wireBackupWatch } from '../../src/backup-wiring.ts';
 import { createDrizzleBackupRecords } from '../../src/modules/backups/infrastructure/drizzle-backup-records.ts';
+import { createDrizzleWatchStore } from '../../src/modules/backups/infrastructure/drizzle-watch-store.ts';
 import type { MailMessage } from '../../src/shared/kernel/mailer.ts';
 import { memoryLogger } from '../support/logger.ts';
 
@@ -30,7 +31,7 @@ afterAll(async () => {
 describe('the backup records on PostgreSQL, read with the API login', () => {
   it('knows of no backup at first, and that this server archives nothing', async () => {
     expect(await createDrizzleBackupRecords(api.db).read()).toEqual({
-      lastGoodAt: null,
+      lastGood: null,
       lastFailedAt: null,
       wal: { isOn: false, lastArchivedAt: null, lastFailedAt: null },
     });
@@ -47,12 +48,12 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
       ].map(({ day, succeeded }) => ({ startedAt: at(day), finishedAt: at(day), succeeded })),
     );
     expect(await createDrizzleBackupRecords(api.db).read()).toMatchObject({
-      lastGoodAt: at(28),
+      lastGood: { startedAt: at(28), finishedAt: at(28) },
       lastFailedAt: at(29),
     });
   });
 
-  it('writes to the active owners only, never to sample staff', async () => {
+  it('writes to the active owners only, once with two workers, and remembers it', async () => {
     const person = { name: 'Test', role: 'owner', locale: 'en' } as const;
     await owner.db.insert(staff).values([
       { ...person, email: 'owner@example.com' },
@@ -60,16 +61,27 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
       { ...person, email: 'sample@example.com', isSample: true },
       { ...person, email: 'agent@example.com', role: 'agent' },
     ]);
+    const store = createDrizzleWatchStore(api.db);
+    expect(await store.read()).toBeNull();
     const sent: MailMessage[] = [];
-    const watch = wireBackupWatch({
-      db: api.db,
-      env: { DASHBOARD_ORIGIN: 'https://admin.example.com' },
-      mailer: { send: (message) => Promise.resolve(void sent.push(message)) },
-      clock: { now: () => new Date(Date.UTC(2026, 11, 29, 1)) },
-      logger: memoryLogger().logger,
-    });
-    await watch();
+    let time = Date.UTC(2026, 11, 29, 1);
+    const worker = () =>
+      wireBackupWatch({
+        db: api.db,
+        env: { DASHBOARD_ORIGIN: 'https://admin.example.com' },
+        mailer: { send: (message) => Promise.resolve(void sent.push(message)) },
+        clock: { now: () => new Date(time) },
+        logger: memoryLogger().logger,
+      });
+    await Promise.all([worker()(), worker()()]);
     expect(sent.map((message) => message.to)).toEqual(['owner@example.com']);
     expect(sent[0]?.text).toContain('Server: admin.example.com');
+    time += 60_000;
+    await worker()();
+    expect(sent).toHaveLength(1);
+    const state = await store.read();
+    expect(state?.checkedAt).toEqual(new Date(time));
+    expect([...(state?.open.keys() ?? [])]).toEqual(['failed', 'late', 'changesNotSaved']);
+    expect([...(state?.told.values() ?? [])]).toMatchObject([{ attempts: 0, retryAt: null }]);
   });
 });

@@ -14,7 +14,8 @@ export const backupEmail = {
     problems: {
       failed: 'The last backup failed.',
       late: 'There has been no good backup for more than 26 hours.',
-      changesNotSaved: 'New changes in the database are not being saved to the backup storage.',
+      changesNotSaved:
+        'Some new changes in the database did not reach the backup storage. Only the next good full backup solves this.',
     },
     lastGood: 'Last good backup: {{time}}',
     neverGood: 'No good backup yet.',
