@@ -88,6 +88,7 @@ export const inMemoryMedia = () => {
   const { background, settled } = inMemoryBackground();
   const time = { now: MEDIA_AT };
   const clock = { now: () => time.now };
+  store.now = clock.now;
   const tourStore = new InMemoryTourStore(store, clock.now);
   const dependencies = {
     media: store.media,

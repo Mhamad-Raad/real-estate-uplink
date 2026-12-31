@@ -1,6 +1,6 @@
 import { media, tourImportRooms, tourImports } from '@uplink/db';
-import { and, asc, eq, lt, sql } from 'drizzle-orm';
-import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
+import { and, asc, eq, exists, gte, lt, not, or, type SQL, sql } from 'drizzle-orm';
+import type { Executor, Snapshot } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { TourImportRepository } from '../application/ports.ts';
 import type { Folder, ImportRoom, TourImport } from '../domain/tour-import.ts';
 import { roomImagesOf } from './room-images.ts';
@@ -10,7 +10,7 @@ type RoomRow = {
   readonly room: typeof tourImportRooms.$inferSelect;
   readonly file: Pick<
     typeof media.$inferSelect,
-    'id' | 'status' | 'failure' | 'variants' | 'tiles'
+    'id' | 'status' | 'failure' | 'variants' | 'tiles' | 'updatedAt'
   > | null;
 };
 
@@ -27,7 +27,13 @@ const toRoom = ({ room, file }: RoomRow): ImportRoom => ({
   file:
     file === null
       ? null
-      : { id: file.id, status: file.status, failure: file.failure, images: roomImagesOf(file) },
+      : {
+          id: file.id,
+          status: file.status,
+          failure: file.failure,
+          images: roomImagesOf(file),
+          updatedAt: file.updatedAt,
+        },
 });
 
 const withRooms = async (executor: Executor, row: ImportRow): Promise<TourImport> => {
@@ -40,6 +46,7 @@ const withRooms = async (executor: Executor, row: ImportRow): Promise<TourImport
         failure: media.failure,
         variants: media.variants,
         tiles: media.tiles,
+        updatedAt: media.updatedAt,
       },
     })
     .from(tourImportRooms)
@@ -65,18 +72,30 @@ const written = <Row>(row: Row | undefined): Row => {
 
 type Reads = Pick<TourImportRepository, 'findByListing' | 'findById' | 'factsOf' | 'findIdle'>;
 
-const reads = (executor: () => Executor): Reads => ({
-  findByListing: async (listingId) => {
-    const [row] = await executor()
-      .select()
-      .from(tourImports)
-      .where(eq(tourImports.listingId, listingId));
-    return row === undefined ? null : withRooms(executor(), row);
-  },
-  findById: async (id) => {
-    const [row] = await executor().select().from(tourImports).where(eq(tourImports.id, id));
-    return row === undefined ? null : withRooms(executor(), row);
-  },
+const findOne = async (executor: Executor, where: SQL) => {
+  const [row] = await executor.select().from(tourImports).where(where);
+  return row === undefined ? null : withRooms(executor, row);
+};
+
+/** A room the worker still has to do, or whose file changed since: the import is not idle. */
+const hasRecentRoom = (executor: Executor, before: Date) =>
+  exists(
+    executor
+      .select({ id: tourImportRooms.id })
+      .from(tourImportRooms)
+      .innerJoin(media, eq(media.id, tourImportRooms.mediaId))
+      .where(
+        and(
+          eq(tourImportRooms.importId, tourImports.id),
+          or(eq(media.status, 'processing'), gte(media.updatedAt, before)),
+        ),
+      ),
+  );
+
+const reads = (executor: () => Executor, snapshot: Snapshot): Reads => ({
+  findByListing: (listingId) =>
+    snapshot((open) => findOne(open, eq(tourImports.listingId, listingId))),
+  findById: (id) => snapshot((open) => findOne(open, eq(tourImports.id, id))),
   factsOf: async (mediaId) => {
     const { faceSize, tileSize, overlap } = tourImportRooms;
     const [row] = await executor()
@@ -89,7 +108,13 @@ const reads = (executor: () => Executor): Reads => ({
     executor()
       .select({ id: tourImports.id, listingId: tourImports.listingId })
       .from(tourImports)
-      .where(and(eq(tourImports.status, 'running'), lt(tourImports.updatedAt, before)))
+      .where(
+        and(
+          eq(tourImports.status, 'running'),
+          lt(tourImports.updatedAt, before),
+          not(hasRecentRoom(executor(), before)),
+        ),
+      )
       .orderBy(asc(tourImports.updatedAt))
       .limit(limit),
 });
@@ -117,32 +142,27 @@ const start = async (executor: Executor, listingId: string, folder: Folder) => {
 /** Imports in Postgres, on the open transaction. */
 export const createDrizzleTourImportRepository = (
   executor: () => Executor,
-): TourImportRepository => {
-  const touch = async (id: string) => {
+  snapshot: Snapshot,
+): TourImportRepository => ({
+  ...reads(executor, snapshot),
+  start: (listingId, folder) => start(executor(), listingId, folder),
+  setRoomFile: async (importId, roomId, mediaId) => {
+    await executor()
+      .update(tourImportRooms)
+      .set({ mediaId })
+      .where(and(eq(tourImportRooms.importId, importId), eq(tourImportRooms.id, roomId)));
     await executor()
       .update(tourImports)
       .set({ updatedAt: sql`now()` })
-      .where(eq(tourImports.id, id));
-  };
-  return {
-    ...reads(executor),
-    touch,
-    start: (listingId, folder) => start(executor(), listingId, folder),
-    setRoomFile: async (importId, roomId, mediaId) => {
-      await executor()
-        .update(tourImportRooms)
-        .set({ mediaId })
-        .where(and(eq(tourImportRooms.importId, importId), eq(tourImportRooms.id, roomId)));
-      await touch(importId);
-    },
-    end: async (id, status) => {
-      await executor().delete(tourImportRooms).where(eq(tourImportRooms.importId, id));
-      const [row] = await executor()
-        .update(tourImports)
-        .set({ status, updatedAt: sql`now()` })
-        .where(eq(tourImports.id, id))
-        .returning();
-      return withRooms(executor(), written(row));
-    },
-  };
-};
+      .where(eq(tourImports.id, importId));
+  },
+  end: async (id, status) => {
+    await executor().delete(tourImportRooms).where(eq(tourImportRooms.importId, id));
+    const [row] = await executor()
+      .update(tourImports)
+      .set({ status, updatedAt: sql`now()` })
+      .where(eq(tourImports.id, id))
+      .returning();
+    return withRooms(executor(), written(row));
+  },
+});

@@ -1,16 +1,21 @@
 import { ROOM_PACK_CONTENT_TYPE } from '@uplink/contracts';
 import { purgeRemoved } from '../../media/application/staff-media-writes.ts';
-import { filesInUse, type Tour } from '../domain/tour.ts';
+import { filesInUse, mayHaveBeenSeen, type Tour } from '../domain/tour.ts';
 import type { TourImport } from '../domain/tour-import.ts';
 import type { TourDependencies } from './tour-access.ts';
 
 /**
- * How long the files of a room stay once no tour uses it: an app or a cache that still shows the
- * earlier tour goes on working.
+ * How long the files of a room customers may have seen stay once no tour uses it: an app or a cache
+ * that still shows the earlier tour goes on working. All others go at once.
  */
 const KEEP_SECONDS = 24 * 60 * 60;
 
-type Uses = { readonly tour: Tour | null; readonly tourImport: TourImport | null };
+type Uses = {
+  /** The tour before this change: what customers may have open. */
+  readonly before: Tour | null;
+  readonly tour: Tour | null;
+  readonly tourImport: TourImport | null;
+};
 
 /**
  * Removes the rooms of earlier imports that neither the draft, nor what customers see, nor a
@@ -20,7 +25,7 @@ type Uses = { readonly tour: Tour | null; readonly tourImport: TourImport | null
 export const removeUnusedRooms = async (
   { media, jobs, audit }: Pick<TourDependencies, 'media' | 'jobs' | 'audit'>,
   listingId: string,
-  { tour, tourImport }: Uses,
+  { before, tour, tourImport }: Uses,
 ) => {
   const used = new Set(filesInUse(tour));
   for (const { file } of tourImport?.rooms ?? []) if (file !== null) used.add(file.id);
@@ -30,7 +35,8 @@ export const removeUnusedRooms = async (
   );
   for (const file of unused) {
     await media.remove(file.id);
-    await purgeRemoved(jobs, file, KEEP_SECONDS);
+    const wasSeen = before !== null && mayHaveBeenSeen(before, file);
+    await purgeRemoved(jobs, file, wasSeen ? KEEP_SECONDS : 0);
   }
   if (unused.length === 0) return;
   await audit.recordSystemWrite({

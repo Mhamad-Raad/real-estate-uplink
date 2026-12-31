@@ -2,7 +2,11 @@ import type {
   TourImportRepository,
   TourRepository,
 } from '../../src/modules/tours/application/ports.ts';
-import type { ImportRoom, TourImport } from '../../src/modules/tours/domain/tour-import.ts';
+import {
+  type ImportRoom,
+  isIdle,
+  type TourImport,
+} from '../../src/modules/tours/domain/tour-import.ts';
 import type { Tour } from '../../src/modules/tours/domain/tour.ts';
 import type { InMemoryMediaStore } from './in-memory-media.ts';
 
@@ -74,10 +78,10 @@ export class InMemoryTourStore {
       rooms: rooms.map(({ mediaId, ...room }) => {
         const file = mediaId === null ? undefined : this.#media.file(mediaId);
         if (file === undefined) return { ...room, file: null };
-        const { id, status, failure, variants, tiles } = file;
+        const { id, status, failure, variants, tiles, updatedAt } = file;
         const base = variants[0];
         const images = base === undefined || tiles === null ? null : { baseKey: base.key, tiles };
-        return { ...room, file: { id, status, failure, images } };
+        return { ...room, file: { id, status, failure, images, updatedAt } };
       }),
     };
   }
@@ -127,10 +131,6 @@ export class InMemoryTourStore {
       });
       return Promise.resolve();
     },
-    touch: (id) => {
-      this.#write(id, {});
-      return Promise.resolve();
-    },
     end: (id, status) => Promise.resolve(this.#present(this.#write(id, { status, rooms: [] }))),
     factsOf: (mediaId) => {
       const rooms = [...this.#imports.values()].flatMap((item) => item.rooms);
@@ -142,7 +142,8 @@ export class InMemoryTourStore {
     findIdle: (before, limit) =>
       Promise.resolve(
         [...this.#imports.values()]
-          .filter(({ status, updatedAt }) => status === 'running' && updatedAt < before)
+          .map((stored) => this.#present(stored))
+          .filter((found) => found.status === 'running' && isIdle(found, before))
           .slice(0, limit),
       ),
   };

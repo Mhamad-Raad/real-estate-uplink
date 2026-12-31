@@ -184,6 +184,7 @@ describe('an import that does not finish', () => {
     const env = inMemoryMedia();
     const { tourImport } = await start(env);
     const { id } = await send(env, tourImport.id, tourImport.rooms[0]?.id ?? '');
+    await env.worker.processMedia(id);
     env.time.now = new Date(MEDIA_AT.getTime() + IDLE_AFTER_SECONDS * 1000);
     expect(await env.worker.expireTourImports()).toBe(0);
     env.time.now = new Date(env.time.now.getTime() + 1);
@@ -191,6 +192,43 @@ describe('an import that does not finish', () => {
     expect(await current(env)).toMatchObject({ status: 'expired', rooms: [] });
     expect(env.store.file(id)).toBeUndefined();
     expect(await env.worker.expireTourImports()).toBe(0);
+  });
+
+  it('does not end while the worker has a room to do, and has a day again once that failed', async () => {
+    const env = inMemoryMedia();
+    const { tourImport } = await start(env);
+    const { id } = await send(env, tourImport.id, tourImport.rooms[0]?.id ?? '');
+    env.time.now = new Date(MEDIA_AT.getTime() + 3 * IDLE_AFTER_SECONDS * 1000);
+    expect(await env.worker.expireTourImports()).toBe(0);
+    await env.worker.failMedia(id);
+    expect(await env.worker.expireTourImports()).toBe(0);
+    // Tried again just before the day is over.
+    env.time.now = new Date(env.time.now.getTime() + IDLE_AFTER_SECONDS * 1000);
+    await env.useCases.retryMedia(AGENT, id);
+    env.time.now = new Date(env.time.now.getTime() + IDLE_AFTER_SECONDS * 1000);
+    expect(await env.worker.expireTourImports()).toBe(0);
+    await env.worker.processMedia(id);
+    expect(await env.worker.expireTourImports()).toBe(0);
+    expect((await current(env))?.rooms[0]?.file?.status).toBe('ready');
+  });
+
+  it('leaves no file for a day that no customer ever saw', async () => {
+    const env = inMemoryMedia();
+    const { tourImport } = await start(env);
+    const [first, second] = tourImport.rooms;
+    const ready = await send(env, tourImport.id, first?.id ?? '');
+    await env.worker.processMedia(ready.id);
+    const input = { importId: tourImport.id, roomId: second?.id ?? '', bytes: 100 };
+    const unfinished = await env.tours.sendRoom(AGENT, input);
+    env.store.state.jobs = [];
+    await env.tours.cancelTourImport(AGENT, tourImport.id);
+    const purges = env.store.state.jobs.filter((job) => job.name === 'purge');
+    expect(purges).toHaveLength(2);
+    const waitOf = (id: string) =>
+      purges.find(({ objects }) => objects.publicPrefixes[0]?.includes(id))?.afterSeconds;
+    expect(waitOf(ready.id)).toBeUndefined();
+    // Its parts may still be joined.
+    expect(waitOf(unfinished.media.id)).toBe(600);
   });
 
   it('is also cleared when its house was deleted', async () => {

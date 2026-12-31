@@ -30,6 +30,8 @@ export type RoomFile = {
   readonly failure: string | null;
   /** Once it is ready. */
   readonly images: RoomImages | null;
+  /** When it last moved on: sending began or ended, or the worker was done with it. */
+  readonly updatedAt: Date;
 };
 
 export type ImportRoom = FolderRoom & {
@@ -53,6 +55,16 @@ export const MAX_FILES_PER_ROOM = 6144;
 export const MAX_FILES_PER_IMPORT = 20_000;
 /** An import nothing arrives for this long ends by itself. */
 export const IDLE_AFTER_SECONDS = 24 * 60 * 60;
+
+/**
+ * Nothing has arrived since `before`. A room that waits for the worker counts as something: a
+ * worker that is away must not cost staff what they sent.
+ */
+export const isIdle = ({ updatedAt, rooms }: TourImport, before: Date) =>
+  updatedAt < before &&
+  rooms.every(
+    ({ file }) => file === null || (file.status !== 'processing' && file.updatedAt < before),
+  );
 
 /** Refuses a folder with more tile files than one import takes. */
 export const ensureFileCounts = (counts: readonly number[]) => {

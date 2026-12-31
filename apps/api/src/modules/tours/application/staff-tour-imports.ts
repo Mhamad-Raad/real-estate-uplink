@@ -87,7 +87,11 @@ export const createCancelTourImport =
       const { tourImport: before } = await lockRunningImport(dependencies, context, importId);
       const ended = await imports.end(importId, 'cancelled');
       const tour = await tours.findByListing(before.listingId);
-      await removeUnusedRooms(dependencies, before.listingId, { tour, tourImport: ended });
+      await removeUnusedRooms(dependencies, before.listingId, {
+        before: tour,
+        tour,
+        tourImport: ended,
+      });
       await audit.recordStaffWrite(context, {
         action: 'tour.import.cancel',
         entity: 'tourImport',

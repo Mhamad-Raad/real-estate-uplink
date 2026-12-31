@@ -134,6 +134,25 @@ describe('the files of rooms taken out', () => {
     expect(env.store.file('file-1')).toBeDefined();
   });
 
+  it('go at once when customers never saw them', async () => {
+    const env = await houseWithTour();
+    const input = { listingId: LISTING_ID, version: 1, tour: withoutSecond() };
+    await env.tours.saveTour(AGENT, input);
+    expect(env.store.file('file-2')).toBeUndefined();
+    expect(env.store.state.jobs).toEqual([
+      expect.not.objectContaining({ afterSeconds: expect.anything() as unknown }),
+    ]);
+  });
+
+  it('stay a day when the tour customers saw was hidden first', async () => {
+    const env = await houseWithTour();
+    await env.tours.changeTourStatus(OWNER, status(1, 'published'));
+    await env.tours.changeTourStatus(OWNER, status(2, 'draft'));
+    const input = { listingId: LISTING_ID, version: 3, tour: withoutSecond() };
+    await env.tours.saveTour(AGENT, input);
+    expect(env.store.state.jobs).toMatchObject([{ name: 'purge', afterSeconds: 24 * 60 * 60 }]);
+  });
+
   it('stay when staff sent them one by one', async () => {
     const env = await houseWithTour();
     env.store.addMedia(mediaOf({ id: 'by-hand', kind: 'panorama' }));
