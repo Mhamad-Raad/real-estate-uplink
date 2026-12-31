@@ -228,6 +228,31 @@ describe('sending photos', () => {
     expect(screen.getByRole('dialog').textContent).toContain(words.rows.removeUnfinished);
   });
 
+  it('keeps the question open when the photo joins the house meanwhile', async () => {
+    const api = apiAs();
+    const { id } = await houseOf(api);
+    const { media } = await api.staff.startMediaUpload(id, {
+      kind: 'photo',
+      contentType: 'image/jpeg',
+      bytes: 8,
+    });
+    const client = createQueryClient();
+    show(api, 'owner', 'UPL-0001', client);
+    fireEvent.click(await screen.findByRole('button', { name: /^Remove .*Photo/ }));
+    const dialog = await screen.findByRole('dialog');
+    const ready = { ...media, status: 'ready' } as const;
+    vi.spyOn(api.staff, 'listListingMedia').mockResolvedValue([ready]);
+    await client.invalidateQueries();
+    await waitFor(() => {
+      expect(screen.queryByText(words.rows.unfinished)).toBeNull();
+    });
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    fireEvent.click(within(dialog).getByRole('button', { name: messages.en.actions.cancel }));
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe(words.photos.heading);
+    });
+  });
+
   it.each([true, false])(
     'removes a failed file at once, focus still there: %s',
     async (isStill) => {

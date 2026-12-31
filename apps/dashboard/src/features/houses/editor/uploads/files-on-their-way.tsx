@@ -89,13 +89,25 @@ const useRemoveWarning = ({ status }: StaffMedia) => {
   }
 };
 
+/** What is asked before a file goes, as it was when asked: the file may change meanwhile. */
+type Question = {
+  readonly file: StaffMedia;
+  readonly name: string;
+  readonly body: string;
+  readonly focus: RowFocus;
+};
+
+type HouseFileRowProps = {
+  readonly file: StaffMedia;
+  readonly name: string;
+  readonly onAsk: (question: Question) => void;
+};
+
 /** Removes a failed file at once, and asks first for any other. */
-const useRemoval = (file: StaffMedia) => {
+const useRemoval = ({ file, name, onAsk }: HouseFileRowProps) => {
   const { t } = useTranslation();
   const remove = useRemoveMedia(file.listingId);
   const warning = useRemoveWarning(file);
-  // With its words, as the file may change its state while the question is open.
-  const [question, setQuestion] = useState<{ readonly body: string; readonly focus: RowFocus }>();
   const removeAtOnce = (control: Element) => {
     if (remove.isPending) return;
     const goBeside = focusBeside(control);
@@ -109,21 +121,18 @@ const useRemoval = (file: StaffMedia) => {
       .mutateAsync(file.id)
       .then(moveFocus, () => toast.error(t('dashboardUploads.removeProblems.failed')));
   };
-  const start = (control: HTMLElement) => {
+  return (control: HTMLElement) => {
     if (warning === undefined) removeAtOnce(control);
-    else setQuestion({ body: warning, focus: rowFocus(control) });
+    else onAsk({ file, name, body: warning, focus: rowFocus(control) });
   };
-  const close = () => {
-    setQuestion(undefined);
-  };
-  return { start, question, close };
 };
 
 /** A file the house has, but does not show: not ready yet, failed, or replaced. */
-const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name: string }) => {
+const HouseFileRow = (props: HouseFileRowProps) => {
   const { t } = useTranslation();
+  const { file, name } = props;
   const retry = useRetryMedia(file.listingId);
-  const { start, question, close } = useRemoval(file);
+  const startRemoval = useRemoval(props);
   return (
     <FileRow
       name={name}
@@ -138,25 +147,35 @@ const HouseFileRow = ({ file, name }: { readonly file: StaffMedia; readonly name
       })}
       close={{
         label: t('dashboardUploads.rows.remove', { file: isolate(name) }),
-        onClick: start,
+        onClick: startRemoval,
       }}
     >
       <StatusWords file={file} />
-      {question !== undefined && (
-        <RemoveDialog
-          file={file}
-          title={t('dashboardUploads.rows.removeTitle', { file: isolate(name) })}
-          body={question.body}
-          action={t('dashboardUploads.rows.removeConfirm')}
-          onRemoved={() => {
-            question.focus.markRemoved();
-            close();
-          }}
-          onReturnFocus={question.focus.restore}
-          onClose={close}
-        />
-      )}
     </FileRow>
+  );
+};
+
+const RemoveQuestion = ({
+  question: { file, name, body, focus },
+  onClose,
+}: {
+  readonly question: Question;
+  readonly onClose: () => void;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <RemoveDialog
+      file={file}
+      title={t('dashboardUploads.rows.removeTitle', { file: isolate(name) })}
+      body={body}
+      action={t('dashboardUploads.rows.removeConfirm')}
+      onRemoved={() => {
+        focus.markRemoved();
+        onClose();
+      }}
+      onReturnFocus={focus.restore}
+      onClose={onClose}
+    />
   );
 };
 
@@ -192,6 +211,8 @@ export const FilesOnTheirWay = ({
   readonly replaced?: readonly StaffMedia[];
 }) => {
   const { t } = useTranslation();
+  // Held here and not in the row, which goes when its file is ready.
+  const [question, setQuestion] = useState<Question>();
   const picked = uploads.rows.filter(({ state }) => state !== 'sent');
   const pickedIds = new Set(picked.map(({ mediaId }) => mediaId));
   const unready = files.filter(
@@ -213,9 +234,17 @@ export const FilesOnTheirWay = ({
             <PickedRow key={row.id} row={row} kind={kind} uploads={uploads} />
           ))}
           {onHouse.map((file) => (
-            <HouseFileRow key={file.id} file={file} name={nameOf(file.id)} />
+            <HouseFileRow key={file.id} file={file} name={nameOf(file.id)} onAsk={setQuestion} />
           ))}
         </ul>
+      )}
+      {question !== undefined && (
+        <RemoveQuestion
+          question={question}
+          onClose={() => {
+            setQuestion(undefined);
+          }}
+        />
       )}
       {failed.length > 1 && (
         <div>
