@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { idSchema, instantSchema, versionSchema } from './shared/ids.ts';
+import { ROOM_PACK_CONTENT_TYPE } from './tour/room-pack.ts';
 
 /** What a file of a house is: a photo, a 360° room, or a private document (owner agreement). */
 export const mediaKindSchema = z.enum(['photo', 'panorama', 'document']);
@@ -67,18 +68,22 @@ export const mediaContentTypeSchema = z.enum([
   'image/png',
   'image/webp',
   'application/pdf',
+  ROOM_PACK_CONTENT_TYPE,
 ]);
+
+/** What a member may say they send. Room packs only go up through a tour import. */
+const sentContentTypeSchema = mediaContentTypeSchema.exclude([ROOM_PACK_CONTENT_TYPE]);
 
 /** Staff start sending a photo or a 360° room of a house. */
 export const startMediaUploadRequestSchema = z.strictObject({
   kind: z.enum(['photo', 'panorama']),
-  contentType: mediaContentTypeSchema,
+  contentType: sentContentTypeSchema,
   bytes: z.int().min(1).max(MEDIA_MAX_BYTES.panorama),
 });
 
 /** Staff start sending the owner's signed agreement of a house. It stays private. */
 export const startAgreementUploadRequestSchema = z.strictObject({
-  contentType: mediaContentTypeSchema,
+  contentType: sentContentTypeSchema,
   bytes: z.int().min(1).max(MEDIA_MAX_BYTES.document),
 });
 
