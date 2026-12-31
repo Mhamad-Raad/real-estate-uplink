@@ -145,8 +145,9 @@ const OwnerAgreement = ({ listing, files }: SectionProps) => {
 export const UploadSections = ({ listing }: { readonly listing: StaffListing }) => {
   const media = useHouseFiles(listing);
   const canEdit = useCan('editHouses');
-  if (media.isPending) return <Skeleton className="h-48 w-full rounded-card" />;
   if (media.data === undefined) {
+    // Not `isPending`: looking again would take the error away, and the keyboard's place with it.
+    if (media.errorUpdateCount === 0) return <Skeleton className="h-48 w-full rounded-card" />;
     return (
       <ErrorState
         onRetry={() => {

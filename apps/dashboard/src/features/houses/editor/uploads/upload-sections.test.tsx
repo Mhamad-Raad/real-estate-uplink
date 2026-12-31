@@ -253,6 +253,26 @@ describe('sending photos', () => {
     });
   });
 
+  it('keeps the error and its button while it looks again', async () => {
+    const api = apiAs();
+    const list = vi
+      .spyOn(api.staff, 'listListingMedia')
+      .mockRejectedValueOnce(new UplinkApiError('NETWORK', 'offline'))
+      .mockReturnValue(new Promise(() => undefined));
+    const client = createQueryClient();
+    client.setDefaultOptions({ queries: { retry: false } });
+    show(api, 'owner', 'UPL-0001', client);
+    const again = await screen.findByRole('button', { name: messages.en.actions.retry });
+    again.focus();
+    fireEvent.click(again);
+    await waitFor(() => {
+      expect(list).toHaveBeenCalledTimes(2);
+    });
+    // Longer than the moment the page needs to draw the new state.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.activeElement).toBe(again);
+  });
+
   it.each([true, false])(
     'removes a failed file at once, focus still there: %s',
     async (isStill) => {
