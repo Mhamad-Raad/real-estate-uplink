@@ -105,8 +105,10 @@ const AddHouse = ({ onAdd }: Pick<ManualHousesProps, 'onAdd'>) => {
       return;
     }
     const problem = onAdd(lookup.house.id);
-    if (problem === undefined) setTyped('');
-    else {
+    if (problem === undefined) {
+      setTyped('');
+      setError(undefined);
+    } else {
       setError(
         problem === 'full'
           ? t('dashboardHomeSections.full', { limit: formatNumber(MAX_SECTION_ITEMS) })

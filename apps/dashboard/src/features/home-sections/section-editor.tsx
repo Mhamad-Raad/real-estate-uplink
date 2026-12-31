@@ -5,6 +5,7 @@ import type { HomeSectionWrite, StaffHomeSection } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withText } from '@/lib/i18n-text';
+import { useKeptFocus } from '@/lib/use-kept-focus';
 import { writeErrorOf } from '@/lib/write-error';
 import { Button, LanguageFields, ReloadNote, toast } from '@/ui';
 import { FilterFields } from './filter-fields';
@@ -146,6 +147,7 @@ export const SectionEditor = ({
   // Changes only together with the draft, so an old text is never sent with a newer version.
   const [section, setSection] = useState(opened);
   const { send, isSaving, hasConflict, reload, isReloading } = useSectionSave(section, onDone);
+  const keepFocus = useKeptFocus(isSaving);
   const [draft, setDraft] = useState(() => (opened ? writableSection(opened) : newSection()));
   const [showProblems, setShowProblems] = useState(false);
   const problems = sectionProblems(draft);
@@ -163,7 +165,10 @@ export const SectionEditor = ({
       onSubmit={(event) => {
         event.preventDefault();
         if (problems.length > 0) setShowProblems(true);
-        else send(draft);
+        else {
+          keepFocus();
+          send(draft);
+        }
       }}
     >
       <fieldset disabled={isSaving} className="flex min-w-0 flex-col gap-6">
@@ -187,7 +192,7 @@ export const SectionEditor = ({
         />
       )}
       {/* Outside the fieldset: switching it off would throw the keyboard focus out of it. */}
-      <Button type="submit" isLoading={isSaving} className="self-start">
+      <Button type="submit" isLoading={isSaving || isReloading} className="self-start">
         {t('dashboardHomeSections.save')}
       </Button>
     </form>

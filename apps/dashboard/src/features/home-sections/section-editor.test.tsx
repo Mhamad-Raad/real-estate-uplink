@@ -10,7 +10,7 @@ import type * as Ui from '@/ui';
 import { toast } from '@/ui';
 import { HomeSectionsBoard } from './home-sections-board';
 import { ManualHouses } from './manual-houses';
-import { writableSection } from './section-draft';
+import { type HouseProblem, writableSection } from './section-draft';
 
 type UiModule = typeof Ui;
 
@@ -83,6 +83,21 @@ describe('editing a section someone else changed first', () => {
     await sectionNamed(api, 'Mine');
   });
 
+  it('does not send while it reloads', async () => {
+    const api = await conflicting();
+    api.controls.setLatency(60);
+    const send = vi.spyOn(api.staff, 'saveHomeSection');
+    // Found before it is busy: then its name also says that it is loading.
+    const save = screen.getByRole('button', { name: words.save });
+    press('Reload');
+    fireEvent.click(save);
+    await waitFor(() => {
+      expect(titleField().value).toBe('Theirs');
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.queryByText('Someone else changed this section first')).toBeNull();
+  });
+
   it('keeps what was typed when the reload fails', async () => {
     const api = await conflicting();
     api.controls.setFailure('FORBIDDEN');
@@ -124,7 +139,7 @@ describe('adding a house by its code', () => {
     fireEvent.keyDown(field(), { key: 'Enter' });
   };
   const showPicker = (api: SampleApi) => {
-    const onAdd = vi.fn(() => undefined);
+    const onAdd = vi.fn((): HouseProblem | undefined => undefined);
     show(api, <ManualHouses itemIds={[]} onChange={vi.fn()} onAdd={onAdd} />);
     return onAdd;
   };
@@ -143,6 +158,22 @@ describe('adding a house by its code', () => {
     expect(onAdd).not.toHaveBeenCalled();
     enter();
     expect(onAdd).toHaveBeenCalledOnce();
+  });
+
+  it('takes "already in" away once a house is added', async () => {
+    const api = createSampleApi({ now });
+    const onAdd = showPicker(api);
+    onAdd.mockReturnValueOnce('alreadyIn');
+    type('UPL-0002');
+    const add = await screen.findByRole('button', { name: words.addHouse });
+    await waitFor(() => {
+      expect(add.getAttribute('aria-disabled')).toBeNull();
+    });
+    fireEvent.click(add);
+    expect(screen.getByText(words.alreadyIn)).toBeTruthy();
+    // Taken out of the section meanwhile, so the same code can be added now.
+    fireEvent.click(add);
+    expect(screen.queryByText(words.alreadyIn)).toBeNull();
   });
 
   it('asks for nothing until a code is typed, then for that house only', async () => {

@@ -84,6 +84,28 @@ test.describe('in English', () => {
   });
 });
 
+test('home sections: a refused save gives the keyboard back to the field', async ({
+  page,
+  context,
+}) => {
+  await openInEnglish(page, context);
+  await page.getByRole('button', { name: 'Edit Latest' }).click();
+  const title = page.getByLabel('Title in English');
+  await title.fill('Mine');
+  await page.evaluate(async () => {
+    const staff = window.uplinkSampleStaff;
+    const section = (await staff?.listHomeSections())?.find((item) => item.title.en === 'Latest');
+    if (!staff || !section) throw new Error('The samples have this section.');
+    const { type, layout, title, cityId, itemIds, filter, maxItems, isActive } = section;
+    const written = { type, layout, title, cityId, itemIds, filter, maxItems, isActive };
+    await staff.saveHomeSection(section.id, { version: section.version, section: written });
+  });
+  await title.press('Enter');
+  await expect(page.getByText('Someone else changed this section first')).toBeVisible();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveValue('Mine');
+});
+
 test('home sections in ckb: a title has room on a phone', async ({ page, context }) => {
   test.skip(!isPhone(page), 'A desktop row has the room.');
   await setPreferenceCookies(context, { locale: 'ckb' });
