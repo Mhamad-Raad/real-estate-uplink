@@ -107,7 +107,9 @@ Facts only. No secrets, keys, passwords or personal data.
   closes it at once, else the nightly run does. Once per problem, daily while it lasts, and when it is over;
   a failed email waits 5 minutes, then longer, up to an hour. What the watch knows is one row, `backup_watch`,
   changed under a lock. `GET /health/backups` reads that row: 503 for an open problem and also when the
-  watch was silent for 10 minutes (so always on a developer's computer, where it does not run). The daily
+  watch was silent for 10 minutes (so always on a developer's computer, where it does not run). A clock
+  that was ahead for a while does not silence it: stored times more than 2 minutes ahead are brought back, runs
+  are ordered by id, and the first nightly run after it clears a "late" that a wrong date caused. The daily
   GitHub check asks it, and works without our worker, mail or server. GitHub turns schedules off after 60 days
   without a commit in a public repo, and emails a warning first
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
