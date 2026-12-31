@@ -720,7 +720,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   listener before the router's). It does not see `router.push`; ask before calling that.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
   on a conflict; what was typed stays until Reload (house, company settings, area and
-  home section editors). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
+  home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
 - The house and tour editors stay open for typing while a save runs: later edits stay as new changes on top
   of what was saved. The settings, area and home section forms switch their fields off instead.
 - A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
@@ -739,7 +739,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   read again. The activity log stores money as `"<smallest unit> <currency>"`. A new field in the log needs its
   words in `dashboardActivity.fields` and `change-words.ts`, and its write in `recorded-fields.test.ts`.
 - The dashboard finds a house by its code through `useHouseByCode` (`src/lib`): looking, found, missing or
-  failed. Ignore a send while it looks: Enter still submits when the button shows its loader.
+  failed. Where a field handles Enter itself (`manual-houses.tsx`), ignore Enter while
+  it looks; in a real form the busy `Button` stops the send.
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
