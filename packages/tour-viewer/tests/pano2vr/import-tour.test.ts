@@ -1,19 +1,14 @@
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tourWriteSchema } from '@uplink/contracts';
+import { parsePanoXml } from '@uplink/pano2vr';
+import { FIXTURE_XML } from '@uplink/pano2vr/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readCubeFaces, tileFile } from '../../scripts/pano2vr/cube-faces.ts';
+import { insideExport, readCubeFaces } from '../../scripts/pano2vr/cube-faces.ts';
 import { importPano2vr, levelsFor, panoramaWidth } from '../../scripts/pano2vr/import-tour.ts';
-import { parsePanoXml } from '../../scripts/pano2vr/pano-xml.ts';
-import {
-  FACE_COLOURS,
-  FIXTURE_XML,
-  LOGO_COLOUR,
-  expectedFace,
-  writeFixtureExport,
-} from './fixture.ts';
+import { FACE_COLOURS, LOGO_COLOUR, expectedFace, writeFixtureExport } from './fixture.ts';
 
 const MEDIA = 'http://127.0.0.1:8790/private/house-9';
 let exportDir = '';
@@ -53,11 +48,21 @@ describe('readCubeFaces', () => {
   });
 
   it('refuses a tile path that leaves the export folder', () => {
-    const [room] = parsePanoXml(FIXTURE_XML).rooms;
-    if (!room) throw new Error('The fixture has rooms.');
-    expect(() => tileFile(exportDir, { ...room, tileUrl: '../%c/%l/%x/%y.jpg' }, 0, 0, 0)).toThrow(
-      /leaves the export folder/,
-    );
+    expect(() => insideExport(exportDir, '../0/1/0/0.jpg')).toThrow(/leaves the export folder/);
+  });
+
+  it('asks for a name when a title is not one', async () => {
+    const xml = FIXTURE_XML.replace('Bedroom / غرفة النوم', '2');
+    const { rooms } = parsePanoXml(xml);
+    expect(rooms[1]?.title).toBe('2');
+    const folder = await mkdtemp(join(tmpdir(), 'pano2vr-names-'));
+    try {
+      await writeFile(join(folder, 'pano.xml'), xml);
+      const options = { mediaUrl: MEDIA, nadir: { radius: 16, feather: 3 } };
+      await expect(importPano2vr(folder, outDir, options)).rejects.toThrow(/node5 has no name/);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });
 
