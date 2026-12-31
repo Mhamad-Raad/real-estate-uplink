@@ -16,7 +16,16 @@ import { useKeptFocus } from '@/lib/use-kept-focus';
 import { useLocale } from '@/lib/use-locale';
 import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
-import { Button, Field, LanguageFields, ReloadNote, Select, Textarea, toast } from '@/ui';
+import {
+  Button,
+  Field,
+  LanguageFields,
+  ReloadNote,
+  Select,
+  Textarea,
+  toast,
+  useHoldSheet,
+} from '@/ui';
 import {
   aliasesOf,
   type AreaProblem,
@@ -161,6 +170,7 @@ export const AreaEditor = ({ opened, start, areas, onDone, onChanged }: AreaEdit
   // Changes only together with the draft, so an old text is never sent with a newer version.
   const [area, setArea] = useState(opened);
   const { save, isSaving, refusal, hasConflict, reload, isReloading } = useAreaSave(area, onDone);
+  useHoldSheet(isSaving);
   const keepFocus = useKeptFocus(isSaving);
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));

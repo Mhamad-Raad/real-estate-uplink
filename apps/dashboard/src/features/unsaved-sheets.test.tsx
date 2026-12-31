@@ -11,6 +11,7 @@ import { AreasBoard } from './areas/areas-board';
 import { HomeSectionsBoard } from './home-sections/home-sections-board';
 import { LeadsBoard } from './leads/leads-board';
 import { SubmissionsBoard } from './submissions/submissions-board';
+import { TeamBoard } from './team/team-board';
 
 const ask = vi.fn(() => false);
 beforeEach(() => {
@@ -82,6 +83,45 @@ describe.each([
     fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
     expect(ask).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+const areaName = async (sheet: Sheet) => sheet.findByLabelText<HTMLInputElement>('Name in English');
+const inviteName = async (sheet: Sheet) => {
+  type(sheet.getByLabelText('Email'), 'new.member@example.com');
+  return sheet.findByLabelText<HTMLInputElement>('Name');
+};
+
+describe.each([
+  ['a home section', <HomeSectionsBoard key="s" />, /^Edit /, sectionTitle],
+  ['an area', <AreasBoard key="a" />, 'Edit Slemani', areaName],
+  ['the notes of a lead', <LeadsBoard key="l" />, /^Open the lead for/, leadNotes],
+  ['a rejection', <SubmissionsBoard key="r" />, SUB, rejectReason],
+  ['an invite', <TeamBoard key="t" />, 'Invite someone', inviteName],
+] as const)('closing while the save of %s runs', (_, board, opener, fieldOf) => {
+  it('does nothing until it has ended, and asks again after a failure', async () => {
+    const api = show(board);
+    const sheet = await open(opener);
+    const field = await fieldOf(sheet);
+    type(field, 'Mine');
+    const close = sheet.getByRole('button', { name: 'Close' });
+    api.controls.setFailure('FORBIDDEN');
+    api.controls.setLatency(60);
+    if (!field.form) throw new Error('The field sits in a form.');
+    fireEvent.submit(field.form);
+    await waitFor(() => {
+      expect(field.form?.querySelector('[aria-disabled="true"]')).not.toBeNull();
+    });
+    fireEvent.click(close);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    await waitFor(() => {
+      expect(field.form?.querySelector('[aria-disabled="true"]')).toBeNull();
+    });
+    expect(field.value).toBe('Mine');
+    fireEvent.click(close);
+    expect(ask).toHaveBeenCalledOnce();
   });
 });
 

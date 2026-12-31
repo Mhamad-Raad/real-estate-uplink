@@ -8,7 +8,7 @@ import { withText } from '@/lib/i18n-text';
 import { useKeptFocus } from '@/lib/use-kept-focus';
 import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
-import { Button, LanguageFields, ReloadNote, toast } from '@/ui';
+import { Button, LanguageFields, ReloadNote, toast, useHoldSheet } from '@/ui';
 import { FilterFields } from './filter-fields';
 import { ManualHouses } from './manual-houses';
 import {
@@ -152,6 +152,7 @@ export const SectionEditor = ({
   // Changes only together with the draft, so an old text is never sent with a newer version.
   const [section, setSection] = useState(opened);
   const { send, isSaving, hasConflict, reload, isReloading } = useSectionSave(section, onDone);
+  useHoldSheet(isSaving);
   const keepFocus = useKeptFocus(isSaving);
   const [draft, setDraft] = useState(() => (opened ? writableSection(opened) : newSection()));
   const saved = section ? writableSection(section) : newSection();

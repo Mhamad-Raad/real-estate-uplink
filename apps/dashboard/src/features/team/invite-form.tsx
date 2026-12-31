@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
-import { Button, Field, Input, Select, toast } from '@/ui';
+import { Button, Field, Input, Select, toast, useHoldSheet } from '@/ui';
 import { isTaken } from './team-rules';
 
 type Problems = { readonly name?: string; readonly email?: string };
@@ -61,6 +61,7 @@ export const InviteForm = ({
 }) => {
   const { t } = useTranslation();
   const invite = useInviteStaff();
+  useHoldSheet(invite.isPending);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<StaffRole>(FIRST_ROLE);

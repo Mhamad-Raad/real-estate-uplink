@@ -14,7 +14,16 @@ import { useMembers } from '@/lib/directory';
 import { useCan } from '@/lib/staff-role';
 import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
-import { AssigneeSelect, ErrorState, Fact, Field, LoadingRows, Select, toast } from '@/ui';
+import {
+  AssigneeSelect,
+  ErrorState,
+  Fact,
+  Field,
+  LoadingRows,
+  Select,
+  toast,
+  useHoldSheet,
+} from '@/ui';
 import { leadUpdate } from './lead-board';
 import { LeadNotes } from './lead-notes';
 
@@ -152,6 +161,7 @@ const ReadOnly = ({ lead }: { readonly lead: StaffLead }) => {
 const Loaded = ({ lead, onChanged }: Pick<EditProps, 'lead' | 'onChanged'>) => {
   const canEdit = useCan('handleInbox');
   const { send, isPending } = useSend(lead);
+  useHoldSheet(isPending);
   return (
     <div className="flex flex-col gap-6">
       <Facts lead={lead} />

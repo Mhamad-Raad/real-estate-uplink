@@ -10,6 +10,12 @@ test.beforeEach(async ({ context }) => {
 /** Answers "stay" to whatever `leave` does to close the sheet. */
 const stays = (page: Page, leave: () => Promise<void>) => answerLeaveQuestion(page, 'stay', leave);
 
+/** The page knows of the typed text a moment after it is typed; a test is faster than a hand. */
+const isUnsaved = (page: Page) =>
+  page.waitForFunction(
+    () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+  );
+
 test.describe('closing a sheet or dialog gives the keyboard back', () => {
   for (const [path, name] of [
     ['/leads', /^Open the lead for/],
@@ -48,6 +54,7 @@ test('typed text in the area editor is never dropped without a question', async 
   const sheet = page.getByRole('dialog');
   const name = sheet.getByLabel('Name in English');
   await name.fill('Mine');
+  await isUnsaved(page);
   await stays(page, () => page.keyboard.press('Escape'));
   await stays(page, () => page.mouse.click(5, 300));
   await stays(page, () => sheet.getByRole('button', { name: 'Close' }).click());
@@ -66,9 +73,22 @@ test('a half-written invite is asked about, a sent one is not', async ({ page })
   await page.getByRole('button', { name: 'Invite someone' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Name').fill('Dana Sample');
+  await isUnsaved(page);
   await stays(page, () => page.keyboard.press('Escape'));
   await sheet.getByLabel('Email').fill('dana.sample@example.com');
   await sheet.getByRole('button', { name: 'Send the invite' }).click();
   await expect(sheet).toBeHidden();
   await expect(page.getByRole('button', { name: 'Invite someone' })).toBeFocused();
+});
+
+test('a reason for a rejection is asked about before it is dropped', async ({ page }) => {
+  await page.goto('/submissions');
+  await page.getByRole('button', { name: `Open ${isolateLtr('SUB-0002')}` }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Reject', exact: true }).click();
+  const reason = sheet.getByLabel('Why is it rejected?');
+  await reason.fill('Sold already');
+  await isUnsaved(page);
+  await stays(page, () => page.keyboard.press('Escape'));
+  await expect(reason).toHaveValue('Sold already');
 });

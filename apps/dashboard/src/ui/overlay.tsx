@@ -2,9 +2,10 @@
 
 import { X } from 'lucide-react';
 import { Dialog as Radix } from 'radix-ui';
-import { type ReactNode, useRef } from 'react';
+import { createContext, type ReactNode, use, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { askToLeave, useLeaveGuard } from '@/lib/use-leave-guard';
+import { useReportChanges } from '@/lib/use-report-changes';
 import { buttonStyles } from './button-styles';
 import { cn } from './cn';
 
@@ -123,12 +124,28 @@ export const Dialog = ({
   </Radix.Root>
 );
 
-/** `onOpenChange`, but closing with unsaved changes asks first, as leaving the page does. */
-const useAskBeforeClosing = (hasChanges: boolean, onOpenChange: OverlayProps['onOpenChange']) => {
+/** Tells the sheet around whether a save runs inside it. */
+const SavingContext = createContext<(isSaving: boolean) => void>(() => undefined);
+
+/** Keeps the sheet around open while `isSaving`, so the member sees how the save ended. */
+export const useHoldSheet = (isSaving: boolean) => {
+  useReportChanges(isSaving, use(SavingContext));
+};
+
+/**
+ * `onOpenChange`, but closing does nothing while a save runs, and with unsaved changes it asks
+ * first, as leaving the page does.
+ */
+const useAskBeforeClosing = (
+  hasChanges: boolean,
+  isSaving: boolean,
+  onOpenChange: OverlayProps['onOpenChange'],
+) => {
   useLeaveGuard(hasChanges);
   return (
     onOpenChange &&
     ((open: boolean) => {
+      if (!open && isSaving) return;
       if (open || !hasChanges || askToLeave()) onOpenChange(open);
     })
   );
@@ -148,26 +165,30 @@ export const Sheet = ({
   readonly side?: 'start' | 'end';
   /** Unsaved changes inside: closing the sheet or leaving the page asks first. */
   readonly hasChanges?: boolean;
-}) => (
-  <Radix.Root {...root({ open, onOpenChange: useAskBeforeClosing(hasChanges, onOpenChange) })}>
-    {trigger !== undefined && <Radix.Trigger asChild>{trigger}</Radix.Trigger>}
-    <Radix.Portal>
-      <Radix.Overlay className={backdrop} />
-      <Panel
-        hasTrigger={trigger !== undefined}
-        className={cn(
-          'fixed inset-y-0 z-50 flex w-[min(22rem,calc(100vw-3rem))] flex-col gap-5 overflow-y-auto border-line bg-bg-raised p-6',
-          side === 'start'
-            ? 'start-0 border-e animate-slide-from-start'
-            : 'end-0 border-s animate-slide-from-end',
-          'motion-reduce:animate-none',
-        )}
-      >
-        <Header title={title} {...(description !== undefined && { description })} />
-        {children}
-      </Panel>
-    </Radix.Portal>
-  </Radix.Root>
-);
+}) => {
+  const [isSaving, setIsSaving] = useState(false);
+  const change = useAskBeforeClosing(hasChanges, isSaving, onOpenChange);
+  return (
+    <Radix.Root {...root({ open, onOpenChange: change })}>
+      {trigger !== undefined && <Radix.Trigger asChild>{trigger}</Radix.Trigger>}
+      <Radix.Portal>
+        <Radix.Overlay className={backdrop} />
+        <Panel
+          hasTrigger={trigger !== undefined}
+          className={cn(
+            'fixed inset-y-0 z-50 flex w-[min(22rem,calc(100vw-3rem))] flex-col gap-5 overflow-y-auto border-line bg-bg-raised p-6',
+            side === 'start'
+              ? 'start-0 border-e animate-slide-from-start'
+              : 'end-0 border-s animate-slide-from-end',
+            'motion-reduce:animate-none',
+          )}
+        >
+          <Header title={title} {...(description !== undefined && { description })} />
+          <SavingContext value={setIsSaving}>{children}</SavingContext>
+        </Panel>
+      </Radix.Portal>
+    </Radix.Root>
+  );
+};
 
 export const OverlayClose = Radix.Close;

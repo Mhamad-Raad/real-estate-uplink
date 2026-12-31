@@ -727,6 +727,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
 - A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
+  It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
 - Dashboard pages still on samples beside the real API are listed in `SAMPLE_SECTIONS` (`src/mocks/real-staff.ts`):
   they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
   calls move to the API, take it out of that list, or it still says it is made up.

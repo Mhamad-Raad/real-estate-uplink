@@ -15,7 +15,7 @@ import { useAreaNames, useMembers } from '@/lib/directory';
 import { useCan } from '@/lib/staff-role';
 import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
-import { AssigneeSelect, Badge, ErrorState, Fact, LoadingRows, toast } from '@/ui';
+import { AssigneeSelect, Badge, ErrorState, Fact, LoadingRows, toast, useHoldSheet } from '@/ui';
 import { NextSteps } from './next-steps';
 import { STATUS_TONE, submissionUpdate } from './submission-status';
 
@@ -92,6 +92,7 @@ const Loaded = ({
   const canEdit = useCan('handleInbox');
   const { choicesFor, nameOf } = useMembers();
   const { send, isPending } = useUpdate(submission);
+  useHoldSheet(isPending);
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
