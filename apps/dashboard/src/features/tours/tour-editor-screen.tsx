@@ -6,7 +6,7 @@ import { isolateLtr } from '@uplink/i18n';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
 import { useCan } from '@/lib/staff-role';
-import { useHouseByCode } from '@/lib/use-house-by-code';
+import { useDropMissingHouse, useHouseByCode } from '@/lib/use-house-by-code';
 import { buttonStyles, EmptyState, ErrorState, PageHeader, Skeleton } from '@/ui';
 import { TourImport } from '../tour-import';
 import { TourWorkspace } from './tour-workspace';
@@ -116,6 +116,7 @@ export const TourEditorScreen = ({ code }: { readonly code: string }) => {
   const { t } = useTranslation();
   const title = t('dashboardTours.editorTitle', { code: isolateLtr(code) });
   const lookup = useHouseByCode(listingCodeSchema.safeParse(code).success ? code : undefined);
+  useDropMissingHouse(code, lookup);
   switch (lookup.status) {
     case 'looking':
       return <Loading title={title} />;
