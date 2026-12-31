@@ -10,7 +10,8 @@ on:
     - cron: '17 3 * * *'
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -19,9 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - env:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/check-staging-backups.sh
+        env:
           ORIGIN: ${{ vars.STAGING_API_ORIGIN }}
-        run: >-
-          curl --fail --silent --show-error --max-time 20
-          --retry 5 --retry-delay 30 --retry-all-errors
-          "$ORIGIN/health/backups"
