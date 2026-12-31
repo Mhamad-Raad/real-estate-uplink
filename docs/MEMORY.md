@@ -26,7 +26,7 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
-  the upload words (`dashboard-uploads.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+  the upload words (`dashboard-uploads.ts`), adding a tour (`dashboard-tour-import.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the backup emails
   (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
@@ -53,7 +53,8 @@ Facts only. No secrets, keys, passwords or personal data.
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
   counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
-  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement; PDF
+  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement, and one on
+  the public bucket (or its media domain) that lets it GET: the tour editor fetches panoramas as data; PDF
   agreements are kept as sent (no metadata strip); the CDN may keep a removed photo for up to a year until we
   clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
@@ -633,6 +634,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `mutate` (React Query drops those once the row is gone), and move the focus with `lib/focus-near.ts`
 - `useLeaveGuard` may be used several times on one page: `use-leave-guard.ts` keeps them in one set and asks
   once. `setHistoryGuard` still has a single slot, so nothing else may call it
+- Dashboard tour import: `features/tour-import`. `export-folder.ts` finds `pano.xml` and hands out files by path,
+  `rooms-to-send.ts` checks that every file the API asked for is there before anything goes up,
+  `room-sender.ts` packs and sends two rooms at a time with `lib/uploads/send-file.ts`. Going on after a
+  reload is picking the same folder: the API answers the running import for the same text. Browser tests
+  write a made-up folder with `e2e/tour-folder.ts`. The proxy's larger body limits
+  (`lib/api-proxy-body.ts`) must match `TOUR_BODIES` in the API
 - Media rule codes: `not_uploading` means the API has the whole file; `upload_expired` means an upload over an
   hour old, which has to start again. The dashboard proxy waits 85 s for `…/complete`, 30 s for the rest
 - `e2e:api` uses three ports from `E2E_PORT`: dashboard, API, storage. The storage is MinIO behind https
@@ -770,11 +777,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
-- With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
-  team and the activity log, so sample links between them and real houses do not match. A real house has no
-  tour, and its History tab lists only price changes until the log has a route.
+- With the API on, the dashboard still shows samples for submissions, leads, home sections, overview,
+  team and the activity log, so sample links between them and real houses do not match. A real house's
+  History tab lists only price changes until the log has a route.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
-  test: house steps are in `e2e/api/houses-flow.ts`.
+  test: house steps are in `e2e/api/houses-flow.ts`, files in `uploads-flow.ts`, the tour in `tour-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
