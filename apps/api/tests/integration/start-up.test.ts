@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +11,7 @@ const production = {
   PATH: process.env.PATH ?? '',
   NODE_ENV: 'production',
   DATABASE_URL: 'postgres://api:api-password@127.0.0.1:1/uplink',
-  AUTH_SECRET: 'Q2hH7vW9pL0sXk3mN8rT1bYc4dF6gJzE+aU5iO/wRqs=',
+  AUTH_SECRET: randomBytes(48).toString('base64'),
   TRUST_PROXY: '1',
   DASHBOARD_ORIGIN: 'https://admin.example.com',
   SMTP_URL: 'smtp://127.0.0.1:1',
