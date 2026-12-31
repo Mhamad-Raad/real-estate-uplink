@@ -69,7 +69,8 @@ const Doors = ({ scene, roomName, selected, canEdit, dispatch, onSelect }: RoomP
         const room = roomName(link.to);
         return (
           <li
-            key={link.to}
+            // Two doors may lead to the same room, and a door has nothing else that stays.
+            key={index}
             className={cn(
               'flex items-center gap-2 rounded-input bg-surface-2 p-2 ps-3',
               isItem(selected, item) && 'outline-2 outline-accent',

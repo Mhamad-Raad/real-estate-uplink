@@ -136,6 +136,49 @@ describe('useTourEditor', () => {
     expect(result.current.isDirty).toBe(false);
   });
 
+  it('takes the version of its own publish or hide, and keeps what was typed meanwhile', async () => {
+    const { listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(false);
+    });
+    expect(result.current.hasConflict).toBe(false);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isDirty).toBe(false);
+    });
+    expect(result.current.hasConflict).toBe(false);
+    expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby');
+  });
+
+  it('drops the conflict once the newer tour is taken', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result, rerender } = renderHook(
+      ({ tour }) => useTourEditor(listingId, tour, () => Promise.resolve(tour)),
+      { wrapper, initialProps: { tour: first } },
+    );
+    const newer = await api.staff.changeTourStatus(listingId, {
+      version: first.version,
+      status: 'draft',
+    });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    await waitFor(() => {
+      expect(result.current.hasConflict).toBe(true);
+    });
+    rerender({ tour: newer });
+    expect(result.current.hasConflict).toBe(false);
+  });
+
   it('keeps what was typed while a save was running', async () => {
     const { listingId, first, wrapper } = await setUp();
     const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });

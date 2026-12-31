@@ -116,7 +116,7 @@ const useRoomOnScreen = ({ draft, dispatch }: TourEditorState, cutOff: ReadonlyS
     setMode('none');
   };
   const place = (at: ViewDirection) => {
-    const placed = scene && placement(mode, scene, target, at);
+    const placed = scene && placement(mode, scene, target, at, selected);
     if (placed) {
       dispatch(placed.action);
       setSelected(placed.item);

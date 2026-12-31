@@ -9,27 +9,31 @@ import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { draftProblems, draftReducer, isSameTour, writableParts } from './tour-draft';
 
-/** Publishes the saved draft, also over an earlier published one, or hides the tour. */
+/**
+ * Publishes the saved draft, also over an earlier published one, or hides the tour. `onChanged` gets
+ * the tour with its new version, which the next write must name.
+ */
 const useStatusChange = (
-  listingId: string,
+  changeStatus: ReturnType<typeof useChangeTourStatus>,
   saved: StaffTour,
+  onChanged: (tour: StaffTour) => void,
   onFailure: (error: unknown) => void,
 ) => {
   const { t } = useTranslation();
-  const changeStatus = useChangeTourStatus(listingId);
-  const onChange = (status: TourStatus) => {
+  return (status: TourStatus) => {
     changeStatus.mutate(
       { version: saved.version, status },
       {
-        onSuccess: () =>
+        onSuccess: (changed) => {
+          onChanged(changed);
           toast.success(
             t(`dashboardTours.${status === 'published' ? 'published' : 'unpublished'}`),
-          ),
+          );
+        },
         onError: onFailure,
       },
     );
   };
-  return { onChange, isPending: changeStatus.isPending };
 };
 
 const failureOf = (error: unknown) =>
@@ -44,12 +48,12 @@ type Reload = () => Promise<StaffTour | null | undefined>;
 const useBase = (
   saved: StaffTour,
   draft: TourWrite,
-  isSaving: boolean,
+  isWriting: boolean,
   reset: (tour: StaffTour) => void,
 ) => {
   const [base, setBase] = useState(saved);
   // Right after a save the page may still hold the older tour: only a newer version is news.
-  const isNewer = !isSaving && saved.version > base.version;
+  const isNewer = !isWriting && saved.version > base.version;
   if (isNewer && isSameTour(draft, base)) {
     setBase(saved);
     reset(saved);
@@ -57,13 +61,33 @@ const useBase = (
   return { base, setBase, isStale: isNewer && !isSameTour(draft, base) };
 };
 
+/**
+ * What a failed write says. The API may refuse the version it named as old; that conflict is over
+ * once the draft stands on another version.
+ */
+const useRefusedVersion = (version: number) => {
+  const { t } = useTranslation();
+  const [refused, setRefused] = useState<number>();
+  return {
+    isRefused: refused === version,
+    onFailure: (error: unknown) => {
+      if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') setRefused(version);
+      else toast.error(t(`dashboardTours.${failureOf(error)}`));
+    },
+    forget: () => {
+      setRefused(undefined);
+    },
+  };
+};
+
 /** The tour being edited, its problems, and saving and publishing with the version read. */
 export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reload) => {
   const { t } = useTranslation();
   const [draft, dispatch] = useReducer(draftReducer, saved, writableParts);
-  const [hasSaveConflict, setHasSaveConflict] = useState(false);
   const save = useSaveTour(listingId);
-  const { base, setBase, isStale } = useBase(saved, draft, save.isPending, (tour) => {
+  const changeStatus = useChangeTourStatus(listingId);
+  const isWriting = save.isPending || changeStatus.isPending;
+  const { base, setBase, isStale } = useBase(saved, draft, isWriting, (tour) => {
     dispatch({ type: 'reset', tour: writableParts(tour) });
   });
   const isDirty = !isSameTour(draft, base);
@@ -71,10 +95,7 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
 
   useLeaveGuard(isDirty);
 
-  const onFailure = (error: unknown) => {
-    if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') setHasSaveConflict(true);
-    else toast.error(t(`dashboardTours.${failureOf(error)}`));
-  };
+  const { isRefused, onFailure, forget } = useRefusedVersion(base.version);
 
   const onSave = () => {
     if (problems.length > 0 || !isDirty) return;
@@ -92,14 +113,14 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     );
   };
 
-  const status = useStatusChange(listingId, base, onFailure);
+  const onChangeStatus = useStatusChange(changeStatus, base, setBase, onFailure);
 
   const onReload = async () => {
     const fresh = await reload();
     if (!fresh) return;
     setBase(fresh);
     dispatch({ type: 'reset', tour: writableParts(fresh) });
-    setHasSaveConflict(false);
+    forget();
   };
 
   return {
@@ -107,11 +128,11 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     dispatch,
     problems,
     isDirty,
-    hasConflict: hasSaveConflict || isStale,
+    hasConflict: isRefused || isStale,
     isSaving: save.isPending,
-    isChangingStatus: status.isPending,
+    isChangingStatus: changeStatus.isPending,
     onSave,
-    onChangeStatus: status.onChange,
+    onChangeStatus,
     onReload,
   };
 };

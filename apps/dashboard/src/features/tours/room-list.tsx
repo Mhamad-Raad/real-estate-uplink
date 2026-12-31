@@ -75,14 +75,15 @@ const RoomItem = ({
           onSelect(room.id);
         }}
         className={cn(
-          'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-chip px-3 text-start text-body hover:bg-surface-2',
+          'flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-chip px-3 py-1 text-start text-body hover:bg-surface-2',
           isSelected && 'text-accent',
           focusRing,
         )}
       >
-        <span className="truncate" dir="auto">
-          {room.name}
+        <span className="max-w-full truncate">
+          <bdi>{room.name}</bdi>
         </span>
+        {/* Under the name, which would have no room beside them. */}
         {room.isCutOff === true && <Badge tone="danger">{t('dashboardTours.rooms.noDoor')}</Badge>}
         {room.id === startId && <Badge tone="accent">{t('dashboardTours.rooms.start')}</Badge>}
       </button>

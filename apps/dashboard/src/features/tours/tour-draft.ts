@@ -25,9 +25,11 @@ export type DraftAction =
   | { readonly type: 'setStart'; readonly sceneId: string }
   | { readonly type: 'setStartView'; readonly sceneId: string; readonly view: ViewDirection }
   | {
-      readonly type: 'addLink';
+      readonly type: 'putLink';
       readonly sceneId: string;
       readonly to: string;
+      /** The door to move there; a place past the last one adds a door. */
+      readonly index: number;
       readonly at: ViewDirection;
     }
   | { readonly type: 'removeLink'; readonly sceneId: string; readonly index: number }
@@ -62,12 +64,28 @@ export const nextHotspotId = (scene: StaffTourScene) => {
   return `info-${String(number)}`;
 };
 
-/** A room has one door to each other room: placing it again moves it. */
-const addLink = (scene: StaffTourScene, to: string, at: ViewDirection): StaffTourScene => {
+/** Moves the door at `index`, or adds one at the end. No door leads from a room to itself. */
+const putLink = (
+  scene: StaffTourScene,
+  { to, index, at }: Extract<DraftAction, { type: 'putLink' }>,
+): StaffTourScene => {
   if (to === scene.id) return scene;
-  const others = scene.links.filter((link) => link.to !== to);
-  if (others.length >= TOUR_LIMITS.linksPerScene) return scene;
-  return { ...scene, links: [...others, { to, yaw: at.yaw, pitch: at.pitch }] };
+  const link = { to, yaw: at.yaw, pitch: at.pitch };
+  if (index < scene.links.length) {
+    return { ...scene, links: scene.links.map((old, place) => (place === index ? link : old)) };
+  }
+  if (scene.links.length >= TOUR_LIMITS.linksPerScene) return scene;
+  return { ...scene, links: [...scene.links, link] };
+};
+
+/**
+ * Where a door to `to` goes: over the one there is, so staff never make two to one room. A folder may
+ * bring two; then the chosen one moves, or the first.
+ */
+const linkPlace = ({ links }: StaffTourScene, to: string, chosen: EditorItem | undefined) => {
+  if (chosen?.kind === 'link' && links[chosen.index]?.to === to) return chosen.index;
+  const first = links.findIndex((link) => link.to === to);
+  return first === -1 ? links.length : first;
 };
 
 /** A new info point starts without a title; the editor asks for one before the tour can be saved. */
@@ -104,8 +122,8 @@ export const draftReducer = (tour: TourWrite, action: DraftAction): TourWrite =>
         : tour;
     case 'setStartView':
       return updateScene(tour, action.sceneId, (scene) => ({ ...scene, initialView: action.view }));
-    case 'addLink':
-      return updateScene(tour, action.sceneId, (scene) => addLink(scene, action.to, action.at));
+    case 'putLink':
+      return updateScene(tour, action.sceneId, (scene) => putLink(scene, action));
     case 'removeLink':
       return updateScene(tour, action.sceneId, (scene) => ({
         ...scene,
@@ -206,19 +224,19 @@ export const placement = (
   scene: StaffTourScene,
   doorTarget: string | undefined,
   at: ViewDirection,
+  selected?: EditorItem,
 ): { readonly action: DraftAction; readonly item: EditorItem } | undefined => {
   switch (mode) {
     case 'none':
       return undefined;
     case 'door': {
-      const kept = scene.links.filter(({ to }) => to !== doorTarget).length;
-      return doorTarget === undefined ||
-        doorTarget === scene.id ||
-        kept >= TOUR_LIMITS.linksPerScene
+      if (doorTarget === undefined || doorTarget === scene.id) return undefined;
+      const index = linkPlace(scene, doorTarget, selected);
+      return index >= TOUR_LIMITS.linksPerScene
         ? undefined
         : {
-            action: { type: 'addLink', sceneId: scene.id, to: doorTarget, at },
-            item: { kind: 'link', index: kept },
+            action: { type: 'putLink', sceneId: scene.id, to: doorTarget, index, at },
+            item: { kind: 'link', index },
           };
     }
     case 'info':
