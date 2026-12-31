@@ -720,8 +720,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   editor's Details tab, saved at once (`PUT /v1/staff/listings/{id}/photographer`, versioned, #116). The names
   come from `GET .../{id}/photographers`, never from the team list, which has emails. The samples follow the
   same rules for houses, photos and tours (their overview keeps the team's inbox numbers) and start with no
-  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house only when the API itself refuses it (`isRefusedByApi`) to a photographer;
-  anyone else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
+  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house
+  and its files only when the API itself refuses the house (`isRefusedByApi`) to a photographer; a refused file or
+  list of files makes it read the house again, which tells. Anyone
+  else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
   first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
