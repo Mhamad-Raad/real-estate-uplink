@@ -14,7 +14,15 @@ export const MEDIA_FAILURES = [
   'panorama_too_small',
   'processing_failed',
 ] as const;
-export const CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+/** The tiles of one 360° room in one file, as a tour import sends them. */
+export const ROOM_PACK_TYPE = 'application/vnd.uplink.room-pack';
+export const CONTENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  ROOM_PACK_TYPE,
+] as const;
 
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type MediaStatus = (typeof MEDIA_STATUSES)[number];

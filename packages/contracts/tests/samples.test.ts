@@ -15,6 +15,7 @@ import {
   staffSettingsSchema,
   staffSubmissionSchema,
   staffTourSchema,
+  tourGraphProblems,
   toListingCard,
   toListingDetail,
   toMapPin,
@@ -91,6 +92,10 @@ describe('samples', () => {
   it('parses the settings and the app config', () => {
     expect(staffSettingsSchema.parse(samples.settings)).toEqual(samples.settings);
     expect(appConfigSchema.parse(samples.appConfig)).toEqual(samples.appConfig);
+  });
+
+  it('has only tours that can be walked', () => {
+    for (const tour of samples.tours) expect(tourGraphProblems(tour)).toEqual([]);
   });
 
   it('is ready to publish wherever it is published', () => {
