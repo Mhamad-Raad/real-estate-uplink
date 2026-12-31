@@ -1,4 +1,4 @@
-import { markRightToLeft } from './rtl-mark';
+import { allowBreakAfterHyphen, markRightToLeft } from './android-text';
 
 const MARK = '\u200f';
 
@@ -17,5 +17,15 @@ describe('markRightToLeft', () => {
 
   it.each(['دەربارەی Uplink', 'Uplink Studio', '$1,200', ''])('leaves %j alone', (text) => {
     expect(markRightToLeft(text)).toBe(text);
+  });
+});
+
+describe('allowBreakAfterHyphen', () => {
+  it('lets a long word with a hyphen wrap at the hyphen', () => {
+    expect(allowBreakAfterHyphen('Three-bedroom flat')).toBe('Three-\u200bbedroom flat');
+  });
+
+  it.each(['UPL-0001', 'a - b', '-5', ''])('leaves %j alone', (text) => {
+    expect(allowBreakAfterHyphen(text)).toBe(text);
   });
 });

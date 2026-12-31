@@ -11,3 +11,10 @@ const markLine = (line: string) =>
  * invisible mark in front keeps it right to left.
  */
 export const markRightToLeft = (text: string) => text.split('\n').map(markLine).join('\n');
+
+const ZERO_WIDTH_SPACE = '\u200b';
+const HYPHEN_IN_WORD = /(?<=\p{L})-(?=\p{L})/gu;
+
+/** Android does not wrap after a hyphen: in a narrow card "Three-bedroom" would break inside "bedroom". */
+export const allowBreakAfterHyphen = (text: string) =>
+  text.replace(HYPHEN_IN_WORD, `-${ZERO_WIDTH_SPACE}`);

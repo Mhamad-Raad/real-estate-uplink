@@ -3,13 +3,19 @@ import { directionOf, type Locale } from '@uplink/i18n';
 import { Platform, Text, type TextProps } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { useTheme } from '@/lib/theme';
-import { markRightToLeft } from './rtl-mark';
+import { allowBreakAfterHyphen, markRightToLeft } from './android-text';
 
 type AppTextProps = TextProps & {
   readonly variant?: TextVariant;
   readonly tone?: ColorToken;
   /** The language of this text, when it is not the language of the app. */
   readonly language?: Locale;
+};
+
+/** What Android's own line layout gets wrong is fixed in the words themselves. */
+const forAndroid = (text: string, language: Locale) => {
+  const breakable = allowBreakAfterHyphen(text);
+  return directionOf(language) === 'rtl' ? markRightToLeft(breakable) : breakable;
 };
 
 /** All text in the app. Picks the size and line height that suit the script of the language. */
@@ -24,8 +30,6 @@ export const AppText = ({
   const { color } = useTheme();
   const appLanguage = useLocale();
   const script = directionOf(language ?? appLanguage) === 'rtl' ? 'arabic' : 'latin';
-  const needsMark =
-    Platform.OS === 'android' && typeof children === 'string' && directionOf(appLanguage) === 'rtl';
   const { family, size, lineHeight, weight, letterSpacing, uppercase } =
     typography[script][variant];
   return (
@@ -46,7 +50,9 @@ export const AppText = ({
         style,
       ]}
     >
-      {needsMark ? markRightToLeft(children) : children}
+      {Platform.OS === 'android' && typeof children === 'string'
+        ? forAndroid(children, appLanguage)
+        : children}
     </Text>
   );
 };
