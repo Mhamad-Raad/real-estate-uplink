@@ -31,7 +31,6 @@ export const EditorHeader = ({
   const isPublished = saved.status === 'published';
   const noteId = useId();
   const blocker = publishBlocker(editor);
-  const canSave = editor.isDirty && editor.problems.length === 0;
   return (
     <>
       <PageHeader title={t('dashboardTours.editorTitle', { code: isolateLtr(code) })}>
@@ -47,7 +46,7 @@ export const EditorHeader = ({
           </span>
           <PreviewDialog tour={preview} />
           {canEdit && (
-            <Button isLoading={editor.isSaving} disabled={!canSave} onClick={editor.onSave}>
+            <Button isLoading={editor.isSaving} disabled={!editor.canSave} onClick={editor.onSave}>
               {t('dashboardTours.save')}
             </Button>
           )}

@@ -179,6 +179,34 @@ describe('useTourEditor', () => {
     expect(result.current.hasConflict).toBe(false);
   });
 
+  it('saves a draft with a room no door leads to, and nothing with a room without a name', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    const doorsTo = (id: string) =>
+      result.current.draft.scenes.flatMap((scene) =>
+        scene.links.flatMap(({ to }, index) => (to === id ? [{ sceneId: scene.id, index }] : [])),
+      );
+    act(() => {
+      for (const door of doorsTo('kitchen'))
+        result.current.dispatch({ type: 'removeLink', ...door });
+    });
+    expect(result.current.problems).toContainEqual({ kind: 'unreachable', sceneId: 'kitchen' });
+    expect(result.current.problems.every(({ kind }) => kind === 'unreachable')).toBe(true);
+    expect(result.current.canSave).toBe(true);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isDirty).toBe(false);
+    });
+    const saved = await api.staff.getTour(listingId);
+    expect(saved?.scenes.some(({ links }) => links.some(({ to }) => to === 'kitchen'))).toBe(false);
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'ckb', text: '' });
+    });
+    expect(result.current.canSave).toBe(false);
+  });
+
   it('keeps what was typed while a save was running', async () => {
     const { listingId, first, wrapper } = await setUp();
     const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });

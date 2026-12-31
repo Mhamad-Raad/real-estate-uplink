@@ -96,6 +96,7 @@ export const dashboardTours = {
     problems: {
       addDoor: 'دەرگایەک بۆ {{room}} دابنێ',
       title: 'پێش هەڵگرتن ئەمانە چاک بکە',
+      titlePublish: 'پێش بڵاوکردنەوە ئەمانە چاک بکە',
       missingName: '{{room}} پێویستی بە ناوێکی کوردی هەیە.',
       missingInfoTitle: 'خاڵێکی زانیاری لە {{room}} پێویستی بە ناونیشانێکی کوردی هەیە.',
       unreachable: 'لە ژووری دەستپێکەوە ناگەیتە {{room}}. دەرگایەکی بۆ زیاد بکە.',

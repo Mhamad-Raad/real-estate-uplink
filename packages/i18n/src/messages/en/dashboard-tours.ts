@@ -98,6 +98,7 @@ export const dashboardTours = {
     problems: {
       addDoor: 'Place a door to {{room}}',
       title: 'Fix these before saving',
+      titlePublish: 'Fix these before publishing',
       missingName: '{{room}} needs a Kurdish name.',
       missingInfoTitle: 'An info point in {{room}} needs a Kurdish title.',
       unreachable: '{{room}} cannot be reached from the start room. Add a door to it.',

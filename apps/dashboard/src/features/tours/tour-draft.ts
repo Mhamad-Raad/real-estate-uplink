@@ -5,6 +5,7 @@ import {
   type TourWrite,
   type ViewDirection,
   tourWriteSchema,
+  unreachableSceneIds,
 } from '@uplink/contracts';
 import type { EditorItem } from '@uplink/tour-viewer';
 import { withText } from '@/lib/i18n-text';
@@ -154,33 +155,26 @@ export type DraftProblem =
   | { readonly kind: 'unreachable'; readonly sceneId: string }
   | { readonly kind: 'invalid' };
 
-const reachable = (tour: TourWrite) => {
-  const byId = new Map(tour.scenes.map((scene) => [scene.id, scene]));
-  const seen = new Set<string>();
-  const queue = [tour.startSceneId];
-  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    queue.push(...(byId.get(id)?.links.map(({ to }) => to) ?? []));
-  }
-  return seen;
-};
+/** A room no door leads to can wait: such a draft is saved, only publishing refuses it. */
+export const stopsSave = ({ kind }: DraftProblem) => kind !== 'unreachable';
 
 /**
- * What stops a save, in words staff can act on. The contract has the last word: anything it
- * refuses that is not named here is reported as `invalid`.
+ * What stops a save or publishing, in words staff can act on. The contract has the last word on a
+ * save: anything it refuses that is not named here is reported as `invalid`.
  */
 export const draftProblems = (tour: TourWrite): DraftProblem[] => {
-  const reached = reachable(tour);
-  const named: DraftProblem[] = tour.scenes.flatMap((scene): DraftProblem[] => [
+  const named = tour.scenes.flatMap((scene): DraftProblem[] => [
     ...(scene.name.ckb.trim() === '' ? [{ kind: 'missingName', sceneId: scene.id } as const] : []),
     ...(scene.hotspots.some(({ title }) => title.ckb.trim() === '')
       ? [{ kind: 'missingInfoTitle', sceneId: scene.id } as const]
       : []),
-    ...(reached.has(scene.id) ? [] : [{ kind: 'unreachable', sceneId: scene.id } as const]),
   ]);
-  if (named.length > 0) return named;
-  return tourWriteSchema.safeParse(tour).success ? [] : [{ kind: 'invalid' }];
+  const isInvalid = named.length === 0 && !tourWriteSchema.safeParse(tour).success;
+  return [
+    ...named,
+    ...(isInvalid ? [{ kind: 'invalid' } as const] : []),
+    ...unreachableSceneIds(tour).map((sceneId) => ({ kind: 'unreachable', sceneId }) as const),
+  ];
 };
 
 /** The rooms no door leads to from the start room, as a folder may bring them. */

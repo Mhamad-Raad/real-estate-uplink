@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
-import { draftProblems, draftReducer, isSameTour, writableParts } from './tour-draft';
+import { draftProblems, draftReducer, isSameTour, stopsSave, writableParts } from './tour-draft';
 
 /**
  * Publishes the saved draft, also over an earlier published one, or hides the tour. `onChanged` gets
@@ -92,13 +92,14 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
   });
   const isDirty = !isSameTour(draft, base);
   const problems = useMemo(() => draftProblems(draft), [draft]);
+  const canSave = isDirty && !problems.some(stopsSave);
 
   useLeaveGuard(isDirty);
 
   const { isRefused, onFailure, forget } = useRefusedVersion(base.version);
 
   const onSave = () => {
-    if (problems.length > 0 || !isDirty) return;
+    if (!canSave) return;
     save.mutate(
       { version: base.version, tour: draft },
       {
@@ -128,6 +129,7 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     dispatch,
     problems,
     isDirty,
+    canSave,
     hasConflict: isRefused || isStale,
     isSaving: save.isPending,
     isChangingStatus: changeStatus.isPending,

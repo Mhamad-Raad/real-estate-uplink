@@ -180,15 +180,24 @@ inEnglish('publishing', () => {
     await expect(page.getByText('Save your changes before publishing or hiding.')).toBeVisible();
   });
 
-  test('refuses a tour with a room that cannot be reached', async ({ page }) => {
+  test('saves a room that cannot be reached, and publishes only once it has a door', async ({
+    page,
+  }) => {
     await openEditor(page);
     await page.getByRole('button', { name: 'Remove the door to Kitchen' }).click();
     await expect(page.getByText('Kitchen cannot be reached from the start room.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(page.getByRole('heading', { name: 'Fix these before publishing' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit Kitchen' })).toContainText('No door to it');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Publish the changes' })).toBeDisabled();
+    await expect(page.getByText('Fix the problems below before publishing.')).toBeVisible();
     await page.getByRole('button', { name: 'Place a door to Kitchen' }).click();
     await page.getByRole('button', { name: 'Place at the centre of the view' }).click();
     await expect(page.getByText('Kitchen cannot be reached from the start room.')).toBeHidden();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await page.getByRole('button', { name: 'Publish the changes' }).click();
+    await expect(page.getByText('Tour published')).toBeVisible();
   });
 });
 

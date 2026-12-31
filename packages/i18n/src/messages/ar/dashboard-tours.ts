@@ -97,6 +97,7 @@ export const dashboardTours = {
     problems: {
       addDoor: 'ضع باباً إلى {{room}}',
       title: 'صحّح هذه قبل الحفظ',
+      titlePublish: 'صحّح هذه قبل النشر',
       missingName: '{{room}} تحتاج اسماً بالكردية.',
       missingInfoTitle: 'نقطة معلومات في {{room}} تحتاج عنواناً بالكردية.',
       unreachable: 'ما يمكن الوصول إلى {{room}} من غرفة البداية. أضف باباً إليها.',

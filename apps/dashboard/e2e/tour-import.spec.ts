@@ -93,7 +93,7 @@ test('leaving asks first while rooms are sent, and stopping clears them', async 
   await folderInput(page).setInputFiles(folder);
   await expect(page.getByRole('progressbar', { name: 'Sending the tour' })).toHaveAttribute(
     'aria-valuenow',
-    /^(49|50)$/,
+    /^2[45]$/,
   );
   await expect(page.getByText('Keep this page open until every room is sent.')).toBeVisible();
   if (isPhone(page)) await page.getByRole('button', { name: 'Open sections' }).click();
