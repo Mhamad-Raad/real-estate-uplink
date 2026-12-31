@@ -29,7 +29,7 @@ export type TourImportRepository = {
   readonly factsOf: (mediaId: string) => Promise<CubeFacts | null>;
   /** Running imports that are idle (`isIdle`), oldest first. */
   readonly findIdle: (
-    before: Date,
+    now: Date,
     limit: number,
   ) => Promise<{ readonly id: string; readonly listingId: string }[]>;
 };

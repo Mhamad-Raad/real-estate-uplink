@@ -139,11 +139,11 @@ export class InMemoryTourStore {
       const { faceSize, tileSize, overlap } = room;
       return Promise.resolve({ faceSize, tileSize, overlap });
     },
-    findIdle: (before, limit) =>
+    findIdle: (now, limit) =>
       Promise.resolve(
         [...this.#imports.values()]
           .map((stored) => this.#present(stored))
-          .filter((found) => found.status === 'running' && isIdle(found, before))
+          .filter((found) => found.status === 'running' && isIdle(found, now))
           .slice(0, limit),
       ),
   };

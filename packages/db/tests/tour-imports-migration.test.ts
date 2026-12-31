@@ -77,7 +77,7 @@ describe('the tour imports migration', () => {
     await addHouseWithDraft(true);
     await addHouseWithDraft(false);
     await expect(migrateOn()).rejects.toMatchObject({
-      cause: { message: expect.stringContaining('not a sample') as unknown },
+      cause: { message: expect.stringMatching(/not a sample.*: UPL-7002$/) as unknown },
     });
     const { rows } = await client.query('select tiles from tour_scenes');
     expect(rows).toHaveLength(2);

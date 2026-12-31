@@ -136,19 +136,12 @@ export const filesInUse = (tour: Tour | null): ReadonlySet<string> =>
   );
 
 /**
- * Whether customers may have seen this file: it is in the copy they see, or it was ready in the
- * draft when a tour that is hidden now was last published. Publishing copies the whole draft, so a
- * published copy tells it all; nothing is kept of a hidden one but its time.
+ * Whether customers may have seen this file. Once a tour was published this says yes to all its
+ * files, also a few that were not: which ones a hidden tour showed is not kept, and the time a file
+ * was ready cannot tell, as the database has another clock.
  */
-export const mayHaveBeenSeen = (
-  { scenes, published, publishedAt }: Tour,
-  file: { readonly id: string; readonly updatedAt: Date },
-) => {
-  const has = (rooms: readonly { readonly mediaId: string }[]) =>
-    rooms.some(({ mediaId }) => mediaId === file.id);
-  if (published !== null) return has(published.tour.scenes);
-  return publishedAt !== null && file.updatedAt <= publishedAt && has(scenes);
-};
+export const mayHaveBeenSeen = (tour: Tour, fileId: string) =>
+  tour.publishedAt !== null && filesInUse(tour).has(fileId);
 
 /** What the audit log keeps of a tour: its size and state, not every room. */
 export const tourSnapshot = (tour: Tour) => ({

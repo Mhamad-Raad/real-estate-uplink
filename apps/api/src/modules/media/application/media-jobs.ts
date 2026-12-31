@@ -22,7 +22,7 @@ import type {
   UploadStorage,
 } from './ports.ts';
 import { renderMedia, renderRoomPack } from './render-media.ts';
-import { purgeRemoved } from './staff-media-writes.ts';
+import { KEEP_SEEN_SECONDS, purgeRemoved } from './staff-media-writes.ts';
 
 export type MediaJobDependencies = {
   readonly media: MediaRepository;
@@ -45,13 +45,16 @@ const NOTHING: StoredObjects = {
   uploads: [],
 };
 
-/** Clears what the worker wrote for a file that was removed meanwhile. */
-const purgeWritten = ({ jobs }: MediaJobDependencies, mediaId: string) =>
-  jobs.purge({
-    ...NOTHING,
-    privatePrefixes: [privatePrefixOf(mediaId)],
-    publicPrefixes: [publicPrefixOf(mediaId)],
-  });
+/**
+ * Clears what the worker wrote for a file that was removed meanwhile. A job can come twice, the
+ * second time after its room was published and replaced: customers may have that room open, so its
+ * public files stay as long as any they have seen. Each clean-up is a job of its own, so this one
+ * neither delays nor hurries the one the removal sent.
+ */
+const purgeWritten = async ({ jobs }: MediaJobDependencies, mediaId: string) => {
+  await jobs.purge({ ...NOTHING, privatePrefixes: [privatePrefixOf(mediaId)] });
+  await jobs.purge({ ...NOTHING, publicPrefixes: [publicPrefixOf(mediaId)] }, KEEP_SEEN_SECONDS);
+};
 
 /**
  * For a file that was not there to be moved on: clears what this run wrote when it was removed. When

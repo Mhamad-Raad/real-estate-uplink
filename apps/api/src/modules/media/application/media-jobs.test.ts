@@ -10,20 +10,22 @@ import {
 } from '../../../../tests/support/media-use-cases.ts';
 import { staffAs } from '../../../../tests/support/area-fixtures.ts';
 
-const writtenBy = (mediaId: string) => ({
-  privateKeys: [],
-  privatePrefixes: [`private/media/${mediaId}/`],
-  publicPrefixes: [`public/media/${mediaId}/`],
-  uploads: [],
-});
+const NONE = { privateKeys: [], privatePrefixes: [], publicPrefixes: [], uploads: [] };
+/** Private files go at once; customers may have the others open still, when the job came twice. */
+const clearedAfter = (mediaId: string) => [
+  { name: 'purge', objects: { ...NONE, privatePrefixes: [`private/media/${mediaId}/`] } },
+  {
+    name: 'purge',
+    objects: { ...NONE, publicPrefixes: [`public/media/${mediaId}/`] },
+    afterSeconds: 24 * 60 * 60,
+  },
+];
 
 describe('a file removed while the worker had it', () => {
   it('leaves nothing behind when the queue gives up on it', async () => {
     const env = inMemoryMedia();
     await env.worker.failMedia('00000000-0000-7000-8000-00000000dead');
-    expect(env.store.state.jobs).toEqual([
-      { name: 'purge', objects: writtenBy('00000000-0000-7000-8000-00000000dead') },
-    ]);
+    expect(env.store.state.jobs).toEqual(clearedAfter('00000000-0000-7000-8000-00000000dead'));
   });
 
   it('leaves nothing behind when it is refused halfway', async () => {
@@ -34,7 +36,7 @@ describe('a file removed while the worker had it', () => {
       return Promise.reject(new MediaRejection('image_unreadable'));
     };
     await env.worker.processMedia(photo.id);
-    expect(env.store.state.jobs).toEqual([{ name: 'purge', objects: writtenBy(photo.id) }]);
+    expect(env.store.state.jobs).toEqual(clearedAfter(photo.id));
   });
 });
 
@@ -150,7 +152,7 @@ describe('processing a photo', () => {
     const env = inMemoryMedia();
     const gone = mediaOf();
     await env.worker.processMedia(gone.id);
-    expect(env.store.state.jobs).toEqual([{ name: 'purge', objects: writtenBy(gone.id) }]);
+    expect(env.store.state.jobs).toEqual(clearedAfter(gone.id));
   });
 
   it('clears what it wrote when the file was removed meanwhile', async () => {
@@ -160,12 +162,7 @@ describe('processing a photo', () => {
       env.store.state.media.delete(photo.id);
     };
     await env.worker.processMedia(photo.id);
-    expect(env.store.state.jobs).toEqual([
-      {
-        name: 'purge',
-        objects: writtenBy(photo.id),
-      },
-    ]);
+    expect(env.store.state.jobs).toEqual(clearedAfter(photo.id));
   });
 });
 
