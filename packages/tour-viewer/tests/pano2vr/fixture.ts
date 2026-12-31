@@ -5,12 +5,12 @@ import { FACE_COUNT, parsePanoXml, roomFiles, tilePlaces } from '@uplink/pano2vr
 import { FIXTURE_XML, fixtureFace, fixtureTile } from '@uplink/pano2vr/testing';
 import sharp from 'sharp';
 
-/** Writes the made-up export to a new temporary folder and returns its path. */
-export const writeFixtureExport = async () => {
+/** Writes the made-up export, or another one like it, to a new temporary folder; returns its path. */
+export const writeFixtureExport = async (xml: string = FIXTURE_XML) => {
   const folder = await mkdtemp(join(tmpdir(), 'pano2vr-'));
-  await writeFile(join(folder, 'pano.xml'), FIXTURE_XML);
+  await writeFile(join(folder, 'pano.xml'), xml);
   const faces = Array.from({ length: FACE_COUNT }, (_, face) => fixtureFace(face));
-  for (const room of parsePanoXml(FIXTURE_XML).rooms) {
+  for (const room of parsePanoXml(xml).rooms) {
     const files = roomFiles(room);
     for (const [index, place] of tilePlaces(room).entries()) {
       const face = faces[place.face];

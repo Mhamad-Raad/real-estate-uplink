@@ -16,21 +16,29 @@ const cut = (text: string, length: number) => {
   return kept.trim();
 };
 
-/** One line of plain text: no control or invisible direction characters, no broken letters. */
+/**
+ * Characters nobody sees: control, direction and other invisible ones, and halves of a letter.
+ * Kept are the joiners, which Kurdish spelling (U+200C) and some emoji (U+200D, U+FE0F) need, and
+ * white space, which ends as a single space.
+ */
+const UNSEEN =
+  /(?!\s|\u200C|\u200D|\uFE0F)[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]|\uFEFF/gu;
+
+/** One line of plain text, without characters nobody sees. */
 export const cleanTitle = (title: string) =>
-  cut(
-    title
-      .replace(/\s+/g, ' ')
-      .replace(/[\p{Cc}\p{Cs}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, '')
-      .trim(),
-    MAX_TITLE_LENGTH,
-  );
+  cut(title.replace(UNSEEN, '').replace(/\s+/g, ' ').trim(), MAX_TITLE_LENGTH);
+
+/** A name to show: short enough, or empty when there is no letter or digit in it to read. */
+const nameFrom = (text: string) => {
+  const name = cut(cleanTitle(text), TOUR_LIMITS.nameLength);
+  return /[\p{L}\p{N}]/u.test(name) ? name : '';
+};
 
 /** Titles written as "English / Arabic" keep the English part. A bare number is no name. */
 export const englishPart = (title: string) => {
   const [english = ''] = title.split('/');
-  const name = cut(cleanTitle(english), TOUR_LIMITS.nameLength);
-  return /^\d*$/.test(name) ? '' : name;
+  const name = nameFrom(english);
+  return /^\p{Nd}*$/u.test(name) ? '' : name;
 };
 
 /**
@@ -44,9 +52,7 @@ export const roomNames = (
 ): Map<string, string | null> => {
   const base = rooms.map(({ id, title }) => {
     const given = names.get(id);
-    const name =
-      given === undefined ? englishPart(title) : cut(cleanTitle(given), TOUR_LIMITS.nameLength);
-    return { id, name };
+    return { id, name: given === undefined ? englishPart(title) : nameFrom(given) };
   });
   const totals = new Map<string, number>();
   for (const { name } of base) totals.set(name, (totals.get(name) ?? 0) + 1);

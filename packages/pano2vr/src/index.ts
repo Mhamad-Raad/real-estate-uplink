@@ -2,7 +2,6 @@ export { directionFromPano2vr } from './directions.ts';
 export { PANO2VR_PROBLEMS, Pano2vrError, type Pano2vrProblem } from './errors.ts';
 export {
   MAX_FACE,
-  MAX_XML_BYTES,
   type CubeFacts,
   type Pano2vrLink,
   type Pano2vrRoom,

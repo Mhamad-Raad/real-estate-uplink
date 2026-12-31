@@ -1,9 +1,9 @@
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { SAMPLE_EPOCH, sampleListingId } from '@uplink/contracts/samples';
 import { FIXTURE_XML } from '@uplink/pano2vr/testing';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   queryKeys,
   UplinkApiProvider,
@@ -37,7 +37,23 @@ const setup = () => {
   return { api, client, result };
 };
 
+afterEach(() => {
+  onlineManager.setOnline(true);
+});
+
 describe('the import of a house', () => {
+  it('fails to start at once when offline, instead of being held back', async () => {
+    const { api, result } = setup();
+    api.controls.setFailure('NETWORK');
+    onlineManager.setOnline(false);
+    act(() => {
+      result.current.start.mutate(FIXTURE_XML);
+    });
+    await waitFor(() => {
+      expect(result.current.start.error).toMatchObject({ code: 'NETWORK' });
+    });
+  });
+
   it('shows its new tour once every room is done', async () => {
     const { api, client, result } = setup();
     await waitFor(() => {

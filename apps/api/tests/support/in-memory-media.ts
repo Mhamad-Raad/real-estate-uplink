@@ -248,7 +248,7 @@ export class InMemoryMediaStore {
   readonly inTour = new Set<string>();
 
   readonly jobs: MediaJobs = {
-    process: (mediaId) => {
+    process: ({ id: mediaId }) => {
       this.state.jobs.push({ name: 'process', mediaId });
       return Promise.resolve();
     },

@@ -117,6 +117,10 @@ services:
     image: ghcr.io/mhamad-raad/uplink-api:${UPLINK_IMAGE_TAG:?set in infra/staging/.env}
     command: ['node', 'apps/api/src/worker.ts']
     working_dir: /app
+    # The largest tour room took about 790 MB. Should a file need far more, only the worker is stopped
+    # and started again: Postgres and the API keep the rest of the server's 8 GB. No swap on top.
+    mem_limit: 1536m
+    memswap_limit: 1536m
     env_file: .env.api
     environment:
       NODE_ENV: production
