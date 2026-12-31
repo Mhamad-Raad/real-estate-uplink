@@ -12,6 +12,7 @@ import { formatNumber } from '@uplink/i18n';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { withText } from '@/lib/i18n-text';
+import { useKeptFocus } from '@/lib/use-kept-focus';
 import { useLocale } from '@/lib/use-locale';
 import { useReportChanges } from '@/lib/use-report-changes';
 import { writeErrorOf } from '@/lib/write-error';
@@ -160,6 +161,7 @@ export const AreaEditor = ({ opened, start, areas, onDone, onChanged }: AreaEdit
   // Changes only together with the draft, so an old text is never sent with a newer version.
   const [area, setArea] = useState(opened);
   const { save, isSaving, refusal, hasConflict, reload, isReloading } = useAreaSave(area, onDone);
+  const keepFocus = useKeptFocus(isSaving);
   const [draft, setDraft] = useState(start);
   const [aliases, setAliases] = useState(start.aliases.join('\n'));
   const [showProblems, setShowProblems] = useState(false);
@@ -185,6 +187,7 @@ export const AreaEditor = ({ opened, start, areas, onDone, onChanged }: AreaEdit
           setShowProblems(true);
           return;
         }
+        keepFocus();
         save(written);
       }}
     >
@@ -244,7 +247,7 @@ export const AreaEditor = ({ opened, start, areas, onDone, onChanged }: AreaEdit
           }}
         />
       )}
-      <Button type="submit" isLoading={isSaving} className="self-start">
+      <Button type="submit" isLoading={isSaving || isReloading} className="self-start">
         {t('dashboardAreas.save')}
       </Button>
     </form>
