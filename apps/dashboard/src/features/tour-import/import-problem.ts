@@ -10,6 +10,7 @@ const RULES = [
   'too_many_doors',
   'too_many_files',
   'import_running',
+  'listing_archived',
 ] as const satisfies readonly TourRuleCode[];
 
 /** Why a picked folder did not become an import. */
@@ -24,7 +25,8 @@ export type ImportProblem =
         | 'forbidden'
         | 'failed';
     }
-  | { readonly kind: 'missing'; readonly files: number; readonly example: string }
+  /** `missing_more`: rooms of the import arrived before, so not nothing was sent. */
+  | { readonly kind: 'missing' | 'missing_more'; readonly files: number; readonly example: string }
   | { readonly kind: 'too_large'; readonly room: TourImportRoom };
 
 export const importProblemOf = (error: unknown): ImportProblem => {

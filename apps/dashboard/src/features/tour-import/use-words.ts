@@ -26,7 +26,8 @@ export const useProblemWords = () => {
   return (problem: ImportProblem) => {
     switch (problem.kind) {
       case 'missing':
-        return t('dashboardTourImport.problems.missing', {
+      case 'missing_more':
+        return t(`dashboardTourImport.problems.${problem.kind}`, {
           files: formatNumber(problem.files),
           example: isolateLtr(problem.example),
         });
@@ -43,6 +44,8 @@ export const useProblemWords = () => {
         return t('dashboardTourImport.problems.too_many_doors', {
           doors: formatNumber(TOUR_LIMITS.linksPerScene),
         });
+      case 'listing_archived':
+        return t('dashboardTourImport.archived');
       default:
         return t(`dashboardTourImport.problems.${problem.kind}`);
     }

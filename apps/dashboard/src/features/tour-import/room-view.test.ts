@@ -1,0 +1,70 @@
+import type { TourImport, TourImportRoom } from '@uplink/contracts';
+import { describe, expect, it } from 'vitest';
+import type { SentRoom } from './room-sender';
+import { summaryOf, viewOfRoom } from './room-view';
+
+const room = (id: string, change: Partial<TourImportRoom> = {}): TourImportRoom => ({
+  id,
+  name: { ckb: id },
+  status: 'waiting',
+  failure: null,
+  mediaId: null,
+  ...change,
+});
+const importOf = (...rooms: TourImportRoom[]): TourImport => ({
+  id: 'import-1',
+  listingId: 'house-1',
+  status: 'running',
+  rooms,
+  startedAt: '2026-12-31T10:00:00.000Z',
+  updatedAt: '2026-12-31T10:00:00.000Z',
+});
+const sent = (state: SentRoom['state'], sentBytes: number, more: Partial<SentRoom> = {}) => ({
+  state,
+  bytes: 100,
+  sentBytes,
+  ...more,
+});
+
+describe('viewOfRoom', () => {
+  it('shows a room as being prepared from the moment it was sent, before the import says so', () => {
+    const mine = sent('sent', 100, { mediaId: 'new' });
+    expect(viewOfRoom(room('a', { status: 'uploading', mediaId: 'new' }), mine).kind).toBe(
+      'preparing',
+    );
+    // The refusal still on screen is of the file sent before.
+    const refused = room('a', { status: 'failed', failure: 'not_panorama', mediaId: 'old' });
+    expect(viewOfRoom(refused, mine).kind).toBe('preparing');
+    expect(viewOfRoom({ ...refused, mediaId: 'new' }, mine).kind).toBe('refused');
+  });
+});
+
+describe('how far the whole import is', () => {
+  it('never goes back from sending to preparing to ready', () => {
+    const steps: [TourImportRoom[], Record<string, SentRoom>][] = [
+      [[room('a'), room('b')], { a: sent('sending', 0), b: sent('sending', 0) }],
+      [[room('a'), room('b')], { a: sent('sending', 99), b: sent('sending', 40) }],
+      [[room('a'), room('b')], { a: sent('sent', 100), b: sent('sending', 99) }],
+      [
+        [room('a', { status: 'processing' }), room('b')],
+        { a: sent('sent', 100), b: sent('sent', 100) },
+      ],
+      [[room('a', { status: 'ready' }), room('b', { status: 'processing' })], {}],
+      [[room('a', { status: 'ready' }), room('b', { status: 'ready' })], {}],
+    ];
+    const percents = steps.map(
+      ([rooms, own]) => summaryOf(importOf(...rooms), new Map(Object.entries(own))).percent,
+    );
+    expect(percents).toEqual([0, 34, 49, 50, 75, 100]);
+  });
+
+  it('counts nothing for a room that was refused, whoever sent it', () => {
+    const rooms = importOf(
+      room('a', { status: 'ready' }),
+      room('b', { status: 'failed', failure: 'not_panorama', mediaId: 'm' }),
+    );
+    expect(summaryOf(rooms, new Map()).percent).toBe(50);
+    const mine = new Map([['b', sent('sent', 100, { mediaId: 'm' })]]);
+    expect(summaryOf(rooms, mine)).toMatchObject({ percent: 50, troubled: 1 });
+  });
+});

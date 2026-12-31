@@ -21,6 +21,7 @@ vi.mock('@/ui', async (original) => ({
 const words = messages.en.dashboardTourImport;
 /** Longer than the pause between two looks at an import. */
 const PREPARED = { timeout: 12_000 };
+const LONG = { timeout: 45_000 };
 
 beforeEach(() => {
   Object.defineProperty(HTMLInputElement.prototype, 'webkitdirectory', {
@@ -116,6 +117,48 @@ describe('adding a tour from a folder', () => {
     expect(await api.staff.getTourImport(listing.id)).toBeNull();
   });
 
+  it('goes on by itself once the import can be read again', async () => {
+    const { api, listing, show } = await setup();
+    const { sendUploadPart, getTourImport } = api.staff;
+    let isBroken = false;
+    const offline = () => Promise.reject(new UplinkApiError('NETWORK', 'no'));
+    const staff = {
+      ...api.staff,
+      sendUploadPart: (...args: Parameters<typeof sendUploadPart>) =>
+        isBroken ? offline() : sendUploadPart(...args),
+      getTourImport: (...args: Parameters<typeof getTourImport>) =>
+        isBroken ? offline() : getTourImport(...args),
+    };
+    show(listing, { ...api, staff });
+    await screen.findByRole('button', { name: words.pick });
+    isBroken = true;
+    await pick(pickedExport());
+    await waitFor(() => {
+      expect(screen.getAllByText(words.roomProblems.offline)).toHaveLength(2);
+    });
+    // The browser never says "online": only the server could not be reached.
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    isBroken = false;
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(words.finished);
+    }, LONG);
+  }, 60_000);
+
+  it('says what is wrong with an empty pano.xml, and with a house archived meanwhile', async () => {
+    const { api, listing, show } = await setup();
+    const refused = new UplinkApiError('VALIDATION_FAILED', 'no', {
+      details: { rule: 'listing_archived' },
+    });
+    const staff = { ...api.staff, startTourImport: () => Promise.reject(refused) };
+    show(listing, { ...api, staff });
+    await pick(pickedExport('output', ''));
+    expect((await screen.findByRole('alert')).textContent).toBe(words.problems.pano_xml_invalid);
+    await pick(pickedExport());
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toBe(words.archived);
+    });
+  });
+
   it('takes a folder that is dropped, and says so when files are', async () => {
     const { show } = await setup();
     show();
@@ -159,6 +202,10 @@ describe('adding a tour from a folder', () => {
     await pick(pickedExport('other', FIXTURE_XML.replace('Bedroom /', 'Another house /')));
     expect((await screen.findByRole('alert')).textContent).toBe(words.problems.import_running);
     expect(started).not.toHaveBeenCalled();
+    await pick(pickedExport().filter((_, index) => index !== 20));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Nothing more was sent');
+    });
     await pick(pickedExport());
     await waitFor(() => {
       expect(started.mock.calls.map(([, roomId]) => roomId)).toEqual([second.id]);
@@ -181,6 +228,9 @@ describe('adding a tour from a folder', () => {
     await pick(pickedExport());
     const buttons = await screen.findAllByRole('button', { name: /^Try .+ again$/ });
     expect(screen.getAllByText(words.roomProblems.failed)).toHaveLength(2);
+    expect(
+      screen.getByText('Rooms with a problem: 2. See the list.').closest('[role=status]'),
+    ).toBeTruthy();
     isBroken = false;
     const [button] = buttons;
     if (button === undefined) throw new Error('No button');
@@ -199,6 +249,31 @@ describe('adding a tour from a folder', () => {
     expect(await screen.findByText(words.stopped)).toBeTruthy();
     expect(screen.getByText(words.customersKeep)).toBeTruthy();
     expect(screen.queryByRole('button', { name: words.open })).toBeNull();
+  });
+
+  it('says so when a room could not be prepared again', async () => {
+    const { api, listing, show } = await setup();
+    const plan = await api.staff.startTourImport(listing.id, { panoXml: FIXTURE_XML });
+    const rooms = plan.import.rooms.map((room, index) =>
+      index === 0
+        ? {
+            ...room,
+            status: 'failed' as const,
+            failure: 'processing_failed' as const,
+            mediaId: room.id,
+          }
+        : { ...room, status: 'ready' as const },
+    );
+    const staff = {
+      ...api.staff,
+      getTourImport: () => Promise.resolve({ ...plan.import, rooms }),
+      retryMedia: () => Promise.reject(new UplinkApiError('INTERNAL', 'no')),
+    };
+    show(listing, { ...api, staff });
+    fireEvent.click(await screen.findByRole('button', { name: /^Try .+ again$/ }));
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(words.problems.failed);
+    });
   });
 
   it('stops after asking, and the sending with it', async () => {

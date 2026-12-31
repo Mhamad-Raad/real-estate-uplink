@@ -9,10 +9,12 @@ import {
 } from '@uplink/api-client';
 import { PANO_XML_MAX_BYTES, type TourImport, type TourImportPlan } from '@uplink/contracts';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from '@/ui';
 import type { ExportFolder, FolderResult } from './export-folder';
 import { type ImportProblem, importProblemOf } from './import-problem';
 import type { RoomSender, SentRoom } from './room-sender';
 import type { RoomFiles, RoomToSend } from './rooms-to-send';
+import { useProblemWords } from './use-words';
 
 type ImportQuery = ReturnType<typeof useTourImport>;
 type Sending = { readonly importId: string; readonly rooms: ReadonlyMap<string, SentRoom> };
@@ -28,10 +30,43 @@ const arrivedIn = ({ rooms }: TourImport) =>
     rooms.filter(({ status }) => status === 'processing' || status === 'ready').map(({ id }) => id),
   );
 
-const filesProblemOf = (found: Exclude<RoomFiles, { rooms: unknown }>): ImportProblem =>
+const filesProblemOf = (
+  found: Exclude<RoomFiles, { rooms: unknown }>,
+  plan: TourImport,
+): ImportProblem =>
   'missing' in found
-    ? { kind: 'missing', files: found.missing, example: found.example }
+    ? {
+        kind: isUntouched(plan) ? 'missing' : 'missing_more',
+        files: found.missing,
+        example: found.example,
+      }
     : { kind: 'too_large', room: found.tooLarge };
+
+/**
+ * Sends the rooms again that lost the connection: when the browser is back online, and when the
+ * import can be read again, as the server may be out of reach while the browser sees a network.
+ */
+const useGoOn = ({ isError, failureCount }: ImportQuery, goOn: () => void) => {
+  const latest = useRef(goOn);
+  useEffect(() => {
+    latest.current = goOn;
+  });
+  useEffect(() => {
+    const onOnline = () => {
+      latest.current();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+    };
+  }, []);
+  const isLost = isError || failureCount > 0;
+  const wasLost = useRef(isLost);
+  useEffect(() => {
+    if (wasLost.current && !isLost) latest.current();
+    wasLost.current = isLost;
+  }, [isLost]);
+};
 
 /** The rooms this page sends, until it is left or the import ends. */
 const useSender = (tourImport: ImportQuery) => {
@@ -40,15 +75,13 @@ const useSender = (tourImport: ImportQuery) => {
   const sender = useRef<RoomSender | null>(null);
   const isHere = useRef(false);
   const { data, refetch } = tourImport;
+  useGoOn(tourImport, () => sender.current?.retryAll('offline'));
   const runningId = data?.status === 'running' ? data.id : undefined;
 
   useEffect(() => {
     isHere.current = true;
-    const goOn = () => sender.current?.retryAll('offline');
-    window.addEventListener('online', goOn);
     return () => {
       isHere.current = false;
-      window.removeEventListener('online', goOn);
       sender.current?.close();
       sender.current = null;
     };
@@ -100,7 +133,7 @@ const useFolder = (
     const { findRoomFiles } = await import('./rooms-to-send');
     const found = await findRoomFiles(folder, plan);
     if ('rooms' in found) return found.rooms;
-    setProblem(filesProblemOf(found));
+    setProblem(filesProblemOf(found, plan.import));
     // If this fails, the page shows it as an import that can be stopped.
     if (isUntouched(plan.import)) await cancel.mutateAsync(plan.import.id).catch(() => undefined);
     return undefined;
@@ -113,11 +146,13 @@ const useFolder = (
       return;
     }
     const { folder } = result;
-    if (folder.panoXml.size > PANO_XML_MAX_BYTES) {
+    // The size first: a file this large is not read at all.
+    const panoXml = folder.panoXml.size > PANO_XML_MAX_BYTES ? '' : await folder.panoXml.text();
+    if (panoXml.trim() === '') {
       setProblem({ kind: 'pano_xml_invalid' });
       return;
     }
-    const plan = await start.mutateAsync(await folder.panoXml.text());
+    const plan = await start.mutateAsync(panoXml);
     const rooms = await findFiles(folder, plan);
     if (rooms !== undefined) await begin(plan.import, rooms);
   };
@@ -142,6 +177,7 @@ export const useImportWork = (listingId: string, tourImport: ImportQuery) => {
   const { rooms, isMine, sender, begin, onNews } = useSender(tourImport);
   const { problem, isReading, pick } = useFolder(listingId, begin);
   const retryMedia = useRetryMedia(listingId);
+  const problemWords = useProblemWords();
   return {
     rooms,
     /** This page has the folder of the import under way. */
@@ -153,8 +189,12 @@ export const useImportWork = (listingId: string, tourImport: ImportQuery) => {
     sendAllAgain: () => sender.current?.retryAll(),
     /** The worker tries the file it has again. */
     prepareAgain: async (mediaId: string) => {
-      await retryMedia.mutateAsync(mediaId).catch(() => undefined);
-      await onNews();
+      try {
+        await retryMedia.mutateAsync(mediaId);
+      } catch (error) {
+        toast.error(problemWords(importProblemOf(error)));
+      }
+      void onNews();
     },
   };
 };

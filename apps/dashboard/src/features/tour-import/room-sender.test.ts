@@ -156,6 +156,34 @@ describe('RoomSender', () => {
     expect(states()).toEqual(['sent', 'sent']);
   });
 
+  it('sends the next rooms while the import cannot be read', async () => {
+    const { real, plan, first } = await setup();
+    const upload = await real.startTourRoomUpload(plan.import.id, first, { bytes: 5 });
+    const started = vi.fn(() => Promise.resolve({ ...upload, parts: [] }));
+    const ids = ['a', 'b', 'c', 'd', 'e'];
+    const seen: (string | undefined)[] = [];
+    const sender = new RoomSender({
+      api: {
+        ...real,
+        startTourRoomUpload: started,
+        completeUpload: () => Promise.resolve(upload.media),
+      },
+      importId: plan.import.id,
+      rooms: ids.map((id) => ({ id, files: [new File([id], id)], bytes: 9 })),
+      arrived: new Set(),
+      onChange: (rooms) => {
+        seen.splice(0, seen.length, ...ids.map((id) => rooms.get(id)?.state));
+      },
+      // As with a hidden tab after one failed read: React Query waits with the next one.
+      onNews: () => new Promise(() => undefined),
+    });
+    sender.start();
+    await vi.waitFor(() => {
+      expect(seen).toEqual(ids.map(() => 'sent'));
+    });
+    expect(started).toHaveBeenCalledTimes(5);
+  });
+
   it('stops at once when it is closed', async () => {
     const { make, states, statuses } = await setup(() => ({
       sendUploadPart: (_url, _part, options) =>

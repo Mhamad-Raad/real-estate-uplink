@@ -39,13 +39,22 @@ const Progress = ({
   );
 };
 
-/** What the person does now: wait, keep the page open, or look at a room. */
-const useAdvice = ({ hasAll, hasTrouble, isSending, needsFolder }: ImportSummary) => {
+/** What the person does now: wait, keep the page open, or pick the folder. */
+const useAdvice = ({ hasAll, isSending, needsFolder }: ImportSummary) => {
   const { t } = useTranslation();
   if (isSending) return t('dashboardTourImport.keepOpen');
   if (needsFolder) return t('dashboardTourImport.stopped');
-  if (hasTrouble) return t('dashboardTourImport.needsCare');
   return hasAll ? t('dashboardTourImport.canLeave') : undefined;
+};
+
+/** Rooms with a problem, also while others go up. Always there, so that a first one is read out. */
+const Trouble = ({ rooms }: { readonly rooms: number }) => {
+  const { t } = useTranslation();
+  return (
+    <p role="status" className="text-body text-danger empty:hidden">
+      {rooms > 0 && t('dashboardTourImport.trouble', { rooms: formatNumber(rooms) })}
+    </p>
+  );
 };
 
 /** An import under way, sent from here, from elsewhere, or left unfinished. */
@@ -62,7 +71,7 @@ export const RunningImport = ({
   useLeaveGuard(summary.isSending, t('dashboardTourImport.leave'));
   const isStopped = summary.shown.filter(({ view }) => view.kind === 'stopped');
   // Rooms the API could not use can only be sent again from the folder.
-  const needsFolder = summary.needsFolder || (summary.hasTrouble && !work.hasFolder);
+  const needsFolder = summary.needsFolder || (summary.troubled > 0 && !work.hasFolder);
   const hasUnreadable = isStopped.some(
     ({ view }) => view.kind === 'stopped' && view.problem === 'unreadable',
   );
@@ -70,6 +79,7 @@ export const RunningImport = ({
     <>
       <Progress summary={summary} />
       {advice !== undefined && <p className="text-body text-text-2">{advice}</p>}
+      <Trouble rooms={summary.troubled} />
       {((needsFolder && !summary.isSending) || hasUnreadable || work.problem !== undefined) && (
         <FolderPicker work={work} isSame />
       )}

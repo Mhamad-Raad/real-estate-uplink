@@ -23,6 +23,8 @@ export const dashboardTourImport = {
       unreadable: 'The folder could not be read. Was it moved? Choose it again.',
       missing:
         'Files missing from the folder: {{files}}, for example {{example}}. Nothing was sent. Copy the whole folder, or export the tour again, then choose it again.',
+      missing_more:
+        'Files missing from the folder: {{files}}, for example {{example}}. Nothing more was sent. Copy the whole folder, or export the tour again, then choose it again.',
       too_large: 'The pictures of {{room}} are too large: at most {{megabytes}} MB for a room.',
       pano_xml_invalid: 'The pano.xml in this folder could not be read. Export the tour again.',
       too_many_rooms: 'This tour has too many rooms. A tour takes at most {{rooms}}.',
@@ -39,7 +41,7 @@ export const dashboardTourImport = {
       'Not every room has arrived yet. Choose the same folder to go on; rooms that arrived are not sent again. They may also be on their way from another window.',
     keepOpen: 'Keep this page open until every room is sent.',
     canLeave: 'Every room has arrived and is being prepared. You can leave this page.',
-    needsCare: 'Some rooms have a problem. See the list.',
+    trouble: 'Rooms with a problem: {{rooms}}. See the list.',
     sent: 'Rooms that arrived: {{done}} of {{rooms}}',
     ready: 'Rooms ready: {{done}} of {{rooms}}',
     progress: 'Sending the tour',

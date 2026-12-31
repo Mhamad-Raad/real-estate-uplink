@@ -13,6 +13,8 @@ export type SentRoom = {
   readonly bytes: number;
   readonly sentBytes: number;
   readonly problem?: RoomProblem;
+  /** The file it went up as, to tell it from one that was refused before. */
+  readonly mediaId?: string;
 };
 
 type SenderOptions = {
@@ -129,9 +131,15 @@ export class RoomSender {
     if (this.isClosed()) return;
     this.options.onChange(
       new Map(
-        [...this.items].map(([id, { room, state, sentBytes, problem }]) => [
+        [...this.items].map(([id, { room, state, sentBytes, problem, mediaId }]) => [
           id,
-          { state, bytes: room.bytes, sentBytes, ...(problem !== undefined && { problem }) },
+          {
+            state,
+            bytes: room.bytes,
+            sentBytes,
+            ...(problem !== undefined && { problem }),
+            ...(mediaId !== undefined && { mediaId }),
+          },
         ]),
       ),
     );
@@ -147,11 +155,11 @@ export class RoomSender {
     this.publish();
     try {
       await this.send(item);
-      // The room stays "being sent" until the import says what became of it, so nothing blinks.
-      await this.options.onNews();
       item.state = 'sent';
       item.sentBytes = item.room.bytes;
       this.publish();
+      // Not waited for: a read can hang for long, and the next room has this one's turn.
+      void this.options.onNews();
     } catch (error) {
       if (this.isClosed()) return;
       this.fail(item, problemOf(error));
