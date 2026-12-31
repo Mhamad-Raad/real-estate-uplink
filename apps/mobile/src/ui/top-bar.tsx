@@ -10,8 +10,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
-import { AppText } from './app-text';
 import { useTheme } from '@/lib/theme';
+import { AppText } from './app-text';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
 
