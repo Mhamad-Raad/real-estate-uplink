@@ -48,12 +48,28 @@ const backdrop = [
 ].join(' ');
 
 /** A centered window for a short task or a question. */
-export const Dialog = ({ trigger, title, description, children, ...state }: OverlayProps) => (
+export const Dialog = ({
+  trigger,
+  title,
+  description,
+  children,
+  onReturnFocus,
+  ...state
+}: OverlayProps & {
+  /** Puts the focus somewhere after closing, when what opened the window may be gone. */
+  readonly onReturnFocus?: () => void;
+}) => (
   <Radix.Root {...root(state)}>
     {trigger !== undefined && <Radix.Trigger asChild>{trigger}</Radix.Trigger>}
     <Radix.Portal>
       <Radix.Overlay className={backdrop} />
       <Radix.Content
+        {...(onReturnFocus && {
+          onCloseAutoFocus: (event: Event) => {
+            event.preventDefault();
+            onReturnFocus();
+          },
+        })}
         className={cn(
           'fixed inset-0 z-50 m-auto flex h-fit max-h-[90dvh] w-[min(32rem,calc(100vw-2rem))] flex-col gap-5 overflow-y-auto',
           'rounded-sheet border border-(--glass-sheet-border) bg-(--glass-sheet-tint) p-6',

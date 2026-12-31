@@ -13,6 +13,11 @@ export type HttpClientOptions = {
   readonly headers?: () => Readonly<Record<string, string>>;
   /** A call that has not answered by then fails with `NETWORK`. */
   readonly timeoutMs?: number;
+  /**
+   * Reaches the file storage through signed links; the browser's own by default (parts then go by
+   * `XMLHttpRequest`, which reports progress). No cookie or header of ours goes with it.
+   */
+  readonly storageFetch?: FetchLike;
   /** Told when the API says the session is gone (401 `UNAUTHENTICATED`), to send the user to sign in. */
   readonly onUnauthenticated?: () => void;
 };
@@ -29,6 +34,8 @@ export type HttpCall<Schema extends z.ZodType> = {
   readonly answer: Schema;
   readonly idempotencyKey?: string;
   readonly signal?: CallOptions['signal'] | undefined;
+  /** For a call the API needs longer for than most. */
+  readonly timeoutMs?: number;
   /** A 401 is an answer here (the session check), so `onUnauthenticated` is not told. */
   readonly signedOutIsAnswer?: boolean;
 };
@@ -150,7 +157,8 @@ export const createHttpClient = (options: HttpClientOptions): HttpClient => {
         ...(body !== undefined && { body: JSON.stringify(body) }),
       };
       const url = urlOf(options.baseUrl, path, query);
-      const result = await exchange(fetcher, url, init, { timeoutMs, signal });
+      const limit = rest.timeoutMs ?? timeoutMs;
+      const result = await exchange(fetcher, url, init, { timeoutMs: limit, signal });
       if (!result.response.ok) {
         const error = errorFrom(result);
         if (error.code === 'UNAUTHENTICATED' && rest.signedOutIsAnswer !== true) {

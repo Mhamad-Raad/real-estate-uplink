@@ -219,7 +219,7 @@ export const dashboardHouses = {
       saveOrder: 'حفظ الترتيب',
       saved: 'تم حفظ ترتيب الصور',
       emptyTitle: 'ما في صور بعد',
-      emptyBody: 'رفع الصور يجي لاحقًا.',
+      emptyBody: 'تظهر الصور هنا بعد إرسالها وفحصها.',
       samples: 'هذه صور تجريبية.',
       instructions: 'اضغط المسافة لمسك صورة، والأسهم لتحريكها، والمسافة لوضعها، أو Escape للإلغاء.',
       pickedUp: 'تم مسك الصورة {{from}}.',

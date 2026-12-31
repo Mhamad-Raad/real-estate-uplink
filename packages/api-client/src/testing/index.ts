@@ -18,6 +18,13 @@ export {
   type ListingsContractWorld,
 } from './listings-contract.ts';
 export {
+  describeStaffMediaContract,
+  type MediaApi,
+  type MediaContractSetup,
+  type MediaContractWorld,
+  sendAgreement,
+} from './media-contract.ts';
+export {
   describePublicListingsContract,
   type PublicListingsApi,
   type PublicListingsContractSetup,

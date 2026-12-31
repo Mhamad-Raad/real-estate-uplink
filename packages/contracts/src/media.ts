@@ -39,6 +39,30 @@ export const MEDIA_MAX_BYTES = {
   document: 20 * 1024 * 1024,
 } as const;
 
+/** The agreement in use and the earlier ones of a house, until staff remove those. */
+export const DOCUMENTS_PER_LISTING = 10;
+
+/**
+ * Every rule the API names in `details.rule` when it refuses a write on a file with
+ * `VALIDATION_FAILED`.
+ */
+export const mediaRuleCodes = [
+  'type_not_allowed',
+  'file_too_large',
+  'too_many_files',
+  'listing_archived',
+  'not_uploading',
+  'upload_expired',
+  'upload_incomplete',
+  'not_retryable',
+  'agreement_in_use',
+  'panorama_in_tour',
+  'photos_below_minimum',
+  'photo_order_incomplete',
+  'not_a_document',
+] as const;
+export type MediaRuleCode = (typeof mediaRuleCodes)[number];
+
 export const mediaContentTypeSchema = z.enum([
   'image/jpeg',
   'image/png',

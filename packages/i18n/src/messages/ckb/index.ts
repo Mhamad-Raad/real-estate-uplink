@@ -26,6 +26,7 @@ import { dashboardActivity } from './dashboard-activity.ts';
 import { backupEmail } from './backup-email.ts';
 import { staffEmail } from './staff-email.ts';
 import { dashboardSettings } from './dashboard-settings.ts';
+import { dashboardUploads } from './dashboard-uploads.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const ckbParts = {
@@ -56,6 +57,7 @@ export const ckbParts = {
   staffEmail,
   backupEmail,
   dashboardSettings,
+  dashboardUploads,
 } as const;
 
 export const ckb = composeMessages(ckbParts);

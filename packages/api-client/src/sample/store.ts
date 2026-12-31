@@ -11,6 +11,7 @@ import {
   type StaffHomeSection,
   type StaffLead,
   type StaffListing,
+  type StaffMedia,
   type StaffMember,
   type StaffRole,
   type StaffSettings,
@@ -23,6 +24,13 @@ import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/sa
 import type { z } from 'zod';
 import { UplinkApiError } from '../errors.ts';
 import type { CallOptions } from '../port.ts';
+
+/** A file sent to the sample API: what arrived of it, and how often it was looked at since. */
+export type SampleUpload = {
+  readonly media: StaffMedia;
+  readonly parts: ReadonlyMap<number, Blob>;
+  readonly looks: number;
+};
 
 export type SentListing = { readonly sent: string } & (
   { readonly id: string } | { readonly refusal: UplinkApiError }
@@ -42,6 +50,8 @@ export type SampleState = {
   /** Newest change first, every house together. */
   priceHistory: { readonly listingId: string; readonly change: PriceChange }[];
   settings: StaffSettings;
+  /** Files sent to this copy; the samples' own photos and agreements are not here. */
+  readonly uploads: Map<string, SampleUpload>;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
   /** What each key was sent with: a retry gets the house as it is now, or the same refusal. */
@@ -82,6 +92,7 @@ export const createStore = (
       leadKeys: new Map(),
       submissionKeys: new Map(),
       listingKeys: new Map(),
+      uploads: new Map(),
     },
     runtime,
     now,
@@ -194,7 +205,7 @@ export const paginate = <Item>(items: readonly Item[], request: PageRequest): Pa
   };
 };
 
-const wait = (ms: number, signal: AbortSignal | undefined) =>
+export const wait = (ms: number, signal: AbortSignal | undefined) =>
   new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error('The call was cancelled.'));
