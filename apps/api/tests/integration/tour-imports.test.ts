@@ -113,7 +113,7 @@ describe('importing a tour', () => {
 });
 
 describe('an import the worker has not got to', () => {
-  it('waits for the worker, however long it is away', async () => {
+  it('waits for the worker for a week', async () => {
     const listingId = await addHouse(env.db);
     const { importId, files } = await sentHouse(listingId);
     const updatedAt = new Date(Date.now() - 48 * 60 * 60 * 1000);
@@ -121,6 +121,20 @@ describe('an import the worker has not got to', () => {
     expect(await env.worker.expireTourImports()).toBe(0);
     for (const id of files) await env.worker.processMedia(id);
     expect((await use().getTourImport(env.context, listingId))?.status).toBe('finished');
+  });
+
+  it('ends when its rooms were not worked on in a week, as after a lost job', async () => {
+    const listingId = await addHouse(env.db);
+    const { importId, files } = await sentHouse(listingId);
+    const daysAgo = (days: number) => ({
+      updatedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    });
+    await env.db.update(tourImports).set(daysAgo(8)).where(eq(tourImports.id, importId));
+    await env.db.update(media).set(daysAgo(6)).where(inArray(media.id, files));
+    expect(await env.worker.expireTourImports()).toBe(0);
+    await env.db.update(media).set(daysAgo(8)).where(inArray(media.id, files));
+    expect(await env.worker.expireTourImports()).toBe(1);
+    expect(await roomFiles(listingId)).toBe(0);
   });
 });
 

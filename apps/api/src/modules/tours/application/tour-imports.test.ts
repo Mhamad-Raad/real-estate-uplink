@@ -212,6 +212,18 @@ describe('an import that does not finish', () => {
     expect((await current(env))?.rooms[0]?.file?.status).toBe('ready');
   });
 
+  it('ends all the same when a room waited for the worker for over a week', async () => {
+    const env = inMemoryMedia();
+    const { tourImport } = await start(env);
+    const { id } = await send(env, tourImport.id, tourImport.rooms[0]?.id ?? '');
+    const week = 7 * IDLE_AFTER_SECONDS * 1000;
+    env.time.now = new Date(MEDIA_AT.getTime() + week);
+    expect(await env.worker.expireTourImports()).toBe(0);
+    env.time.now = new Date(env.time.now.getTime() + 1);
+    expect(await env.worker.expireTourImports()).toBe(1);
+    expect(env.store.file(id)).toBeUndefined();
+  });
+
   it('leaves no file for a day that no customer ever saw', async () => {
     const env = inMemoryMedia();
     const { tourImport } = await start(env);

@@ -2,7 +2,12 @@ import { media, tourImportRooms, tourImports } from '@uplink/db';
 import { and, asc, eq, exists, gte, lt, not, or, type SQL, sql } from 'drizzle-orm';
 import type { Executor, Snapshot } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { TourImportRepository } from '../application/ports.ts';
-import type { Folder, ImportRoom, TourImport } from '../domain/tour-import.ts';
+import {
+  type Folder,
+  idleLimits,
+  type ImportRoom,
+  type TourImport,
+} from '../domain/tour-import.ts';
 import { roomImagesOf } from './room-images.ts';
 
 type ImportRow = typeof tourImports.$inferSelect;
@@ -77,8 +82,8 @@ const findOne = async (executor: Executor, where: SQL) => {
   return row === undefined ? null : withRooms(executor, row);
 };
 
-/** A room the worker still has to do, or whose file changed since: the import is not idle. */
-const hasRecentRoom = (executor: Executor, before: Date) =>
+/** The rooms' part of `isIdle`: one whose file changed lately, or that the worker may still do. */
+const hasRecentRoom = (executor: Executor, limits: ReturnType<typeof idleLimits>) =>
   exists(
     executor
       .select({ id: tourImportRooms.id })
@@ -87,7 +92,10 @@ const hasRecentRoom = (executor: Executor, before: Date) =>
       .where(
         and(
           eq(tourImportRooms.importId, tourImports.id),
-          or(eq(media.status, 'processing'), gte(media.updatedAt, before)),
+          or(
+            gte(media.updatedAt, limits.import),
+            and(eq(media.status, 'processing'), gte(media.updatedAt, limits.processing)),
+          ),
         ),
       ),
   );
@@ -104,19 +112,21 @@ const reads = (executor: () => Executor, snapshot: Snapshot): Reads => ({
       .where(eq(tourImportRooms.mediaId, mediaId));
     return row ?? null;
   },
-  findIdle: (before, limit) =>
-    executor()
+  findIdle: (now, limit) => {
+    const limits = idleLimits(now);
+    return executor()
       .select({ id: tourImports.id, listingId: tourImports.listingId })
       .from(tourImports)
       .where(
         and(
           eq(tourImports.status, 'running'),
-          lt(tourImports.updatedAt, before),
-          not(hasRecentRoom(executor(), before)),
+          lt(tourImports.updatedAt, limits.import),
+          not(hasRecentRoom(executor(), limits)),
         ),
       )
       .orderBy(asc(tourImports.updatedAt))
-      .limit(limit),
+      .limit(limit);
+  },
 });
 
 const start = async (executor: Executor, listingId: string, folder: Folder) => {

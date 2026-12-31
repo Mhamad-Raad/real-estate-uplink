@@ -1,13 +1,7 @@
 import type { Clock } from '../../../shared/kernel/clock.ts';
 import type { RoomPacks } from '../../media/application/ports.ts';
 import { type Tour, tourSnapshot } from '../domain/tour.ts';
-import {
-  draftOf,
-  IDLE_AFTER_SECONDS,
-  importSnapshot,
-  isIdle,
-  type TourImport,
-} from '../domain/tour-import.ts';
+import { draftOf, importSnapshot, isIdle, type TourImport } from '../domain/tour-import.ts';
 import type { TourDependencies } from './tour-access.ts';
 import { removeUnusedRooms } from './unused-rooms.ts';
 
@@ -62,20 +56,20 @@ export const createRoomPacks = (dependencies: TourDependencies): RoomPacks => ({
 const IDLE_BATCH = 20;
 
 /**
- * Ends imports nothing arrived for in a day, and removes what they sent. Runs every minute in the
+ * Ends imports that are idle (`isIdle`), and removes what they sent. Runs every minute in the
  * worker; answers how many it ended.
  */
 export const createExpireTourImports =
   (dependencies: TourDependencies & { readonly clock: Clock }) => async (): Promise<number> => {
     const { tours, imports, listings, audit, transactions, clock } = dependencies;
-    const before = new Date(clock.now().getTime() - IDLE_AFTER_SECONDS * 1000);
+    const now = clock.now();
     let expired = 0;
-    for (const { id, listingId } of await imports.findIdle(before, IDLE_BATCH)) {
+    for (const { id, listingId } of await imports.findIdle(now, IDLE_BATCH)) {
       expired += await transactions.run(async () => {
         if ((await listings.lockForMedia(listingId, { deleted: true })) === null) return 0;
         const current = await imports.findById(id);
         // Something arrived, or it ended, while we waited for the house.
-        if (current?.status !== 'running' || !isIdle(current, before)) return 0;
+        if (current?.status !== 'running' || !isIdle(current, now)) return 0;
         const ended = await imports.end(id, 'expired');
         const tour = await tours.findByListing(listingId);
         await removeUnusedRooms(dependencies, listingId, { before: tour, tour, tourImport: ended });

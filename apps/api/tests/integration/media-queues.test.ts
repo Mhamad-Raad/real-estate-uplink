@@ -96,6 +96,28 @@ describe('removing an unfinished upload', () => {
   });
 });
 
+describe('a job that comes again after its file was removed', () => {
+  it('neither hurries nor delays the clean-ups already queued for the same folder', async () => {
+    const id = randomUUID();
+    const publicPrefixes = [`public/media/${id}/`];
+    const removed = { privateKeys: [], privatePrefixes: [], publicPrefixes, uploads: [] };
+    const { transactions, jobs } = env.dependencies;
+    const waits = async () => {
+      const queued = await env.boss.findJobs<StoredObjects>(MEDIA_QUEUES.purge, { queued: true });
+      return queued
+        .filter(({ data }) => data.publicPrefixes.includes(publicPrefixes[0] ?? ''))
+        .map((job) => new Date(job.startAfter).getTime() - new Date(job.createdOn).getTime())
+        .map((wait) => Math.round(wait / 1000))
+        .sort((a, b) => a - b);
+    };
+    await transactions.run(() => jobs.purge(removed));
+    await transactions.run(() => jobs.purge(removed, 600));
+    expect(await waits()).toEqual([0, 600]);
+    await env.worker.processMedia(id);
+    expect(await waits()).toEqual([0, 600, 24 * 60 * 60]);
+  });
+});
+
 describe('a storage slower than the database allows a waiting transaction', () => {
   it('neither loses the connection nor the upload', async () => {
     const errors: Error[] = [];

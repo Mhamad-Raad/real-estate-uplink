@@ -1,7 +1,7 @@
 import { ROOM_PACK_CONTENT_TYPE, type TourWrite } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import { staffAs } from '../../../../tests/support/area-fixtures.ts';
-import { LISTING_ID, mediaOf } from '../../../../tests/support/media-fixtures.ts';
+import { LISTING_ID, MEDIA_AT, mediaOf } from '../../../../tests/support/media-fixtures.ts';
 import { inMemoryMedia } from '../../../../tests/support/media-use-cases.ts';
 import { sceneOf, tourOf } from '../../../../tests/support/tour-fixtures.ts';
 import type { Tour } from '../domain/tour.ts';
@@ -146,6 +146,16 @@ describe('the files of rooms taken out', () => {
 
   it('stay a day when the tour customers saw was hidden first', async () => {
     const env = await houseWithTour();
+    await env.tours.changeTourStatus(OWNER, status(1, 'published'));
+    await env.tours.changeTourStatus(OWNER, status(2, 'draft'));
+    const input = { listingId: LISTING_ID, version: 3, tour: withoutSecond() };
+    await env.tours.saveTour(AGENT, input);
+    expect(env.store.state.jobs).toMatchObject([{ name: 'purge', afterSeconds: 24 * 60 * 60 }]);
+  });
+
+  it('stay a day also when the clock of the database is ahead of ours', async () => {
+    const env = await houseWithTour();
+    env.time.now = new Date(MEDIA_AT.getTime() - 5);
     await env.tours.changeTourStatus(OWNER, status(1, 'published'));
     await env.tours.changeTourStatus(OWNER, status(2, 'draft'));
     const input = { listingId: LISTING_ID, version: 3, tour: withoutSecond() };

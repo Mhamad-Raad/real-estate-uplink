@@ -55,16 +55,30 @@ export const MAX_FILES_PER_ROOM = 6144;
 export const MAX_FILES_PER_IMPORT = 20_000;
 /** An import nothing arrives for this long ends by itself. */
 export const IDLE_AFTER_SECONDS = 24 * 60 * 60;
+/** A room the worker has not finished in this long is not coming: its job was lost. */
+const LOST_AFTER_SECONDS = 7 * 24 * 60 * 60;
+
+/** Since when something must have happened: to the import, and to a room the worker still has. */
+export const idleLimits = (now: Date) => ({
+  import: new Date(now.getTime() - IDLE_AFTER_SECONDS * 1000),
+  processing: new Date(now.getTime() - LOST_AFTER_SECONDS * 1000),
+});
 
 /**
- * Nothing has arrived since `before`. A room that waits for the worker counts as something: a
- * worker that is away must not cost staff what they sent.
+ * Nothing has happened to it in a day. A room that waits for the worker has a week: a worker that
+ * is away must not cost staff what they sent, but a lost job must not keep an import open for ever.
  */
-export const isIdle = ({ updatedAt, rooms }: TourImport, before: Date) =>
-  updatedAt < before &&
-  rooms.every(
-    ({ file }) => file === null || (file.status !== 'processing' && file.updatedAt < before),
+export const isIdle = ({ updatedAt, rooms }: TourImport, now: Date) => {
+  const limits = idleLimits(now);
+  return (
+    updatedAt < limits.import &&
+    rooms.every(
+      ({ file }) =>
+        file === null ||
+        file.updatedAt < (file.status === 'processing' ? limits.processing : limits.import),
+    )
   );
+};
 
 /** Refuses a folder with more tile files than one import takes. */
 export const ensureFileCounts = (counts: readonly number[]) => {
