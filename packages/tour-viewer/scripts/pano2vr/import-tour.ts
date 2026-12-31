@@ -6,9 +6,14 @@
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { type TileLevel, type TourWrite, tilePath, tourWriteSchema } from '@uplink/contracts';
 import {
-  MAX_XML_BYTES,
+  PANO_XML_MAX_BYTES,
+  type TileLevel,
+  type TourWrite,
+  tilePath,
+  tourWriteSchema,
+} from '@uplink/contracts';
+import {
   type PanoramaWidth,
   type Pano2vrRoom,
   type Pano2vrTour,
@@ -44,7 +49,7 @@ export const levelsFor = (width: PanoramaWidth): TileLevel[] =>
 export const roomFolder = (outDir: string, sceneId: string) => join(outDir, 'rooms', sceneId);
 
 /** The tour as the contract describes it, checked before any image is made. */
-const tourToWrite = (
+export const tourToWrite = (
   source: Pano2vrTour,
   { mediaUrl, names }: Pick<ImportOptions, 'mediaUrl' | 'names'>,
 ): TourWrite => {
@@ -108,7 +113,7 @@ export const importPano2vr = async (
   options: ImportOptions,
 ): Promise<TourWrite> => {
   const xmlFile = join(exportDir, 'pano.xml');
-  if ((await stat(xmlFile)).size > MAX_XML_BYTES) throw new Error('pano.xml is too large.');
+  if ((await stat(xmlFile)).size > PANO_XML_MAX_BYTES) throw new Error('pano.xml is too large.');
   const source = parsePanoXml(await readFile(xmlFile, 'utf8'));
   const { rooms } = source;
   const tour = tourToWrite(source, options);

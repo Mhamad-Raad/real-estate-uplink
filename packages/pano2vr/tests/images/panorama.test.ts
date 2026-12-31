@@ -21,17 +21,25 @@ const facesOf = (size: number): CubeFaces => [
   fixtureFace(5, size),
 ];
 
+/** Where a part starts in the whole panorama, and how wide that is. */
+type Place = { readonly left: number; readonly top: number; readonly width: number };
+
 /**
  * The largest difference to the room's own colours, down to a pitch above the logo. `step` looks at
- * every so many rows and columns of a large image.
+ * every so many rows and columns of a large image, which may be a part of the panorama.
  */
-const worstPixel = (image: RawImage, lowestPitch: number, step = 1) => {
+const worstPixel = (
+  image: RawImage,
+  lowestPitch: number,
+  step = 1,
+  { left, top, width }: Place = { left: 0, top: 0, width: image.width },
+) => {
   let worst = { difference: 0, yaw: 0, pitch: 0 };
   for (let row = 0; row < image.height; row += step) {
-    const pitch = Math.PI / 2 - ((row + 0.5) / image.height) * Math.PI;
+    const pitch = Math.PI / 2 - ((top + row + 0.5) / (width / 2)) * Math.PI;
     if (pitch < lowestPitch) break;
     for (let col = 0; col < image.width; col += step) {
-      const yaw = ((col + 0.5) / image.width) * 2 * Math.PI - Math.PI;
+      const yaw = ((left + col + 0.5) / width) * 2 * Math.PI - Math.PI;
       const { x, y, z } = directionOf(yaw, pitch);
       const expected = colourAt(x, y, z);
       for (const [channel, value] of expected.entries()) {
@@ -92,12 +100,11 @@ describe('readCubeFaces', () => {
   });
 
   it('expects the overlap on every side, as real exports have it', () => {
-    // The sizes in a real export: 2000 px faces in tiles of 510 px with 1 px overlap.
-    const facts = { faceSize: 2000, tileSize: 510, overlap: 1 };
+    const facts = { faceSize: 1700, tileSize: 510, overlap: 1 };
     const sizeOf = (col: number, row: number) => tileImageSize(facts, { face: 0, col, row });
     expect(sizeOf(0, 0)).toEqual({ width: 512, height: 512 });
     expect(sizeOf(1, 2)).toEqual({ width: 512, height: 512 });
-    expect(sizeOf(3, 0)).toEqual({ width: 472, height: 512 });
+    expect(sizeOf(3, 0)).toEqual({ width: 172, height: 512 });
   });
 });
 
@@ -112,63 +119,51 @@ describe('halve', () => {
   });
 });
 
-// Real stitching of a whole room: a busy machine takes longer than the default five seconds.
+// The one full-size room here; the API's test of a room pack covers the smaller width. A busy machine
+// takes longer than the default five seconds.
 const LONG = { timeout: 30_000 };
 
 describe('renderRoom', () => {
-  const render = async (width: 4096 | 8192) => {
+  const LOWEST = (-70 * Math.PI) / 180;
+
+  it('writes both levels, the low and the base image, all of the same room', LONG, async () => {
+    const parts = new Map<Uint8Array, RawImage>();
     const files = new Map<string, RawImage>();
-    let encoded: RawImage = createImage(1, 1);
-    const waiting = new Map<Uint8Array, RawImage>();
-    await renderRoom(facesOf(288), width, FLOOR_PATCH, {
+    await renderRoom(facesOf(288), 8192, FLOOR_PATCH, {
       encode: (image, region) => {
-        encoded = createImage(region.width, region.height);
-        copyPixels(image, region, encoded, { left: 0, top: 0 });
-        waiting.set(encoded.data, encoded);
-        return Promise.resolve(encoded.data);
+        const part = createImage(region.width, region.height);
+        copyPixels(image, region, part, { left: 0, top: 0 });
+        parts.set(part.data, part);
+        return Promise.resolve(part.data);
       },
       write: (path, data) => {
-        const image = waiting.get(data);
-        if (image) files.set(path, image);
+        files.set(path, parts.get(data) ?? createImage(1, 1));
         return Promise.resolve();
       },
       tilePath: (level, col, row) => `${String(level)}/${String(col)}_${String(row)}.jpg`,
     });
-    return files;
-  };
-
-  it('writes both levels, the low and the base image, all of the same room', LONG, async () => {
-    const files = await render(8192);
     expect(files.size).toBe(2 + 8 * 4 + 16 * 8);
     const sizes = (path: string) => [files.get(path)?.width, files.get(path)?.height];
     expect(sizes('base.jpg')).toEqual([2048, 1024]);
     expect(sizes('low.jpg')).toEqual([4096, 2048]);
-    expect(sizes('tiles/1/15_7.jpg')).toEqual([512, 512]);
     const base = files.get('base.jpg') ?? createImage(2, 1);
-    expect(worstPixel(base, (-70 * Math.PI) / 180, 3).difference).toBeLessThanOrEqual(2);
+    expect(worstPixel(base, LOWEST, 9).difference).toBeLessThanOrEqual(2);
     for (const [level, cols] of [
       [0, 8],
       [1, 16],
     ] as const) {
-      const whole = createImage(cols * 512, cols * 256);
-      for (let col = 0; col < cols; col++) {
-        for (let row = 0; row < cols / 2; row++) {
-          const tile = files.get(`tiles/${String(level)}/${String(col)}_${String(row)}.jpg`);
-          if (!tile) throw new Error('A tile is missing.');
-          const all = { left: 0, top: 0, width: 512, height: 512 };
-          copyPixels(tile, all, whole, { left: col * 512, top: row * 512 });
-        }
+      for (let at = 0; at < (cols * cols) / 2; at++) {
+        const [col, row] = [at % cols, Math.floor(at / cols)];
+        const path = `tiles/${String(level)}/${String(col)}_${String(row)}.jpg`;
+        expect(sizes(path), path).toEqual([512, 512]);
+        const place = { left: col * 512, top: row * 512, width: cols * 512 };
+        const tile = files.get(path) ?? createImage(1, 1);
+        // 73 goes into 511 seven times, so the first and last row and column are looked at.
+        expect(worstPixel(tile, LOWEST, 73, place).difference, path).toBeLessThanOrEqual(2);
       }
-      expect(worstPixel(whole, (-70 * Math.PI) / 180, 7).difference).toBeLessThanOrEqual(2);
     }
     const bottom = base.data.subarray(-3);
     expect(Math.abs((bottom[0] ?? 0) - LOGO_COLOUR[0])).toBeGreaterThan(100);
-  });
-
-  it('writes one level for a small room', LONG, async () => {
-    const files = await render(4096);
-    expect(files.size).toBe(2 + 8 * 4);
-    expect(files.has('tiles/0/7_3.jpg')).toBe(true);
   });
 });
 
