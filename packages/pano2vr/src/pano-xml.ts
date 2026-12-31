@@ -44,6 +44,8 @@ export const MAX_XML_BYTES = 2 * 1024 * 1024;
  * when a face is wider than this, its next smaller level has all the detail we can keep.
  */
 export const MAX_FACE = 4096;
+/** Smaller than any room someone could look around in. */
+const MIN_FACE = 256;
 /** Pano2VR cuts tiles of 256 to 1024 px; tiny tiles would mean many thousands of files. */
 const MIN_TILE = 128;
 const MAX_OVERLAP = 8;
@@ -91,9 +93,11 @@ const readTiles = (panorama: XmlElement, refuse: Refuse) => {
     .sort((a, b) => a - b);
   if (new Set(widths).size !== widths.length) refuse('unexpected_tiles');
   const level = widths.findLastIndex((width) => width <= MAX_FACE);
+  const faceSize = widths[level] ?? 0;
+  if (faceSize < MIN_FACE) refuse('unexpected_tiles');
   return {
     tileUrl,
-    faceSize: widths[level] ?? refuse('unexpected_tiles'),
+    faceSize,
     level,
     tileSize: pixelsOf(input, 'leveltilesize', MIN_TILE, MAX_LEVEL_WIDTH),
     overlap: pixelsOf(input, 'overlap', 0, MAX_OVERLAP),
