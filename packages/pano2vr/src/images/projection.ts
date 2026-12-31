@@ -4,12 +4,10 @@
  * the right, pitch grows upwards (both in radians).
  */
 
-export type RawImage = {
-  readonly width: number;
-  readonly height: number;
-  /** Three bytes per pixel, row by row. */
-  readonly data: Uint8Array;
-};
+import { CHANNELS, type RawImage, createImage } from './raw-image.ts';
+
+/** A constant of this file: the test runner looks an imported one up again for every pixel. */
+const PER_PIXEL: typeof CHANNELS = CHANNELS;
 
 /** The six faces in Pano2VR's order (`cf_0` … `cf_5`), each a square of the same size. */
 export type CubeFaces = readonly [
@@ -22,14 +20,6 @@ export type CubeFaces = readonly [
 ];
 
 export const FACE = { front: 0, right: 1, back: 2, left: 3, up: 4, down: 5 } as const;
-
-const CHANNELS = 3;
-
-export const createImage = (width: number, height: number): RawImage => ({
-  width,
-  height,
-  data: new Uint8Array(width * height * CHANNELS),
-});
 
 /** Reads one colour of the pixel nearest to (x, y), blending the four around it. */
 const bilinear = (
@@ -50,11 +40,11 @@ const bilinear = (
     wrapX ? ((c % width) + width) % width : Math.min(width - 1, Math.max(0, c));
   const a = column(x0);
   const b = column(x0 + 1);
-  for (let channel = 0; channel < CHANNELS; channel++) {
-    const p00 = data[(y0 * width + a) * CHANNELS + channel] ?? 0;
-    const p10 = data[(y0 * width + b) * CHANNELS + channel] ?? 0;
-    const p01 = data[(y1 * width + a) * CHANNELS + channel] ?? 0;
-    const p11 = data[(y1 * width + b) * CHANNELS + channel] ?? 0;
+  for (let channel = 0; channel < PER_PIXEL; channel++) {
+    const p00 = data[(y0 * width + a) * PER_PIXEL + channel] ?? 0;
+    const p10 = data[(y0 * width + b) * PER_PIXEL + channel] ?? 0;
+    const p01 = data[(y1 * width + a) * PER_PIXEL + channel] ?? 0;
+    const p11 = data[(y1 * width + b) * PER_PIXEL + channel] ?? 0;
     const top = p00 + (p10 - p00) * fx;
     const bottom = p01 + (p11 - p01) * fx;
     out[at + channel] = Math.round(top + (bottom - top) * fy);
@@ -92,10 +82,18 @@ export const directionOf = (yaw: number, pitch: number) => ({
   z: Math.cos(pitch) * Math.cos(yaw),
 });
 
-/** Stitches the six faces into one panorama `width` wide and half as high. */
-export const cubeToEquirect = (faces: CubeFaces, width: number): RawImage => {
+/**
+ * `rows` rows, from row `top`, of the panorama the six faces make when it is `width` wide and half
+ * as high. A strip is the same pixels as that part of the whole.
+ */
+export const stitchRows = (
+  faces: CubeFaces,
+  width: number,
+  top: number,
+  rows: number,
+): RawImage => {
   const height = width / 2;
-  const out = createImage(width, height);
+  const out = createImage(width, rows);
   const size = faces[0].width;
   const sinYaw = Float64Array.from({ length: width }, (_, i) =>
     Math.sin(((i + 0.5) / width) * 2 * Math.PI - Math.PI),
@@ -103,8 +101,8 @@ export const cubeToEquirect = (faces: CubeFaces, width: number): RawImage => {
   const cosYaw = Float64Array.from({ length: width }, (_, i) =>
     Math.cos(((i + 0.5) / width) * 2 * Math.PI - Math.PI),
   );
-  for (let row = 0; row < height; row++) {
-    const pitch = Math.PI / 2 - ((row + 0.5) / height) * Math.PI;
+  for (let row = 0; row < rows; row++) {
+    const pitch = Math.PI / 2 - ((top + row + 0.5) / height) * Math.PI;
     const y = Math.sin(pitch);
     const flat = Math.cos(pitch);
     for (let col = 0; col < width; col++) {
@@ -116,7 +114,7 @@ export const cubeToEquirect = (faces: CubeFaces, width: number): RawImage => {
         ((v + 1) / 2) * size - 0.5,
         false,
         out.data,
-        (row * width + col) * CHANNELS,
+        (row * width + col) * PER_PIXEL,
       );
     }
   }
@@ -160,7 +158,7 @@ export const equirectToFlat = (panorama: RawImage, view: FlatView): RawImage => 
         ((Math.PI / 2 - lat) / Math.PI) * panorama.height - 0.5,
         true,
         out.data,
-        (row * width + col) * CHANNELS,
+        (row * width + col) * PER_PIXEL,
       );
     }
   }
