@@ -2,23 +2,8 @@ import type { Photo } from '../listing/photo.ts';
 import type { StaffTour, StaffTourScene } from '../tour/staff-tour.ts';
 import { tilePath } from '../tour/tour.ts';
 import type { I18nText } from '../shared/text.ts';
+import { SAMPLE_MEDIA_ORIGIN, SAMPLE_PHOTO_FILES, SAMPLE_PHOTO_PATH } from './photo-urls.ts';
 import { sampleId } from './random.ts';
-
-/**
- * Sample media lives on a host that cannot exist (`.invalid` is reserved), so a sample URL never
- * reaches a real server. Apps map sample photos to the files in `apps/mobile/assets/samples`.
- */
-export const SAMPLE_MEDIA_ORIGIN = 'https://samples.uplink.invalid';
-
-/** The sample photos in the repo (free Unsplash photos, removed before launch). */
-export const SAMPLE_PHOTO_FILES = ['house-1.jpg', 'house-2.jpg', 'house-3.jpg'] as const;
-export type SamplePhotoFile = (typeof SAMPLE_PHOTO_FILES)[number];
-
-const PHOTO_PATH = `${SAMPLE_MEDIA_ORIGIN}/photos/`;
-
-/** The sample file a URL points at, or undefined for a real photo. */
-export const samplePhotoFile = (url: string): SamplePhotoFile | undefined =>
-  SAMPLE_PHOTO_FILES.find((file) => url === `${PHOTO_PATH}${file}`);
 
 /** A photo of the listing, cycling through the sample files from `offset`. */
 export const samplePhoto = (owner: string, index: number, offset: number): Photo => {
@@ -28,7 +13,7 @@ export const samplePhoto = (owner: string, index: number, offset: number): Photo
     width: 900,
     height: 1125,
     placeholder: null,
-    variants: [{ width: 900, url: `${PHOTO_PATH}${file}` }],
+    variants: [{ width: 900, url: `${SAMPLE_PHOTO_PATH}${file}` }],
   };
 };
 

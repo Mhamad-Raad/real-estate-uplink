@@ -21,3 +21,14 @@ export const PAGES: readonly PerfPage[] = [
   { name: 'Overview', path: '/overview', jsLimitKb: 340 },
   { name: 'Houses list', path: '/houses', jsLimitKb: 340 },
 ];
+
+/**
+ * The script with the sample houses, which nobody downloads once the API serves them. A page that asks
+ * for houses in the browser loads it in the sample run (about 25 KB on 2026-12-31).
+ */
+const SAMPLE_SCRIPT_KB = 26;
+
+/** The limits of the sample run. The run against the real API holds every page to `PAGES`. */
+export const SAMPLE_RUN_PAGES: readonly PerfPage[] = PAGES.map((page) =>
+  page.path === '/houses' ? { ...page, jsLimitKb: page.jsLimitKb + SAMPLE_SCRIPT_KB } : page,
+);

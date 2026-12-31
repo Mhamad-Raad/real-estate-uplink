@@ -27,6 +27,8 @@ Facts only. No secrets, keys, passwords or personal data.
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+- **Owner to review:** the Kurdish and Arabic words of the backup emails
+  (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
@@ -79,13 +81,37 @@ Facts only. No secrets, keys, passwords or personal data.
   - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
     1. `c up -d --build --wait postgres`
     2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
-    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
-    4. `c run --rm migrate`
+    3. `c run --rm migrate`
+    4. the first full backup: `sh infra/staging/backup.sh` (after the migrations, which make the table it
+       writes its result to)
     5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
        (the same one goes in `DATABASE_URL` of `.env.api`)
     6. `c up -d --wait`
+    7. the first owner account, who gets a link to choose a password (and later the backup alerts). The
+       script needs the owner login; it is passed by name, so `ps` and the shell history never show it:
+       `printf 'Migration login: ' && read -rs DATABASE_MIGRATION_URL && export DATABASE_MIGRATION_URL`
+       (type `postgres://uplink:<POSTGRES_PASSWORD>@postgres:5432/uplink_staging`), then
+       `c run --rm -e DATABASE_MIGRATION_URL api node apps/api/src/bootstrap-owner.ts --name "…" --email "…"`,
+       then `unset DATABASE_MIGRATION_URL`
   - the deploy workflow with the API and dashboard images (not written yet);
-  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+  - turn on the outside check: repository variable `STAGING_API_ORIGIN` = `https://<API host>` (GitHub,
+    Settings, Actions variables). Until then `.github/workflows/staging-backups.yml` is skipped. Run it once
+    by hand after setting it, and make sure Cloudflare does not challenge it.
+  - `DATABASE_MIGRATION_URL` must not be in `.env.api`: the API and the worker refuse to start with it in
+    production. `bootstrap-owner` is the one script that takes it.
+- **Backup alerts (#84):** `infra/staging/backup.sh` (cron) writes each run into `backup_runs`, which the API
+  login can only read. The worker looks every minute, in production only, and emails every active owner in
+  their language: the newest run failed, no good run for 26 hours (or never), or pushes of WAL failed for over
+  5 minutes. That last one stays open until a full backup begun after the last failed push succeeds, because
+  pgBackRest throws WAL away past its 4 GiB queue limit and reports success; `sh infra/staging/backup.sh`
+  closes it at once, else the nightly run does. Once per problem, daily while it lasts, and when it is over;
+  a failed email waits 5 minutes, then longer, up to an hour. What the watch knows is one row, `backup_watch`,
+  changed under a lock. `GET /health/backups` reads that row: 503 for an open problem and also when the
+  watch was silent for 10 minutes (so always on a developer's computer, where it does not run). A clock
+  that was ahead for a while does not silence it: stored times more than 2 minutes ahead are brought back, runs
+  are ordered by id, and the first nightly run after it clears a "late" that a wrong date caused. The daily
+  GitHub check asks it, and works without our worker, mail or server. GitHub turns schedules off after 60 days
+  without a commit in a public repo, and emails a warning first
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
   and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
   UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
@@ -316,6 +342,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
   `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
+- 2026-12-31: in the dashboard's browser code, import nothing by value from `@uplink/api-client/sample` or
+  `@uplink/contracts/samples` outside `src/mocks/sample-adapter.ts`: one small helper puts all sample houses
+  back in every page (25 KB). Photo addresses have their own entry, `@uplink/contracts/samples/photo-urls`.
+  A staff method that moves to the API leaves `STILL_SAMPLES` in `src/mocks/real-staff.ts`. The speed check's
+  sample run allows the houses list 26 KB more than the real one, for that script (`budgets.ts`).
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
@@ -485,6 +516,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
   with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
   is refused.
+- 2026-12-30: the Postgres container needs `init: true`. pgBackRest's background push passes to process 1;
+  when that was Postgres, a failed push made it restart the whole database every 10 seconds for as long as the
+  storage was unreachable. Any new compose file with our Postgres image needs it too.
 - 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
   inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
 - 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
@@ -735,6 +769,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
+- A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
+  It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
+- A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`.
+- Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
+  they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
+  calls move to the API, take it out of that list, or it still says it is made up.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
   on a conflict; what was typed stays until Reload (house, company settings, area and
   home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.

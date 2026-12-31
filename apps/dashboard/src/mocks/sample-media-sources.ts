@@ -1,4 +1,4 @@
-import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples';
+import { SAMPLE_MEDIA_ORIGIN } from '@uplink/contracts/samples/photo-urls';
 
 /**
  * Where sample tours are asked for: a host that cannot exist (`.invalid`), which tests answer

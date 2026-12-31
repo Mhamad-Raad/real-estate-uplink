@@ -1,3 +1,4 @@
+import { wireBackupWatch } from './backup-wiring.ts';
 import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
 import {
@@ -13,6 +14,7 @@ import { createLogger } from './shared/infrastructure/logger.ts';
 import { pruneIdempotencyKeys } from './shared/infrastructure/postgres-idempotency-store.ts';
 import { pruneRateLimits } from './shared/infrastructure/postgres-rate-limit-store.ts';
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
+import { createSmtpMailer } from './shared/infrastructure/smtp-mailer.ts';
 import { systemClock } from './shared/kernel/clock.ts';
 import { wireMediaWorker } from './media-wiring.ts';
 
@@ -24,6 +26,7 @@ const start = async (env: Env) => {
   const logger = createLogger({ level: env.LOG_LEVEL, service: 'worker' });
   const database = connectDatabase(env, 'worker', logger);
   const { db } = database;
+  const mailer = createSmtpMailer({ url: env.SMTP_URL, from: env.MAIL_FROM });
   const background = createBackground(logger);
   const boss = createJobQueue({ url: env.DATABASE_URL, service: 'worker', logger });
   await boss.start();
@@ -43,6 +46,11 @@ const start = async (env: Env) => {
     },
     { id: 'media.reportDeadPurges', run: createReportDeadPurges(boss, logger) },
   ];
+  // Only servers take nightly backups; a developer's own database has none to watch.
+  if (env.NODE_ENV === 'production') {
+    const watch = wireBackupWatch({ db, env, mailer, clock: systemClock, logger });
+    jobs.push({ id: 'backups.watch', run: watch });
+  }
   const loop = createJobLoop({ logger, tickMs: TICK_MS, jobs });
   loop.start();
   logger.info({ jobs: jobs.length }, 'worker started');
@@ -50,6 +58,7 @@ const start = async (env: Env) => {
     await loop.stop();
     await boss.stop({ graceful: true, timeout: QUEUE_STOP_MS });
     await background.drain();
+    mailer.close();
     await database.close();
   });
 };

@@ -7,6 +7,7 @@ export {
   createQueryClient,
   shouldRetry,
   UplinkApiProvider,
+  useForgetAnswers,
   useUplinkApi,
 } from './react/provider.tsx';
 /** What decides when loaded data refreshes. A browser tells them itself; the phone app has to. */

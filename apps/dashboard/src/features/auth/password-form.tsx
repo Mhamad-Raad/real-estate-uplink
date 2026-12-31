@@ -1,24 +1,28 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { signInPath } from '@/lib/sign-in-path';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { ForgotLink } from './auth-links';
-import { type AuthProblem, describeProblem, pageAfterSignIn, noticeProblem } from './auth-problems';
+import { type AuthProblem, describeProblem, noticeProblem } from './auth-problems';
 import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
 import { fieldErrorKey, type PasswordForm, passwordFormSchema } from './sign-in-forms';
+import { useOpenDashboard } from './use-open-dashboard';
 
 /** Step one: email and password. Right details lead to the code step, or straight in. */
-export const PasswordStep = () => {
+export const PasswordStep = ({ returnTo }: { readonly returnTo?: Route | undefined }) => {
   const { t } = useTranslation();
   const fieldError = useFieldError();
   const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const router = useRouter();
+  const openDashboard = useOpenDashboard(returnTo);
   const auth = useStaffAuth();
   const [problem, setProblem] = useState<AuthProblem>();
   // Keeps the loader on while the next step opens, so a second press sends nothing.
@@ -34,7 +38,8 @@ export const PasswordStep = () => {
     try {
       const result = await auth.signIn(details);
       setIsLeaving(true);
-      router.push(result.status === 'signedIn' ? pageAfterSignIn(result.session) : '/login/code');
+      if (result.status === 'signedIn') openDashboard(result.session);
+      else router.push(signInPath(returnTo, '/login/code'));
     } catch (error) {
       setProblem(noticeProblem(error));
       resetField('password');

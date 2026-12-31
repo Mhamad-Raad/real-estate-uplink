@@ -9,7 +9,7 @@ import {
   pickText,
   type StaffArea,
 } from '@uplink/contracts';
-import { normalizeSearchText } from '@uplink/i18n';
+import { LOCALES, normalizeSearchText } from '@uplink/i18n';
 
 export type AreaNode = {
   readonly area: StaffArea;
@@ -83,6 +83,12 @@ export const newArea = (kind: AreaKind, parentId: string | null): AreaWrite => (
   centroid: null,
   mapView: null,
 });
+
+/** Whether two versions hold the same values in the fields the editor shows. */
+export const isSameArea = (a: AreaWrite, b: AreaWrite) =>
+  a.parentId === b.parentId &&
+  LOCALES.every((locale) => (a.name[locale] ?? '') === (b.name[locale] ?? '')) &&
+  a.aliases.join('\n') === b.aliases.join('\n');
 
 export const writableArea = (area: StaffArea): AreaWrite => ({
   kind: area.kind,

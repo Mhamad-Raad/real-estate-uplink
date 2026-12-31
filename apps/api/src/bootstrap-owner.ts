@@ -37,7 +37,12 @@ const run = async () => {
     );
   }
   const input = readInput();
-  const env = loadEnv({ ...process.env, DATABASE_URL: migrationUrl });
+  // The one script that runs as the owner: it takes the login itself, as the settings refuse it.
+  const env = loadEnv({
+    ...process.env,
+    DATABASE_URL: migrationUrl,
+    DATABASE_MIGRATION_URL: undefined,
+  });
   const logger = createLogger({ level: env.LOG_LEVEL, service: 'api' });
   const database = connectDatabase(env, 'api', logger);
   const mailer = createSmtpMailer({ url: env.SMTP_URL, from: env.MAIL_FROM });

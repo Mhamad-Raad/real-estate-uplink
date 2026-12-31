@@ -39,7 +39,7 @@ const open = async () => {
     <TranslatorProvider locale="en" words={messages.en}>
       <UplinkApiProvider api={api} queryClient={queryClient}>
         <StaffRoleProvider staff={undefined}>
-          <LeadDetail id={lead.id} />
+          <LeadDetail id={lead.id} onChanged={vi.fn()} />
         </StaffRoleProvider>
       </UplinkApiProvider>
     </TranslatorProvider>,

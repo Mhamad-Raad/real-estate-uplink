@@ -7,7 +7,7 @@ import { measurePages } from './run';
 
 // The same pages and limits against the real API on a throwaway database
 // (playwright.perf-api.config.ts): every signed-in page checks the session with the API on the
-// server first. Areas come from the API, the other pages' data is still sample data.
+// server first. Houses and areas come from the API, the overview's numbers are still sample data.
 const REAL_PAGES = [...PAGES, { name: 'Areas', path: '/areas', jsLimitKb: 340 }];
 
 test('dashboard pages load fast enough on a phone against the real API', async ({
