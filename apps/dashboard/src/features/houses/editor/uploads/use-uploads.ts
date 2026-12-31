@@ -6,11 +6,12 @@ import {
   useRefreshListingMedia,
   useUplinkApi,
 } from '@uplink/api-client';
-import type { MediaContentType, StaffMedia } from '@uplink/contracts';
+import { type MediaContentType, mediaRuleCodes, type StaffMedia } from '@uplink/contracts';
 import { isolate } from '@uplink/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
+import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { checkFile, type UploadKind } from './file-check';
 import { sendFile } from './send-file';
@@ -61,10 +62,15 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     try {
       await api.staff.removeMedia(mediaId);
     } catch (error) {
-      // A part of a file is cleared by the API after an hour. A whole one is there to stay.
+      // A part of a file is cleared by the API after an hour. A whole one may be there to stay, but
+      // only a refusal says that it arrived: all its bytes were sent, not always taken.
       const isGone = isUplinkApiError(error) && error.code === 'NOT_FOUND';
       if (file.isWhole && !isGone) {
-        toast.error(t('dashboardUploads.rows.cancelledLate', { file: isolate(file.name) }));
+        toast.error(
+          refusedRuleOf(error, mediaRuleCodes) === undefined
+            ? t('dashboardUploads.removeProblems.failed')
+            : t('dashboardUploads.rows.cancelledLate', { file: isolate(file.name) }),
+        );
       }
     }
     await refresh();

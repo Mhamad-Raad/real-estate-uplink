@@ -371,11 +371,23 @@ describe('the owner agreement', () => {
     expect(document.body.innerHTML).not.toContain('blob:');
   }, 20_000);
 
-  it('says so when cancelling came too late', async () => {
+  it.each([
+    {
+      why: 'it came too late',
+      error: new UplinkApiError('VALIDATION_FAILED', 'no', {
+        details: { rule: 'agreement_in_use' },
+      }),
+      says: 'had arrived before',
+    },
+    {
+      why: 'the connection is gone',
+      error: new UplinkApiError('NETWORK', 'offline'),
+      says: words.removeProblems.failed,
+    },
+  ])('says so when cancelling does not clear the file: $why', async ({ error, says }) => {
+    vi.mocked(toast.error).mockClear();
     const api = apiAs();
-    vi.spyOn(api.staff, 'removeMedia').mockRejectedValue(
-      new UplinkApiError('VALIDATION_FAILED', 'no', { details: { rule: 'agreement_in_use' } }),
-    );
+    vi.spyOn(api.staff, 'removeMedia').mockRejectedValue(error);
     let finish: () => void = () => undefined;
     const complete = api.staff.completeUpload;
     vi.spyOn(api.staff, 'completeUpload').mockImplementation(async (id) => {
@@ -388,7 +400,7 @@ describe('the owner agreement', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Cancel .*wrong\.pdf/ }));
     finish();
     await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('had arrived before'));
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(says));
     });
   });
 
