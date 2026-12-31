@@ -30,7 +30,7 @@ describe('Overview', () => {
       within(numbers)
         .getByRole('link', { name: /Published houses/ })
         .getAttribute('href'),
-    ).toBe('/houses');
+    ).toBe('/houses?status=published');
     expect(screen.getByRole('group', { name: 'Leads' })).toBeTruthy();
     expect(screen.getAllByRole('img')).toHaveLength(14);
     expect(await screen.findByRole('heading', { name: 'Latest activity' })).toBeTruthy();

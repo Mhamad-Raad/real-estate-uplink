@@ -88,11 +88,14 @@ const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
   return (
     <li className="flex flex-col gap-1 rounded-input border border-line bg-surface p-3">
       <p className="text-body">
-        {t(`dashboardActivity.actions.${entry.action}`, {
-          actor: entry.actor.name,
-          entity: t(`dashboardActivity.entity.${entry.entity}`),
-          label: isolate(entry.entityLabel),
-        })}
+        {/* The settings are one record; its stored label is not a word for people. */}
+        {entry.entity === 'settings'
+          ? t('dashboardActivity.settingsChanged', { actor: entry.actor.name })
+          : t(`dashboardActivity.actions.${entry.action}`, {
+              actor: entry.actor.name,
+              entity: t(`dashboardActivity.entity.${entry.entity}`),
+              label: isolate(entry.entityLabel),
+            })}
       </p>
       {entry.changes.length > 0 && (
         <ul className="flex flex-col gap-0.5 text-caption text-text-2">

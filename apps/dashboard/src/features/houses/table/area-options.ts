@@ -1,4 +1,5 @@
 import { cityIdOf, pickText, type Locale, type StaffArea } from '@uplink/contracts';
+import { ALL_CITIES, cityChoices } from '@/lib/use-cities';
 
 export type AreaOption = { readonly value: string; readonly label: string };
 
@@ -6,9 +7,8 @@ const byLabel = (locale: Locale) => (a: AreaOption, b: AreaOption) =>
   a.label.localeCompare(b.label, locale);
 
 export const cityOptions = (areas: readonly StaffArea[], locale: Locale): AreaOption[] =>
-  areas
-    .filter(({ kind }) => kind === 'city')
-    .map(({ id, name }) => ({ value: id, label: pickText(name, locale) }))
+  cityChoices(areas, locale, ALL_CITIES)
+    .map(({ id, name }) => ({ value: id, label: name }))
     .sort(byLabel(locale));
 
 /** The neighbourhoods of one city; none until a city is picked, so the list stays short. */

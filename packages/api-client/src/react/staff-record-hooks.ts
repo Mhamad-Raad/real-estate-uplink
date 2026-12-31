@@ -13,8 +13,15 @@ import type {
   UpdateStaffRequest,
   UpdateSubmissionRequest,
 } from '@uplink/contracts';
+import { isUplinkApiError } from '../errors.ts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
+
+const useRefresh = () => {
+  const client = useQueryClient();
+  return (keys: readonly QueryKey[]) =>
+    Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+};
 
 /**
  * A staff write: on success it refreshes what it changed, the Overview numbers and the activity
@@ -23,22 +30,34 @@ import { useUplinkApi } from './provider.tsx';
 const useStaffWrite = <Variables, Result>(
   write: (variables: Variables) => Promise<Result>,
   changed: readonly QueryKey[],
+  onError?: (error: Error) => void,
 ) => {
-  const client = useQueryClient();
+  const refresh = useRefresh();
   return useMutation({
     mutationFn: write,
-    onSuccess: () =>
-      Promise.all(
-        [...changed, queryKeys.staff.overview(), queryKeys.staff.activity()].map((queryKey) =>
-          client.invalidateQueries({ queryKey }),
-        ),
-      ),
+    onSuccess: () => refresh([...changed, queryKeys.staff.overview(), queryKeys.staff.activity()]),
+    ...(onError !== undefined && { onError }),
+  });
+};
+
+/**
+ * A write to one lead or submission. When someone else changed it first, the record and the lists
+ * that show it are read again, so the next try sends the newest version.
+ */
+const useInboxWrite = <Variables, Result>(
+  write: (variables: Variables) => Promise<Result>,
+  changed: readonly QueryKey[],
+) => {
+  const refresh = useRefresh();
+  return useStaffWrite(write, changed, (error) => {
+    // Not awaited: the message about the conflict must not wait for the lists.
+    if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') void refresh(changed);
   });
 };
 
 export const useUpdateSubmission = (id: string) => {
   const api = useUplinkApi();
-  return useStaffWrite(
+  return useInboxWrite(
     (request: UpdateSubmissionRequest) => api.staff.updateSubmission(id, request),
     [queryKeys.staff.submissions(), queryKeys.staff.submission(id)],
   );
@@ -46,7 +65,7 @@ export const useUpdateSubmission = (id: string) => {
 
 export const useUpdateLead = (id: string) => {
   const api = useUplinkApi();
-  return useStaffWrite(
+  return useInboxWrite(
     (request: UpdateLeadRequest) => api.staff.updateLead(id, request),
     [queryKeys.staff.leads(), queryKeys.staff.lead(id)],
   );

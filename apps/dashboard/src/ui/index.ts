@@ -4,7 +4,7 @@ export { Button } from './button';
 export { buttonStyles, focusRing } from './button-styles';
 export { ChoiceGroup } from './choice-group';
 export { cn } from './cn';
-export { ComingSoon } from './coming-soon';
+export { Fact } from './fact';
 export { Field, type ControlProps } from './field';
 export { Input, Textarea } from './input';
 export { HouseMark } from './house-mark';

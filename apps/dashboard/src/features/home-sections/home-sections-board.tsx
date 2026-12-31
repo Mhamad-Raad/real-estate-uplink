@@ -76,7 +76,7 @@ export const HomeSectionsBoard = () => {
         {editing && (
           <SectionEditor
             key={editing.section?.id ?? 'new'}
-            section={editing.section}
+            opened={editing.section}
             onDone={close}
           />
         )}

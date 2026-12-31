@@ -32,7 +32,6 @@ export const dashboardShell = {
       changed:
         'Someone else signed in here, or your role changed. Copy what you typed, then reload the page.',
     },
-    soon: { title: 'This part is coming soon', body: 'We build it in the next step.' },
     notFound: {
       title: 'This page does not exist',
       body: 'The link is wrong or the page was removed.',
