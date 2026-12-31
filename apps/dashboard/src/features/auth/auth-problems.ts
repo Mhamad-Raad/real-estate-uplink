@@ -1,5 +1,4 @@
 import { isUplinkApiError } from '@uplink/api-client';
-import type { StaffSession } from '@uplink/contracts';
 import type { TFunction } from 'i18next';
 
 /** What went wrong in a sign-in or account step, as the screen tells it. */
@@ -99,7 +98,3 @@ export const describeProblem = (
 /** Two-factor is on already: the answer to the first code was lost, or another tab did it. */
 export const isTwoFactorAlreadyOn = (error: unknown) =>
   isUplinkApiError(error) && error.code === 'TWO_FACTOR_ALREADY_ENABLED';
-
-/** Where a full sign-in leads: an owner or admin without two-factor sets it up first. */
-export const pageAfterSignIn = (session: StaffSession) =>
-  session.twoFactorSetupRequired ? ('/login/two-factor' as const) : ('/overview' as const);

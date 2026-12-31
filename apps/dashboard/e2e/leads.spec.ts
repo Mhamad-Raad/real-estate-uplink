@@ -20,6 +20,13 @@ const openInEnglish = async (page: Page, context: BrowserContext) => {
 const column = (page: Page, status: string) =>
   page.getByRole('region', { name: BOARD }).getByRole('region', { name: status, exact: true });
 
+/** A choice in the panel shows once it is saved, and the panel can be closed again. */
+const saved = async (page: Page, name: string, choice: string) => {
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('combobox', { name })).toHaveText(choice);
+  await expect(panel.getByRole('button', { name: 'Close' })).toBeEnabled();
+};
+
 /** Drags the first new lead to the Contacted column. */
 const dragToContacted = async (page: Page) => {
   const handle = column(page, 'New')
@@ -73,10 +80,10 @@ test.describe('in English', () => {
     await expect(page.getByText('Lead updated').first()).toBeVisible();
     await page.getByRole('combobox', { name: 'Assigned to' }).last().click();
     await page.getByRole('option', { name: 'Shilan Sample' }).click();
-    await expect(panel.getByRole('combobox', { name: 'Status' })).toBeEnabled();
+    await saved(page, 'Assigned to', 'Shilan Sample');
     await page.getByRole('combobox', { name: 'Status' }).click();
     await page.getByRole('option', { name: 'Negotiating' }).click();
-    await expect(panel.getByRole('combobox', { name: 'Status' })).toBeEnabled();
+    await saved(page, 'Status', 'Negotiating');
     await expect(panel.getByLabel('Notes')).toHaveValue('Wants to visit on Friday.');
     await page.keyboard.press('Escape');
     await expect(column(page, 'Negotiating').getByRole('button', { name })).toBeVisible();

@@ -780,6 +780,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
+- A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
+  It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
+- A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`.
+- Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
+  they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
+  calls move to the API, take it out of that list, or it still says it is made up.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
   on a conflict; what was typed stays until Reload (house, company settings, area and
   home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.

@@ -13,6 +13,12 @@ import { PasswordStep } from './password-form';
 import { TwoFactorSetup } from './two-factor-setup';
 
 const push = vi.fn();
+const loadPage = vi.fn<(path: string) => void>();
+vi.mock('@/lib/load-page', () => ({
+  loadPage: (path: string) => {
+    loadPage(path);
+  },
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 const { email, setupEmail, password, code, backupCode, resetToken } = SAMPLE_STAFF_AUTH;
@@ -36,6 +42,7 @@ const signedInAt = async (auth: StaffAuthApi, who: string) => {
 
 beforeEach(() => {
   push.mockReset();
+  loadPage.mockReset();
 });
 
 describe('password step', () => {
@@ -107,6 +114,18 @@ describe('password step', () => {
 });
 
 describe('code step', () => {
+  it('loads the page to come back to afresh', async () => {
+    const auth = createSampleStaffAuth();
+    await signedInAt(auth, email);
+    show(<CodeStep returnTo="/areas" />, auth);
+    type('Six-digit code', code);
+    press('Sign in');
+    await vi.waitFor(() => {
+      expect(loadPage).toHaveBeenCalledWith('/areas');
+    });
+    expect(push).not.toHaveBeenCalled();
+  });
+
   it('keeps Latin digits from Arabic-Indic typing and signs in', async () => {
     const auth = createSampleStaffAuth();
     await signedInAt(auth, email);
@@ -119,7 +138,7 @@ describe('code step', () => {
     expect(input.value).toBe(code);
     press('Sign in');
     await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/overview');
+      expect(loadPage).toHaveBeenCalledWith('/overview');
     });
     expect(verify).toHaveBeenCalledWith({ method: 'totp', code });
   });
@@ -135,7 +154,7 @@ describe('code step', () => {
     type('Backup code', backupCode);
     press('Sign in');
     await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/overview');
+      expect(loadPage).toHaveBeenCalledWith('/overview');
     });
   });
 
@@ -188,7 +207,7 @@ describe('two-factor setup', () => {
     type('Six-digit code', code);
     press('Turn on');
     await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/overview');
+      expect(loadPage).toHaveBeenCalledWith('/overview');
     });
     expect((await auth.getSession())?.staff.hasTotp).toBe(true);
   });
@@ -224,7 +243,7 @@ describe('two-factor setup that is already done', () => {
     type('Six-digit code', code);
     press('Turn on');
     await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/overview');
+      expect(loadPage).toHaveBeenCalledWith('/overview');
     });
     expect(screen.getByRole('alert').textContent).toBe('');
   });
@@ -237,7 +256,7 @@ describe('two-factor setup that is already done', () => {
     type('Password', password);
     press('Start');
     await vi.waitFor(() => {
-      expect(push).toHaveBeenCalledWith('/overview');
+      expect(loadPage).toHaveBeenCalledWith('/overview');
     });
     expect(screen.getByRole('alert').textContent).toBe('');
   });

@@ -45,7 +45,8 @@ const useBase = (
   reset: (tour: StaffTour) => void,
 ) => {
   const [base, setBase] = useState(saved);
-  const isNewer = !isSaving && saved.version !== base.version;
+  // Right after a save the page may still hold the older tour: only a newer version is news.
+  const isNewer = !isSaving && saved.version > base.version;
   if (isNewer && isSameTour(draft, base)) {
     setBase(saved);
     reset(saved);

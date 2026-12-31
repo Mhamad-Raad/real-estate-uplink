@@ -21,7 +21,8 @@ const useOrderedHouse = (listing: StaffListing, isSaving: boolean) => {
   const [base, setBase] = useState(listing);
   const [trouble, setTrouble] = useState<SaveTrouble>(null);
   // While a save runs, its own result reaches the cache before the save settles; wait for it.
-  if (listing.version !== base.version && !isSaving) {
+  // Right after it, the page may still hold the older one: only a newer version is news.
+  if (listing.version > base.version && !isSaving) {
     // Unchanged here, or the same as ours (our own save landing first): theirs is the order.
     const isTheirs = sameOrder(order, base.photos) || sameOrder(order, listing.photos);
     const next = isTheirs ? listing.photos : rebaseOrder(order, base.photos, listing.photos);
