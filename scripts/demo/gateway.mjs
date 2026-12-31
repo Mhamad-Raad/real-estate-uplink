@@ -1,4 +1,5 @@
 import { createServer, request } from 'node:http';
+import { pipeline } from 'node:stream/promises';
 
 /**
  * The one address phones on the same Wi-Fi use during a demo. The API, the storage and the
@@ -23,6 +24,11 @@ const PASSED_BACK = [
   'vary',
   'x-request-id',
 ];
+
+/** Longer than any answer rests, shorter than a visitor waits. */
+const TIME_LIMIT_MS = 15_000;
+/** Enough for a few phones, and not for a flood. */
+const MAX_CONNECTIONS = 200;
 
 const pick = (headers, names) =>
   Object.fromEntries(names.flatMap((name) => (headers[name] ? [[name, headers[name]]] : [])));
@@ -49,25 +55,25 @@ const sendText = async (answer, response, headers, rewrite) => {
   response.writeHead(answer.statusCode, { ...headers, 'content-length': body.length }).end(body);
 };
 
-const passBack = (answer, response, rewrite) => {
+const passBack = async (answer, response, { isHead, rewrite }) => {
   const headers = pick(answer.headers, PASSED_BACK);
-  if (answer.headers['content-type']?.startsWith('application/json')) {
-    return sendText(answer, response, headers, rewrite);
-  }
-  const length = pick(answer.headers, ['content-length']);
+  const isRewritten = answer.headers['content-type']?.startsWith('application/json') === true;
+  if (isRewritten && !isHead) return sendText(answer, response, headers, rewrite);
+  // The length of a rewritten answer is not known from its head alone.
+  const length = isRewritten ? {} : pick(answer.headers, ['content-length']);
   response.writeHead(answer.statusCode, { ...headers, ...length });
-  answer.pipe(response);
-  return Promise.resolve();
+  // Unlike `pipe`, this also ends the phone's side when the storage breaks off.
+  return pipeline(answer, response);
 };
 
 /**
- * @param {{ host: string, port: number, api: string, storage: string }} options `api` and
- * `storage` are origins on this computer.
+ * @param {{ host: string, port: number, api: string, storage: string, timeLimitMs?: number }} options
+ * `api` and `storage` are origins on this computer. `timeLimitMs` is how long they may be silent.
  */
-export const createGateway = ({ host, port, api, storage }) => {
+export const createGateway = ({ host, port, api, storage, timeLimitMs = TIME_LIMIT_MS }) => {
   const own = `http://${host}:${port}`;
   const rewrite = (text) => text.replaceAll(`${storage}${PUBLIC_MEDIA}`, `${own}${PUBLIC_MEDIA}`);
-  return createServer((incoming, response) => {
+  const server = createServer((incoming, response) => {
     // Another name for this address would let any web page read through a visitor's browser.
     if (incoming.headers.host !== `${host}:${port}`) return refuse(response, 421);
     if (incoming.method !== 'GET' && incoming.method !== 'HEAD') return refuse(response, 405);
@@ -79,14 +85,22 @@ export const createGateway = ({ host, port, api, storage }) => {
       // The API counts requests by address (it runs with TRUST_PROXY=1).
       'x-forwarded-for': incoming.socket.remoteAddress ?? '',
     };
+    const isHead = incoming.method === 'HEAD';
     const outgoing = request(target, { method: incoming.method, headers }, (answer) => {
-      passBack(answer, response, rewrite).catch(() => response.destroy());
+      passBack(answer, response, { isHead, rewrite }).catch(() => response.destroy());
+    });
+    let isLate = false;
+    outgoing.setTimeout(timeLimitMs, () => {
+      isLate = true;
+      outgoing.destroy();
     });
     outgoing.on('error', () => {
       if (response.headersSent) response.destroy();
-      else refuse(response, 502);
+      else refuse(response, isLate ? 504 : 502);
     });
     response.on('close', () => outgoing.destroy());
     outgoing.end();
   });
+  server.maxConnections = MAX_CONNECTIONS;
+  return server;
 };

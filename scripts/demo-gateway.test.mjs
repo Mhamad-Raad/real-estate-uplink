@@ -121,6 +121,57 @@ test('everything else stays on this computer', async () => {
   assert.equal(seen.length, count);
 });
 
+/** A gateway in front of a storage that behaves badly. */
+const gatewayTo = async (handler) => {
+  const own = await freePort();
+  const broken = `http://${HOST}:${await listen(createServer(handler))}`;
+  const gateway = createGateway({
+    host: HOST,
+    port: own,
+    api: broken,
+    storage: broken,
+    timeLimitMs: 200,
+  });
+  servers.push(gateway);
+  await new Promise((resolve) => gateway.listen(own, HOST, resolve));
+  return `http://${HOST}:${own}`;
+};
+const inTime = (url) => fetch(url, { signal: AbortSignal.timeout(3000) });
+
+for (const path of ['/uplink-media-public/a.jpg', '/v1/public/areas']) {
+  test(`${path}: an answer that breaks off ends for the phone too`, async () => {
+    const type = path.endsWith('.jpg') ? 'image/jpeg' : 'application/json';
+    const gateway = await gatewayTo((_incoming, response) => {
+      response.writeHead(200, { 'content-type': type, 'content-length': 1000 });
+      response.write('[1');
+      setTimeout(() => response.destroy(), 20);
+    });
+    const ended = inTime(`${gateway}${path}`).then((answer) => answer.arrayBuffer());
+    await assert.rejects(ended, (error) => error.name !== 'TimeoutError');
+  });
+
+  test(`${path}: an answer that stops half way ends in time`, async () => {
+    const type = path.endsWith('.jpg') ? 'image/jpeg' : 'application/json';
+    const gateway = await gatewayTo((_incoming, response) => {
+      response.writeHead(200, { 'content-type': type, 'content-length': 1000 });
+      response.write('[1');
+    });
+    const ended = inTime(`${gateway}${path}`).then((answer) => answer.arrayBuffer());
+    await assert.rejects(ended, (error) => error.name !== 'TimeoutError');
+  });
+
+  test(`${path}: no answer at all is a 504`, async () => {
+    const gateway = await gatewayTo(() => {});
+    assert.equal((await inTime(`${gateway}${path}`)).status, 504);
+  });
+}
+
+test('HEAD does not claim that an answer of the API is empty', async () => {
+  const answer = await ask('/v1/public/areas', { method: 'HEAD' });
+  assert.equal(answer.status, 200);
+  assert.notEqual(answer.headers['content-length'], '0');
+});
+
 test('an API that is not up yet is a 502', async () => {
   const [own, closed] = [await freePort(), await freePort()];
   const gateway = createGateway({

@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -15,7 +15,8 @@ import { lanAddresses } from './demo/lan-address.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LOGS = join(ROOT, 'node_modules/.cache/uplink-demo');
 const API = 'http://127.0.0.1:4000';
-const STORAGE = 'http://127.0.0.1:59000';
+// The port `pnpm db:up` gives the storage (infra/docker/compose.local.yml).
+const STORAGE = `http://127.0.0.1:${process.env.UPLINK_S3_PORT || '59000'}`;
 const DASHBOARD = 'http://localhost:3000';
 const MAIL = 'http://localhost:58025';
 const PORTS = { api: 4000, dashboard: 3000, gateway: 4100 };
@@ -42,6 +43,16 @@ const readInput = () => {
   return values;
 };
 
+/** Stops before anything starts unless every setting the servers will read stays on this computer. */
+const assertLocalSettings = () => {
+  const check = join(ROOT, 'scripts/demo/check-settings.mjs');
+  const { status } = spawnSync(process.execPath, ['--env-file-if-exists=.env', check], {
+    cwd: ROOT,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  if (status !== 0) throw new DemoError('The demo did not start.');
+};
+
 const chooseHost = (wanted) => {
   const found = lanAddresses();
   if (wanted !== undefined && !found.includes(wanted)) {
@@ -61,6 +72,26 @@ const assertFree = (name, port, host) =>
     probe.listen(port, host, () => probe.close(resolve));
   });
 
+/** What still runs, as the process ids to stop; a negative one is a whole group. */
+const running = new Set();
+
+const track = (child, pid) => {
+  if (pid === undefined) return;
+  running.add(pid);
+  child.once('exit', () => running.delete(pid));
+};
+
+const stopAll = () => {
+  for (const pid of running) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch (error) {
+      // It ended a moment ago; the others still have to stop.
+      if (error?.code !== 'ESRCH') throw error;
+    }
+  }
+};
+
 /** Runs one step to its end, with its output on the screen. */
 const run = (args, env = {}) =>
   new Promise((resolve, reject) => {
@@ -69,14 +100,13 @@ const run = (args, env = {}) =>
       stdio: 'inherit',
       env: { ...process.env, ...env },
     });
+    track(child, child.pid);
     child.once('error', reject);
     child.once('exit', (code) => {
       if (code === 0) resolve();
       else reject(new DemoError(`\`pnpm ${args.slice(0, 3).join(' ')}\` failed, see above.`));
     });
   });
-
-const children = new Set();
 
 /** Starts a server that runs until the demo ends, with its output in a file. */
 const start = (name, args, env) => {
@@ -90,17 +120,11 @@ const start = (name, args, env) => {
   const log = createWriteStream(join(LOGS, `${name}.log`));
   child.stdout.pipe(log, { end: false });
   child.stderr.pipe(log, { end: false });
-  children.add(child);
+  track(child, child.pid && -child.pid);
+  child.once('error', (error) => say(`${name} did not start: ${error.message}`));
   child.once('exit', () => {
-    children.delete(child);
     say(`${name} has stopped. Its output: ${log.path}`);
   });
-};
-
-const stopAll = () => {
-  for (const { pid } of children) {
-    if (pid !== undefined) process.kill(-pid, 'SIGTERM');
-  }
 };
 
 const waitFor = async (name, url) => {
@@ -139,6 +163,7 @@ const startServers = async (host) => {
     // The dashboard and the gateway both say which address they were called from.
     TRUST_PROXY: '1',
     DASHBOARD_ORIGIN: DASHBOARD,
+    S3_ENDPOINT: STORAGE,
     MEDIA_PUBLIC_ORIGIN: `${STORAGE}/uplink-media-public`,
   });
   const dashboard = ['--filter', '@uplink/dashboard', 'dev', '--hostname', '127.0.0.1'];
@@ -158,6 +183,7 @@ const startServers = async (host) => {
 
 const main = async () => {
   const input = readInput();
+  assertLocalSettings();
   const host = chooseHost(input.host);
   await assertFree('API', PORTS.api, '127.0.0.1');
   await assertFree('dashboard', PORTS.dashboard, '127.0.0.1');
