@@ -3,7 +3,7 @@ import { describeError } from '../../../shared/kernel/describe-error.ts';
 import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { Mailer, MailMessage } from '../../../shared/kernel/mailer.ts';
 import { planAlerts, settleAlert } from '../domain/alert-plan.ts';
-import { observeBackups } from '../domain/backup-watch.ts';
+import { observeBackups, withoutFuture } from '../domain/backup-watch.ts';
 import { problemEmail, recoveredEmail } from './backup-emails.ts';
 import type { AlertRecipient, BackupRecords, WatchStore } from './ports.ts';
 
@@ -39,7 +39,7 @@ export const createWatchBackups = (deps: WatchBackupsDependencies) => {
   return async () => {
     // The moment comes first: what is read after it is at least that new.
     const now = clock.now();
-    const facts = await records.read();
+    const facts = withoutFuture(await records.read(), now);
     const recipients = await deps.recipients();
     const ids = recipients.map(({ id }) => id);
     const { open, alerts } = await store.update((before) => {

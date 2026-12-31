@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, index, jsonb, pgTable, smallint } from 'drizzle-orm/pg-core';
-import { at, id } from './columns.ts';
+import { bigint, boolean, check, index, jsonb, pgTable, smallint } from 'drizzle-orm/pg-core';
+import { at } from './columns.ts';
 
 /**
  * One row per nightly backup, good or failed, written by the server's backup script
@@ -10,12 +10,13 @@ import { at, id } from './columns.ts';
 export const backupRuns = pgTable(
   'backup_runs',
   {
-    id: id(),
+    // Counts up, so the newest run is known even when the server's clock was wrong.
+    id: bigint({ mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
     startedAt: at().notNull(),
     finishedAt: at().notNull().defaultNow(),
     succeeded: boolean().notNull(),
   },
-  (t) => [index().on(t.succeeded, t.finishedAt)],
+  (t) => [index().on(t.succeeded, t.id)],
 );
 
 /**

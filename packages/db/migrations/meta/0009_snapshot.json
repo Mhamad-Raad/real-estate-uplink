@@ -1,5 +1,5 @@
 {
-  "id": "8b2ddc09-6b40-4a13-876f-6c0fab7a52ce",
+  "id": "443f5123-e0a5-431c-96eb-533e62ec85fa",
   "prevId": "04527032-f867-4b06-94ea-cb2b08395341",
   "version": "7",
   "dialect": "postgresql",
@@ -332,10 +332,20 @@
       "columns": {
         "id": {
           "name": "id",
-          "type": "uuid",
+          "type": "bigint",
           "primaryKey": true,
           "notNull": true,
-          "default": "uuidv7()"
+          "identity": {
+            "type": "always",
+            "name": "backup_runs_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
         },
         "started_at": {
           "name": "started_at",
@@ -358,8 +368,8 @@
         }
       },
       "indexes": {
-        "backup_runs_succeeded_finished_at_index": {
-          "name": "backup_runs_succeeded_finished_at_index",
+        "backup_runs_succeeded_id_index": {
+          "name": "backup_runs_succeeded_id_index",
           "columns": [
             {
               "expression": "succeeded",
@@ -368,7 +378,7 @@
               "nulls": "last"
             },
             {
-              "expression": "finished_at",
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

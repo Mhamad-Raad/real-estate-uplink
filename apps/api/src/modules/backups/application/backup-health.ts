@@ -43,7 +43,9 @@ export const createGetBackupHealth = (options: BackupHealthOptions): GetBackupHe
 
   return () => {
     const now = clock.now().getTime();
-    if (kept === undefined || now - kept.at >= keepMs) kept = { at: now, answer: ask() };
+    const age = kept === undefined ? keepMs : now - kept.at;
+    // Below zero the clock was put back.
+    if (kept === undefined || age >= keepMs || age < 0) kept = { at: now, answer: ask() };
     return kept.answer;
   };
 };

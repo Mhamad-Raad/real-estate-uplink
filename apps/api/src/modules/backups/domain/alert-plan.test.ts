@@ -94,6 +94,47 @@ describe('planAlerts', () => {
     expect(planAlerts(first.state, ['a'], at(0)).alerts).toEqual([]);
   });
 
+  it('tries at once for a problem that opens while an address waits', () => {
+    const { round, rejected } = office(['a']);
+    rejected.add('a');
+    round(0, open(['late', 0]));
+    expect(round(1, open(['late', 0]))).toEqual([]);
+    expect(round(2, open(['late', 0], ['failed', 2]))).toEqual(['a problem']);
+    expect(round(3, open(['late', 0], ['failed', 2]))).toEqual([]);
+  });
+
+  it('keeps what a newer email said when an older one arrives after it', () => {
+    const [first, both] = [open(['late', 0]), open(['late', 0], ['failed', 1])];
+    const older = planAlerts({ ...NOTHING_SEEN, open: first }, ['a'], at(0));
+    const newer = planAlerts({ ...older.state, open: both }, ['a'], at(1));
+    expect(newer.alerts).toHaveLength(1);
+    // The older one arrives while the newer one is still on its way: nobody sends a third.
+    const between = settleAlert(newer.state, 'a', first, at(0));
+    expect(planAlerts(between, ['a'], at(2)).alerts).toEqual([]);
+    const settled = settleAlert(settleAlert(newer.state, 'a', both, at(1)), 'a', first, at(0));
+    expect(planAlerts(settled, ['a'], at(60)).alerts).toEqual([]);
+  });
+
+  it('writes nothing twice after the clock was ahead, and repeats a day later', () => {
+    const MONTH = 30 * DAY;
+    const { round } = office(['a']);
+    expect(round(MONTH, open(['late', MONTH]))).toEqual(['a problem']);
+    expect(round(0, open(['late', MONTH]))).toEqual([]);
+    expect(round(DAY - 1, open(['late', MONTH]))).toEqual([]);
+    expect(round(DAY, open(['late', MONTH]))).toEqual(['a problem']);
+  });
+
+  it('tries a failed email again within the usual wait after the clock was ahead', () => {
+    const MONTH = 30 * DAY;
+    const { round, rejected } = office(['a']);
+    rejected.add('a');
+    round(MONTH, open(['late', MONTH]));
+    expect(round(0, open(['late', MONTH]))).toEqual([]);
+    expect(round(4, open(['late', MONTH]))).toEqual([]);
+    expect(round(5, open(['late', MONTH]))).toEqual(['a problem']);
+    expect(round(6, open(['late', MONTH]))).toEqual([]);
+  });
+
   it('forgets someone who is no longer an owner', () => {
     const { round, owners, state } = office(['a', 'b']);
     round(0, open(['late', 0]));

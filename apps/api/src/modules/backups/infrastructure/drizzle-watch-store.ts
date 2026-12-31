@@ -21,7 +21,7 @@ const stateSchema = z.object({
           problems,
           at: date.nullable(),
           attempts: z.int().min(0),
-          retryAt: date.nullable(),
+          triedAt: date.nullable(),
         }),
       ]),
     )

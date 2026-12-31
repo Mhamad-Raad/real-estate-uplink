@@ -13,17 +13,18 @@ const toDate = (ms: number | null) => (ms === null ? null : new Date(ms));
 /** The runs the backup script wrote down, and Postgres's own count of what it sent. */
 export const createDrizzleBackupRecords = (db: Database): BackupRecords => ({
   read: async () => {
-    const newest = async (succeeded: boolean) => {
-      const [run] = await db
-        .select({ startedAt: backupRuns.startedAt, finishedAt: backupRuns.finishedAt })
-        .from(backupRuns)
-        .where(eq(backupRuns.succeeded, succeeded))
-        .orderBy(desc(backupRuns.finishedAt))
-        .limit(1);
-      return run ?? null;
-    };
-    const lastGood = await newest(true);
-    const lastFailed = await newest(false);
+    // In the order they were written: a wrong clock can date a run into the future.
+    const [newest] = await db
+      .select({ succeeded: backupRuns.succeeded })
+      .from(backupRuns)
+      .orderBy(desc(backupRuns.id))
+      .limit(1);
+    const [lastGood] = await db
+      .select({ startedAt: backupRuns.startedAt, finishedAt: backupRuns.finishedAt })
+      .from(backupRuns)
+      .where(eq(backupRuns.succeeded, true))
+      .orderBy(desc(backupRuns.id))
+      .limit(1);
     const archiver = await db.execute<ArchiverRow>(sql`
       select current_setting('archive_mode') <> 'off' as is_on,
         (extract(epoch from last_archived_time) * 1000)::float8 as last_archived_ms,
@@ -32,8 +33,8 @@ export const createDrizzleBackupRecords = (db: Database): BackupRecords => ({
     const [wal] = archiver.rows;
     if (wal === undefined) throw new Error('pg_stat_archiver returned no row');
     return {
-      lastGood,
-      lastFailedAt: lastFailed?.finishedAt ?? null,
+      lastGood: lastGood ?? null,
+      didNewestFail: newest?.succeeded === false,
       wal: {
         isOn: wal.is_on,
         lastArchivedAt: toDate(wal.last_archived_ms),

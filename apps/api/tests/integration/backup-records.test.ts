@@ -32,7 +32,7 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
   it('knows of no backup at first, and that this server archives nothing', async () => {
     expect(await createDrizzleBackupRecords(api.db).read()).toEqual({
       lastGood: null,
-      lastFailedAt: null,
+      didNewestFail: false,
       wal: { isOn: false, lastArchivedAt: null, lastFailedAt: null },
     });
   });
@@ -49,8 +49,24 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
     );
     expect(await createDrizzleBackupRecords(api.db).read()).toMatchObject({
       lastGood: { startedAt: at(28), finishedAt: at(28) },
-      lastFailedAt: at(29),
+      didNewestFail: true,
     });
+  });
+
+  it('goes by the order of the runs, not by a date a wrong clock wrote', async () => {
+    const ahead = new Date(Date.UTC(2027, 0, 30));
+    const run = (at: Date, succeeded: boolean) =>
+      owner.db.insert(backupRuns).values({ startedAt: at, finishedAt: at, succeeded });
+    const today = new Date(Date.UTC(2026, 11, 28, 12));
+    await run(ahead, true);
+    await run(today, true);
+    const records = createDrizzleBackupRecords(api.db);
+    expect(await records.read()).toMatchObject({
+      lastGood: { finishedAt: today },
+      didNewestFail: false,
+    });
+    await run(new Date(Date.UTC(2026, 11, 29, 0, 35)), false);
+    expect(await records.read()).toMatchObject({ didNewestFail: true });
   });
 
   it('writes to the active owners only, once with two workers, and remembers it', async () => {
@@ -82,6 +98,6 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
     const state = await store.read();
     expect(state?.checkedAt).toEqual(new Date(time));
     expect([...(state?.open.keys() ?? [])]).toEqual(['failed']);
-    expect([...(state?.told.values() ?? [])]).toMatchObject([{ attempts: 0, retryAt: null }]);
+    expect([...(state?.told.values() ?? [])]).toMatchObject([{ attempts: 0, triedAt: null }]);
   });
 });

@@ -1,5 +1,5 @@
 CREATE TABLE "backup_runs" (
-	"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "backup_runs_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
 	"started_at" timestamp with time zone NOT NULL,
 	"finished_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"succeeded" boolean NOT NULL
@@ -11,7 +11,7 @@ CREATE TABLE "backup_watch" (
 	CONSTRAINT "backup_watch_one_row" CHECK ("backup_watch"."id" = 1)
 );
 --> statement-breakpoint
-CREATE INDEX "backup_runs_succeeded_finished_at_index" ON "backup_runs" USING btree ("succeeded","finished_at");--> statement-breakpoint
+CREATE INDEX "backup_runs_succeeded_id_index" ON "backup_runs" USING btree ("succeeded","id");--> statement-breakpoint
 -- The app role gets every privilege on new tables (migration 0003). The runs it may only read, so it
 -- cannot claim a backup that was never made; the watch's own notes it may write.
 DO $$

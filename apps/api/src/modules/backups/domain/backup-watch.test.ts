@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type BackupFacts,
   type BackupProblem,
+  isAllWell,
   NOTHING_SEEN,
   observeBackups,
   type WatchState,
@@ -12,7 +13,7 @@ const start = new Date('2026-12-30T12:00:00Z').getTime();
 const at = (minutes: number) => new Date(start + minutes * 60_000);
 const healthy: BackupFacts = {
   lastGood: { startedAt: at(-660), finishedAt: at(-655) },
-  lastFailedAt: null,
+  didNewestFail: false,
   wal: { isOn: true, lastArchivedAt: at(-1), lastFailedAt: null },
 };
 const openIn = (state: WatchState) => [...state.open.keys()];
@@ -55,17 +56,17 @@ describe('the nightly backup', () => {
 
   it('reports a failed run at once, until a later one succeeds', () => {
     const day = watching();
-    expect(day.see(0, { lastFailedAt: at(0) })).toEqual(['failed']);
-    expect(day.see(10, { lastFailedAt: at(0), ...good(5) })).toEqual([]);
+    expect(day.see(0, { didNewestFail: true })).toEqual(['failed']);
+    expect(day.see(10, good(5))).toEqual([]);
   });
 
   it('remembers since when a problem is open, and starts anew when it returns', () => {
     const day = watching();
-    day.see(0, { lastFailedAt: at(0) });
-    day.see(1, { lastFailedAt: at(0) });
+    day.see(0, { didNewestFail: true });
+    day.see(1, { didNewestFail: true });
     expect(day.state().open.get('failed')).toEqual(at(0));
-    day.see(3, { lastFailedAt: at(0), ...good(1) });
-    day.see(5, { lastFailedAt: at(5), ...good(1) });
+    day.see(3, good(1));
+    day.see(5, { didNewestFail: true });
     expect(day.state().open.get('failed')).toEqual(at(5));
   });
 });
@@ -141,10 +142,59 @@ describe('changes on their way to the storage', () => {
     expect(day.see(6, off)).toEqual(['changesNotSaved']);
   });
 
-  it('ignores an older look that comes in late, from a second worker', () => {
+  it('sees changes thrown away while nobody was watching', () => {
     const day = watching();
-    day.see(5, { lastFailedAt: null });
-    expect(day.see(4, { lastFailedAt: at(4) })).toEqual([]);
+    day.see(0, wal(-1, null));
+    // Thrown away at 240.5, one more failed push at 242, storage back at 245.
+    expect(day.see(243, wal(240.5, 242))).toEqual(['changesNotSaved']);
+    expect(day.see(246, wal(245, 242))).toEqual(['changesNotSaved']);
+    expect(day.see(260, { ...wal(259, 242), ...good(250) })).toEqual([]);
+  });
+});
+
+describe('a clock that was wrong', () => {
+  const MONTH = 30 * 24 * 60;
+
+  it('ignores an older look that comes in a little late, from a second worker', () => {
+    const day = watching();
+    day.see(5);
+    expect(day.see(4, { didNewestFail: true })).toEqual([]);
     expect(day.state().checkedAt).toEqual(at(5));
+  });
+
+  it('goes on after a look far ahead, once the clock is right again', () => {
+    const day = watching();
+    day.see(0);
+    day.see(MONTH);
+    expect(day.see(2, { didNewestFail: true })).toEqual(['failed']);
+    expect(day.state().checkedAt).toEqual(at(2));
+  });
+
+  it('is not all well when the last look lies ahead, but for a small difference', () => {
+    const day = watching();
+    day.see(0);
+    expect(isAllWell(day.state(), at(-1))).toBe(true);
+    expect(isAllWell(day.state(), at(-3))).toBe(false);
+  });
+
+  it('does not take a backup dated ahead for a fresh one', () => {
+    expect(watching().see(0, good(MONTH))).toEqual(['late']);
+  });
+
+  it('keeps a push problem open when the clock is put right, and lets a new backup close it', () => {
+    const day = watching();
+    day.see(0, wal(-1, null));
+    for (let minute = 1; minute <= 9; minute += 1) day.see(minute, wal(-1, minute));
+    day.see(MONTH, wal(-1, MONTH));
+    const right = { ...wal(11, MONTH), ...good(-660) };
+    expect(day.see(12, right)).toEqual(['changesNotSaved']);
+    expect(day.see(20, { ...wal(19, MONTH), ...good(15) })).toEqual([]);
+  });
+
+  it('still sees pushes fail when the last success is dated ahead', () => {
+    const day = watching();
+    day.see(0, wal(MONTH, null));
+    for (const minute of [1, 2, 3, 4, 5]) day.see(minute, wal(MONTH, minute));
+    expect(day.see(7, wal(MONTH, 6.5))).toEqual(['changesNotSaved']);
   });
 });

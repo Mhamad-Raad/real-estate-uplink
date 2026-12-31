@@ -14,10 +14,10 @@ const GOOD: BackupFacts = {
     startedAt: new Date('2026-12-30T00:30:00Z'),
     finishedAt: new Date('2026-12-30T00:35:00Z'),
   },
-  lastFailedAt: null,
+  didNewestFail: false,
   wal: { isOn: true, lastArchivedAt: new Date('2026-12-30T11:59:00Z'), lastFailedAt: null },
 };
-const FAILED: BackupFacts = { ...GOOD, lastFailedAt: new Date('2026-12-30T11:00:00Z') };
+const FAILED: BackupFacts = { ...GOOD, didNewestFail: true };
 
 const memoryStore = (): WatchStore => {
   let state: WatchState = NOTHING_SEEN;
@@ -126,6 +126,26 @@ describe('watchBackups', () => {
     expect(sent.map((mail) => mail.to)).toEqual(['two@example.com', 'one@example.com']);
     expect(JSON.stringify(lines)).toContain('mail is down');
     expect(JSON.stringify(lines)).not.toContain('one@example.com');
+  });
+
+  it('alerts about a failed backup after one look with a clock 30 days ahead', async () => {
+    const { world, startWorker, later, sent } = setUp();
+    const watch = startWorker();
+    const month = 30 * 24 * 60;
+    later(month);
+    world.facts = GOOD;
+    await watch();
+    later(-month);
+    await watch();
+    const before = sent.length;
+    world.facts = FAILED;
+    later(1);
+    await watch();
+    expect(sent.slice(before).map((mail) => mail.to)).toEqual([
+      'one@example.com',
+      'two@example.com',
+    ]);
+    expect(sent[before + 1]?.text).toContain('The last backup failed.');
   });
 
   it('fails loudly when there is no owner to tell', async () => {

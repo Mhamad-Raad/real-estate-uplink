@@ -58,4 +58,13 @@ describe('backup health', () => {
     await get();
     expect(reads()).toBe(2);
   });
+
+  it('asks again when the clock was put back', async () => {
+    const { get, clock, reads } = setUp(() => Promise.resolve(seen(1)));
+    clock.time += 30 * 24 * 60 * 60_000;
+    await get();
+    clock.time = start;
+    expect(await get()).toEqual({ ok: true });
+    expect(reads()).toBe(2);
+  });
 });
