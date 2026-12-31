@@ -23,6 +23,7 @@
     "@uplink/contracts": "workspace:*",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/map-style": "workspace:*",
     "@uplink/tour-viewer": "workspace:*",
     "expo": "~58.1.4",
     "expo-blur": "~58.0.7",

@@ -55,7 +55,7 @@ const Filters = ({
   readonly onChange: (query: StaffLeadQuery) => void;
 }) => {
   const { t } = useTranslation();
-  const { active } = useMembers();
+  const { all } = useMembers();
   return (
     <div className="flex flex-wrap gap-4">
       <div className="w-60">
@@ -85,13 +85,14 @@ const Filters = ({
       <div className="w-60">
         <Field label={t('dashboardLeads.assigneeFilter')}>
           {(control) => (
+            // Members who were switched off too: their open leads still need someone.
             <Select
               {...control}
               placeholder={t('dashboardLeads.everyone')}
               value={query.assignedTo ?? ALL}
               options={[
                 { value: ALL, label: t('dashboardLeads.everyone') },
-                ...active.map(({ id, name }) => ({ value: id, label: name })),
+                ...all.map(({ id, name }) => ({ value: id, label: name })),
               ]}
               onValueChange={(assignedTo) => {
                 onChange({
@@ -138,6 +139,7 @@ export const LeadsBoard = () => {
   const { t } = useTranslation();
   const [query, setQuery] = useState<StaffLeadQuery>({});
   const [open, setOpen] = useState<Pick<StaffLead, 'id' | 'listing'>>();
+  const [hasChanges, setHasChanges] = useState(false);
   const leads = useStaffLeads(query);
   const rows = leads.data?.pages.flatMap(({ items }) => items) ?? [];
   const body = () => {
@@ -164,12 +166,13 @@ export const LeadsBoard = () => {
       <LoadMore list={leads} label={t('dashboardLeads.more')} />
       <Sheet
         open={open !== undefined}
+        hasChanges={hasChanges}
         onOpenChange={(isOpen) => {
           if (!isOpen) setOpen(undefined);
         }}
         title={open ? t('dashboardLeads.detailTitle', { code: isolateLtr(open.listing.code) }) : ''}
       >
-        {open && <LeadDetail id={open.id} />}
+        {open && <LeadDetail id={open.id} onChanged={setHasChanges} />}
       </Sheet>
     </div>
   );

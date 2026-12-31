@@ -1,5 +1,6 @@
 export * from './areas.ts';
 export * from './audit.ts';
+export * from './backups.ts';
 export * from './enums.ts';
 export * from './events.ts';
 export * from './guards.ts';

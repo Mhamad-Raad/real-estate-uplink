@@ -20,7 +20,7 @@ export const CityChoice = ({ cityId, onChange, error }: CityChoiceProps) => {
   const config = useAppConfig();
   if (config.isPending) {
     return (
-      <View style={styles.skeletons} accessibilityLabel={t('states.loading')}>
+      <View accessible style={styles.skeletons} accessibilityLabel={t('states.loading')}>
         <Skeleton width={112} height={minTouchTarget} />
         <Skeleton width={112} height={minTouchTarget} />
       </View>

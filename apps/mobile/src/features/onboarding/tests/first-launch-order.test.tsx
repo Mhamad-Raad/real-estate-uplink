@@ -1,12 +1,14 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { AppConfig } from '@uplink/contracts';
 import { createSamples } from '@uplink/contracts/samples';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
+import * as nativeIntent from '../../../../app/+native-intent';
 import RootLayout from '../../../../app/_layout';
 import { storage } from '@/lib/storage';
 import { sampleApi } from '@/mocks';
 import { markIntroSeen } from '../first-launch';
+import { takeHouseLink } from '../house-link';
 import { CityScreen } from '../screens/city-screen';
 
 jest.mock('react-native-gesture-handler', () => ({
@@ -36,6 +38,7 @@ const OTHER_ROUTES = [
   'about',
   'privacy',
   'terms',
+  '+not-found',
   'kit/index',
   'kit/glass',
   'kit/sheet',
@@ -94,6 +97,23 @@ it('keeps finished first-launch steps closed to links', async () => {
   await renderRouter(routes, { initialUrl: '/intro' });
   expect(screen).toHavePathname('/');
 });
+
+it.each(['/house/UPL-0002', '/house/UPL-0002/tour'])(
+  'opens %s from a link once the first launch is finished',
+  async (house) => {
+    storage.set('locale', 'en');
+    await renderRouter({ ...routes, '+native-intent': nativeIntent }, { initialUrl: house });
+    expect(screen).toHavePathname('/intro');
+    await act(() => {
+      markIntroSeen();
+    });
+    await fireEvent.press(await screen.findByText('Slemani'));
+    await waitFor(() => {
+      expect(screen).toHavePathname(house);
+    });
+    expect(takeHouseLink()).toBeNull();
+  },
+);
 
 it('sends a city change opened by a link with nothing behind it back to Home', async () => {
   storage.set('locale', 'en');

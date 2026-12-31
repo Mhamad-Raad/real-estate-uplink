@@ -46,7 +46,7 @@ export const TourTab = ({ listing }: { readonly listing: StaffListing }) => {
           <dt className="text-caption text-text-3">{t('dashboardHouses.tour.statusLabel')}</dt>
           <dd>
             <Badge tone={tour.data.status === 'published' ? 'success' : 'neutral'}>
-              {t(`dashboardHouses.tour.statuses.${tour.data.status}`)}
+              {t(`dashboardTours.status.${tour.data.status}`)}
             </Badge>
           </dd>
         </div>

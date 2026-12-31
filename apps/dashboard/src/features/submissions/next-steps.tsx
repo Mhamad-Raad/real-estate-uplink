@@ -9,6 +9,8 @@ import {
 } from '@uplink/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useIsSampleSection } from '@/lib/sample-sections';
+import { useReportChanges } from '@/lib/use-report-changes';
 import { Button, Field, Input } from '@/ui';
 import { ConvertForm } from './convert-form';
 import { submissionUpdate } from './submission-status';
@@ -17,6 +19,8 @@ type NextStepsProps = {
   readonly submission: StaffSubmission;
   readonly isSaving: boolean;
   readonly onSend: (request: UpdateSubmissionRequest) => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 };
 
 const STEP_WORD = {
@@ -27,10 +31,11 @@ const STEP_WORD = {
   rejected: 'toRejected',
 } as const satisfies Record<SubmissionStatus, string>;
 
-const RejectForm = ({ submission, isSaving, onSend }: NextStepsProps) => {
+const RejectForm = ({ submission, isSaving, onSend, onChanged }: NextStepsProps) => {
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
+  useReportChanges(reason.trim() !== '', onChanged);
   return (
     <form
       className="flex flex-col gap-3"
@@ -74,6 +79,8 @@ export const NextSteps = (props: NextStepsProps) => {
   const { t } = useTranslation();
   const { submission, isSaving, onSend } = props;
   const [form, setForm] = useState<'converted' | 'rejected'>();
+  // Its houses are real then, and a sample submission cannot become one.
+  const isConvertOff = useIsSampleSection('submissions');
   const steps = nextSubmissionStatuses(submission.status);
   if (steps.length === 0) {
     return (
@@ -95,6 +102,7 @@ export const NextSteps = (props: NextStepsProps) => {
             aria-expanded={
               status === 'converted' || status === 'rejected' ? form === status : undefined
             }
+            disabled={status === 'converted' && isConvertOff}
             isLoading={isSaving && form === undefined}
             onClick={() => {
               if (status === 'converted' || status === 'rejected') setForm(status);
@@ -105,7 +113,9 @@ export const NextSteps = (props: NextStepsProps) => {
           </Button>
         ))}
       </div>
-      {form === 'converted' && <ConvertForm {...props} />}
+      {form === 'converted' && (
+        <ConvertForm submission={submission} isSaving={isSaving} onSend={onSend} />
+      )}
       {form === 'rejected' && <RejectForm {...props} />}
     </section>
   );

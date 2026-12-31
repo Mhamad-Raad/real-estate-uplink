@@ -27,9 +27,10 @@ appId: com.uplinkstudio.realestate
 - assertVisible: 'گەشتی نموونەیە. ژوورەکان ڕاستەقینە نین.'
 - takeScreenshot: ckb-tour-info
 - tapOn: { id: tour-info-panel-close }
+# Only Home is behind a link, so Close leads to the house.
 - tapOn: { id: tour-close }
 - extendedWaitUntil:
-    visible: 'سەرەکی'
+    visible: { id: house-page }
     timeout: 10000
 # "Ask about this house" closes the info panel and opens the contact sheet over the tour.
 # On iOS the sheet's form starts below its edge, so the heading is the sign that it is open.
@@ -43,7 +44,7 @@ appId: com.uplinkstudio.realestate
     visible: 'پەیوەندیمان پێوە بکە'
     timeout: 10000
 - takeScreenshot: ckb-tour-ask
-# A link that starts the app has no screen behind the tour: Close still leads to the house.
+# The same for a link that starts the app.
 - stopApp
 - openLink: uplinkrealestate://house/UPL-0001/tour
 - extendedWaitUntil:

@@ -38,6 +38,7 @@ export const dashboardActivity = {
       publish: '{{actor}} نشر {{entity}} {{label}}',
       sign_in: '{{actor}} سجّل الدخول',
     },
+    settingsChanged: '{{actor}} غيّر الإعدادات',
     fields: {
       status: 'الحالة',
       assignedTo: 'المسؤول',
@@ -50,6 +51,9 @@ export const dashboardActivity = {
       ours: 'السعر عن طريقنا',
       official: 'السعر الرسمي',
       terms: 'شروط الدفع',
+      archived: 'مؤرشفة',
+      photos: 'الصور',
+      featured: 'التمييز',
     },
     change: '{{field}}: من {{before}} إلى {{after}}',
     changedOnly: 'تغيّر {{field}}',

@@ -19,7 +19,7 @@ const mockRouter = {
   push: jest.fn(),
   back: jest.fn(),
   replace: jest.fn(),
-  navigate: jest.fn(),
+  dismissTo: jest.fn(),
   canGoBack: () => true,
 };
 const mockParams: { code: string } = { code: 'UPL-0002' };

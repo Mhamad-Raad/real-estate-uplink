@@ -69,8 +69,8 @@ export type ListingProblemCode = (typeof listingProblemCodes)[number];
 
 /**
  * Every rule the API names in `details.rule` when it refuses a house write with
- * `VALIDATION_FAILED`: the fact rules, the house rules, and the area and Featured rules only the
- * API can check.
+ * `VALIDATION_FAILED`: the fact rules, the house rules, and the area, Featured and photographer
+ * rules only the API can check.
  */
 export const listingRuleCodes = [
   ...factProblemCodes,
@@ -84,6 +84,7 @@ export const listingRuleCodes = [
   'featured_until_too_far',
   'featured_rank',
   'featured_not_on_market',
+  'photographer_unavailable',
 ] as const;
 export type ListingRuleCode = (typeof listingRuleCodes)[number];
 
@@ -126,6 +127,8 @@ export const staffListingSchema = z
     photos: z.array(photoSchema).max(PHOTO_LIMITS.perListing),
     tourId: idSchema.nullable(),
     ownerAgreementMediaId: idSchema.nullable(),
+    /** The photographer who works on this house and sees it; null when nobody does. */
+    photographerId: idSchema.nullable(),
     publishedAt: instantSchema.nullable(),
     /** When it was sold or rented. */
     closedAt: instantSchema.nullable(),

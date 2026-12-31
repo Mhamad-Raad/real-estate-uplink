@@ -5,6 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/lib/theme';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { Button, EmptyState, ErrorState, ListingCardSkeleton, LogoGridLoader } from '@/ui';
 import { ResultCard } from './result-card';
 import { VIEW_TOGGLE_SPACE } from './view-toggle';
@@ -32,18 +33,25 @@ export const ResultsList = ({ query, onClearFilters }: ResultsListProps) => {
   const { t } = useTranslation();
   const { color } = useTheme();
   const search = useSearchListings(query);
+  const pull = usePullToRefresh(search.refetch);
   const cards: ListingCard[] = search.data?.pages.flatMap((page) => page.items) ?? [];
 
   if (search.isPending) {
     return (
-      <View style={styles.padded} accessibilityLabel={t('states.loading')} testID="results-loading">
+      <View
+        accessible
+        accessibilityLabel={t('states.loading')}
+        accessibilityState={{ busy: true }}
+        style={styles.padded}
+        testID="results-loading"
+      >
         {Array.from({ length: SKELETONS }, (_, index) => (
           <ListingCardSkeleton key={index} />
         ))}
       </View>
     );
   }
-  if (search.isError && cards.length === 0) {
+  if (search.data === undefined) {
     return (
       <ErrorState
         onRetry={() => {
@@ -66,16 +74,7 @@ export const ResultsList = ({ query, onClearFilters }: ResultsListProps) => {
           void search.fetchNextPage();
         }
       }}
-      refreshControl={
-        <RefreshControl
-          refreshing={search.isRefetching && !search.isFetchingNextPage}
-          onRefresh={() => {
-            void search.refetch();
-          }}
-          tintColor={color.accent}
-          colors={[color.accent]}
-        />
-      }
+      refreshControl={<RefreshControl {...pull} tintColor={color.accent} colors={[color.accent]} />}
       testID="results-list"
     />
   );

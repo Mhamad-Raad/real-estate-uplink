@@ -71,11 +71,27 @@ describe('ListingCard', () => {
     );
     const card = screen.getByRole('button', { name: /White villa/ });
     expect(plain(card.props.accessibilityLabel)).toBe(
-      'White villa, Sarchnar, $228,000, 4 bedrooms, 1 bathroom, 300 m², Has a 360° tour',
+      'White villa, Sarchnar, Price through us: $228,000, 4 bedrooms, 1 bathroom, 300 m², Has a 360° tour',
     );
     await fireEvent.press(screen.getByRole('button', { name: 'Save this house' }));
     expect(onToggleSaved).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it('says the official price and the saving too', async () => {
+    const discount = { official: usd(240_000), savings: usd(12_000) };
+    await show(
+      <ListingCard
+        listing={{ ...listing, price: { ...listing.price, discount } }}
+        isSaved={false}
+        onPress={jest.fn()}
+        onToggleSaved={jest.fn()}
+      />,
+    );
+    const card = screen.getByRole('button', { name: /White villa/ });
+    expect(plain(card.props.accessibilityLabel)).toContain(
+      'Sarchnar, Official price: $240,000, Price through us: $228,000, You save $12,000, 4 bedrooms',
+    );
   });
 });
 

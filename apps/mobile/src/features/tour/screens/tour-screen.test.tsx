@@ -13,7 +13,9 @@ import { useEffect, useImperativeHandle, type Ref } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { provideBundledMedia } from '@/lib/bundled-media';
 import { storage } from '@/lib/storage';
+import { sampleMedia } from '@/mocks';
 import { GYROSCOPE_HINT_KEY } from '../use-tour-note';
 import { TourScreen } from './tour-screen';
 
@@ -34,6 +36,8 @@ const mockRouter = {
   replace: jest.fn(),
   canGoBack: jest.fn(() => true),
 };
+/** The page under the tour. */
+const mockBehind = { name: 'house/[code]/index' };
 const mockNetwork = { isConnected: true, isInternetReachable: true };
 const mockParams = { code: '' };
 /** Another screen opens over the tour. */
@@ -66,6 +70,7 @@ jest.mock('react-native-webview', () => ({
 }));
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useNavigation: () => ({ getState: () => ({ index: 1, routes: [mockBehind, { name: 'tour' }] }) }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => () => void) => {
     mockUseEffect(() => {
@@ -134,10 +139,12 @@ beforeEach(() => {
   storage.clearAll();
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
+  mockBehind.name = 'house/[code]/index';
 });
 
 describe('TourScreen', () => {
   it('hands the page the bundled sample rooms, then the tour, and names the room', async () => {
+    provideBundledMedia(sampleMedia);
     await show();
     expect(await screen.findByTestId('tour-loading')).toBeTruthy();
     await screen.findByLabelText('About this tour');
@@ -308,8 +315,8 @@ describe('TourScreen', () => {
     expect(mockPage.mounts).toBe(2);
   });
 
-  it('goes to the house page on Close when a link opened the tour', async () => {
-    mockRouter.canGoBack.mockReturnValue(false);
+  it('goes to the house page on Close when a link opened the tour over Home', async () => {
+    mockBehind.name = '(tabs)';
     await showFirstRoom();
     await fireEvent.press(screen.getByTestId('tour-close'));
     expect(mockRouter.back).not.toHaveBeenCalled();

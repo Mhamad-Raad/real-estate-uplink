@@ -1,3 +1,11 @@
+import type { BundledMedia } from '@/lib/bundled-media';
+import { samplePhotoSource } from './sample-photos';
+import { sampleTourData } from './sample-tour-media';
+
 export { sampleApi } from './sample-api';
-export { samplePhotoSource } from './sample-photos';
-export { sampleTourData } from './sample-tour-media';
+
+/** The pictures of the sample houses, whose URLs point at a host that does not exist. */
+export const sampleMedia: BundledMedia = {
+  photo: samplePhotoSource,
+  tourPicture: sampleTourData,
+};

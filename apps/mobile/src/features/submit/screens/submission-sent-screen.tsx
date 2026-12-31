@@ -1,27 +1,21 @@
 import { submissionReferenceSchema } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
 import { formatNumber, isolateLtr } from '@uplink/i18n';
-import { setStringAsync } from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { createStyles } from '@/lib/theme';
-import { AppText, Button, Card, EmptyState, SuccessState, useToast } from '@/ui';
+import { AppText, Button, Card, EmptyState, SuccessState, useCopy } from '@/ui';
 import { FormScroll } from '../form/form-scroll';
 
 const NEXT_STEPS = ['step1', 'step2', 'step3'] as const;
 
 const Reference = ({ reference }: { readonly reference: string }) => {
   const { t } = useTranslation();
-  const toast = useToast();
-  const copy = async () => {
-    try {
-      await setStringAsync(reference);
-      toast({ text: t('submit.sent.copied'), tone: 'success' });
-    } catch {
-      toast({ text: t('submit.sent.copyFailed'), tone: 'error' });
-    }
-  };
+  const copy = useCopy({
+    copied: t('submit.sent.copied'),
+    failed: t('submit.sent.copyFailed'),
+  });
   return (
     <Card>
       <AppText variant="caption" tone="text3">
@@ -33,7 +27,13 @@ const Reference = ({ reference }: { readonly reference: string }) => {
       <AppText variant="caption" tone="text3">
         {t('submit.sent.referenceHint')}
       </AppText>
-      <Button variant="secondary" label={t('submit.sent.copy')} onPress={() => void copy()} />
+      <Button
+        variant="secondary"
+        label={t('submit.sent.copy')}
+        onPress={() => {
+          copy(reference);
+        }}
+      />
     </Card>
   );
 };

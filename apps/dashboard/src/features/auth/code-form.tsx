@@ -2,20 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { TwoFactorVerifyRequest } from '@uplink/contracts';
-import { useRouter } from 'next/navigation';
+import type { Route } from 'next';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useStaffAuth } from '@/lib/staff-auth';
 import { Button, Field, Input } from '@/ui';
 import { BackToSignIn } from './auth-links';
-import {
-  type AuthProblem,
-  describeProblem,
-  endsTheStep,
-  pageAfterSignIn,
-  noticeProblem,
-} from './auth-problems';
+import { type AuthProblem, describeProblem, endsTheStep, noticeProblem } from './auth-problems';
 import { CodeField } from './code-field';
 import { useFieldError } from './field-error';
 import { FormAlert } from './form-alert';
@@ -27,14 +21,15 @@ import {
   codeFormSchema,
   fieldErrorKey,
 } from './sign-in-forms';
+import { useOpenDashboard } from './use-open-dashboard';
 
 type Verify = (request: TwoFactorVerifyRequest) => Promise<AuthProblem | undefined>;
 type EntryProps = { readonly verify: Verify; readonly isLeaving: boolean };
 
 /** Sends the code; the right one signs in and opens the dashboard. */
-const useVerify = () => {
+const useVerify = (returnTo: Route | undefined) => {
   const auth = useStaffAuth();
-  const router = useRouter();
+  const openDashboard = useOpenDashboard(returnTo);
   const [problem, setProblem] = useState<AuthProblem>();
   // Keeps the loader on while the dashboard opens, so a second press sends nothing.
   const [isLeaving, setIsLeaving] = useState(false);
@@ -43,7 +38,7 @@ const useVerify = () => {
     try {
       const { session } = await auth.verifyTwoFactor(request);
       setIsLeaving(true);
-      router.push(pageAfterSignIn(session));
+      openDashboard(session);
       return undefined;
     } catch (error) {
       const found = noticeProblem(error);
@@ -58,11 +53,11 @@ const useVerify = () => {
  * Step two: the six-digit code, or one of the backup codes for a lost phone. The step lives in a
  * cookie from step one, so without it the API answers that the step is over.
  */
-export const CodeStep = () => {
+export const CodeStep = ({ returnTo }: { readonly returnTo?: Route | undefined }) => {
   const { t } = useTranslation();
   const { t: errorWords } = useTranslation('translation', { keyPrefix: 'dashboardAuth.errors' });
   const [method, setMethod] = useState<TwoFactorVerifyRequest['method']>('totp');
-  const { problem, isLeaving, verify } = useVerify();
+  const { problem, isLeaving, verify } = useVerify(returnTo);
   const isOver = problem !== undefined && endsTheStep(problem);
   return (
     <div className="flex flex-col gap-5">
@@ -83,7 +78,7 @@ export const CodeStep = () => {
           {method === 'totp' ? t('dashboardAuth.useBackup') : t('dashboardAuth.useApp')}
         </Button>
       )}
-      <BackToSignIn />
+      <BackToSignIn returnTo={returnTo} />
     </div>
   );
 };

@@ -12,7 +12,12 @@ import { PrivacyScreen } from './screens/privacy-screen';
 import { SettingsScreen } from './screens/settings-screen';
 import { TermsScreen } from './screens/terms-screen';
 
-const mockRouter = { push: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  push: jest.fn(),
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: jest.fn(() => true),
+};
 
 jest.mock('react-native-gesture-handler', () => ({}));
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -138,5 +143,14 @@ describe('legal pages', () => {
     expect(screen.getByText(/^Version \u2066?0\.1\.0\u2069?$/)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('top-bar-back'));
     expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('goes Home when a link opened the page with nothing behind it', async () => {
+    mockRouter.back.mockClear();
+    mockRouter.canGoBack.mockReturnValueOnce(false);
+    await show(<PrivacyScreen />);
+    await fireEvent.press(screen.getByTestId('top-bar-back'));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

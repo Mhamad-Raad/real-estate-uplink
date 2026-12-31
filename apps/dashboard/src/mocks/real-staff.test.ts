@@ -45,6 +45,8 @@ describe('the dashboard on the real API', () => {
       staff.changeListingStatus(HOUSE, { ...at, status: 'archived' }),
       staff.unfeatureListing(HOUSE, at),
       staff.listListingPrices(HOUSE, {}),
+      staff.assignPhotographer(HOUSE, { ...at, photographerId: null }),
+      staff.listHousePhotographers(HOUSE),
       staff.reorderListingPhotos(HOUSE, { ...at, photoIds: [] }),
     ]);
     const house = `/v1/staff/listings/${HOUSE}`;
@@ -58,6 +60,8 @@ describe('the dashboard on the real API', () => {
       `POST ${house}/status`,
       `POST ${house}/unfeature`,
       `GET ${house}/prices`,
+      `PUT ${house}/photographer`,
+      `GET ${house}/photographers`,
       `PUT ${house}/media/order`,
     ]);
     expect(await staff.getTour(HOUSE)).toBeNull();

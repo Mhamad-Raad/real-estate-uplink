@@ -7,6 +7,7 @@ import {
   submissionStatusSchema,
 } from '@uplink/contracts';
 import { intBetween, seededRandom, seedFrom } from '@uplink/contracts/samples';
+import { listingsInReach } from './staff-listing-view.ts';
 import type { SampleStore } from './store.ts';
 
 const DAY_MS = 86_400_000;
@@ -26,17 +27,20 @@ const baghdadDay = (instant: number) =>
 const sampleViews = (day: string, published: number) =>
   published * intBetween(seededRandom(seedFrom(`views:${day}`)), 15, 35);
 
-export const overview = ({ state, now }: SampleStore): Overview => {
+/** Photographers get the numbers of their own houses; the inbox numbers are the whole team's. */
+export const overview = (store: SampleStore): Overview => {
+  const { state, now } = store;
+  const houses = listingsInReach(store);
   const today = now().getTime();
   const days = Array.from({ length: OVERVIEW_DAYS }, (_, index) =>
     baghdadDay(today - (OVERVIEW_DAYS - 1 - index) * DAY_MS),
   );
-  const published = state.listings.filter(({ status }) => status === 'published').length;
+  const published = houses.filter(({ status }) => status === 'published').length;
   const leadDays = state.leads.map(({ createdAt }) => baghdadDay(Date.parse(createdAt)));
   return overviewSchema.parse({
     listings: countBy(
       listingStatusSchema.options,
-      state.listings.map(({ status }) => status),
+      houses.map(({ status }) => status),
     ),
     leads: countBy(
       leadStatusSchema.options,

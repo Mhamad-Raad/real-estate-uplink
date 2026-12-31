@@ -7,7 +7,6 @@ import {
   describeProblem,
   endsTheStep,
   noticeProblem,
-  pageAfterSignIn,
   problemOf,
 } from './auth-problems';
 
@@ -94,21 +93,5 @@ describe('auth problems', () => {
         expect(text, `${locale} ${problem.kind}`).not.toMatch(/dashboardAuth|{{/);
       }
     }
-  });
-
-  it('sends a member without two-factor to its setup first', () => {
-    const staff = {
-      id: '01a2a6d3-f21e-7648-93db-c8e13c41fd28',
-      name: 'A',
-      email: 'a@example.com',
-      role: 'owner',
-      locale: 'ckb',
-      hasTotp: false,
-    } as const;
-    const expiresAt = '2026-12-24T10:00:00.000Z';
-    expect(pageAfterSignIn({ staff, twoFactorSetupRequired: true, expiresAt })).toBe(
-      '/login/two-factor',
-    );
-    expect(pageAfterSignIn({ staff, twoFactorSetupRequired: false, expiresAt })).toBe('/overview');
   });
 });

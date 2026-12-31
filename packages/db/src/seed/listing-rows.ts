@@ -82,6 +82,7 @@ export const listingRow = (listing: StaffListing, searchText: string): Insert<ty
   features: [...listing.features],
   deedType: listing.deedType ?? null,
   areaId: listing.areaId,
+  photographerId: listing.photographerId,
   location: geo(listing.location),
   publicLocation: geo(
     listing.locationPrecision === 'approximate'

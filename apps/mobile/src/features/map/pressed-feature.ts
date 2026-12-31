@@ -7,7 +7,12 @@ export type PressedFeature =
       readonly count: number;
       readonly lngLat: LngLat;
     }
-  | { readonly kind: 'pin'; readonly id: string };
+  | {
+      readonly kind: 'pin';
+      readonly id: string;
+      /** Of the soft circle, as in `PinProperties`. Only for a place that is approximate. */
+      readonly softRadius?: number;
+    };
 
 const pointOf = (geometry: GeoJSON.Geometry): LngLat | undefined => {
   if (geometry.type !== 'Point') return undefined;
@@ -17,12 +22,14 @@ const pointOf = (geometry: GeoJSON.Geometry): LngLat | undefined => {
 
 const read = (feature: GeoJSON.Feature): PressedFeature | undefined => {
   const properties: Record<string, unknown> = feature.properties ?? {};
-  const { cluster_id: clusterId, point_count: count, id } = properties;
+  const { cluster_id: clusterId, point_count: count, id, precision, radius } = properties;
   if (properties.cluster === true && typeof clusterId === 'number' && typeof count === 'number') {
     const lngLat = pointOf(feature.geometry);
     return lngLat && { kind: 'cluster', clusterId, count, lngLat };
   }
-  return typeof id === 'string' ? { kind: 'pin', id } : undefined;
+  if (typeof id !== 'string') return undefined;
+  const isSoft = precision === 'approximate' && typeof radius === 'number';
+  return { kind: 'pin', id, ...(isSoft && { softRadius: radius }) };
 };
 
 /** The first cluster or pin under a tap. The map lists the top-most feature first. */
@@ -32,6 +39,22 @@ export const pressedFeature = (features: readonly GeoJSON.Feature[]) => {
     if (pressed) return pressed;
   }
   return undefined;
+};
+
+/**
+ * The first of a cluster's houses when they all share one point, such as flats at one address. No
+ * zoom can part those. Undefined when zooming helps.
+ */
+export const firstOfStack = (houses: readonly GeoJSON.Feature[]) => {
+  const [first] = houses;
+  const point = first && pointOf(first.geometry);
+  if (!point) return undefined;
+  const isStack = houses.every(({ geometry }) => {
+    const other = pointOf(geometry);
+    return other?.[0] === point[0] && other[1] === point[1];
+  });
+  const house = read(first);
+  return isStack && house?.kind === 'pin' ? house.id : undefined;
 };
 
 type Cluster = Extract<PressedFeature, { kind: 'cluster' }>;

@@ -66,6 +66,8 @@ export const measurePageLoad = async (
     await throttle(await context.newCDPSession(page));
     const response = await page.goto(url, { waitUntil: 'load' });
     if (response?.status() !== 200) throw new Error(`${url} answered ${response?.status()}`);
+    // On a slow machine the network can rest before the page asks for its data and that data's script.
+    await page.waitForFunction(() => document.querySelector('[aria-busy="true"]') === null);
     await page.waitForLoadState('networkidle');
     if (outsideRequests.length > 0) {
       throw new Error(`The page reached outside the test server: ${outsideRequests.join(', ')}`);

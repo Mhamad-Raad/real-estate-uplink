@@ -1,6 +1,19 @@
-import { homeSectionWriteSchema, MAX_SECTION_ITEMS, savedFilterSchema } from '@uplink/contracts';
+import {
+  type HomeSectionWrite,
+  homeSectionWriteSchema,
+  MAX_SECTION_ITEMS,
+  type SavedFilter,
+  savedFilterSchema,
+} from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
-import { addHouse, newSection, sectionProblems, withFilter, withType } from './section-draft';
+import {
+  addHouse,
+  isSameSection,
+  newSection,
+  sectionProblems,
+  withFilter,
+  withType,
+} from './section-draft';
 
 const titled = { ...newSection(), title: { ckb: 'نوێترین' } };
 
@@ -74,5 +87,16 @@ describe('sectionProblems', () => {
   it('passes a section the contract accepts', () => {
     expect(homeSectionWriteSchema.safeParse(titled).success).toBe(true);
     expect(sectionProblems(titled)).toEqual([]);
+  });
+});
+
+describe('isSameSection', () => {
+  const searching = (filter: SavedFilter): HomeSectionWrite => ({ ...newSection(), filter });
+
+  it('looks at the values, not at the order they were set in or at unset ones', () => {
+    const first = searching({ sort: 'newest', deal: 'sale' });
+    expect(isSameSection(first, searching({ deal: 'sale', sort: 'newest' }))).toBe(true);
+    expect(isSameSection(first, searching({ sort: 'newest', deal: 'rent' }))).toBe(false);
+    expect(isSameSection(first, { ...first, itemIds: ['a'] })).toBe(false);
   });
 });

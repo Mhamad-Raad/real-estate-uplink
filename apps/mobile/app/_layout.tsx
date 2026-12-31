@@ -10,14 +10,22 @@ import { Splash, useFirstLaunchStep } from '@/features/onboarding';
 import { PhotoFlight } from '@/features/photo-flight';
 import { useMustUpdate } from '@/features/update';
 import { createAppQueryClient, keepAppConfig } from '@/lib/app-config-copy';
+import { provideBundledMedia } from '@/lib/bundled-media';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
+import { refreshWithThePhone } from '@/lib/refresh-with-the-phone';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
-import { sampleApi } from '@/mocks';
+import { sampleApi, sampleMedia } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
+refreshWithThePhone();
 applyStoredAppearance();
+// The only place that knows the sample data. Iteration 5 puts the real API here and drops the pictures.
 const api = keepAppConfig(sampleApi);
+provideBundledMedia(sampleMedia);
+
+/** A link that starts the app opens over Home, so a sheet is a sheet and there is always a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
 
 const navigationTheme = ({ scheme, color }: Theme) => {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -78,6 +86,8 @@ const AppStack = ({ theme, statusBarStyle }: AppStackProps) => {
         <Stack.Screen name="about" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="terms" />
+        {/* Named here, or a wrong address would get past the first launch and the update screen. */}
+        <Stack.Screen name="+not-found" />
       </Stack.Protected>
       <Stack.Protected guard={isOpen && isKitEnabled}>
         <Stack.Screen name="kit/index" />

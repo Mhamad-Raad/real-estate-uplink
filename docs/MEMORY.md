@@ -27,6 +27,8 @@ Facts only. No secrets, keys, passwords or personal data.
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+- **Owner to review:** the Kurdish and Arabic words of the backup emails
+  (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
   `packages/db`, local Docker, `can()`, audit log, rate limits, idempotency keys. Areas, settings and
   `GET /v1/public/app-config` are done (#59, #60). Staff sign-in (#56) is merged (#82):
@@ -79,13 +81,37 @@ Facts only. No secrets, keys, passwords or personal data.
   - first deploy, in this order, from the checkout (`c` = `docker compose -f infra/staging/compose.yml`):
     1. `c up -d --build --wait postgres`
     2. `c exec -u postgres postgres pgbackrest --stanza=uplink stanza-create`
-    3. one full backup: `c exec -u postgres postgres pgbackrest --stanza=uplink --type=full backup`
-    4. `c run --rm migrate`
+    3. `c run --rm migrate`
+    4. the first full backup: `sh infra/staging/backup.sh` (after the migrations, which make the table it
+       writes its result to)
     5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
        (the same one goes in `DATABASE_URL` of `.env.api`)
     6. `c up -d --wait`
+    7. the first owner account, who gets a link to choose a password (and later the backup alerts). The
+       script needs the owner login; it is passed by name, so `ps` and the shell history never show it:
+       `printf 'Migration login: ' && read -rs DATABASE_MIGRATION_URL && export DATABASE_MIGRATION_URL`
+       (type `postgres://uplink:<POSTGRES_PASSWORD>@postgres:5432/uplink_staging`), then
+       `c run --rm -e DATABASE_MIGRATION_URL api node apps/api/src/bootstrap-owner.ts --name "…" --email "…"`,
+       then `unset DATABASE_MIGRATION_URL`
   - the deploy workflow with the API and dashboard images (not written yet);
-  - open: an alert when a backup fails (#84); the API should refuse the owner login in production (#83)
+  - turn on the outside check: repository variable `STAGING_API_ORIGIN` = `https://<API host>` (GitHub,
+    Settings, Actions variables). Until then `.github/workflows/staging-backups.yml` is skipped. Run it once
+    by hand after setting it, and make sure Cloudflare does not challenge it.
+  - `DATABASE_MIGRATION_URL` must not be in `.env.api`: the API and the worker refuse to start with it in
+    production. `bootstrap-owner` is the one script that takes it.
+- **Backup alerts (#84):** `infra/staging/backup.sh` (cron) writes each run into `backup_runs`, which the API
+  login can only read. The worker looks every minute, in production only, and emails every active owner in
+  their language: the newest run failed, no good run for 26 hours (or never), or pushes of WAL failed for over
+  5 minutes. That last one stays open until a full backup begun after the last failed push succeeds, because
+  pgBackRest throws WAL away past its 4 GiB queue limit and reports success; `sh infra/staging/backup.sh`
+  closes it at once, else the nightly run does. Once per problem, daily while it lasts, and when it is over;
+  a failed email waits 5 minutes, then longer, up to an hour. What the watch knows is one row, `backup_watch`,
+  changed under a lock. `GET /health/backups` reads that row: 503 for an open problem and also when the
+  watch was silent for 10 minutes (so always on a developer's computer, where it does not run). A clock
+  that was ahead for a while does not silence it: stored times more than 2 minutes ahead are brought back, runs
+  are ordered by id, and the first nightly run after it clears a "late" that a wrong date caused. The daily
+  GitHub check asks it, and works without our worker, mail or server. GitHub turns schedules off after 60 days
+  without a commit in a public repo, and emails a warning first
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
   and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
   UPL-0102 (apartment, Erbil, rent), run both with `UPLINK_PRIVATE_SAMPLES=<absolute folder>`:
@@ -316,6 +342,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
   `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
+- 2026-12-31: in the dashboard's browser code, import nothing by value from `@uplink/api-client/sample` or
+  `@uplink/contracts/samples` outside `src/mocks/sample-adapter.ts`: one small helper puts all sample houses
+  back in every page (25 KB). Photo addresses have their own entry, `@uplink/contracts/samples/photo-urls`.
+  A staff method that moves to the API leaves `STILL_SAMPLES` in `src/mocks/real-staff.ts`. The speed check's
+  sample run allows the houses list 26 KB more than the real one, for that script (`budgets.ts`).
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
@@ -348,8 +379,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-30: the tour library's own background is a white gradient, seen until the first room is drawn
   (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
+- 2026-12-31: a link that starts the app opens over Home (`unstable_settings.anchor` in `app/_layout.tsx`),
+  or a sheet would fill the screen with no way out. Before the first launch is finished the router skips
+  this with a warning in development. On a tour opened this way, Close goes to the house and Android Back
+  goes Home.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
-  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
+  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
+  before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
   `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
   in `packages/tour-viewer/.sample-tour/`.
@@ -357,7 +393,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`src/features/tour/screens/tour-screen.test.tsx`).
 - 2026-12-23: owner to review the Kurdish and Arabic tour words (`packages/i18n/src/messages/*/tour.ts`).
 - 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
-  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
+  (usually Sorani in Slemani and Erbil), then `name:ar` (`packages/map-style/src/place-names.ts`).
 - 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
   `mapLabel()` (`src/features/map/pin-features.ts`).
 - 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
@@ -372,8 +408,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   viewed. The privacy policy and store privacy forms must list it (PLAN §10).
 - 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
   path.
-- 2026-12-21: the spike's `MapPin` type is hand-made; the map screen replaces it with `MapPin` from
-  `packages/contracts` (`mapPinSchema`).
 - 2026-12-22: in the dashboard, `notFound()` in a page under `app/(shell)` answers 200, because its
   `loading.tsx` starts the stream first. For a real 404, stop the request before rendering (the `/kit`
   rewrite in `next.config.ts`).
@@ -406,9 +440,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy;
-  `src/lib/photo-source.ts` reads sample photos from
-  `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
 - 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
@@ -485,6 +516,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   with "do not match the database" when only one of the Postgres and MinIO volumes was reset: reset both
   with `pnpm db:down -v`. pgBackRest commands run as `postgres` in the container (`exec -u postgres`); root
   is refused.
+- 2026-12-30: the Postgres container needs `init: true`. pgBackRest's background push passes to process 1;
+  when that was Postgres, a failed push made it restart the whole database every 10 seconds for as long as the
+  storage was unreachable. Any new compose file with our Postgres image needs it too.
 - 2026-12-24: pgBackRest talks to S3 over HTTPS only; locally it goes through `s3-tls` (Caddy, port 9443
   inside Docker), never straight to MinIO. Backups are encrypted, so the MinIO console shows only noise.
 - 2026-12-24: `pnpm db:restore-test` needs `pnpm db:backup` first and a migrated live database (it compares
@@ -505,6 +539,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   mocked (`src/features/listing/house-screen.test.tsx`).
 - 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-31: `react-native-screens` is patched (`patches/`, see `DECISIONS.md`): without it a contact link that
+  starts the app on Android leaves the sheet under the screen's edge. The end of `e2e/house.yaml` checks it.
+  After adding or changing a patch of a native package, delete `apps/mobile/android/build/generated/autolinking`
+  before a local Android build: Gradle keeps the old package's path there and quietly builds without the patch.
+  Its log must show `:react-native-screens:compileReleaseKotlin` without `UP-TO-DATE`.
 - 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
   VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
   (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
@@ -515,6 +554,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 - 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
   error state only when there is no `data` (or the thing is gone), or a loaded screen vanishes on weak internet.
+  `apps/mobile/src/features/failed-refetch.test.tsx` checks every screen of the app; add new ones there.
+- 2026-12-30: the app reads old data again when it comes back to the front or online
+  (`src/lib/refresh-with-the-phone.ts`). So a pull loader uses `usePullToRefresh`, never `isRefetching`, and
+  the app's queries use `networkMode: 'always'`, or offline screens would load forever and show no error.
 - 2026-12-25: `gcTime: Infinity` in a test client must cover `mutations` too. Their 5-minute timer keeps
   `jest --runInBand` open.
 - 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
@@ -542,7 +585,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
   | File                                                                                                    | Namespaces                                                                                                              |
   | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -553,7 +596,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
   | File                                                                                                    | Namespaces                                                                                                              |
   | ---                                                                                                     | ---                                                                                                                     |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -566,10 +609,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
   `submission/[reference]`, `about`, `privacy`, `terms`, `update-required`; kit routes stay behind the kit
-  gate. Placeholders use `BuildingScreen`/`BuildingSheet` from `src/ui`; replace them, do not extend them.
+  gate.
   First launch (`app/_layout.tsx`): language → intro once → city once → app, from `useFirstLaunchStep()`
   (MMKV keys `locale`, `introSeen`, `cityId`). A build below `minSupportedVersion` sees only
-  `update-required`. Home reads the city with `useCityId()` and drops `CitySwitcher` next to its title (it
+  `update-required`. Home reads the city with `useCurrentCity()` and drops `CitySwitcher` next to its title (it
   opens the `city-sheet` route); Settings changes the city through `/city`. All from `@/features/onboarding`.
 - **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
@@ -640,8 +683,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
   Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (MinIO's bucket
   address locally, so it may have a path). Both modules use `shared/http/media-url.ts`.
-- The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). Only the
-  sample adapter runs it so far; the HTTP adapter runs it once it has the house calls.
+- The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). The
+  sample adapter and the HTTP adapter run it, the latter also against the real API on Postgres.
 - Public house reads have their own port, adapter (`drizzle-public-houses.ts`) and presenters, and never select
   the owner, notes, staff ids or the exact point; the map box compares only `public_location`. Every new
   `/v1/public/*` route must be added to `ENDPOINTS` in `public-private-fields.test.ts`, or that test fails.
@@ -660,8 +703,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   ckb and ar) are drafts for the owner to check.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
   integration tests in `apps/api/tests/integration` against the Testcontainers database.
-- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
-  bounds live in `src/features/map/cities.ts` until the API sends the city list.
+- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. It is
+  `packages/map-style`, shared with the dashboard. City centres and bounds come from the app config; the
+  map spike keeps its own cities and made-up pins (`src/features/map-spike`).
 - Screens get data only from the hooks in `@uplink/api-client` (`useHome`, `useSearchListings`,
   `useListing`, `useStaffListings`, …), never from samples or `fetch`. Each app passes its API once at the
   root (`src/mocks` in Iteration 1). Only `src/mocks` may import `@uplink/api-client/sample` or
@@ -675,7 +719,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
   (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
-  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
+  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23). Only `app/_layout.tsx` imports `src/mocks` (API and
+  pictures): Iteration 5 swaps the API there, drops `provideBundledMedia` and deletes the folder.
+  `assets/samples` stays until the intro and the kit have other pictures.
 - Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
   `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
   `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.
@@ -701,8 +747,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   is signed in when it sends, and never sends again as another member or after 23 hours, as the API then no
   longer knows the key. In those cases, after a `FORBIDDEN` or after three failed tries the page asks to look
   in the Houses table and offers to start over with a new key.
-- Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
-  `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
+- Photographers see only the houses given to them. Owner, Admin and Agent give a house at the top of the
+  editor's Details tab, saved at once (`PUT /v1/staff/listings/{id}/photographer`, versioned, #116). The names
+  come from `GET .../{id}/photographers`, never from the team list, which has emails. The samples follow the
+  same rules for houses, photos and tours (their overview keeps the team's inbox numbers) and start with no
+  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house only when the API itself refuses it (`isRefusedByApi`) to a photographer;
+  anyone else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
+  first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
@@ -718,11 +769,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
+- A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
+  It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
+- A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`.
+- Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
+  they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
+  calls move to the API, take it out of that list, or it still says it is made up.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
-  on a conflict; what was typed stays until Reload (house editor, company settings, area editor). When the
-  note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
+  on a conflict; what was typed stays until Reload (house, company settings, area and
+  home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
 - The house and tour editors stay open for typing while a save runs: later edits stay as new changes on top
-  of what was saved. The settings and area forms switch their fields off instead.
+  of what was saved. The settings, area and home section forms switch their fields off instead.
 - A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
   `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
   `dashboardSettings.rules`.
@@ -736,7 +794,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
   explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
-  read again. The activity log stores money as `"<smallest unit> <currency>"`.
+  read again. The activity log stores money as `"<smallest unit> <currency>"`. A new field in the log needs its
+  words in `dashboardActivity.fields` and `change-words.ts`, and its write in `recorded-fields.test.ts`.
+- The dashboard finds a house by its code through `useHouseByCode` (`src/lib`): looking, found, missing or
+  failed. Where a field handles Enter itself (`manual-houses.tsx`), ignore Enter while
+  it looks; in a real form the busy `Button` stops the send.
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
@@ -778,7 +840,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
-  areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
+  areas and map box in another city. The map box (`bbox`, "Search this
+  area") also goes when Results closes. The city itself is onboarding's `useCurrentCity()`.
   A house card that opens its page and keeps its heart is `ResultCard`.
 
 ## Open questions
