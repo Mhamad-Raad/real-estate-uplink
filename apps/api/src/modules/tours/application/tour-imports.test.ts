@@ -11,6 +11,12 @@ const OTHER_XML = FIXTURE_XML.replace('start="node2"', 'start="node5"');
 const PACK_HEAD = [...new TextEncoder().encode('UPLROOM1')];
 const PACK = bodyOf(PACK_HEAD);
 
+const LARGE_ROOMS = ['node1', 'node2', 'node3', 'node4'] as const;
+const roomXml = (id: string) => `<panorama id="${id}">
+  <input overlap="1" leveltilesize="128" width="4096" height="4096"
+    leveltileurl="tiles/${id}/cf_%c/l_%l/c_%x/tile_%y.jpg"><level width="4096" height="4096"/></input>
+  <view><start pan="0" tilt="0" fov="70"/></view><userdata title=""/><hotspots/></panorama>`;
+
 type Env = ReturnType<typeof inMemoryMedia>;
 
 const start = (env: Env, panoXml = FIXTURE_XML, context = AGENT) =>
@@ -79,6 +85,17 @@ describe('starting an import', () => {
     await expect(start(inMemoryMedia(), panoXml)).rejects.toMatchObject({
       rule: 'pano_xml_invalid',
     });
+  });
+
+  it('refuses a folder with more files than one import takes, and starts nothing', async () => {
+    const env = inMemoryMedia();
+    // Rooms of 6,144 tiles each: four of them are over 20,000 files.
+    const large = LARGE_ROOMS.reduce(
+      (xml, id) => xml.replace('</tour>', `${roomXml(id)}</tour>`),
+      `<tour start="${LARGE_ROOMS[0]}"></tour>`,
+    );
+    await expect(start(env, large)).rejects.toMatchObject({ rule: 'too_many_files' });
+    expect(await current(env)).toBeNull();
   });
 
   it('answers the same import and files again, with one audit entry', async () => {

@@ -54,7 +54,7 @@ const queueJoined = (dependencies: MediaWriteDependencies, context: StaffContext
     const { media, jobs, audit } = dependencies;
     const before = await lockUnfinished(dependencies, context, id);
     const processing = changed(await media.changeStatus(id, 'uploading', { status: 'processing' }));
-    await jobs.process(id);
+    await jobs.process(processing);
     await audit.recordStaffWrite(context, {
       action: 'media.upload.complete',
       entity: 'media',
@@ -96,7 +96,7 @@ export const createRetryMedia =
       const processing = changed(
         await media.changeStatus(mediaId, 'failed', { status: 'processing' }),
       );
-      await jobs.process(mediaId);
+      await jobs.process(processing);
       await audit.recordStaffWrite(context, {
         action: 'media.retry',
         entity: 'media',
