@@ -48,6 +48,9 @@ describe('fields', () => {
     expect(isKnownField('assignedTo')).toBe(true);
     expect(isKnownField('somethingNew')).toBe(false);
     expect(isChangeOnly('terms')).toBe(true);
+    // The log holds no values for these two: "nothing to nothing" would say nothing.
+    expect(isChangeOnly('photos')).toBe(true);
+    expect(isChangeOnly('featured')).toBe(true);
     expect(isChangeOnly('status')).toBe(false);
   });
 });

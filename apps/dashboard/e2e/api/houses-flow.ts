@@ -47,6 +47,13 @@ export const addsAndEditsAHouse = async (page: Page, context: BrowserContext) =>
   await expect(page.getByRole('textbox', { name: 'Owner name' })).toHaveValue('E2E House Owner');
   await expectAccessible(page);
 
+  const photographer = page.getByRole('combobox', { name: 'Photographer', exact: true });
+  await expect(photographer).toHaveText('No one');
+  await pick(page, 'Photographer', 'Rebin');
+  await expect(page.getByText('Photographer saved')).toBeVisible();
+  await page.reload();
+  await expect(photographer).toHaveText(/Rebin/);
+
   // Someone else saves the price while this page is open: this page says so and changes nothing.
   const other = await context.newPage();
   await page.goto(`/houses/${code}/prices`);

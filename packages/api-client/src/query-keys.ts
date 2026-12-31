@@ -39,6 +39,11 @@ export const queryKeys = {
     listingPrices: (id: string) => [ROOT, 'staff', 'listing', id, 'prices'] as const,
     /** Beside the house, not under it: reading the house again does not read its files again. */
     listingMedia: (id: string) => [ROOT, 'staff', 'listing-media', id] as const,
+    /** With who has the house, so its own photographer is named again after every change. */
+    housePhotographers: (id: string, photographerId?: string | null) =>
+      photographerId === undefined
+        ? ([ROOT, 'staff', 'listing', id, 'photographers'] as const)
+        : ([ROOT, 'staff', 'listing', id, 'photographers', photographerId] as const),
     tour: (listingId: string) => [ROOT, 'staff', 'tour', listingId] as const,
     submissions: (query?: StaffSubmissionQuery) =>
       query

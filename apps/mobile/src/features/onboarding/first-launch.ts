@@ -1,6 +1,6 @@
 import type { Locale } from '@uplink/i18n';
 import { useMMKVBoolean, useMMKVString } from 'react-native-mmkv';
-import { useStoredLocale } from '@/lib/locale';
+import { readStoredLocale, useStoredLocale } from '@/lib/locale';
 import { storage } from '@/lib/storage';
 
 const INTRO_SEEN = 'introSeen';
@@ -39,6 +39,14 @@ export const useCityId = () => {
   const [value] = useMMKVString(CITY, storage);
   return toCityId(value);
 };
+
+/** The same answer outside a component, as for a link that opens the app. */
+export const isFirstLaunchDone = () =>
+  firstLaunchStep({
+    locale: readStoredLocale(),
+    hasSeenIntro: storage.getBoolean(INTRO_SEEN) ?? false,
+    cityId: toCityId(storage.getString(CITY)),
+  }) === 'app';
 
 export const useFirstLaunchStep = () => {
   const locale = useStoredLocale();

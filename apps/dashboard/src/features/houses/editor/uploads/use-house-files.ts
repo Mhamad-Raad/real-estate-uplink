@@ -1,6 +1,6 @@
 'use client';
 
-import { useListingMedia, useRefreshListingOnNews } from '@uplink/api-client';
+import { isRefusedByApi, useListingMedia, useRefreshListingOnNews } from '@uplink/api-client';
 import type { StaffListing, StaffMedia } from '@uplink/contracts';
 
 const newest = (files: readonly StaffMedia[]) =>
@@ -28,9 +28,13 @@ const newsFor = (listing: StaffListing, files: readonly StaffMedia[]) => {
   ].join();
 };
 
+/** The files may no longer be read. Reading the house again tells whether it was taken away. */
+const REFUSED = 'refused';
+
 /** The files of a house. When one becomes ready or goes away, the house is read again too. */
 export const useHouseFiles = (listing: StaffListing) => {
   const media = useListingMedia(listing.id);
-  useRefreshListingOnNews(listing.id, media.data === undefined ? '' : newsFor(listing, media.data));
+  const news = media.data === undefined ? '' : newsFor(listing, media.data);
+  useRefreshListingOnNews(listing.id, isRefusedByApi(media.error) ? REFUSED : news);
   return media;
 };

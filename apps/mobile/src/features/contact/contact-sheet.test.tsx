@@ -11,7 +11,11 @@ import { storage } from '@/lib/storage';
 import { ToastProvider } from '@/ui';
 import { ContactSheet } from './screens/contact-sheet';
 
-const mockRouter = { back: jest.fn() };
+const mockRouter = {
+  back: jest.fn(),
+  replace: jest.fn(),
+  canGoBack: jest.fn(() => true),
+};
 const mockParams: { code?: string } = {};
 
 jest.mock('expo-router', () => ({
@@ -186,6 +190,19 @@ describe('ContactSheet', () => {
     await fireEvent.press(await ready('Call us'));
     await screen.findByTestId('contact-problem');
     expect(createLead).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['goes back', true],
+    ['goes Home when a link opened the sheet with nothing behind it', false],
+  ])('%s after "Done"', async (_, canGoBack) => {
+    mockRouter.canGoBack.mockReturnValueOnce(canGoBack);
+    await show(createSampleApi());
+    await fill('Sara', '0750 123 4567');
+    await send();
+    await fireEvent.press(await screen.findByText('Done'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(canGoBack ? 1 : 0);
+    expect(mockRouter.replace.mock.calls).toEqual(canGoBack ? [] : [['/']]);
   });
 
   it('does not send a number we cannot call', async () => {

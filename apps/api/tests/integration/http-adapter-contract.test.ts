@@ -11,6 +11,7 @@ import { browserFetch } from '../support/browser-fetch.ts';
 import { TEST_ADDRESSES } from '../support/in-memory-app.ts';
 import { houseIn, listingDatabase } from '../support/listing-database.ts';
 import { mediaRowsOnly } from '../support/media-rows.ts';
+import { PHOTOGRAPHER } from '../support/route-database.ts';
 import { staffAuthApp } from '../support/staff-auth-app.ts';
 import { DASHBOARD, nextCode, staffBrowser } from '../support/staff-browser.ts';
 
@@ -52,6 +53,7 @@ describeStaffListingsContract('http on the API', () => {
     staff,
     viewer: apiAs('viewer'),
     photographer: apiAs('photographer'),
+    photographerId: PHOTOGRAPHER.id,
     houseWithPhotos: async () => {
       const { id } = await staff.createListing(write(), { idempotencyKey: randomUUID() });
       await database().addPhoto(id);

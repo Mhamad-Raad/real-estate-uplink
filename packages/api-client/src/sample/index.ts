@@ -7,7 +7,7 @@ import { sampleInboxApi } from './staff-inbox.ts';
 import { sampleListingsApi } from './staff-listings.ts';
 import { sampleMediaApi } from './staff-media.ts';
 import { sampleToursApi } from './staff-tours.ts';
-import { createStore } from './store.ts';
+import { actingAs, createStore, type SampleStore } from './store.ts';
 
 export type SampleApiOptions = {
   /** How long every answer takes, to see loading states. */
@@ -22,7 +22,7 @@ export type SampleApiOptions = {
    * The role the caller acts as (the first sample member in it). Owner by default. House answers
    * leave out the owner and notes, and house writes are refused, as in the API. The finer checks
    * (who may publish or feature) are the API's only. A photographer sees only the houses assigned
-   * to them, so none: nothing assigns one yet.
+   * to them; the samples start with none assigned.
    */
   readonly actAs?: StaffRole;
 };
@@ -32,7 +32,31 @@ export type SampleApiControls = {
   setFailure: (code: ApiErrorCode | null) => void;
 };
 
-export type SampleApi = UplinkApi & { readonly controls: SampleApiControls };
+export type SampleApi = UplinkApi & {
+  readonly controls: SampleApiControls;
+  /** The same data as another role sees it, for tests with two people at once. */
+  readonly actingAs: (role: StaffRole) => SampleApi;
+};
+
+const apiOn = (store: SampleStore): SampleApi => ({
+  public: samplePublicApi(store),
+  staff: {
+    ...sampleListingsApi(store),
+    ...sampleMediaApi(store),
+    ...sampleToursApi(store),
+    ...sampleInboxApi(store),
+    ...sampleAdminApi(store),
+  },
+  controls: {
+    setLatency: (ms) => {
+      store.runtime.latencyMs = Math.max(0, ms);
+    },
+    setFailure: (code) => {
+      store.runtime.failure = code;
+    },
+  },
+  actingAs: (role) => apiOn(actingAs(store, role)),
+});
 
 /**
  * An in-memory API built from the samples, for Iteration 1 screens and for tests. Writes change
@@ -46,25 +70,7 @@ export const createSampleApi = ({
   actAs = 'owner',
 }: SampleApiOptions = {}): SampleApi => {
   const runtime = { latencyMs, failure };
-  const store = createStore(createSamples(now(), { privateHouses }), runtime, now, actAs);
-  return {
-    public: samplePublicApi(store),
-    staff: {
-      ...sampleListingsApi(store),
-      ...sampleMediaApi(store),
-      ...sampleToursApi(store),
-      ...sampleInboxApi(store),
-      ...sampleAdminApi(store),
-    },
-    controls: {
-      setLatency: (ms) => {
-        runtime.latencyMs = Math.max(0, ms);
-      },
-      setFailure: (code) => {
-        runtime.failure = code;
-      },
-    },
-  };
+  return apiOn(createStore(createSamples(now(), { privateHouses }), runtime, now, actAs));
 };
 
 export {

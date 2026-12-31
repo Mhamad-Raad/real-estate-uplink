@@ -1,4 +1,4 @@
-import { expectAccessible, LOCALES, setPreferenceCookies, THEMES } from './helpers';
+import { expectAccessible, isPhone, LOCALES, setPreferenceCookies, THEMES } from './helpers';
 import { expect, test } from './test';
 
 test('the dashboard opens on the Overview', async ({ page, context }) => {
@@ -25,6 +25,25 @@ test('numbers, the chart and the latest activity', async ({ page, context }) => 
   await expect(page.getByRole('heading', { name: 'Latest activity' })).toBeVisible();
   await page.getByRole('link', { name: 'All activity' }).click();
   await expect(page).toHaveURL(/\/activity$/);
+});
+
+test('published houses opens the list of published houses', async ({ page, context }) => {
+  await setPreferenceCookies(context, { locale: 'en' });
+  await page.goto('/overview');
+  await page.getByRole('link', { name: /Published houses/ }).click();
+  await expect(page).toHaveURL(/\/houses\?status=published$/);
+  await expect(page.getByRole('combobox', { name: 'Status' })).toHaveText('Published');
+});
+
+test('the houses in the latest activity are easy to tap on a phone', async ({ page, context }) => {
+  test.skip(!isPhone(page), 'A mouse can hit a smaller target.');
+  await setPreferenceCookies(context, { locale: 'ckb' });
+  await page.goto('/overview');
+  const links = page.locator('main li a[href^="/houses/"]');
+  await expect(links.first()).toBeVisible();
+  for (const link of await links.all()) {
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
 });
 
 for (const locale of LOCALES) {

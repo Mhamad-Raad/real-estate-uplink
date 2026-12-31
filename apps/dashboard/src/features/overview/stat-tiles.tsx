@@ -13,7 +13,7 @@ type CounterKey = keyof ReturnType<typeof counters>;
 const TILES: readonly { readonly key: CounterKey; readonly href?: Route }[] = [
   { key: 'newLeads', href: '/leads' },
   { key: 'newSubmissions', href: '/submissions' },
-  { key: 'publishedHouses', href: '/houses' },
+  { key: 'publishedHouses', href: '/houses?status=published' },
   { key: 'views' },
 ];
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { isUplinkApiError, useChangeListingStatus, useStaffListing } from '@uplink/api-client';
+import { isUplinkApiError, useChangeListingStatus } from '@uplink/api-client';
 import {
   type ListingStatus,
   MIN_PHOTOS_TO_PUBLISH,
@@ -20,6 +20,7 @@ import { StatusBadge } from '../shared/status-badge';
 import { missingFrom } from './status-problems';
 import { roleMayMoveTo } from './status-steps';
 import { PhotosBeingChecked } from './uploads/photos-being-checked';
+import { useShownHouse } from './use-shown-house';
 
 const ProblemList = ({ problems }: { readonly problems: readonly PublishProblem[] }) => {
   const { t } = useTranslation();
@@ -91,7 +92,8 @@ const ChangeError = ({ error }: { readonly error: unknown }) => {
 };
 
 const LoadedStatus = ({ id }: { readonly id: string }) => {
-  const house = useStaffListing(id);
+  const { house, isTaken } = useShownHouse(id);
+  if (isTaken) return null;
   if (!house.data) return <Skeleton className="h-11 w-48" />;
   return (
     <StatusControls

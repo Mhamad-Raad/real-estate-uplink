@@ -1,6 +1,11 @@
 'use client';
 
-import { isUplinkApiError, useRefreshListingMedia, useUplinkApi } from '@uplink/api-client';
+import {
+  isRefusedByApi,
+  isUplinkApiError,
+  useRefreshListingMedia,
+  useUplinkApi,
+} from '@uplink/api-client';
 import type { MediaContentType, StaffMedia } from '@uplink/contracts';
 import { isolate } from '@uplink/i18n';
 import { useEffect, useRef, useState } from 'react';
@@ -69,7 +74,15 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     const { UploadQueue: Queue } = await import('./upload-queue');
     if (!isHere.current) return undefined;
     queue.current ??= new Queue({
-      send: (request) => sendFile({ api: api.staff, listingId, kind }, request),
+      send: async (request) => {
+        try {
+          await sendFile({ api: api.staff, listingId, kind }, request);
+        } catch (error) {
+          // The house may have been taken from this photographer; reading it again tells.
+          if (isRefusedByApi(error)) void refresh();
+          throw error;
+        }
+      },
       // The house's own list shows the file from here on.
       onArrived: refresh,
       discard: (mediaId, file) => void discard(mediaId, file),

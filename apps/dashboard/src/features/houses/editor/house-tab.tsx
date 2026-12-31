@@ -1,6 +1,6 @@
 'use client';
 
-import { isUplinkApiError, useStaffListing } from '@uplink/api-client';
+import { isUplinkApiError } from '@uplink/api-client';
 import type { StaffListing } from '@uplink/contracts';
 import { ErrorState } from '@/ui';
 import type { EditorTab } from '../editor-tabs';
@@ -14,6 +14,7 @@ import { PhotosTab } from './tabs/photos-tab';
 import { PricesTab } from './tabs/prices-tab';
 import { TourTab } from './tabs/tour-tab';
 import { TranslationsTab } from './tabs/translations-tab';
+import { useShownHouse } from './use-shown-house';
 
 type TabProps = {
   readonly tab: EditorTab;
@@ -42,7 +43,8 @@ const TabContent = ({ tab, listing, onReload }: TabProps) => {
 };
 
 const LoadedHouse = ({ id, tab }: { readonly id: string; readonly tab: EditorTab }) => {
-  const house = useStaffListing(id);
+  const { house, isTaken } = useShownHouse(id);
+  if (isTaken) return <HouseNotFound />;
   if (house.isPending) return <EditorSkeleton />;
   if (house.data === undefined) {
     if (isUplinkApiError(house.error) && house.error.code === 'NOT_FOUND') {

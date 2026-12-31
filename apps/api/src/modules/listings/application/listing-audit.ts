@@ -50,6 +50,7 @@ export const listingSnapshot = (listing: Listing): Snapshot => ({
   owner: listing.owner,
   internalNotes: listing.internalNotes ?? null,
   featured: featuredSnapshot(listing.featured),
+  photographerId: listing.photographerId,
   publishedAt: instant(listing.publishedAt),
   closedAt: instant(listing.closedAt),
 });

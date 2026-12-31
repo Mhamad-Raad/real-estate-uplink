@@ -1,4 +1,4 @@
-import type { ListingWrite, StaffRole } from '@uplink/contracts';
+import type { ListingWrite } from '@uplink/contracts';
 import {
   createSamples,
   sampleAreaId,
@@ -7,7 +7,12 @@ import {
 } from '@uplink/contracts/samples';
 import { createHttpApi } from '../src/http/index.ts';
 import { createIdempotencyKey } from '../src/index.ts';
-import { createSampleApi, createSampleStaffAuth, SAMPLE_STAFF_AUTH } from '../src/sample/index.ts';
+import {
+  createSampleApi,
+  createSampleStaffAuth,
+  SAMPLE_STAFF_AUTH,
+  type SampleApi,
+} from '../src/sample/index.ts';
 import {
   describePublicListingsContract,
   describeStaffAreasContract,
@@ -22,8 +27,8 @@ import { sampleServer } from './support/sample-server.ts';
 const now = () => SAMPLE_EPOCH;
 const member = { ...SAMPLE_STAFF_AUTH, nextCode: () => SAMPLE_STAFF_AUTH.code };
 
-const sample = (actAs: StaffRole = 'owner') => ({
-  ...createSampleApi({ now, actAs }),
+const sample = () => ({
+  ...createSampleApi({ now }),
   auth: createSampleStaffAuth({ now }),
 });
 
@@ -42,8 +47,12 @@ const newHouse = (): ListingWrite => ({
 });
 
 /** The HTTP adapter against a stand-in API that answers from a fresh sample. */
-const overHttp = (actAs?: StaffRole) =>
-  createHttpApi({ baseUrl: 'https://api.test', fetch: sampleServer(sample(actAs)) });
+const overHttpOf = (api: SampleApi) =>
+  createHttpApi({
+    baseUrl: 'https://api.test',
+    fetch: sampleServer({ ...api, auth: createSampleStaffAuth({ now }) }),
+  });
+const overHttp = () => overHttpOf(createSampleApi({ now }));
 
 /** The farm UPL-0005 hides its place; UPL-0010 is a draft. */
 const hiddenHouse = () => {
@@ -66,20 +75,24 @@ describePublicListingsContract('http on a stand-in API', publicWorld(overHttp().
 describeStaffAreasContract('sample', () => Promise.resolve(sample().staff));
 describeStaffSettingsContract('sample', () => Promise.resolve(sample().staff));
 describeStaffAuthContract('sample', () => Promise.resolve({ auth: sample().auth, member }));
-const listingsWorld = (as: (role: StaffRole) => { readonly staff: ListingsApi }) => ({
-  staff: as('owner').staff,
-  viewer: as('viewer').staff,
-  photographer: as('photographer').staff,
-  houseWithPhotos: () => Promise.resolve(sampleListingId(1)),
-  write: newHouse,
-  newKey: createIdempotencyKey,
-});
-describeStaffListingsContract('sample', () => Promise.resolve(listingsWorld(sample)));
+const samplePhotographer = createSamples().team.find(({ role }) => role === 'photographer');
+/** One copy of the samples, used by an owner, a viewer and a photographer at once. */
+const listingsWorld = (over: (api: SampleApi) => { readonly staff: ListingsApi }) => {
+  const api = createSampleApi({ now });
+  return Promise.resolve({
+    staff: over(api).staff,
+    viewer: over(api.actingAs('viewer')).staff,
+    photographer: over(api.actingAs('photographer')).staff,
+    photographerId: samplePhotographer?.id ?? '',
+    houseWithPhotos: () => Promise.resolve(sampleListingId(1)),
+    write: newHouse,
+    newKey: createIdempotencyKey,
+  });
+};
+describeStaffListingsContract('sample', () => listingsWorld((api) => api));
 
 describeStaffAreasContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
-describeStaffListingsContract('http on a stand-in API', () =>
-  Promise.resolve(listingsWorld(overHttp)),
-);
+describeStaffListingsContract('http on a stand-in API', () => listingsWorld(overHttpOf));
 describeStaffSettingsContract('http on a stand-in API', () => Promise.resolve(overHttp().staff));
 describeStaffAuthContract('http on a stand-in API', () =>
   Promise.resolve({ auth: overHttp().auth, member }),

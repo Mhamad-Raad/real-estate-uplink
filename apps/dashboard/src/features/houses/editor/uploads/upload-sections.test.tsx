@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import {
   createIdempotencyKey,
   createQueryClient,
+  queryKeys,
   UplinkApiError,
   UplinkApiProvider,
 } from '@uplink/api-client';
@@ -72,6 +73,18 @@ const houseOf = async (api: SampleApi, code = 'UPL-0001') => {
   const [house] = (await api.staff.listListings({ code }, {})).items;
   if (!house) throw new Error(`No sample house ${code}.`);
   return house;
+};
+
+/** A photographer who has this house, until `take`. */
+const photographerAt = async (code: string) => {
+  const api = apiAs();
+  const { id, version } = await houseOf(api, code);
+  const member = (await api.staff.listTeam()).find(({ role }) => role === 'photographer');
+  if (!member) throw new Error('No sample photographer');
+  const given = await api.staff.assignPhotographer(id, { version, photographerId: member.id });
+  const take = () =>
+    api.staff.assignPhotographer(id, { version: given.version, photographerId: null });
+  return { id, take, theirs: api.actingAs('photographer') };
 };
 
 const jpeg = (name: string) =>
@@ -380,8 +393,33 @@ describe('the owner agreement', () => {
   });
 
   it('is not shown to a photographer, who still sends photos', async () => {
-    show(apiAs(), 'photographer');
-    expect(await screen.findByRole('button', { name: words.photos.pick })).toBeTruthy();
+    const { theirs } = await photographerAt('UPL-0001');
+    show(theirs, 'photographer');
+    await pick('photo', jpeg('front.jpg'));
+    expect(await screen.findByText(words.rows.processing, {}, CHECKED)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: words.agreement.heading })).toBeNull();
+  }, 20_000);
+
+  it('goes with the house when that is taken from the photographer', async () => {
+    const { theirs, id, take } = await photographerAt('UPL-0001');
+    await theirs.staff.startMediaUpload(id, { kind: 'photo', contentType: 'image/jpeg', bytes: 8 });
+    const client = createQueryClient();
+    show(theirs, 'photographer', 'UPL-0001', client);
+    await screen.findByText(words.rows.unfinished);
+    await take();
+    // Only the files are read again, as they are by themselves while one is on its way.
+    await client.refetchQueries({ queryKey: queryKeys.staff.listingMedia(id) });
+    expect(await screen.findByText(messages.en.dashboardHouses.notFound.title)).toBeTruthy();
+    expect(screen.queryByText(words.rows.unfinished)).toBeNull();
+    expect(client.getQueryData(queryKeys.staff.listingMedia(id))).toBeUndefined();
+  });
+
+  it('goes with the house when a photo is refused, as the house was taken', async () => {
+    const { theirs, take } = await photographerAt('UPL-0001');
+    show(theirs, 'photographer');
+    await screen.findByRole('button', { name: words.photos.pick });
+    await take();
+    await pick('photo', jpeg('front.jpg'));
+    expect(await screen.findByText(messages.en.dashboardHouses.notFound.title)).toBeTruthy();
   });
 });

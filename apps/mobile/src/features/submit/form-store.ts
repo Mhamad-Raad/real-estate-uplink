@@ -14,6 +14,8 @@ type FormState = {
   /** Steps the owner tried to leave, or the whole form on send: their problems are shown. */
   readonly checked: ReadonlySet<Step>;
   readonly sendKey: SendKey | null;
+  /** The server refused the chosen area. True until the owner picks another one. */
+  readonly isAreaRefused: boolean;
 };
 
 const INITIAL: FormState = {
@@ -21,6 +23,7 @@ const INITIAL: FormState = {
   step: STEPS[0],
   checked: new Set(),
   sendKey: null,
+  isAreaRefused: false,
 };
 
 /*
@@ -44,7 +47,17 @@ export const submitForm = {
     };
   },
   editDraft: (change: Partial<SubmissionDraft>) => {
-    set({ ...state, draft: { ...state.draft, ...change } });
+    const draft = { ...state.draft, ...change };
+    set({ ...state, draft, isAreaRefused: state.isAreaRefused && draft.areaId === null });
+  },
+  /** Back to the house step, to pick another area than the one the server refused. */
+  refuseArea: () => {
+    set({
+      ...state,
+      draft: { ...state.draft, areaId: null },
+      step: 'house',
+      isAreaRefused: true,
+    });
   },
   goTo: (step: Step) => {
     set({ ...state, step });

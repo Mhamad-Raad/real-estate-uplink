@@ -1,8 +1,13 @@
-import { type MediaRuleCode, type StaffListing, type StaffMedia } from '@uplink/contracts';
+import {
+  type MediaKind,
+  type MediaRuleCode,
+  type StaffListing,
+  type StaffMedia,
+} from '@uplink/contracts';
 import { samplePhoto } from '@uplink/contracts/samples';
 import { photoFilesOf } from './staff-listing-photos.ts';
 import { stamped } from './staff-listing-prices.ts';
-import { ensureEditsHouses } from './staff-listing-view.ts';
+import { ensureEditsHouses, ensureWorksOnMedia } from './staff-listing-view.ts';
 import { findListing, replaceListing } from './staff-listings.ts';
 import { notFound, sampleError, type SampleStore, type SampleUpload } from './store.ts';
 
@@ -49,10 +54,20 @@ export const filesOf = (store: SampleStore, house: StaffListing): StaffMedia[] =
   return [...own, ...sent];
 };
 
+/** Photos are for photographers too, on their own houses; the agreement only for who edits houses. */
+export const ensureWorksOnFile = (store: SampleStore, house: StaffListing, kind: MediaKind) => {
+  if (kind === 'document') ensureEditsHouses(store);
+  else ensureWorksOnMedia(store, house);
+};
+
+const ensureWorksOn = (store: SampleStore, { listingId, kind }: StaffMedia) => {
+  ensureWorksOnFile(store, findListing(store, listingId), kind);
+};
+
 export const findUpload = (store: SampleStore, id: string): SampleUpload => {
   const upload = store.state.uploads.get(id);
   if (upload === undefined) throw notFound('The file');
-  ensureEditsHouses(store);
+  ensureWorksOn(store, upload.media);
   return upload;
 };
 
@@ -61,7 +76,7 @@ export const findFile = (store: SampleStore, id: string): StaffMedia => {
     .flatMap((house) => filesOf(store, house))
     .find((media) => media.id === id);
   if (file === undefined) throw notFound('The file');
-  ensureEditsHouses(store);
+  ensureWorksOn(store, file);
   return file;
 };
 

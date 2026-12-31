@@ -19,6 +19,8 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     featureListing: http.staff.featureListing,
     unfeatureListing: http.staff.unfeatureListing,
     listListingPrices: http.staff.listListingPrices,
+    assignPhotographer: http.staff.assignPhotographer,
+    listHousePhotographers: http.staff.listHousePhotographers,
     reorderListingPhotos: http.staff.reorderListingPhotos,
     listListingMedia: http.staff.listListingMedia,
     startMediaUpload: http.staff.startMediaUpload,

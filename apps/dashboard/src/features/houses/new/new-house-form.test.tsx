@@ -429,19 +429,18 @@ describe('the new house form', () => {
     const sample = api();
     const { unmount } = show(sample);
     await fillIn();
-    const { promise: isLeft, resolve: leave } = Promise.withResolvers<undefined>();
-    const createNow = sample.staff.createListing.bind(sample.staff);
-    const create = vi.spyOn(sample.staff, 'createListing').mockImplementation(async (...asked) => {
-      const answer = await createNow(...asked);
-      await isLeft;
-      return answer;
-    });
+    const answer = sample.staff.createListing.bind(sample.staff);
+    // The answer comes only once the page was left, however slow the machine is.
+    const left = Promise.withResolvers<undefined>();
+    const create = vi
+      .spyOn(sample.staff, 'createListing')
+      .mockImplementation((...sent) => left.promise.then(() => answer(...sent)));
     add();
     await waitFor(() => {
       expect(create).toHaveBeenCalledOnce();
     });
     unmount();
-    leave(undefined);
+    left.resolve(undefined);
     await create.mock.results[0]?.value;
     await new Promise((resolve) => setTimeout(resolve, 150));
     expect(push).not.toHaveBeenCalled();

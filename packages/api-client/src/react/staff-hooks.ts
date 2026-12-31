@@ -24,6 +24,7 @@ import {
 import type { CallOptions } from '../port.ts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
+import { keepAnswer, useRefreshAround } from './record-cache.ts';
 
 /** The first page has no cursor. */
 const firstPage = (): string | null => null;
@@ -35,10 +36,11 @@ export const FIRST_PAGE = { limit: PAGE_LIMIT.max } as const;
 const usePagedQuery = <Item>(
   queryKey: readonly unknown[],
   load: (page: { cursor?: string; limit: number }, options: CallOptions) => Promise<Page<Item>>,
-  initialPage?: Page<Item>,
+  { initialPage, enabled = true }: { initialPage?: Page<Item> | undefined; enabled?: boolean } = {},
 ) =>
   useInfiniteQuery({
     queryKey,
+    enabled,
     queryFn: ({ pageParam, signal }) =>
       load(pageParam === null ? FIRST_PAGE : { cursor: pageParam, limit: PAGE_LIMIT.max }, {
         signal,
@@ -60,10 +62,16 @@ export const useOverview = (initial?: Overview) => {
   });
 };
 
-export const useStaffListings = (query: StaffListingQuery) => {
+/** Not `enabled`, it asks for nothing: for a search that is not complete yet. */
+export const useStaffListings = (
+  query: StaffListingQuery,
+  { enabled = true }: { readonly enabled?: boolean } = {},
+) => {
   const api = useUplinkApi();
-  return usePagedQuery(queryKeys.staff.listings(query), (page, options) =>
-    api.staff.listListings(query, page, options),
+  return usePagedQuery(
+    queryKeys.staff.listings(query),
+    (page, options) => api.staff.listListings(query, page, options),
+    { enabled },
   );
 };
 
@@ -75,20 +83,13 @@ export const useStaffListing = (id: string) => {
   });
 };
 
-/** After a listing changes: its page is updated, lists, counts and the history are refreshed. */
+/** After a listing changes: its page shows what was saved, and everything around it is refreshed. */
 const useListingSaved = () => {
   const client = useQueryClient();
+  const refresh = useRefreshAround();
   return async (listing: StaffListing) => {
-    client.setQueryData(queryKeys.staff.listing(listing.id), listing);
-    await Promise.all(
-      [
-        queryKeys.staff.listings(),
-        queryKeys.staff.listingPrices(listing.id),
-        queryKeys.staff.overview(),
-        queryKeys.staff.activity(),
-        queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
-    );
+    await keepAnswer(client, queryKeys.staff.listing(listing.id), listing);
+    await refresh(listing.id);
   };
 };
 
@@ -186,7 +187,7 @@ export const useStaffTour = (listingId: string) => {
 const useTourSaved = (listingId: string) => {
   const client = useQueryClient();
   return async (tour: StaffTour) => {
-    client.setQueryData(queryKeys.staff.tour(listingId), tour);
+    await keepAnswer(client, queryKeys.staff.tour(listingId), tour);
     await Promise.all(
       [
         queryKeys.staff.listing(listingId),
@@ -252,6 +253,6 @@ export const useActivity = (query: ActivityQuery, initialPage?: Page<ActivityEnt
   return usePagedQuery(
     queryKeys.staff.activity(query),
     (page, options) => api.staff.listActivity(query, page, options),
-    initialPage,
+    { initialPage },
   );
 };
