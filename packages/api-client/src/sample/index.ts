@@ -71,12 +71,7 @@ export const createSampleApi = ({
   return apiOn(createStore(createSamples(now(), { privateHouses }), runtime, now, actAs));
 };
 
-export {
-  type PrivateSampleHouse,
-  SAMPLE_MEDIA_ORIGIN,
-  privatePhotoPath,
-  samplePhotoFile,
-} from '@uplink/contracts/samples';
+export type { PrivateSampleHouse } from '@uplink/contracts/samples';
 export {
   createSampleStaffAuth,
   SAMPLE_STAFF_AUTH,

@@ -11,10 +11,10 @@ import type { TourWrite } from '../tour/staff-tour.ts';
 import {
   PRIVATE_HOUSE_KEY,
   type PrivateSampleHouse,
-  privatePhotoUrl,
   privateSampleHouseSchema,
 } from './private-houses.ts';
 import { assertOutsideRepo } from './outside-repo.ts';
+import { privatePhotoUrl } from './photo-urls.ts';
 import { sampleId } from './random.ts';
 
 const photoListSchema = z.strictObject({

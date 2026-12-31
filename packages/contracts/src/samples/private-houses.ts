@@ -21,7 +21,6 @@ import {
 } from './listing-rows.ts';
 import type { StaffArea } from '../area.ts';
 import { sampleAreaId } from './areas.ts';
-import { SAMPLE_MEDIA_ORIGIN } from './media.ts';
 import { daysAfter, daysBefore, sampleId } from './random.ts';
 
 /*
@@ -56,22 +55,6 @@ export const privateSampleHouseSchema = z.strictObject({
 
 export type PrivateHouseFacts = z.infer<typeof privateHouseFactsSchema>;
 export type PrivateSampleHouse = z.infer<typeof privateSampleHouseSchema>;
-
-const PRIVATE_PHOTO_PATH = `${SAMPLE_MEDIA_ORIGIN}/private/`;
-
-/** The URL a private photo has in the samples. Like every sample URL, it never resolves. */
-export const privatePhotoUrl = (key: string, file: string) =>
-  `${PRIVATE_PHOTO_PATH}${key}/photos/${file}`;
-
-/**
- * The path of a private photo below the private samples folder (`house-1/photos/photo-1.jpg`),
- * or undefined for any other URL. Apps serve it from the local test tour server.
- */
-export const privatePhotoPath = (url: string): string | undefined => {
-  if (!url.startsWith(PRIVATE_PHOTO_PATH)) return undefined;
-  const path = url.slice(PRIVATE_PHOTO_PATH.length);
-  return /^house-\d{1,3}\/photos\/photo-\d{1,2}\.jpg$/.test(path) ? path : undefined;
-};
 
 /** Private houses are numbered after the hand-written ones, from UPL-0101. */
 const FIRST_NUMBER = 101;
