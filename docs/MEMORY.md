@@ -505,6 +505,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   mocked (`src/features/listing/house-screen.test.tsx`).
 - 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-31: `react-native-screens` is patched (`patches/`, see `DECISIONS.md`): without it a contact link that
+  starts the app on Android leaves the sheet under the screen's edge. The end of `e2e/house.yaml` checks it.
+  After adding or changing a patch of a native package, delete `apps/mobile/android/build/generated/autolinking`
+  before a local Android build: Gradle keeps the old package's path there and quietly builds without the patch.
+  Its log must show `:react-native-screens:compileReleaseKotlin` without `UP-TO-DATE`.
 - 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
   VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
   (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
