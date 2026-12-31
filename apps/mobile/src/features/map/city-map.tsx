@@ -76,6 +76,8 @@ const CityMapView = ({
         style={styles.fill}
         accessibilityLabel={t('map.title')}
         mapStyle={mapStyle}
+        // With a surface view, a page opened over the map has a black strip at the bottom on Android.
+        androidView="texture"
         attribution={false}
         logo={false}
         compass={false}
