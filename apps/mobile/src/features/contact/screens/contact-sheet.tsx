@@ -4,6 +4,7 @@ import { isolateLtr } from '@uplink/i18n';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { leave } from '@/lib/leave';
 import { AppText, Button, OfflineBanner, Sheet } from '@/ui';
 import { CallbackForm } from '../callback-form';
 import { useContactActions } from '../use-contact-actions';
@@ -75,7 +76,7 @@ export const ContactSheet = () => {
           <CallbackForm
             code={code}
             onDone={() => {
-              router.back();
+              leave(router, '/');
             }}
           />
         )}

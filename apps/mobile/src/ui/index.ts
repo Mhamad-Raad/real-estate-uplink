@@ -31,3 +31,4 @@ export { StatusBadge } from './status-badge';
 export { TextField } from './text-field';
 export { ToastProvider, useToast } from './toast';
 export { TopBar } from './top-bar';
+export { useCopy } from './use-copy';

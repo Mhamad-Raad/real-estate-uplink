@@ -1,4 +1,3 @@
-import { useAppConfig } from '@uplink/api-client';
 import { space } from '@uplink/design-tokens';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -6,8 +5,8 @@ import { Pressable } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { createStyles } from '@/lib/theme';
 import { AppText, Icon, Skeleton } from '@/ui';
-import { useCityId } from '../first-launch';
 import { cityName } from './city-name';
+import { useCurrentCity } from './current-city';
 
 type SwitcherSize = 'large' | 'compact';
 
@@ -22,7 +21,7 @@ const LOOKS = {
 } as const satisfies Record<SwitcherSize, object>;
 
 /**
- * The chosen city. Tapping it opens the city sheet. It shows a placeholder while the city list
+ * The city shown now. Tapping it opens the city sheet. It shows a placeholder while the city list
  * loads, and the word "City" when the list cannot load.
  */
 export const CitySwitcher = ({ size = 'compact' }: CitySwitcherProps) => {
@@ -31,10 +30,8 @@ export const CitySwitcher = ({ size = 'compact' }: CitySwitcherProps) => {
   const { t } = useTranslation();
   const router = useRouter();
   const locale = useLocale();
-  const cityId = useCityId();
-  const { data, isPending } = useAppConfig();
-  const city = data?.cities.find(({ id }) => id === cityId);
-  const name = city === undefined ? undefined : cityName(city, locale);
+  const current = useCurrentCity();
+  const name = current.status === 'ready' ? cityName(current.city, locale) : undefined;
   // A name only written in Kurdish is read alone, in a Kurdish voice; the hint says what it does.
   const spokenLabel =
     name === undefined
@@ -54,8 +51,8 @@ export const CitySwitcher = ({ size = 'compact' }: CitySwitcherProps) => {
       }}
       style={({ pressed }) => [styles.switcher, pressed && styles.pressed]}
     >
-      {isPending && <Skeleton {...look.placeholder} />}
-      {!isPending && (
+      {current.status === 'loading' && <Skeleton {...look.placeholder} />}
+      {current.status !== 'loading' && (
         <AppText variant={look.variant} tone="accent" {...(name && { language: name.language })}>
           {name?.text ?? t('cities.label')}
         </AppText>
