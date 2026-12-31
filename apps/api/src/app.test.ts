@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_LIMITS } from '../tests/support/in-memory-app.ts';
+import { inMemoryApp, TEST_LIMITS } from '../tests/support/in-memory-app.ts';
 import { inMemoryAuth } from '../tests/support/in-memory-auth-app.ts';
 import { testDevices } from '../tests/support/in-memory-auth.ts';
 import { inMemoryUseCases } from '../tests/support/in-memory-use-cases.ts';
@@ -154,7 +154,42 @@ describe('CORS', () => {
   });
 });
 
+describe('GET /health/backups', () => {
+  it('says that backups are fine, or that something is wrong but never what', async () => {
+    const { app, memory } = inMemoryApp();
+    const fine = await app.request('/health/backups');
+    expect(fine.status).toBe(200);
+    expect(await fine.json()).toEqual({ status: 'ok' });
+    expect(fine.headers.get('Cache-Control')).toBe('no-store');
+    memory.backups.health = { ok: false, problems: ['late', 'changesNotSaved'] };
+    const wrong = await app.request('/health/backups');
+    expect(wrong.status).toBe(503);
+    expect(await wrong.json()).toEqual({ status: 'problem' });
+  });
+
+  it('logs a problem when it starts, not on every request', async () => {
+    const memory = inMemoryUseCases();
+    const { app, lines } = build({ useCases: memory.useCases });
+    memory.backups.health = { ok: false, problems: ['late'] };
+    for (let count = 0; count < 5; count += 1) await app.request('/health/backups');
+    expect(lines.filter((line) => line.message === 'backup problem')).toHaveLength(1);
+  });
+});
+
 describe('API docs', () => {
+  it('lists every route the app answers, but itself', async () => {
+    const { app } = build();
+    const doc = (await (await app.request('/v1/docs')).json()) as { paths: Record<string, object> };
+    const listed = Object.entries(doc.paths).flatMap(([path, methods]) =>
+      Object.keys(methods).map((method) => `${method.toUpperCase()} ${path}`),
+    );
+    const answered = app.routes
+      .filter((route) => route.method !== 'ALL')
+      .map((route) => `${route.method} ${route.path.replace(/:(\w+)/g, '{$1}')}`);
+    const undocumented = answered.filter((route) => !listed.includes(route));
+    expect([...new Set(undocumented)]).toEqual(['GET /v1/docs']);
+  });
+
   it('serves the OpenAPI 3.1 document outside production', async () => {
     const res = await build().app.request('/v1/docs');
     expect(res.status).toBe(200);

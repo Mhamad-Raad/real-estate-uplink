@@ -118,7 +118,7 @@ Estimates are working days for one developer with coding agents.
 
 ## Iteration 2: Backend foundation (6–8 days)
 
-- [ ] `apps/api` skeleton: Hono, composition roots (HTTP + worker), env schema, error mapper,
+- [x] `apps/api` skeleton: Hono, composition roots (HTTP + worker), env schema, error mapper,
       request id, Pino, health/readiness endpoints, OpenAPI at `/v1/docs` (staff only in production).
 - [x] `packages/db`: Drizzle schema for all tables in PLAN §6, migrations, seed from the Iteration 1
       factories; PostGIS + pg_trgm extensions.
@@ -132,7 +132,7 @@ Estimates are working days for one developer with coding agents.
 - [x] Local Docker (Postgres/PostGIS, MinIO, Mailpit); pgBackRest backups (to MinIO locally) and one
       restore test (`pnpm db:backup`, `pnpm db:restore-test`).
 - [ ] Staging on the VPS with Caddy and HTTPS; pgBackRest to R2 (files ready in `infra/staging`, waiting for
-      the hosting).
+      the hosting). Backup alerts are built (#84).
 - **Done when:** the dashboard logs in on staging and manages areas from the real database; CI runs API
   integration tests.
 

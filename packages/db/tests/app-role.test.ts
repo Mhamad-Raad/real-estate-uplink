@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 import { createDatabase } from '../src/client.ts';
-import { auditLog, rateLimits } from '../src/schema/index.ts';
+import { auditLog, backupRuns, backupWatch, rateLimits } from '../src/schema/index.ts';
 
 const connect = (url: string) =>
   createDatabase({
@@ -67,6 +67,9 @@ describe('the API database role', () => {
     ],
     ['drop the audit trigger', sql`drop trigger audit_log_append_only on audit_log`],
     ['drop the audit log', sql`drop table audit_log`],
+    ['add a backup run', sql`insert into backup_runs (started_at, succeeded) values (now(), true)`],
+    ['change a backup run', sql`update backup_runs set succeeded = true`],
+    ['delete backup runs', sql`delete from backup_runs`],
     ['change the schema', sql`alter table listings add column probe text`],
     ['create a table', sql`create table probe (id int)`],
     [
@@ -77,6 +80,20 @@ describe('the API database role', () => {
     const code = await codeOf(db.execute(statement));
     // 42501 is PostgreSQL's insufficient_privilege, also raised for "must be owner".
     expect(code).toBe('42501');
+  });
+
+  it('reads the backup runs', async () => {
+    await expect(db.select().from(backupRuns)).resolves.toEqual([]);
+  });
+
+  it('keeps the state of the backup watch', async () => {
+    await db.insert(backupWatch).values({ state: { probe: 1 } });
+    await db.update(backupWatch).set({ state: { probe: 2 } });
+    expect(await db.select({ state: backupWatch.state }).from(backupWatch)).toEqual([
+      { state: { probe: 2 } },
+    ]);
+    expect(await codeOf(db.insert(backupWatch).values({ id: 2, state: {} }))).toBe('23514');
+    await db.delete(backupWatch);
   });
 
   it('reads and writes the tables later migrations add', async () => {

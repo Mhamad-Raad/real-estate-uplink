@@ -43,6 +43,7 @@ describe('migrations', () => {
       expect.arrayContaining([
         'areas',
         'audit_log',
+        'backup_runs',
         'events',
         'home_sections',
         'idempotency_keys',
