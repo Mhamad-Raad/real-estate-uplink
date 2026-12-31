@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, getConfig, render, screen, waitFor } from '@testing-library/react';
 import { messages } from '@uplink/i18n/messages';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
-import { Dialog, Sheet } from './overlay';
+import { useReportChanges } from '@/lib/use-report-changes';
+import { Dialog, Sheet, useHoldSheet } from './overlay';
 
 const show = (ui: ReactNode) =>
   render(
@@ -155,5 +156,86 @@ describe('a sheet with unsaved changes', () => {
     escape();
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+/**
+ * As a browser runs it. The test tools would first finish everything that is still to come, which
+ * hides a sheet that learns of its form a moment late.
+ */
+const asInBrowser = (run: () => Promise<void>) => getConfig().asyncWrapper(run);
+
+const SavingForm = ({ save }: { readonly save: Promise<undefined> }) => {
+  const [isSaving, setIsSaving] = useState(true);
+  useEffect(() => {
+    void save.then(() => {
+      setIsSaving(false);
+    });
+  }, [save]);
+  useHoldSheet(isSaving);
+  return <input aria-label="Name" disabled={isSaving} />;
+};
+
+const TypingForm = ({ onChanged }: { readonly onChanged: (hasChanges: boolean) => void }) => {
+  const [name, setName] = useState('');
+  useReportChanges(name !== '', onChanged);
+  return (
+    <input
+      aria-label="Name"
+      value={name}
+      onChange={(event) => {
+        setName(event.target.value);
+      }}
+    />
+  );
+};
+const TypingPage = () => {
+  const [isOpen, setIsOpen] = useState(true);
+  const [hasChanges, setHasChanges] = useState(false);
+  return (
+    <Sheet open={isOpen} onOpenChange={setIsOpen} title="Editor" hasChanges={hasChanges}>
+      <TypingForm onChanged={setHasChanges} />
+    </Sheet>
+  );
+};
+
+describe('a sheet and its form', () => {
+  it('are free together when a save ends', async () => {
+    const save = Promise.withResolvers<undefined>();
+    show(
+      <Sheet open onOpenChange={vi.fn()} title="Editor">
+        <SavingForm save={save.promise} />
+      </Sheet>,
+    );
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(close.getAttribute('aria-disabled')).toBe('true');
+    const closeWhenFormIsOn = new Promise((resolve) => {
+      new MutationObserver(() => {
+        resolve(close.getAttribute('aria-disabled'));
+      }).observe(screen.getByLabelText('Name'), { attributeFilter: ['disabled'] });
+    });
+    await asInBrowser(async () => {
+      save.resolve(undefined);
+      expect(await closeWhenFormIsOn).toBeNull();
+    });
+  });
+
+  it('ask about typed text, however soon Escape follows', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    show(<TypingPage />);
+    const field = screen.getByLabelText<HTMLInputElement>('Name');
+    await asInBrowser(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        field,
+        'Mine',
+      );
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    vi.unstubAllGlobals();
   });
 });
