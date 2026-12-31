@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
+import { createQueryClient, UplinkApiError, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { createTranslator } from '@uplink/i18n/messages';
 import { I18nextProvider } from 'react-i18next';
+import { AccessibilityInfo } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ToastProvider } from '@/ui';
 import { submitForm } from '../form-store';
@@ -129,11 +130,44 @@ describe('SubmitScreen', () => {
     expect(await screen.findByText('Try again')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('submit-notes'), 'Second floor');
     api.controls.setFailure(null);
-    await press('Try again');
+    // The changed form has not been sent yet, so the old failure no longer speaks for it.
+    expect(screen.queryByText(/It did not reach us/)).toBeNull();
+    await press('Send');
     await waitFor(() => {
       expect(mockRouter.push).toHaveBeenCalledTimes(1);
     });
     expect(keyOf(2)).not.toBe(keyOf(0));
+  });
+
+  it('says why the area was refused, until the owner picks another one', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    jest
+      .spyOn(api.public, 'createSubmission')
+      .mockRejectedValueOnce(
+        new UplinkApiError('VALIDATION_FAILED', 'Refused', { details: { rule: 'area_archived' } }),
+      );
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await show(api);
+    await fillUpToFinish();
+    await fireEvent.press(screen.getByTestId('submit-consent'));
+    await press('Send');
+    expect(await screen.findByLabelText('Step 2 of 4')).toBeTruthy();
+    expect(screen.getByText(/We cannot take houses in this area/)).toBeTruthy();
+    expect(screen.queryByText('Choose the area.')).toBeNull();
+    expect(announce).toHaveBeenLastCalledWith(
+      expect.stringMatching(/^Step 2 of 4\. .*We cannot take houses in this area/),
+    );
+
+    await fireEvent.press(screen.getByTestId('submit-area'));
+    await fireEvent.press(await screen.findByText('Sarchnar'));
+    expect(screen.queryByText(/We cannot take houses in this area/)).toBeNull();
+    await press('Next');
+    await press('Next');
+    expect(screen.queryByText(/Some details are not right/)).toBeNull();
+    await press('Send');
+    await waitFor(() => {
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('says when the phone is offline and does not send', async () => {
