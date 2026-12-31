@@ -1,4 +1,5 @@
 import { UplinkApiError } from '@uplink/api-client';
+import type { StaffMedia } from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { type SendRequest, UploadQueue, type UploadRow } from './upload-queue';
 
@@ -11,12 +12,12 @@ const setup = () => {
   const discard = vi.fn<(mediaId: string, file: { name: string; isWhole: boolean }) => void>();
   const send = vi.fn(
     (request: SendRequest) =>
-      new Promise<void>((resolve, reject) => {
+      new Promise<StaffMedia | undefined>((resolve, reject) => {
         request.onStarted(`media-${request.file.name}`);
         const end = (error?: Error) => {
           running.delete(request.file.name);
           if (error) reject(error);
-          else resolve();
+          else resolve(undefined);
         };
         request.signal.addEventListener('abort', () => {
           end(new DOMException('cancelled', 'AbortError'));
@@ -169,7 +170,7 @@ describe('the upload queue', () => {
         running.set('a', {
           request,
           end: () => {
-            resolve();
+            resolve(undefined);
           },
         });
       });
@@ -204,7 +205,11 @@ describe('the upload queue', () => {
     send.mockImplementation((request) => {
       request.onStarted('media-a');
       request.onProgress(8);
-      return new Promise((resolve) => (end = resolve));
+      return new Promise((resolve) => {
+        end = () => {
+          resolve(undefined);
+        };
+      });
     });
     add('a');
     await vi.waitFor(() => {
@@ -237,7 +242,11 @@ describe('the upload queue', () => {
     send.mockImplementation((request) => {
       request.onStarted(`media-${String(ends.length + 1)}`);
       request.onProgress(8);
-      return new Promise((resolve) => ends.push(resolve));
+      return new Promise((resolve) => {
+        ends.push(() => {
+          resolve(undefined);
+        });
+      });
     });
     const item = { file: fileOf('a'), contentType: 'image/jpeg' } as const;
     queue.add(item);

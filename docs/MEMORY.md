@@ -783,7 +783,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
   It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
 - A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
-  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`.
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`;
+  files through `useFileArrived` and its neighbours (`staff-media-hooks.ts`), so a slow list never holds up an upload.
 - Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
   they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
   calls move to the API, take it out of that list, or it still says it is made up.
