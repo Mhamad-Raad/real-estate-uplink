@@ -30,7 +30,7 @@ appId: com.uplinkstudio.realestate
 - takeScreenshot: 41-submit-house-errors
 - scrollUntilVisible:
     { element: { id: 'submit-city-[0-9a-f-]{36}' }, direction: UP, timeout: 60000 }
-- tapOn: { id: 'submit-city-[0-9a-f-]{36}', index: 0 }
+- tapOn: '${output.words.erbil}'
 - tapOn: { id: submit-area }
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: 41-submit-area
