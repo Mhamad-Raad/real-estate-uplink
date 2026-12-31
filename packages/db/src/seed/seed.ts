@@ -115,7 +115,7 @@ const insertNew = async <T extends PgTable>(
       .onConflictDoNothing();
 };
 
-const seedListings = async (tx: Transaction, samples: Samples, tourSets: readonly TourRows[]) => {
+const seedListings = async (tx: Transaction, samples: Samples) => {
   // The same search text the API writes: title and code (areas are found by their own).
   await insertNew(
     tx,
@@ -130,7 +130,6 @@ const seedListings = async (tx: Transaction, samples: Samples, tourSets: readonl
     samples.listings.flatMap((listing) => [
       ...listing.photos.map((photo, order) => photoRow(photo, { listingId: listing.id }, order)),
       ...[agreementRow(listing)].filter((row) => row !== undefined),
-      ...(tourSets.find(({ tour }) => tour.listingId === listing.id)?.panoramas ?? []),
     ]),
   );
   for (const { id, ownerAgreementMediaId } of samples.listings) {
@@ -144,11 +143,22 @@ const seedListings = async (tx: Transaction, samples: Samples, tourSets: readonl
   await insertNew(tx, listingScores, scores);
 };
 
-const seedTours = async (tx: Transaction, sets: readonly TourRows[]) => {
+/**
+ * The tours of houses that have none. A tour that is there stays whole as it is: staff may have
+ * saved it or imported a folder over it, and rooms added beside theirs would belong to no one.
+ */
+const seedTours = async (tx: Transaction, all: readonly TourRows[]) => {
+  if (all.length === 0) return;
+  const added = await tx
+    .insert(tours)
+    .values(all.map(({ tour }) => tour))
+    .onConflictDoNothing()
+    .returning({ id: tours.id });
+  const sets = all.filter(({ tour }) => added.some(({ id }) => id === tour.id));
   await insertNew(
     tx,
-    tours,
-    sets.map(({ tour }) => tour),
+    media,
+    sets.flatMap(({ panoramas }) => panoramas),
   );
   await insertNew(
     tx,
@@ -156,10 +166,7 @@ const seedTours = async (tx: Transaction, sets: readonly TourRows[]) => {
     sets.flatMap(({ scenes }) => scenes),
   );
   for (const { tour, startSceneId } of sets) {
-    await tx
-      .update(tours)
-      .set({ startSceneId })
-      .where(and(eq(tours.id, tour.id ?? ''), isNull(tours.startSceneId)));
+    await tx.update(tours).set({ startSceneId }).where(eq(tours.id, tour.id));
   }
   await insertNew(
     tx,
@@ -191,12 +198,11 @@ const seedPeople = async (tx: Transaction, samples: Samples) => {
  */
 export const seedSamples = async (db: Database, samples: Samples) =>
   db.transaction(async (tx) => {
-    const tourSets = samples.tours.map(tourRows);
     await insertNew(tx, staff, samples.team.map(staffRow));
     await insertNew(tx, areas, samples.areas.map(areaRow));
     await insertNew(tx, settings, settingsRows(samples.settings));
-    await seedListings(tx, samples, tourSets);
-    await seedTours(tx, tourSets);
+    await seedListings(tx, samples);
+    await seedTours(tx, samples.tours.map(tourRows));
     await insertNew(tx, homeSections, samples.homeSections.map(homeSectionRow));
     await seedPeople(tx, samples);
     await syncSequences(tx);

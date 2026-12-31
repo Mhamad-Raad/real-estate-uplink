@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mediaOrigin, tileLevelSchema, tourGraphProblems, tourSchema } from '../src/index.ts';
+import {
+  mediaOrigin,
+  tileLevelSchema,
+  tourDraftProblems,
+  tourGraphProblems,
+  tourSchema,
+  unreachableSceneIds,
+} from '../src/index.ts';
 import { sampleTour, scene } from './sample-tour.ts';
 
 describe('tourSchema', () => {
@@ -120,6 +127,8 @@ describe('tourGraphProblems', () => {
   it('finds rooms no door leads to', () => {
     const tour = { startSceneId: 'hall', scenes: [scene('hall', []), scene('garden', ['hall'])] };
     expect(tourGraphProblems(tour)).toEqual(['Scene "garden" cannot be reached from the start.']);
+    expect(unreachableSceneIds(tour)).toEqual(['garden']);
+    expect(tourDraftProblems(tour)).toEqual([]);
   });
 
   it('finds repeated scenes and info points', () => {

@@ -80,7 +80,7 @@ export const importOf = (
     return {
       ...room,
       id: `import-room-${String(index + 1)}`,
-      file: status === null ? null : { id, status, failure: null, images },
+      file: status === null ? null : { id, status, failure: null, images, updatedAt: AT },
     };
   }),
   startedAt: AT,

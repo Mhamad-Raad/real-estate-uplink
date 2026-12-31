@@ -3,7 +3,8 @@ import type { Folder, ImportStatus, TourImport } from '../domain/tour-import.ts'
 import type { Draft, PublishedTour, Tour } from '../domain/tour.ts';
 
 /**
- * A house's tour. Every method runs on the open unit of work, and every write holds the house lock
+ * A house's tour. Every method runs on the open unit of work; a read outside one still answers a
+ * tour as it was at one moment, also while another is written. Every write holds the house lock
  * (`MediaListings.lockForMedia`), taken first, as media writes do.
  */
 export type TourRepository = {
@@ -22,15 +23,13 @@ export type TourImportRepository = {
   readonly start: (listingId: string, folder: Folder) => Promise<TourImport>;
   /** The room's file from now on; something arrived, so the import is not idle. */
   readonly setRoomFile: (importId: string, roomId: string, mediaId: string) => Promise<void>;
-  /** Something arrived for the import. */
-  readonly touch: (importId: string) => Promise<void>;
   /** Ends the import and forgets its rooms. */
   readonly end: (id: string, status: Exclude<ImportStatus, 'running'>) => Promise<TourImport>;
   /** How the tiles of this file go together, while its import runs. */
   readonly factsOf: (mediaId: string) => Promise<CubeFacts | null>;
-  /** Running imports nothing arrived for since `before`, oldest first. */
+  /** Running imports that are idle (`isIdle`), oldest first. */
   readonly findIdle: (
-    before: Date,
+    now: Date,
     limit: number,
   ) => Promise<{ readonly id: string; readonly listingId: string }[]>;
 };

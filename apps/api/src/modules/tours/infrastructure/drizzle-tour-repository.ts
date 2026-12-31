@@ -1,6 +1,6 @@
 import { media, tourHotspots, tourLinks, tours, tourScenes } from '@uplink/db';
 import { asc, eq, sql } from 'drizzle-orm';
-import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
+import type { Executor, Snapshot } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { TourRepository } from '../application/ports.ts';
 import type { Draft, Tour, TourScene } from '../domain/tour.ts';
 import { roomImagesOf } from './room-images.ts';
@@ -156,8 +156,11 @@ const reread = async (executor: Executor, listingId: string) =>
   (await findByListing(executor, listingId)) ?? broken('not written');
 
 /** Tours in Postgres, on the open transaction. */
-export const createDrizzleTourRepository = (executor: () => Executor): TourRepository => ({
-  findByListing: (listingId) => findByListing(executor(), listingId),
+export const createDrizzleTourRepository = (
+  executor: () => Executor,
+  snapshot: Snapshot,
+): TourRepository => ({
+  findByListing: (listingId) => snapshot((open) => findByListing(open, listingId)),
   create: async (listingId, draft) => {
     const [row] = await executor().insert(tours).values({ listingId }).returning({ id: tours.id });
     const id = row?.id ?? broken('not written');

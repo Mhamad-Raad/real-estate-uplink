@@ -135,6 +135,14 @@ export const filesInUse = (tour: Tour | null): ReadonlySet<string> =>
     ),
   );
 
+/**
+ * Whether customers may have seen this file. Once a tour was published this says yes to all its
+ * files, also a few that were not: which ones a hidden tour showed is not kept, and the time a file
+ * was ready cannot tell, as the database has another clock.
+ */
+export const mayHaveBeenSeen = (tour: Tour, fileId: string) =>
+  tour.publishedAt !== null && filesInUse(tour).has(fileId);
+
 /** What the audit log keeps of a tour: its size and state, not every room. */
 export const tourSnapshot = (tour: Tour) => ({
   listingId: tour.listingId,

@@ -201,8 +201,35 @@ const describePublishing = (setup: ToursContractSetup) => {
   });
 };
 
+const describeCutOffRooms = (setup: ToursContractSetup) => {
+  it('saves a draft with rooms no door leads to, but does not publish it', async () => {
+    const world = await setup();
+    const { id, code } = await world.house();
+    const published = await publish(world.owner, await importTour(world, id));
+    const live = await world.customer.getTour(code, 'en');
+    const cutOff = {
+      ...writeOf(published),
+      scenes: published.scenes.map((scene) => ({ ...scene, links: [] })),
+    };
+    const { version } = published;
+    const saved = await world.agent.saveTour(id, { version, tour: cutOff });
+    expect(staffTourSchema.parse(saved).scenes.every(({ links }) => links.length === 0)).toBe(true);
+    expect(saved).toMatchObject({ status: 'published', hasUnpublishedChanges: true });
+    await expectRule(publish(world.owner, saved), 'tour_not_walkable');
+    expect(await world.customer.getTour(code, 'en')).toEqual(live);
+    expect(await world.agent.getTour(id)).toEqual(saved);
+
+    const hidden = await world.owner.changeTourStatus(id, {
+      version: saved.version,
+      status: 'draft',
+    });
+    await expectRule(publish(world.owner, hidden), 'tour_not_walkable');
+    await expectFailure(world.customer.getTour(code, 'en'), 'NOT_FOUND');
+  });
+};
+
 const describeRefusedEdits = (setup: ToursContractSetup) => {
-  it('refuses old versions, unknown rooms and tours nobody can walk', async () => {
+  it('refuses old versions, unknown rooms and doors to nowhere', async () => {
     const world = await setup();
     const { id } = await world.house();
     const tour = await importTour(world, id);
@@ -220,9 +247,10 @@ const describeRefusedEdits = (setup: ToursContractSetup) => {
       world.agent.saveTour(id, { version: version + 1, tour: unknown }),
       'room_unknown',
     );
-    const locked = { ...writeOf(tour), scenes: tour.scenes.map((s) => ({ ...s, links: [] })) };
+    const door = { yaw: 0, pitch: 0, to: 'attic' };
+    const nowhere = { ...writeOf(tour), scenes: [{ ...scene, links: [door] }] };
     await expectFailure(
-      world.agent.saveTour(id, { version: version + 1, tour: locked }),
+      world.agent.saveTour(id, { version: version + 1, tour: nowhere }),
       'VALIDATION_FAILED',
     );
   });
@@ -247,6 +275,7 @@ export const describeStaffToursContract = (name: string, setup: ToursContractSet
     describeImports(setup);
     describeRefusedImports(setup);
     describePublishing(setup);
+    describeCutOffRooms(setup);
     describeRefusedEdits(setup);
   });
 };

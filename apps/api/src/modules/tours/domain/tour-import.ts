@@ -30,6 +30,8 @@ export type RoomFile = {
   readonly failure: string | null;
   /** Once it is ready. */
   readonly images: RoomImages | null;
+  /** When it last moved on: sending began or ended, or the worker was done with it. */
+  readonly updatedAt: Date;
 };
 
 export type ImportRoom = FolderRoom & {
@@ -53,6 +55,30 @@ export const MAX_FILES_PER_ROOM = 6144;
 export const MAX_FILES_PER_IMPORT = 20_000;
 /** An import nothing arrives for this long ends by itself. */
 export const IDLE_AFTER_SECONDS = 24 * 60 * 60;
+/** A room the worker has not finished in this long is not coming: its job was lost. */
+const LOST_AFTER_SECONDS = 7 * 24 * 60 * 60;
+
+/** Since when something must have happened: to the import, and to a room the worker still has. */
+export const idleLimits = (now: Date) => ({
+  import: new Date(now.getTime() - IDLE_AFTER_SECONDS * 1000),
+  processing: new Date(now.getTime() - LOST_AFTER_SECONDS * 1000),
+});
+
+/**
+ * Nothing has happened to it in a day. A room that waits for the worker has a week: a worker that
+ * is away must not cost staff what they sent, but a lost job must not keep an import open for ever.
+ */
+export const isIdle = ({ updatedAt, rooms }: TourImport, now: Date) => {
+  const limits = idleLimits(now);
+  return (
+    updatedAt < limits.import &&
+    rooms.every(
+      ({ file }) =>
+        file === null ||
+        file.updatedAt < (file.status === 'processing' ? limits.processing : limits.import),
+    )
+  );
+};
 
 /** Refuses a folder with more tile files than one import takes. */
 export const ensureFileCounts = (counts: readonly number[]) => {

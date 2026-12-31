@@ -118,6 +118,12 @@ const storedObjectsOf = (media: Media): StoredObjects => ({
   uploads: media.uploadId === null ? [] : [{ key: media.storageKey, uploadId: media.uploadId }],
 });
 
+/**
+ * How long files customers may have seen stay once nothing uses them: an app or a cache that still
+ * shows the earlier tour goes on working.
+ */
+export const KEEP_SEEN_SECONDS = 24 * 60 * 60;
+
 /** Longer than a finish and a join it stopped waiting for can still take. */
 const LATE_JOIN_SECONDS = 10 * 60;
 

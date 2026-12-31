@@ -89,8 +89,8 @@ const review = async (overrides?: Partial<ListingWrite>) => {
 
 /** A tour customers see, with a draft that has moved on. Its room is named by the house's code. */
 const addTour = async (listingId: string, code: string) => {
-  const { transactions, executor } = createDrizzleTransactions(db);
-  const repository = createDrizzleTourRepository(executor);
+  const { transactions, executor, snapshot } = createDrizzleTransactions(db);
+  const repository = createDrizzleTourRepository(executor, snapshot);
   const file: typeof media.$inferInsert = {
     listingId,
     kind: 'panorama',

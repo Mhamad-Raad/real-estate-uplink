@@ -1,7 +1,7 @@
 import { ROOM_PACK_CONTENT_TYPE } from '@uplink/contracts';
 import { auditLog, media, tourImportRooms, tourImports } from '@uplink/db';
 import { FIXTURE_XML } from '@uplink/pano2vr/testing';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { MediaRuleError } from '../../src/modules/media/domain/media-errors.ts';
 import { TourRuleError } from '../../src/modules/tours/domain/tour-errors.ts';
@@ -97,14 +97,44 @@ describe('importing a tour', () => {
 
   it('ends when nothing arrived for a day, and leaves a newer one alone', async () => {
     const [idle, busy] = [await addHouse(env.db), await addHouse(env.db)];
-    const { importId } = await sentHouse(idle);
+    const { importId, files } = await sentHouse(idle);
+    for (const id of files) await env.worker.failMedia(id);
     await start(busy);
     const updatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000);
     await env.db.update(tourImports).set({ updatedAt }).where(eq(tourImports.id, importId));
+    // Its rooms failed just now, so staff still have a day to send them again.
+    expect(await env.worker.expireTourImports()).toBe(0);
+    await env.db.update(media).set({ updatedAt }).where(inArray(media.id, files));
     expect(await env.worker.expireTourImports()).toBe(1);
     expect((await use().getTourImport(env.context, idle))?.status).toBe('expired');
     expect((await use().getTourImport(env.context, busy))?.status).toBe('running');
     expect(await roomFiles(idle)).toBe(0);
+  });
+});
+
+describe('an import the worker has not got to', () => {
+  it('waits for the worker for a week', async () => {
+    const listingId = await addHouse(env.db);
+    const { importId, files } = await sentHouse(listingId);
+    const updatedAt = new Date(Date.now() - 48 * 60 * 60 * 1000);
+    await env.db.update(tourImports).set({ updatedAt }).where(eq(tourImports.id, importId));
+    expect(await env.worker.expireTourImports()).toBe(0);
+    for (const id of files) await env.worker.processMedia(id);
+    expect((await use().getTourImport(env.context, listingId))?.status).toBe('finished');
+  });
+
+  it('ends when its rooms were not worked on in a week, as after a lost job', async () => {
+    const listingId = await addHouse(env.db);
+    const { importId, files } = await sentHouse(listingId);
+    const daysAgo = (days: number) => ({
+      updatedAt: new Date(Date.now() - days * 24 * 60 * 60 * 1000),
+    });
+    await env.db.update(tourImports).set(daysAgo(8)).where(eq(tourImports.id, importId));
+    await env.db.update(media).set(daysAgo(6)).where(inArray(media.id, files));
+    expect(await env.worker.expireTourImports()).toBe(0);
+    await env.db.update(media).set(daysAgo(8)).where(inArray(media.id, files));
+    expect(await env.worker.expireTourImports()).toBe(1);
+    expect(await roomFiles(listingId)).toBe(0);
   });
 });
 
@@ -160,6 +190,60 @@ describe('a published tour', () => {
         isNameByStaff: index === 0,
       })),
     );
+  });
+});
+
+describe('reading a tour while it is written', () => {
+  /** Reads over and over until the writes are done, on connections of its own. */
+  const readDuring = async <T>(read: () => Promise<T>, writes: () => Promise<unknown>) => {
+    let isDone = false;
+    const seen: T[] = [];
+    const readers = [1, 2, 3].map(async () => {
+      while (!isDone) seen.push(await read());
+    });
+    const written = writes().finally(() => {
+      isDone = true;
+    });
+    await Promise.all([written, ...readers]);
+    return seen;
+  };
+
+  it('gives a whole tour, as it was before or after each write', async () => {
+    const listingId = await addHouse(env.db);
+    await importTour(listingId);
+    const { version } = await tourOf(listingId);
+    const tours = await readDuring(
+      () => tourOf(listingId),
+      async () => {
+        for (let turn = 0; turn < 40; turn += 1) {
+          const status = turn % 2 === 0 ? 'published' : 'draft';
+          const change = { listingId, version: version + turn, status } as const;
+          await use().changeTourStatus(env.context, change);
+        }
+      },
+    );
+    expect(tours.length).toBeGreaterThan(20);
+    for (const { scenes, startSceneId } of tours) {
+      expect(startSceneId).toBe('room-1');
+      expect(scenes.map(({ links }) => links.length)).toEqual([1, 1]);
+    }
+  });
+
+  it('gives a running import with all its rooms, or one that ended', async () => {
+    const listingId = await addHouse(env.db);
+    const imports = await readDuring(
+      () => use().getTourImport(env.context, listingId),
+      async () => {
+        for (let turn = 0; turn < 25; turn += 1) {
+          const { tourImport } = await start(listingId);
+          await use().cancelTourImport(env.context, tourImport.id);
+        }
+      },
+    );
+    expect(imports.length).toBeGreaterThan(20);
+    for (const found of imports) {
+      if (found !== null) expect(found.rooms).toHaveLength(found.status === 'running' ? 2 : 0);
+    }
   });
 });
 
