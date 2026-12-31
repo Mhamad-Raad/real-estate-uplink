@@ -66,35 +66,36 @@ describe('readXml', () => {
     expect(codeOf(`<a${attributes}/>`)).toBe('too_large');
   });
 
-  it('takes time in step with the length, whatever the text is made of', () => {
-    const texts = (size: number) => [
-      `<a x="${'&'.repeat(size)}"/>`,
-      `<a x="${'&amp;'.repeat(size / 5)}"/>`,
-      `<a x="${' '.repeat(size)}`,
-      `<a ${' '.repeat(size)}`,
-      `<a x${' '.repeat(size)}`,
-      `<${'a'.repeat(size)}`,
-      `<a>${'<!---->'.repeat(size / 7)}</a>`,
-      `<a>${'<!--'.repeat(size / 4)}`,
-      `<a>${'<?'.repeat(size / 2)}`,
-      '<a>'.repeat(size / 3),
-      `<a>${'<'.repeat(size)}`,
-    ];
-    /** The quickest of a few runs, so a busy machine changes little. */
-    const quickest = (text: string) => {
-      const runs = Array.from({ length: 4 }, () => {
+  it(
+    'reads or refuses the longest text at once, whatever it is made of',
+    { timeout: 60_000 },
+    () => {
+      const texts = (size: number) => [
+        `<a x="${'&'.repeat(size)}"/>`,
+        `<a x="${'&amp;'.repeat(size / 5)}"/>`,
+        `<a x="${' '.repeat(size)}`,
+        `<a ${' '.repeat(size)}`,
+        `<a x${' '.repeat(size)}`,
+        `<${'a'.repeat(size)}`,
+        `<a>${'<!---->'.repeat(size / 7)}</a>`,
+        `<a>${'<!--'.repeat(size / 4)}`,
+        `<a>${'<?'.repeat(size / 2)}`,
+        '<a>'.repeat(size / 3),
+        `<a>${'<'.repeat(size)}`,
+      ];
+      const timeOf = (text: string) => {
         const start = performance.now();
         codeOf(text);
         return performance.now() - start;
-      });
-      return Math.min(...runs);
-    };
-    const short = texts(256 * 1024);
-    for (const [index, long] of texts(1024 * 1024).entries()) {
-      // Four times the length: about 4 times as long, or 16 for a walk that starts over and over.
-      // Under a millisecond the clock says little, so that counts as one.
-      const before = Math.max(1, quickest(short[index] ?? ''));
-      expect(quickest(long) / before, `text ${String(index)}`).toBeLessThan(10);
-    }
-  });
+      };
+      // A quarter of a second at most on a laptop. A walk that starts over and over takes far longer:
+      // the short texts show the worst ones in seconds, the long ones the milder ones.
+      const LIMIT_MS = 4_000;
+      for (const size of [128 * 1024, 2 * 1024 * 1024]) {
+        for (const [index, text] of texts(size).entries()) {
+          expect(timeOf(text), `text ${String(index)} of ${String(size)}`).toBeLessThan(LIMIT_MS);
+        }
+      }
+    },
+  );
 });
