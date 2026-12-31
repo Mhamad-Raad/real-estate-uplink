@@ -43,7 +43,7 @@ const degrees = (value: string, name: string) => {
   return parsed;
 };
 
-const readNames = async (file: string): Promise<Record<string, string>> => {
+const readNames = async (file: string): Promise<Map<string, string>> => {
   const parsed: unknown = JSON.parse(await readFile(file, 'utf8'));
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('--names takes a JSON object from room id to name.');
@@ -52,7 +52,7 @@ const readNames = async (file: string): Promise<Record<string, string>> => {
   if (!entries.every(([, name]) => typeof name === 'string')) {
     throw new Error('Every name in --names is text.');
   }
-  return Object.fromEntries(entries.map(([id, name]) => [id, String(name)]));
+  return new Map(entries.map(([id, name]) => [id, String(name)]));
 };
 
 const names = values.names === undefined ? undefined : await readNames(values.names);

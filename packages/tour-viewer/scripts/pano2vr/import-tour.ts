@@ -7,19 +7,23 @@ import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { type TileLevel, type TourWrite, tourWriteSchema } from '@uplink/contracts';
+import {
+  MAX_XML_BYTES,
+  type Pano2vrRoom,
+  type Pano2vrTour,
+  parsePanoXml,
+  tourFromPano2vr,
+} from '@uplink/pano2vr';
 import { BASE_WIDTH, JPEG, TILE_SIZE, writeTileLevel } from '../tile-cutter.ts';
 import { checkTiles, readCubeFaces } from './cube-faces.ts';
-import { directionFromPano2vr } from './directions.ts';
 import { type NadirPatch, assertNadirFits, coverNadir } from './nadir.ts';
-import { MAX_XML_BYTES, type Pano2vrRoom, parsePanoXml } from './pano-xml.ts';
 import { cubeToEquirect } from './projection.ts';
-import { roomNames } from './room-names.ts';
 
 export type ImportOptions = {
   /** Where the output folder is served, as `http://127.0.0.1:8790/private/house-1`. */
   readonly mediaUrl: string;
   /** Names by Pano2VR room id (`node3`), for rooms whose title is not a name. */
-  readonly names?: Readonly<Record<string, string>>;
+  readonly names?: ReadonlyMap<string, string>;
   readonly nadir: NadirPatch;
   readonly log?: (line: string) => void;
 };
@@ -42,36 +46,31 @@ export const levelsFor = (width: number): TileLevel[] => {
   return levels;
 };
 
-export const sceneIdOf = (index: number) => `room-${String(index + 1)}`;
 export const roomFolder = (outDir: string, sceneId: string) => join(outDir, 'rooms', sceneId);
 
 /** The tour as the contract describes it, checked before any image is made. */
-export const tourFromPano2vr = (
-  rooms: readonly Pano2vrRoom[],
-  startId: string,
-  options: Pick<ImportOptions, 'mediaUrl' | 'names'>,
+const tourToWrite = (
+  source: Pano2vrTour,
+  { mediaUrl, names }: Pick<ImportOptions, 'mediaUrl' | 'names'>,
 ): TourWrite => {
-  const ids = new Map(rooms.map(({ id }, index) => [id, sceneIdOf(index)]));
-  const names = roomNames(rooms, options.names);
-  const media = options.mediaUrl.replace(/\/+$/, '');
-  const sceneOf = (id: string) => ids.get(id) ?? '';
+  const { startSceneId, scenes } = tourFromPano2vr(source, names);
+  const media = mediaUrl.replace(/\/+$/, '');
   return tourWriteSchema.parse({
-    startSceneId: sceneOf(startId),
-    scenes: rooms.map((room) => {
-      const id = sceneOf(room.id);
-      const name = names.get(room.id) ?? '';
+    startSceneId,
+    scenes: scenes.map(({ id, roomId, name, initialView, links }, index) => {
+      if (name === null) throw new Error(`Room ${roomId} has no name. Give one with --names.`);
       return {
         id,
         // English only for now: Kurdish is required, so it repeats the English name.
         name: { ckb: name, en: name },
         floor: 0,
-        initialView: directionFromPano2vr(room.start),
+        initialView,
         tiles: {
           baseUrl: `${media}/rooms/${id}/base.jpg`,
           tilesUrl: `${media}/rooms/${id}/tiles`,
-          levels: levelsFor(panoramaWidth(room.faceSize)),
+          levels: levelsFor(panoramaWidth(source.rooms[index]?.faceSize ?? 0)),
         },
-        links: room.links.map((link) => ({ to: sceneOf(link.to), ...directionFromPano2vr(link) })),
+        links,
         hotspots: [],
       };
     }),
@@ -112,13 +111,14 @@ export const importPano2vr = async (
 ): Promise<TourWrite> => {
   const xmlFile = join(exportDir, 'pano.xml');
   if ((await stat(xmlFile)).size > MAX_XML_BYTES) throw new Error('pano.xml is too large.');
-  const { startId, rooms } = parsePanoXml(await readFile(xmlFile, 'utf8'));
-  const tour = tourFromPano2vr(rooms, startId, options);
+  const source = parsePanoXml(await readFile(xmlFile, 'utf8'));
+  const { rooms } = source;
+  const tour = tourToWrite(source, options);
   checkTiles(exportDir, rooms);
   assertNadirFits(options.nadir);
   await rm(join(outDir, 'rooms'), { recursive: true, force: true });
   for (const [index, room] of rooms.entries()) {
-    const sceneId = sceneIdOf(index);
+    const sceneId = tour.scenes[index]?.id ?? '';
     const tiles = await writeRoom(exportDir, outDir, room, sceneId, options.nadir);
     options.log?.(`${sceneId}: panorama, base and ${String(tiles)} tiles`);
   }
