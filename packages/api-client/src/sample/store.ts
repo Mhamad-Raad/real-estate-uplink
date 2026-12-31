@@ -17,10 +17,12 @@ import {
   type StaffSettings,
   type StaffSubmission,
   type StaffTour,
+  type TourImport,
   cityIdOf,
   pageRequestSchema,
 } from '@uplink/contracts';
 import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/samples';
+import type { Pano2vrTour } from '@uplink/pano2vr';
 import type { z } from 'zod';
 import { UplinkApiError } from '../errors.ts';
 import type { CallOptions } from '../port.ts';
@@ -32,6 +34,12 @@ export type SampleUpload = {
   readonly looks: number;
 };
 
+export type SampleTourImport = {
+  readonly tourImport: TourImport;
+  readonly panoXml: string;
+  readonly folder: Pano2vrTour;
+};
+
 export type SentListing = { readonly sent: string } & (
   { readonly id: string } | { readonly refusal: UplinkApiError }
 );
@@ -41,6 +49,10 @@ export type SampleState = {
   areas: StaffArea[];
   listings: StaffListing[];
   tours: StaffTour[];
+  /** What customers see of each published tour, by house, whatever its draft is now. */
+  readonly publishedTours: Map<string, StaffTour>;
+  /** The one import of each house, by house. */
+  readonly tourImports: Map<string, SampleTourImport>;
   hotScores: ReadonlyMap<string, number>;
   homeSections: StaffHomeSection[];
   team: StaffMember[];
@@ -88,6 +100,12 @@ export const createStore = (
   return {
     state: {
       ...samples,
+      publishedTours: new Map(
+        samples.tours
+          .filter(({ status }) => status === 'published')
+          .map((tour) => [tour.listingId, tour]),
+      ),
+      tourImports: new Map(),
       priceHistory: [],
       leadKeys: new Map(),
       submissionKeys: new Map(),
@@ -239,9 +257,7 @@ export const presentContext = (store: SampleStore): PresentContext => ({
   areas: new Map(store.state.areas.map((area) => [area.id, area])),
   now: store.now(),
   tourSceneCounts: new Map(
-    store.state.tours
-      .filter(({ status }) => status === 'published')
-      .map((tour) => [tour.id, tour.scenes.length]),
+    [...store.state.publishedTours.values()].map((tour) => [tour.id, tour.scenes.length]),
   ),
 });
 

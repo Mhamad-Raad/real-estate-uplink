@@ -7,20 +7,20 @@ import {
   useRefreshListingMedia,
   useUplinkApi,
 } from '@uplink/api-client';
-import { mediaRuleCodes, type StaffMedia } from '@uplink/contracts';
+import { mediaRuleCodes, type SentContentType, type StaffMedia } from '@uplink/contracts';
 import { isolate } from '@uplink/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
-import { checkFile, type FileType, type UploadKind } from './file-check';
+import { checkFile, type UploadKind } from './file-check';
 import { sendFile } from '@/lib/uploads/send-file';
 import type { UploadProblem } from './upload-problem';
 import type { SendRequest, UploadQueue, UploadRow } from './upload-queue';
 
 export type RefusedFile = { readonly name: string; readonly problem: UploadProblem };
-type Checked = { readonly file: File; readonly contentType: FileType };
+type Checked = { readonly file: File; readonly contentType: SentContentType };
 
 type UploadsOptions = {
   readonly listingId: string;

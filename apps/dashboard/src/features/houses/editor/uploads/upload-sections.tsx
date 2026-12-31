@@ -3,7 +3,7 @@
 import { useReadDocument } from '@uplink/api-client';
 import {
   DOCUMENTS_PER_LISTING,
-  type MediaContentType,
+  type SentContentType,
   MEDIA_MAX_BYTES,
   PHOTO_LIMITS,
   type StaffListing,
@@ -66,7 +66,7 @@ const extensionOf = (type: string) => {
     'application/pdf': 'pdf',
     'image/jpeg': 'jpg',
     'image/png': 'png',
-  } satisfies Partial<Record<MediaContentType, string>>;
+  } satisfies Partial<Record<SentContentType, string>>;
   return extensions[type] ?? 'pdf';
 };
 

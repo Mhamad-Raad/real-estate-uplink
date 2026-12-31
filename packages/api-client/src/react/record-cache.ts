@@ -1,7 +1,7 @@
 'use client';
 
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
-import type { StaffListing, StaffTour } from '@uplink/contracts';
+import type { StaffListing, StaffTour, TourImport } from '@uplink/contracts';
 import { useEffect } from 'react';
 import { queryKeys } from '../query-keys.ts';
 
@@ -13,7 +13,7 @@ import { queryKeys } from '../query-keys.ts';
 export const keepAnswer = async (
   client: QueryClient,
   queryKey: readonly unknown[],
-  answer: StaffListing | StaffTour,
+  answer: StaffListing | StaffTour | TourImport,
 ) => {
   await client.cancelQueries({ queryKey, exact: true });
   client.setQueryData(queryKey, answer);

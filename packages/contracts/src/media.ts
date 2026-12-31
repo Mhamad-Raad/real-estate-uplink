@@ -72,7 +72,7 @@ export const mediaContentTypeSchema = z.enum([
 ]);
 
 /** What a member may say they send. Room packs only go up through a tour import. */
-const sentContentTypeSchema = mediaContentTypeSchema.exclude([ROOM_PACK_CONTENT_TYPE]);
+export const sentContentTypeSchema = mediaContentTypeSchema.exclude([ROOM_PACK_CONTENT_TYPE]);
 
 /** Staff start sending a photo or a 360° room of a house. */
 export const startMediaUploadRequestSchema = z.strictObject({
@@ -158,6 +158,7 @@ export type MediaKind = z.infer<typeof mediaKindSchema>;
 export type MediaStatus = z.infer<typeof mediaStatusSchema>;
 export type MediaFailure = z.infer<typeof mediaFailureSchema>;
 export type MediaContentType = z.infer<typeof mediaContentTypeSchema>;
+export type SentContentType = z.infer<typeof sentContentTypeSchema>;
 export type StartMediaUploadRequest = z.infer<typeof startMediaUploadRequestSchema>;
 export type StartAgreementUploadRequest = z.infer<typeof startAgreementUploadRequestSchema>;
 export type StaffMedia = z.infer<typeof staffMediaSchema>;

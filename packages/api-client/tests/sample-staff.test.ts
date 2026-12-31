@@ -271,24 +271,19 @@ describe('sample staff listings', () => {
     });
   });
 
-  it('starts a tour as a draft and saves new versions', async () => {
+  it('saves only a tour an import made, and logs who published it', async () => {
     const api = fresh();
-    const listingId = sampleListingId(3);
-    expect(await api.staff.getTour(listingId)).toBeNull();
     const source = await api.staff.getTour(sampleListingId(1));
     if (!source) throw new Error('Listing 1 has a tour.');
-    const tour = { startSceneId: source.startSceneId, scenes: source.scenes };
-    const draft = await api.staff.saveTour(listingId, { version: 1, tour });
-    expect(draft).toMatchObject({ status: 'draft', version: 1, listingId });
-    const next = await api.staff.saveTour(listingId, { version: 1, tour });
-    expect(next.version).toBe(2);
-    expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('NOT_FOUND');
-    const published = await api.staff.changeTourStatus(listingId, {
-      version: 2,
+    const { version, startSceneId, scenes } = source;
+    const request = { version, tour: { startSceneId, scenes } };
+    expect(await codeOf(api.staff.saveTour(sampleListingId(3), request))).toBe('NOT_FOUND');
+    const saved = await api.staff.saveTour(sampleListingId(1), request);
+    const published = await api.staff.changeTourStatus(sampleListingId(1), {
+      version: saved.version,
       status: 'published',
     });
     expect(published.publishedAt).toBe(SAMPLE_EPOCH.toISOString());
-    expect(await codeOf(api.public.getTour('UPL-0003', 'en'))).toBe('resolved');
     const [entry] = (await api.staff.listActivity({ entity: 'tour' }, {})).items;
     expect(entry?.action).toBe('publish');
   });

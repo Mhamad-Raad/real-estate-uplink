@@ -6,6 +6,7 @@ import { search } from './search.ts';
 import { map } from './map.ts';
 import { listing } from './listing.ts';
 import { tour } from './tour.ts';
+import { tourImport } from './tour-import.ts';
 import { contact } from './contact.ts';
 import { saved } from './saved.ts';
 import { submit } from './submit.ts';
@@ -38,6 +39,7 @@ export const ckbParts = {
   map,
   listing,
   tour,
+  tourImport,
   contact,
   saved,
   submit,

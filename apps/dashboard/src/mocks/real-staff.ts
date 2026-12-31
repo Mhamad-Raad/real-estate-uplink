@@ -7,8 +7,6 @@ import type { HttpApi } from '@uplink/api-client/http';
  */
 const STILL_SAMPLES = [
   'getOverview',
-  'saveTour',
-  'changeTourStatus',
   'listSubmissions',
   'getSubmission',
   'updateSubmission',
@@ -29,7 +27,7 @@ const pick = <Api extends object, Name extends keyof Api>(api: Api, names: reado
   Object.fromEntries(names.map((name) => [name, api[name]])) as Pick<Api, Name>;
 
 /**
- * What the API already serves (houses, areas and settings) comes from it; everything else stays on
+ * What the API already serves (houses, tours, areas and settings) comes from it; everything else stays on
  * sample data until its routes exist, the team page included (there is no team list route yet, and
  * its writes must not reach real members from a sample list).
  */
@@ -57,8 +55,13 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     retryMedia: http.staff.retryMedia,
     removeMedia: http.staff.removeMedia,
     readDocument: http.staff.readDocument,
-    // The API has no tours yet, so no real house has one; the samples do not know these houses.
-    getTour: () => Promise.resolve(null),
+    getTour: http.staff.getTour,
+    saveTour: http.staff.saveTour,
+    changeTourStatus: http.staff.changeTourStatus,
+    getTourImport: http.staff.getTourImport,
+    startTourImport: http.staff.startTourImport,
+    cancelTourImport: http.staff.cancelTourImport,
+    startTourRoomUpload: http.staff.startTourRoomUpload,
     listAreas: http.staff.listAreas,
     createArea: http.staff.createArea,
     updateArea: http.staff.updateArea,

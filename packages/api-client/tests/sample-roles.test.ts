@@ -74,16 +74,19 @@ describe('the sample API acting as a role', () => {
       Object.values((await theirs.getOverview()).listings).reduce((sum, count) => sum + count, 0);
     const tour = await api.staff.getTour(house.id);
     if (tour === null) throw new Error('No sample tour');
-    const status = { version: tour.version, status: 'draft' } as const;
+    const { version, startSceneId, scenes } = tour;
+    const status = { version, status: 'draft' } as const;
+    const save = { version, tour: { startSceneId, scenes } };
 
     expect(await codeOf(theirs.getTour(house.id))).toBe('FORBIDDEN');
-    expect(await codeOf(theirs.changeTourStatus(house.id, status))).toBe('FORBIDDEN');
+    expect(await codeOf(theirs.saveTour(house.id, save))).toBe('FORBIDDEN');
     expect(await counted()).toBe(0);
 
     const request = { version: house.version, photographerId: rebin.id };
     await api.staff.assignPhotographer(house.id, request);
     expect(await codeOf(theirs.getTour(house.id))).toBe('resolved');
-    expect(await codeOf(theirs.changeTourStatus(house.id, status))).toBe('resolved');
+    expect(await codeOf(theirs.saveTour(house.id, save))).toBe('resolved');
+    expect(await codeOf(theirs.changeTourStatus(house.id, status))).toBe('FORBIDDEN');
     expect(await counted()).toBe(1);
 
     const viewer = api.actingAs('viewer').staff;
