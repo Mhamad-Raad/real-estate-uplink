@@ -5,7 +5,6 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { leave } from '@/lib/leave';
 import { useReduceMotion } from '@/lib/reduce-motion';
 import { ErrorState, LogoGridLoader, OfflineBanner } from '@/ui';
 import { TourBottomBar, TourTopBar } from './tour-bars';
@@ -14,6 +13,7 @@ import { TourFallback } from './tour-fallback';
 import { RoomList, TourPanel } from './tour-panels';
 import { hotspotTitle, roomOf } from './tour-state';
 import { PANORAMA_BACKGROUND, TourView, type TourViewHandle } from './tour-view';
+import { useLeaveTour } from './use-leave-tour';
 import { useTourStage } from './use-tour-stage';
 
 type StageProps = { readonly code: string; readonly tour: Tour };
@@ -44,9 +44,7 @@ export const TourStage = ({ code, tour }: StageProps) => {
   const { phase, sceneId, pendingSceneId, panel, gyroscope } = stage.state;
   const isShowing = phase === 'showing';
   const room = sceneId === null ? undefined : roomOf(tour, sceneId);
-  const close = () => {
-    leave(router, { pathname: '/house/[code]', params: { code } });
-  };
+  const close = useLeaveTour(code);
 
   return (
     <View style={styles.screen}>

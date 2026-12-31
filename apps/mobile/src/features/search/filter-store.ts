@@ -10,6 +10,8 @@ type FilterState = {
   readonly view: ResultsView;
   readonly setFilters: (filters: SearchFilters, cityId: string) => void;
   readonly setView: (view: ResultsView) => void;
+  /** Looks in the whole city again. */
+  readonly dropMapArea: () => void;
 };
 
 /**
@@ -26,11 +28,16 @@ export const useFilterStore = create<FilterState>()((set) => ({
   setView: (view) => {
     set({ view });
   },
+  dropMapArea: () => {
+    set(({ filters }) => ({ filters: setFilter(filters, 'bbox', undefined) }));
+  },
 }));
 
-/** Filters set in another city lose their areas, which belong to that city. */
+/** Filters set in another city lose their areas and their part of the map, which belong to that city. */
 export const filtersIn = (filters: SearchFilters, setIn: string | null, cityId: string) =>
-  setIn === null || setIn === cityId ? filters : setFilter(filters, 'areaIds', undefined);
+  setIn === null || setIn === cityId
+    ? filters
+    : setFilter(setFilter(filters, 'areaIds', undefined), 'bbox', undefined);
 
 /** The filters for the city on screen, and a way to change them there. */
 export const useCityFilters = (cityId: string) => {

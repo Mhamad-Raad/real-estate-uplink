@@ -38,6 +38,7 @@ const OTHER_ROUTES = [
   'about',
   'privacy',
   'terms',
+  '+not-found',
   'kit/index',
   'kit/glass',
   'kit/sheet',

@@ -10,8 +10,8 @@ import {
 } from '@uplink/contracts';
 import { priceScale } from './scales';
 
-/** Everything the customer picks. The city comes from Home and the map box from the map. */
-export type SearchFilters = Omit<ListingFilters, 'cityId' | 'bbox'>;
+/** Everything the customer picks. The city comes from Home. */
+export type SearchFilters = Omit<ListingFilters, 'cityId'>;
 
 export const EMPTY_FILTERS: SearchFilters = { sort: 'newest' };
 
@@ -22,6 +22,7 @@ const FILTER_KEYS = [
   'payment',
   'propertyTypes',
   'areaIds',
+  'bbox',
   'priceUsdCents',
   'downPaymentMaxUsdCents',
   'monthlyMaxUsdCents',
@@ -106,6 +107,7 @@ export type ActiveFilter =
   | { readonly kind: 'rentPeriod' }
   | { readonly kind: 'type'; readonly type: PropertyType }
   | { readonly kind: 'area'; readonly id: string }
+  | { readonly kind: 'mapArea' }
   | { readonly kind: 'price' }
   | { readonly kind: 'downPayment' }
   | { readonly kind: 'monthly' }
@@ -125,6 +127,7 @@ export const activeFilters = (filters: SearchFilters): ActiveFilter[] => [
   ...(filters.rentPeriod === undefined ? [] : [{ kind: 'rentPeriod' as const }]),
   ...(filters.propertyTypes ?? []).map((type) => ({ kind: 'type' as const, type })),
   ...(filters.areaIds ?? []).map((id) => ({ kind: 'area' as const, id })),
+  ...(filters.bbox === undefined ? [] : [{ kind: 'mapArea' as const }]),
   ...(filters.priceUsdCents === undefined ? [] : [{ kind: 'price' as const }]),
   ...(filters.downPaymentMaxUsdCents === undefined ? [] : [{ kind: 'downPayment' as const }]),
   ...(filters.monthlyMaxUsdCents === undefined ? [] : [{ kind: 'monthly' as const }]),
@@ -148,6 +151,7 @@ export const activeFilterKey = (filter: ActiveFilter): string => {
     case 'deal':
     case 'payment':
     case 'rentPeriod':
+    case 'mapArea':
     case 'price':
     case 'downPayment':
     case 'monthly':
@@ -174,6 +178,8 @@ export const removeActive = (filters: SearchFilters, filter: ActiveFilter): Sear
       return setFilter(filters, 'propertyTypes', toggleIn(filters.propertyTypes, filter.type));
     case 'area':
       return setFilter(filters, 'areaIds', toggleIn(filters.areaIds, filter.id));
+    case 'mapArea':
+      return setFilter(filters, 'bbox', undefined);
     case 'price':
       return setFilter(filters, 'priceUsdCents', undefined);
     case 'downPayment':

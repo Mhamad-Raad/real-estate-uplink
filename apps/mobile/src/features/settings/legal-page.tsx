@@ -61,7 +61,7 @@ export const LegalPage = ({ title, lead, sections, footer }: LegalPageProps) => 
         title={title}
         scrollY={scrollY}
         onBack={() => {
-          leave(router, '/settings');
+          leave(router, '/');
         }}
       />
     </View>

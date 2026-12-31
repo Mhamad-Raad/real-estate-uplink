@@ -13,7 +13,7 @@ import { useTheme } from '@/lib/theme';
 import pricePin from '../../../assets/map/price-pin.png';
 import { pinFeatures } from './pin-features';
 import { CLUSTER_MAX_ZOOM, CLUSTER_RADIUS, PIN_IMAGE, PIN_SOURCE, pinLayers } from './pin-layers';
-import type { PricePin } from './sample-pins';
+import type { PricePin } from './shapes';
 
 const IMAGES = { [PIN_IMAGE]: { source: pricePin, sdf: true } };
 

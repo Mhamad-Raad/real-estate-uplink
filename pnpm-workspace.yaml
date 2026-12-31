@@ -35,3 +35,6 @@ overrides:
   'node-forge@<1.5.0': ^1.5.0
   'parse5@>=7.0.0 <8.1.1': ^8.1.1
   'plist@<5.0.1': ^5.0.1
+
+patchedDependencies:
+  react-native-screens@4.31.0: patches/react-native-screens@4.31.0.patch

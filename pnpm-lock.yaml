@@ -216,6 +216,9 @@ overrides:
   parse5@>=7.0.0 <8.1.1: ^8.1.1
   plist@<5.0.1: ^5.0.1
 
+patchedDependencies:
+  react-native-screens@4.31.0: c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2
+
 importers:
 
   .:
@@ -483,6 +486,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@uplink/map-style':
+        specifier: workspace:*
+        version: link:../../packages/map-style
       '@uplink/tour-viewer':
         specifier: workspace:*
         version: link:../../packages/tour-viewer
@@ -533,7 +539,7 @@ importers:
         version: 58.0.6(expo@58.1.4)(react@19.3.0)
       expo-router:
         specifier: ~58.1.1
-        version: 58.1.1(260674573deede3c2871bdd639540c28)
+        version: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       expo-splash-screen:
         specifier: ~58.0.15
         version: 58.0.15(expo@58.1.4)(supports-color@7.2.0)(typescript@6.0.3)
@@ -575,7 +581,7 @@ importers:
         version: 5.11.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-screens:
         specifier: ~4.31.0
-        version: 4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+        version: 4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -823,8 +829,8 @@ importers:
   packages/map-style:
     dependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: ^27.6.0
-        version: 27.7.0
+        specifier: ~26.4.4
+        version: 26.4.4
       '@uplink/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
@@ -9948,7 +9954,7 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.4
     optionalDependencies:
-      expo-router: 58.1.1(260674573deede3c2871bdd639540c28)
+      expo-router: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@expo/dom-webview'
@@ -10238,7 +10244,7 @@ snapshots:
       react: 19.3.0
     optionalDependencies:
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
-      expo-router: 58.1.1(260674573deede3c2871bdd639540c28)
+      expo-router: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       react-dom: 19.3.0(react@19.3.0)
     transitivePeerDependencies:
       - supports-color
@@ -13922,7 +13928,7 @@ snapshots:
       expo: 58.1.4(f7409f38376ceedb568e123287f03a75)
       react: 19.3.0
 
-  expo-router@58.1.1(260674573deede3c2871bdd639540c28):
+  expo-router@58.1.1(7880fe9cdc441b4d6739439b8313a841):
     dependencies:
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -13944,7 +13950,7 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
       react-native-drawer-layout: 4.2.14(5f41dcc91e6d9e532c87cd2a24244ec2)
       react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
-      react-native-screens: 4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+      react-native-screens: 4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       server-only: 0.0.1
       sf-symbols-typescript: 2.2.0
       standard-navigation: 0.0.5
@@ -16169,7 +16175,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
 
-  react-native-screens@4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
+  react-native-screens@4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-freeze: 1.0.4(react@19.3.0)

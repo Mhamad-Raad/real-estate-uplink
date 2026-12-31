@@ -379,6 +379,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-30: the tour library's own background is a white gradient, seen until the first room is drawn
   (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
+- 2026-12-31: a link that starts the app opens over Home (`unstable_settings.anchor` in `app/_layout.tsx`),
+  or a sheet would fill the screen with no way out. Before the first launch is finished the router skips
+  this with a warning in development. On a tour opened this way, Close goes to the house and Android Back
+  goes Home.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
   before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.
@@ -389,7 +393,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (`src/features/tour/screens/tour-screen.test.tsx`).
 - 2026-12-23: owner to review the Kurdish and Arabic tour words (`packages/i18n/src/messages/*/tour.ts`).
 - 2026-12-21: OpenFreeMap tiles have no Sorani names (`name:ckb`). Kurdish map labels use the local `name`
-  (usually Sorani in Slemani and Erbil), then `name:ar` (`src/features/map/map-style/place-names.ts`).
+  (usually Sorani in Slemani and Erbil), then `name:ar` (`packages/map-style/src/place-names.ts`).
 - 2026-12-21: the map has no glyphs for the direction marks our formatters add. Map labels go through
   `mapLabel()` (`src/features/map/pin-features.ts`).
 - 2026-12-21: MapLibre is native code with a config plugin: run `expo prebuild` before the next build.
@@ -404,8 +408,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   viewed. The privacy policy and store privacy forms must list it (PLAN §10).
 - 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
   path.
-- 2026-12-21: the spike's `MapPin` type is hand-made; the map screen replaces it with `MapPin` from
-  `packages/contracts` (`mapPinSchema`).
 - 2026-12-22: in the dashboard, `notFound()` in a page under `app/(shell)` answers 200, because its
   `loading.tsx` starts the stream first. For a real 404, stop the request before rendering (the `/kit`
   rewrite in `next.config.ts`).
@@ -438,9 +440,6 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the same tree, check again once it parses.
 - 2026-12-23: the app's Kurdish and Arabic font has no arrows (←, →). Words in messages must not use them
   (`apps/mobile/fonts.test.ts`).
-- 2026-12-23: open for later: the mobile app switches to `@uplink/map-style` and drops its copy;
-  `src/lib/photo-source.ts` reads sample photos from
-  `src/mocks` until uploads exist (Iteration 3).
 - 2026-12-23: every Maestro flow that starts fresh taps `کوردی`, then runs `e2e/parts/first-launch-ckb.yaml`
   (skips the intro, picks Slemani, waits for Home). New flows do the same.
 - 2026-12-23: a mobile test that renders `UplinkApiProvider` must clear its query client after each test, or
@@ -540,6 +539,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   mocked (`src/features/listing/house-screen.test.tsx`).
 - 2026-12-23: on iOS a form sheet sits above the app's toasts, so a toast from a sheet is never seen. Sheets
   show problems on a line inside (`useContactActions(code, 'inline')`).
+- 2026-12-31: `react-native-screens` is patched (`patches/`, see `DECISIONS.md`): without it a contact link that
+  starts the app on Android leaves the sheet under the screen's edge. The end of `e2e/house.yaml` checks it.
+  After adding or changing a patch of a native package, delete `apps/mobile/android/build/generated/autolinking`
+  before a local Android build: Gradle keeps the old package's path there and quietly builds without the patch.
+  Its log must show `:react-native-screens:compileReleaseKotlin` without `UP-TO-DATE`.
 - 2026-12-29: on iOS a sheet over a `fullScreenModal` screen is missing from the accessibility tree, so
   VoiceOver cannot reach it. The tour is a normal screen for that reason. It shows its own short messages
   (`use-tour-note.ts`), since toasts follow the phone's mode and the tour is always dark.
@@ -550,6 +554,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 - 2026-12-25: a failed background read leaves TanStack Query with `isError` true and the old `data`. Show the
   error state only when there is no `data` (or the thing is gone), or a loaded screen vanishes on weak internet.
+  `apps/mobile/src/features/failed-refetch.test.tsx` checks every screen of the app; add new ones there.
+- 2026-12-30: the app reads old data again when it comes back to the front or online
+  (`src/lib/refresh-with-the-phone.ts`). So a pull loader uses `usePullToRefresh`, never `isRefetching`, and
+  the app's queries use `networkMode: 'always'`, or offline screens would load forever and show no error.
 - 2026-12-25: `gcTime: Infinity` in a test client must cover `mutations` too. Their 5-minute timer keeps
   `jest --runInBand` open.
 - 2026-12-25: Maestro in iOS sheets: `hideKeyboard` is a swipe that can close the sheet, and a tap on a field
@@ -577,7 +585,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   six plural forms). Two files with the same namespace stop the app at start (`compose.ts`).
   | File                                                                                                    | Namespaces                                                                                                              |
   | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -588,7 +596,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   | A new feature file is added to all three `index.ts` files in one small pull request before work starts. |
   | File                                                                                                    | Namespaces                                                                                                              |
   | ---                                                                                                     | ---                                                                                                                     |
-  | `common`                                                                                                | app, tabs, actions, states, building, types, deal, status, price, card, cities, range, phone, units                     |
+  | `common`                                                                                                | app, tabs, actions, states, types, deal, status, price, card, cities, range, phone, units                               |
   | `onboarding`                                                                                            | language, intro, cityPicker                                                                                             |
   | `home`, `search`, `listing`, `tour`, `contact`, `saved`, `submit`                                       | the namespace of the same name                                                                                          |
   | `map`                                                                                                   | map (only words customers see)                                                                                          |
@@ -601,10 +609,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `language`, `intro`, `city`, tabs `(tabs)/index|saved|submit|settings`, `search` (sheet), `results`,
   `house/[code]`, `house/[code]/tour` (full screen), `contact` (sheet, optional `code`),
   `submission/[reference]`, `about`, `privacy`, `terms`, `update-required`; kit routes stay behind the kit
-  gate. Placeholders use `BuildingScreen`/`BuildingSheet` from `src/ui`; replace them, do not extend them.
+  gate.
   First launch (`app/_layout.tsx`): language → intro once → city once → app, from `useFirstLaunchStep()`
   (MMKV keys `locale`, `introSeen`, `cityId`). A build below `minSupportedVersion` sees only
-  `update-required`. Home reads the city with `useCityId()` and drops `CitySwitcher` next to its title (it
+  `update-required`. Home reads the city with `useCurrentCity()` and drops `CitySwitcher` next to its title (it
   opens the `city-sheet` route); Settings changes the city through `/city`. All from `@/features/onboarding`.
 - **Dashboard:** pages in `apps/dashboard/app` render a page from `src/features/<feature>/`. Sign-in is in
   `(auth)` (`/login`, `/login/code`); everything else in `(shell)`: `/overview`, `/houses`,
@@ -695,8 +703,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   ckb and ar) are drafts for the owner to check.
 - API tests: unit tests next to the code (`*.test.ts`, in-memory adapters in `tests/support`),
   integration tests in `apps/api/tests/integration` against the Testcontainers database.
-- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. City centres and
-  bounds live in `src/features/map/cities.ts` until the API sends the city list.
+- Map: one style built from the theme palette (`createMapStyle`), so it follows light and dark. It is
+  `packages/map-style`, shared with the dashboard. City centres and bounds come from the app config; the
+  map spike keeps its own cities and made-up pins (`src/features/map-spike`).
 - Screens get data only from the hooks in `@uplink/api-client` (`useHome`, `useSearchListings`,
   `useListing`, `useStaffListings`, …), never from samples or `fetch`. Each app passes its API once at the
   root (`src/mocks` in Iteration 1). Only `src/mocks` may import `@uplink/api-client/sample` or
@@ -822,7 +831,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked
-  areas in another city. `useCurrentCity` gives the City for onboarding's `useCityId()`.
+  areas and map box in another city. The map box (`bbox`, "Search this
+  area") also goes when Results closes. The city itself is onboarding's `useCurrentCity()`.
   A house card that opens its page and keeps its heart is `ResultCard`.
 
 ## Open questions

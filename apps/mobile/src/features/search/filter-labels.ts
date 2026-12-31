@@ -1,10 +1,15 @@
 import { pickText, type Area } from '@uplink/contracts';
-import { formatArea, formatMoneyShort, formatNumber, isolate } from '@uplink/i18n';
+import { formatArea, formatMoneyShort, formatNumber, isolate, type Locale } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/locale';
 import type { ActiveFilter, SearchFilters } from './filters';
 
 type Bounds = { readonly min?: number | undefined; readonly max?: number | undefined };
+
+const areaName = (id: string, areas: readonly Area[] | undefined, locale: Locale) => {
+  const area = areas?.find((one) => one.id === id);
+  return area && pickText(area.name, locale);
+};
 
 /** Words for each filter chip above the results, from the filters and the city's areas. */
 export const useFilterLabel = (filters: SearchFilters, areas: readonly Area[] | undefined) => {
@@ -33,10 +38,10 @@ export const useFilterLabel = (filters: SearchFilters, areas: readonly Area[] | 
         return t(filters.rentPeriod === 'yearly' ? 'search.yearly' : 'search.monthly');
       case 'type':
         return t(`types.${filter.type}`);
-      case 'area': {
-        const area = areas?.find(({ id }) => id === filter.id);
-        return area ? pickText(area.name, locale) : t('search.area');
-      }
+      case 'area':
+        return areaName(filter.id, areas, locale) ?? t('search.area');
+      case 'mapArea':
+        return t('search.mapArea');
       case 'price':
         return bounds(filters.priceUsdCents ?? {}, usd);
       case 'downPayment':
