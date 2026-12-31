@@ -10,7 +10,9 @@ import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.t
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
+import { keepFewRooms, preloadAhead } from './preload.ts';
 import { keepNewestLoad } from './steady-loading.ts';
+import { retryTiles } from './tile-retries.ts';
 import { transitionFor, zoomsThrough } from './transition.ts';
 
 export type TourViewerEvents = {
@@ -72,6 +74,16 @@ export const isFirstReport = (error: unknown) => {
 export const describeError = (error: unknown) =>
   (error instanceof Error ? error.message : String(error)).slice(0, 500);
 
+/** A door is our own ring with the name of the room behind it. */
+const doorStyle = ({ scenes }: Tour) => {
+  const names = new Map(scenes.map(({ id, name }) => [id, name]));
+  return {
+    element: ({ nodeId }: { readonly nodeId: string }) =>
+      doorElement(names.get(nodeId) ?? '', nodeId),
+    size: doorSize,
+  };
+};
+
 const createViewer = (
   container: HTMLElement,
   { tour, sceneId, options, files = NO_LOCAL_FILES }: TourViewerSetup,
@@ -84,9 +96,8 @@ const createViewer = (
   },
 ) => {
   const transition = transitionFor(tour, options);
-  const names = new Map(tour.scenes.map(({ id, name }) => [id, name]));
   const nodes = toNodes(tour, options.lowMemory, hotspotElement, files);
-  return new Viewer({
+  const viewer: Viewer = new Viewer({
     container,
     adapter: EquirectangularTilesAdapter.withConfig({ baseBlur: true, showErrorTile: false }),
     navbar: false,
@@ -107,12 +118,9 @@ const createViewer = (
         renderMode: '2d',
         nodes,
         startNodeId: sceneId ?? tour.startSceneId,
-        preload: true,
+        preload: preloadAhead(() => viewer.getPosition().yaw, isLowMemory),
         showLinkTooltip: false,
-        arrowStyle: {
-          element: ({ nodeId }) => doorElement(names.get(nodeId) ?? '', nodeId),
-          size: doorSize,
-        },
+        arrowStyle: doorStyle(tour),
         // Asked for every change (door, app or new nodes) just before the room loads.
         transitionOptions: (to, from, link) => {
           const isZooming = zoomsThrough(link, { ...options, lowMemory: isLowMemory() });
@@ -122,13 +130,17 @@ const createViewer = (
       }),
     ],
   });
+  keepNewestLoad(viewer);
+  retryTiles(viewer);
+  return viewer;
 };
 
-const prepare = (container: HTMLElement, { reduceMotion }: ViewerOptions) => {
+const prepare = (container: HTMLElement, { reduceMotion, lowMemory }: ViewerOptions) => {
   // Doors are placed by position from the start edge, so the page stays left to right. Each
   // name picks its own direction.
   container.dir = 'ltr';
   container.classList.toggle('uplink-reduce-motion', reduceMotion);
+  if (lowMemory) keepFewRooms();
 };
 
 /** A drag or a room change stops following the phone; only a drag ends it. */
@@ -313,7 +325,6 @@ export const mountTourViewer = (
     },
     isLowMemory: () => isLowMemory,
   });
-  keepNewestLoad(viewer);
   const doorZoom = createDoorZoom(viewer);
   viewer.addEventListener('panorama-loaded', doorZoom.onPictureArrived);
   const tour = viewer.getPlugin<VirtualTourPlugin>(VirtualTourPlugin);
@@ -337,6 +348,7 @@ export const mountTourViewer = (
     switchToLowMemory: () => {
       if (isLowMemory) return;
       isLowMemory = true;
+      keepFewRooms();
       doorZoom.prepare(false);
       // Mid-change, the room on its way is the one to open, not the one being left.
       rooms.pendingId ??= rooms.currentId;

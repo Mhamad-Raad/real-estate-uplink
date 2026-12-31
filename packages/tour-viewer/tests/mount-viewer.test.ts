@@ -93,6 +93,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+describe('mountTourViewer fetching rooms ahead', () => {
+  it('fetches the first image of the room next door, but not when memory is short', async () => {
+    const tour = mount();
+    await tour.arrive();
+    expect(tour.page.preloaded).toEqual(['https://media.example.com/kitchen/base.jpg']);
+    const small = mount({ lowMemory: true });
+    await small.arrive();
+    expect(small.page.preloaded).toEqual([]);
+  });
+});
+
 describe('mountTourViewer following the phone', () => {
   it('keeps following through a door tapped with a finger', async () => {
     const { heard, arrive, tapDoor } = await mountFollowing();
