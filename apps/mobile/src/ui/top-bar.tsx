@@ -15,7 +15,7 @@ import { AppText } from './app-text';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
 
-const GLASS_AFTER = 120;
+const RAISE_OVER_PHOTO = 120;
 /** Without blur, text passing under a see-through bar would mix with the title. */
 const LEVEL = Platform.OS === 'android' ? 'sheet' : 'bar';
 
@@ -24,6 +24,8 @@ type TopBarProps = {
   readonly scrollY: SharedValue<number>;
   readonly onBack: () => void;
   readonly actions?: ReactNode;
+  /** How far the page scrolls before the bar turns solid. Less when a title starts right below it. */
+  readonly raiseAfter?: number;
 };
 
 /** Fades from the scrim to nothing under the clock, which has no glass of its own over the photo. */
@@ -44,12 +46,18 @@ const StatusBarShade = ({ height }: { readonly height: number }) => {
 };
 
 /** Clear over a photo. Turns to glass and shows its title once the page has scrolled. */
-export const TopBar = ({ title, scrollY, onBack, actions }: TopBarProps) => {
+export const TopBar = ({
+  title,
+  scrollY,
+  onBack,
+  actions,
+  raiseAfter = RAISE_OVER_PHOTO,
+}: TopBarProps) => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const [isRaised, setIsRaised] = useState(false);
   useAnimatedReaction(
-    () => scrollY.get() > GLASS_AFTER,
+    () => scrollY.get() > raiseAfter,
     (isPast, wasPast) => {
       if (isPast !== wasPast) scheduleOnRN(setIsRaised, isPast);
     },
