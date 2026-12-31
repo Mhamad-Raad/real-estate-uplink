@@ -17,7 +17,7 @@ import { ListingFormFrame } from '../form/editor-form';
 import { SelectField, SwitchField, TextField } from '../form/fields';
 import { type Reload, useListingForm } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 import { areaOptions } from './area-options';
 import { PhotographerSection } from './photographer-section';
 import { type DetailsValues, detailsSlice, type FactField, factFieldsFor } from './details-values';
@@ -27,7 +27,7 @@ type Form = ReturnType<typeof useListingForm<DetailsValues>>['form'];
 /** The areas a house can be put in; see `areaOptions`. */
 const useAreaOptions = (keepId: string | undefined) => {
   const areas = useStaffAreas();
-  const locale = useUiLocale();
+  const locale = useLocale();
   return useMemo(() => areaOptions(areas.data ?? [], locale, keepId), [areas.data, locale, keepId]);
 };
 
