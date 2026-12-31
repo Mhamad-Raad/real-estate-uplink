@@ -4,20 +4,27 @@
  * start views and titles are taken; info points, sounds and user data are left behind.
  */
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import sharp from 'sharp';
-import { type TileLevel, type TourWrite, tourWriteSchema } from '@uplink/contracts';
+import { type TileLevel, type TourWrite, tilePath, tourWriteSchema } from '@uplink/contracts';
 import {
   MAX_XML_BYTES,
+  type PanoramaWidth,
   type Pano2vrRoom,
   type Pano2vrTour,
   parsePanoXml,
+  roomPanoramaWidth,
   tourFromPano2vr,
 } from '@uplink/pano2vr';
-import { BASE_WIDTH, JPEG, TILE_SIZE, writeTileLevel } from '../tile-cutter.ts';
-import { checkTiles, readCubeFaces } from './cube-faces.ts';
-import { type NadirPatch, assertNadirFits, coverNadir } from './nadir.ts';
-import { cubeToEquirect } from './projection.ts';
+import {
+  type NadirPatch,
+  type RawImage,
+  assertNadirFits,
+  renderRoom,
+  stitchRows,
+} from '@uplink/pano2vr/images';
+import { JPEG, TILE_SIZE } from '../tile-cutter.ts';
+import { checkTiles, readRoomFaces } from './cube-faces.ts';
 
 export type ImportOptions = {
   /** Where the output folder is served, as `http://127.0.0.1:8790/private/house-1`. */
@@ -28,23 +35,11 @@ export type ImportOptions = {
   readonly log?: (line: string) => void;
 };
 
-/** The smallest level is 4096 wide, as the media worker makes them; small faces get one level. */
-const SMALLEST_LEVEL = 4096;
-
-/** Larger panoramas would need gigabytes of memory to stitch. */
-const MAX_WIDTH = 16_384;
-
-/** A power of two at least as wide as the four side faces, so no detail is lost. */
-export const panoramaWidth = (faceSize: number) =>
-  Math.min(MAX_WIDTH, Math.max(BASE_WIDTH, 2 ** Math.ceil(Math.log2(faceSize * 4))));
-
-export const levelsFor = (width: number): TileLevel[] => {
-  const levels: TileLevel[] = [];
-  for (let level = Math.min(width, SMALLEST_LEVEL); level <= width; level *= 2) {
-    levels.push({ width: level, cols: level / TILE_SIZE, rows: level / 2 / TILE_SIZE });
-  }
-  return levels;
-};
+/** The tile levels the renderer writes for a panorama of this width. */
+export const levelsFor = (width: PanoramaWidth): TileLevel[] =>
+  [4096, 8192]
+    .filter((level) => level <= width)
+    .map((level) => ({ width: level, cols: level / TILE_SIZE, rows: level / 2 / TILE_SIZE }));
 
 export const roomFolder = (outDir: string, sceneId: string) => join(outDir, 'rooms', sceneId);
 
@@ -68,7 +63,7 @@ const tourToWrite = (
         tiles: {
           baseUrl: `${media}/rooms/${id}/base.jpg`,
           tilesUrl: `${media}/rooms/${id}/tiles`,
-          levels: levelsFor(panoramaWidth(source.rooms[index]?.faceSize ?? 0)),
+          levels: levelsFor(roomPanoramaWidth(source.rooms[index] ?? { faceSize: 0 })),
         },
         links,
         hotspots: [],
@@ -77,6 +72,9 @@ const tourToWrite = (
   });
 };
 
+const rawOf = ({ data, width, height }: RawImage) =>
+  sharp(data, { raw: { width, height, channels: 3 } });
+
 const writeRoom = async (
   exportDir: string,
   outDir: string,
@@ -84,24 +82,24 @@ const writeRoom = async (
   sceneId: string,
   nadir: NadirPatch,
 ) => {
-  const faces = await readCubeFaces(exportDir, room);
-  coverNadir(faces[5], nadir);
-  const width = panoramaWidth(room.faceSize);
-  const panorama = cubeToEquirect(faces, width);
-  const image = sharp(panorama.data, { raw: { width, height: width / 2, channels: 3 } });
+  const faces = await readRoomFaces(exportDir, room);
+  const width = roomPanoramaWidth(room);
   const folder = roomFolder(outDir, sceneId);
-  await mkdir(join(folder, 'tiles'), { recursive: true });
-  await image.clone().jpeg(JPEG).toFile(join(folder, 'panorama.jpg'));
-  await image
-    .clone()
-    .resize(BASE_WIDTH, BASE_WIDTH / 2)
-    .jpeg(JPEG)
-    .toFile(join(folder, 'base.jpg'));
-  let tiles = 0;
-  for (const [level, { width: levelWidth }] of levelsFor(width).entries()) {
-    tiles += await writeTileLevel(image, join(folder, 'tiles'), level, levelWidth);
-  }
-  return tiles;
+  let files = 0;
+  await renderRoom(faces, width, nadir, {
+    encode: (image, region) => rawOf(image).extract(region).jpeg(JPEG).toBuffer(),
+    write: async (path, jpeg) => {
+      const file = join(folder, path);
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(file, jpeg);
+      files += 1;
+    },
+    tilePath,
+  });
+  // The whole panorama too, with its floor covered: `cut-photos` takes the gallery photos from it.
+  const panorama = stitchRows(faces, width, 0, width / 2);
+  await rawOf(panorama).jpeg(JPEG).toFile(join(folder, 'panorama.jpg'));
+  return files;
 };
 
 export const importPano2vr = async (
@@ -119,8 +117,8 @@ export const importPano2vr = async (
   await rm(join(outDir, 'rooms'), { recursive: true, force: true });
   for (const [index, room] of rooms.entries()) {
     const sceneId = tour.scenes[index]?.id ?? '';
-    const tiles = await writeRoom(exportDir, outDir, room, sceneId, options.nadir);
-    options.log?.(`${sceneId}: panorama, base and ${String(tiles)} tiles`);
+    const files = await writeRoom(exportDir, outDir, room, sceneId, options.nadir);
+    options.log?.(`${sceneId}: panorama and ${String(files)} files`);
   }
   await writeFile(join(outDir, 'tour.json'), `${JSON.stringify(tour, null, 2)}\n`);
   return tour;

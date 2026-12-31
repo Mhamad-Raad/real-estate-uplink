@@ -64,6 +64,13 @@ export class FakeImageProcessor implements ImageProcessor {
     }
   };
 
+  readonly roomPack: ImageProcessor['roomPack'] = async (pack, _facts, write) => {
+    this.#check(pack);
+    for (const path of ['base.jpg', 'low.jpg', 'tiles/0/0_0.jpg', 'tiles/1/0_0.jpg']) {
+      await write(path, encoded(path));
+    }
+  };
+
   readonly documentImage = (bytes: Uint8Array) => {
     this.#check(bytes);
     return Promise.resolve(encoded('scan'));

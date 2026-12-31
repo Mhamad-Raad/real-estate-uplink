@@ -4,12 +4,7 @@
  * the right, pitch grows upwards (both in radians).
  */
 
-export type RawImage = {
-  readonly width: number;
-  readonly height: number;
-  /** Three bytes per pixel, row by row. */
-  readonly data: Uint8Array;
-};
+import { CHANNELS, type RawImage, createImage } from './raw-image.ts';
 
 /** The six faces in Pano2VR's order (`cf_0` … `cf_5`), each a square of the same size. */
 export type CubeFaces = readonly [
@@ -22,14 +17,6 @@ export type CubeFaces = readonly [
 ];
 
 export const FACE = { front: 0, right: 1, back: 2, left: 3, up: 4, down: 5 } as const;
-
-const CHANNELS = 3;
-
-export const createImage = (width: number, height: number): RawImage => ({
-  width,
-  height,
-  data: new Uint8Array(width * height * CHANNELS),
-});
 
 /** Reads one colour of the pixel nearest to (x, y), blending the four around it. */
 const bilinear = (
@@ -92,10 +79,18 @@ export const directionOf = (yaw: number, pitch: number) => ({
   z: Math.cos(pitch) * Math.cos(yaw),
 });
 
-/** Stitches the six faces into one panorama `width` wide and half as high. */
-export const cubeToEquirect = (faces: CubeFaces, width: number): RawImage => {
+/**
+ * `rows` rows, from row `top`, of the panorama the six faces make when it is `width` wide and half
+ * as high. A strip is the same pixels as that part of the whole.
+ */
+export const stitchRows = (
+  faces: CubeFaces,
+  width: number,
+  top: number,
+  rows: number,
+): RawImage => {
   const height = width / 2;
-  const out = createImage(width, height);
+  const out = createImage(width, rows);
   const size = faces[0].width;
   const sinYaw = Float64Array.from({ length: width }, (_, i) =>
     Math.sin(((i + 0.5) / width) * 2 * Math.PI - Math.PI),
@@ -103,8 +98,8 @@ export const cubeToEquirect = (faces: CubeFaces, width: number): RawImage => {
   const cosYaw = Float64Array.from({ length: width }, (_, i) =>
     Math.cos(((i + 0.5) / width) * 2 * Math.PI - Math.PI),
   );
-  for (let row = 0; row < height; row++) {
-    const pitch = Math.PI / 2 - ((row + 0.5) / height) * Math.PI;
+  for (let row = 0; row < rows; row++) {
+    const pitch = Math.PI / 2 - ((top + row + 0.5) / height) * Math.PI;
     const y = Math.sin(pitch);
     const flat = Math.cos(pitch);
     for (let col = 0; col < width; col++) {
