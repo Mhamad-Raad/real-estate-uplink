@@ -49,7 +49,8 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: callback-phone }
 - inputText: '07501234567'
 - takeScreenshot: 28-contact-keyboard
-- tapOn: '${output.words.contact}'
+# A tap beside the fields closes the number pad, which has no Return on iOS.
+- tapOn: '${output.words.callback}'
 - swipe: { start: '3%, 80%', end: '3%, 25%', duration: 600 }
 - waitForAnimationToEnd: { timeout: 2000 }
 - tapOn: '${output.words.sendCallback}'
