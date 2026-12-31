@@ -7,11 +7,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type SampleSection, SampleSectionsProvider } from '@/lib/sample-sections';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
+import type * as Ui from '@/ui';
+import { toast } from '@/ui';
 import { AreasBoard } from './areas/areas-board';
 import { HomeSectionsBoard } from './home-sections/home-sections-board';
 import { LeadsBoard } from './leads/leads-board';
 import { SubmissionsBoard } from './submissions/submissions-board';
 import { TeamBoard } from './team/team-board';
+
+type UiModule = typeof Ui;
+
+vi.mock('@/ui', async (original) => ({
+  ...(await original<UiModule>()),
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
 
 const ask = vi.fn(() => false);
 beforeEach(() => {
@@ -28,6 +37,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   ask.mockClear();
+  vi.mocked(toast.success).mockClear();
+  vi.mocked(toast.error).mockClear();
 });
 
 const { dashboardSubmissions: submissionWords, dashboardLeads: leadWords } = messages.en;
@@ -112,6 +123,7 @@ describe.each([
     await waitFor(() => {
       expect(field.form?.querySelector('[aria-disabled="true"]')).not.toBeNull();
     });
+    expect(close.getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(close);
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(ask).not.toHaveBeenCalled();
@@ -120,8 +132,46 @@ describe.each([
       expect(field.form?.querySelector('[aria-disabled="true"]')).toBeNull();
     });
     expect(field.value).toBe('Mine');
+    expect(close.getAttribute('aria-disabled')).toBeNull();
     fireEvent.click(close);
     expect(ask).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a save that worked while the list behind it hangs', () => {
+  it('closes the sheet, says so, and shows the change', async () => {
+    const api = show(<HomeSectionsBoard />);
+    const sheet = await open('Edit Latest');
+    const field = await sectionTitle(sheet);
+    type(field, 'Newest first');
+    vi.spyOn(api.staff, 'listHomeSections').mockReturnValue(new Promise(() => undefined));
+    if (!field.form) throw new Error('The field sits in a form.');
+    fireEvent.submit(field.form);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(toast.success).toHaveBeenCalledWith(messages.en.dashboardHomeSections.saved);
+    expect(screen.getByRole('button', { name: 'Edit Newest first' })).toBeTruthy();
+  });
+
+  it('unlocks an open lead, and the next change makes no conflict', async () => {
+    const api = show(<LeadsBoard />);
+    const sheet = await open(/^Open the lead for/);
+    const field = await leadNotes(sheet);
+    const hang = () => new Promise<never>(() => undefined);
+    vi.spyOn(api.staff, 'listLeads').mockImplementation(hang);
+    vi.spyOn(api.staff, 'getLead').mockImplementation(hang);
+    for (const [index, note] of ['First', 'Second'].entries()) {
+      type(field, note);
+      fireEvent.click(sheet.getByRole('button', { name: leadWords.saveNotes }));
+      await waitFor(() => {
+        expect(toast.success).toHaveBeenCalledTimes(index + 1);
+      });
+    }
+    expect(toast.error).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole('button', { name: 'Close' }));
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 

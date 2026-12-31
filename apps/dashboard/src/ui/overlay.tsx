@@ -29,7 +29,14 @@ const root = ({
   ...(onOpenChange && { onOpenChange }),
 });
 
-const Header = ({ title, description }: Pick<OverlayProps, 'title' | 'description'>) => {
+const Header = ({
+  title,
+  description,
+  isHeld = false,
+}: Pick<OverlayProps, 'title' | 'description'> & {
+  /** Closing does nothing for now. */
+  readonly isHeld?: boolean;
+}) => {
   const { t } = useTranslation();
   return (
     <div className="flex items-start justify-between gap-4">
@@ -40,7 +47,11 @@ const Header = ({ title, description }: Pick<OverlayProps, 'title' | 'descriptio
         )}
       </div>
       <Radix.Close
-        className={cn(buttonStyles({ variant: 'ghost', size: 'icon' }), '-me-2 -mt-2 text-text-2')}
+        aria-disabled={isHeld || undefined}
+        className={cn(
+          buttonStyles({ variant: 'ghost', size: 'icon' }),
+          '-me-2 -mt-2 text-text-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-60',
+        )}
       >
         <X aria-hidden className="size-5" />
         <span className="sr-only">{t('actions.close')}</span>
@@ -183,7 +194,11 @@ export const Sheet = ({
             'motion-reduce:animate-none',
           )}
         >
-          <Header title={title} {...(description !== undefined && { description })} />
+          <Header
+            isHeld={isSaving}
+            title={title}
+            {...(description !== undefined && { description })}
+          />
           <SavingContext value={setIsSaving}>{children}</SavingContext>
         </Panel>
       </Radix.Portal>
