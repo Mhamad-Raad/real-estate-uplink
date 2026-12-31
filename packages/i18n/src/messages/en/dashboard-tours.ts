@@ -21,7 +21,7 @@ export const dashboardTours = {
     notFoundBody: 'Check the code, or open the tour from the list.',
     backToList: 'Back to the tours',
     noTourTitle: 'This house has no tour yet',
-    noTourBody: 'Its panoramas need to be uploaded first. Uploads come with the media step.',
+    noTourBody: 'Someone who builds tours adds it from its output folder.',
     readOnly: 'You can look at this tour, but your role cannot change it.',
     unsaved: 'Unsaved changes',
     allSaved: 'All changes saved',
@@ -36,7 +36,11 @@ export const dashboardTours = {
       'Someone else saved this tour first. Reload to get their version, then make your changes again.',
     reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
-    saveFirst: 'Save your changes before publishing.',
+    saveFirst: 'Save your changes before publishing or hiding.',
+    fixFirst: 'Fix the problems below before publishing.',
+    publishChanges: 'Publish the changes',
+    changesHidden: 'Customers do not see the changes yet',
+    notWalkable: 'A room cannot be reached, so the tour was not published.',
     toolbar: {
       label: 'Tour tools',
       addDoor: 'Add door',
@@ -58,6 +62,7 @@ export const dashboardTours = {
       noWebgl: 'This browser cannot show panoramas.',
     },
     rooms: {
+      noDoor: 'No door to it',
       title: 'Rooms',
       hint: 'Drag a room, or use its arrows, to change the order.',
       select: 'Edit {{room}}',
@@ -75,6 +80,8 @@ export const dashboardTours = {
       unnamed: 'Room without a name',
     },
     room: {
+      floor: 'Floor',
+      floorHint: '0 is the ground floor.',
       name: 'Room name',
       nameIn: 'Name in {{language}}',
       doors: 'Doors',
@@ -89,6 +96,7 @@ export const dashboardTours = {
       selected: 'Selected',
     },
     problems: {
+      addDoor: 'Place a door to {{room}}',
       title: 'Fix these before saving',
       missingName: '{{room}} needs a Kurdish name.',
       missingInfoTitle: 'An info point in {{room}} needs a Kurdish title.',

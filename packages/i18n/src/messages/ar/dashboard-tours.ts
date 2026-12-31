@@ -21,7 +21,7 @@ export const dashboardTours = {
     notFoundBody: 'تأكد من الرمز، أو افتح الجولة من القائمة.',
     backToList: 'الرجوع إلى الجولات',
     noTourTitle: 'هذا البيت ما عنده جولة بعد',
-    noTourBody: 'لازم نرفع صور 360 أولاً. الرفع يأتي مع خطوة الوسائط.',
+    noTourBody: 'يضيفها من مجلد إخراج الجولة شخص يبني الجولات.',
     readOnly: 'تقدر تشوف هذه الجولة، لكن دورك لا يسمح بتعديلها.',
     unsaved: 'في تغييرات غير محفوظة',
     allSaved: 'كل التغييرات محفوظة',
@@ -35,7 +35,11 @@ export const dashboardTours = {
     conflict: 'شخص آخر حفظ هذه الجولة قبلك. أعد التحميل لتأخذ نسخته، ثم أعد تغييراتك.',
     reload: 'إعادة التحميل',
     failed: 'ما نجحت العملية. تأكد من الاتصال وحاول مرة ثانية.',
-    saveFirst: 'احفظ تغييراتك قبل النشر.',
+    saveFirst: 'احفظ تغييراتك قبل النشر أو الإخفاء.',
+    fixFirst: 'صحّح المشاكل تحت قبل النشر.',
+    publishChanges: 'نشر التغييرات',
+    changesHidden: 'الزبائن ما يشوفون التغييرات بعد',
+    notWalkable: 'في غرفة ما يمكن الوصول إليها، لذلك ما انتشرت الجولة.',
     toolbar: {
       label: 'أدوات الجولة',
       addDoor: 'إضافة باب',
@@ -57,6 +61,7 @@ export const dashboardTours = {
       noWebgl: 'هذا المتصفح لا يقدر يعرض صور 360.',
     },
     rooms: {
+      noDoor: 'بلا باب إليها',
       title: 'الغرف',
       hint: 'اسحب غرفة، أو استعمل أسهمها، لتغيير الترتيب.',
       select: 'تعديل {{room}}',
@@ -74,6 +79,8 @@ export const dashboardTours = {
       unnamed: 'غرفة بلا اسم',
     },
     room: {
+      floor: 'الطابق',
+      floorHint: '0 هو الطابق الأرضي.',
       name: 'اسم الغرفة',
       nameIn: 'الاسم بـ{{language}}',
       doors: 'الأبواب',
@@ -88,6 +95,7 @@ export const dashboardTours = {
       selected: 'مختارة',
     },
     problems: {
+      addDoor: 'ضع باباً إلى {{room}}',
       title: 'صحّح هذه قبل الحفظ',
       missingName: '{{room}} تحتاج اسماً بالكردية.',
       missingInfoTitle: 'نقطة معلومات في {{room}} تحتاج عنواناً بالكردية.',
