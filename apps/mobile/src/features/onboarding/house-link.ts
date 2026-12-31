@@ -5,11 +5,13 @@ import { isFirstLaunchDone } from './first-launch';
 /** In storage and not in memory, as choosing a language can restart the app. */
 const KEY = 'houseLink';
 
-const HOUSE = /\/house\/([^/?#]+)(\/tour)?\/?(?:[?#]|$)/;
+const HOUSE = /\/house\/([^/]+)(\/tour)?\/?$/;
 
 /** The page of a house link, from a full URL or a path. Null for every other link. */
 const housePathOf = (url: string) => {
-  const [, code, tour] = HOUSE.exec(url) ?? [];
+  // What follows ? or # can hold the address of another page, which is not the one opened.
+  const [page = ''] = url.split(/[?#]/, 1);
+  const [, code, tour] = HOUSE.exec(page) ?? [];
   const parsed = listingCodeSchema.safeParse(code);
   if (!parsed.success) return null;
   return tour === undefined

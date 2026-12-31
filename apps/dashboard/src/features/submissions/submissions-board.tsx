@@ -137,6 +137,7 @@ export const SubmissionsBoard = () => {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>(ALL);
   const [open, setOpen] = useState<Pick<StaffSubmission, 'id' | 'reference'>>();
+  const [hasChanges, setHasChanges] = useState(false);
   const submissions = useStaffSubmissions(filter === ALL ? {} : { status: filter });
   const rows = submissions.data?.pages.flatMap(({ items }) => items) ?? [];
   const body = () => {
@@ -188,6 +189,7 @@ export const SubmissionsBoard = () => {
       <LoadMore list={submissions} label={t('dashboardSubmissions.more')} />
       <Sheet
         open={open !== undefined}
+        hasChanges={hasChanges}
         onOpenChange={(isOpen) => {
           if (!isOpen) setOpen(undefined);
         }}
@@ -197,7 +199,7 @@ export const SubmissionsBoard = () => {
             : ''
         }
       >
-        {open && <SubmissionDetail id={open.id} />}
+        {open && <SubmissionDetail id={open.id} onChanged={setHasChanges} />}
       </Sheet>
     </div>
   );

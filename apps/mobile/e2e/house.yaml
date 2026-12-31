@@ -108,3 +108,10 @@ appId: com.uplinkstudio.realestate
     visible: 'ئەم خانووەمان نەدۆزییەوە'
     timeout: 10000
 - takeScreenshot: ckb-house-not-found
+# A contact link that starts the app: the sheet rests at half height, not under the screen's edge.
+- stopApp
+- openLink: 'uplinkrealestate://contact?code=UPL-0002'
+- extendedWaitUntil:
+    visible: 'تەلەفۆنمان بۆ بکە'
+    timeout: 60000
+- takeScreenshot: ckb-contact-from-closed

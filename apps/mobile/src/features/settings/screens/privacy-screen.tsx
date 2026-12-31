@@ -20,7 +20,7 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The map tile host the map feature loads from (`src/features/map/map-style`). Kept apart from the
+ * The map tile host the map feature loads from (`packages/map-style`). Kept apart from the
  * words so it reads left to right inside Kurdish and Arabic text.
  */
 const MAP_TILES = isolateLtr('OpenFreeMap (tiles.openfreemap.org)');

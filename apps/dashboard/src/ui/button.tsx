@@ -1,7 +1,7 @@
 'use client';
 
 import type { VariantProps } from 'class-variance-authority';
-import type { ButtonHTMLAttributes } from 'react';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from './cn';
 import { LogoGrid } from './logo-grid';
@@ -9,7 +9,7 @@ import { buttonStyles } from './button-styles';
 
 export { buttonStyles, focusRing } from './button-styles';
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+type ButtonProps = ComponentProps<'button'> &
   VariantProps<typeof buttonStyles> & { readonly isLoading?: boolean };
 
 export const Button = ({

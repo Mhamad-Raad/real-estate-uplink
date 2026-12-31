@@ -25,6 +25,8 @@ it.each([
 it.each([
   'uplinkrealestate://',
   'uplinkrealestate://privacy',
+  'uplinkrealestate://privacy?next=/house/UPL-0002',
+  'uplinkrealestate://privacy#/house/UPL-0002',
   'uplinkrealestate://house/nonsense',
   'uplinkrealestate://house/UPL-0002/other',
   'uplinkrealestate://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081',

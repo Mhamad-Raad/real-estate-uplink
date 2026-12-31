@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { sampleAreaId, sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import type { ReactNode } from 'react';
@@ -16,6 +16,8 @@ import {
   useAssignPhotographer,
   useChangeTourStatus,
   useCreateLead,
+  useDropTakenListing,
+  useForgetAnswers,
   useHome,
   useListing,
   useOverview,
@@ -196,6 +198,100 @@ describe('hooks', () => {
       () => result.current.changeTour.mutateAsync({ version: tour.version, status: 'draft' }),
     );
     expect(result.current.tour.data?.status).toBe('draft');
+  });
+
+  it('does not put a house or tour back that was forgotten while its save ran', async () => {
+    const { api, client, wrapper } = setup();
+    const id = sampleListingId(1);
+    const useWrites = () => ({
+      house: useStaffListing(id),
+      tour: useStaffTour(id),
+      assign: useAssignPhotographer(id),
+      changeTour: useChangeTourStatus(id),
+      forget: useForgetAnswers(),
+    });
+    const { result, unmount } = renderHook(useWrites, { wrapper });
+    await waitFor(() => {
+      expect(result.current.house.isSuccess && result.current.tour.isSuccess).toBe(true);
+    });
+    const { house, tour, assign, changeTour, forget } = result.current;
+    if (!house.data || !tour.data) throw new Error('The sample house has a tour.');
+    api.controls.setLatency(30);
+    const saves = [
+      assign.mutateAsync({ version: house.data.version, photographerId: null }),
+      changeTour.mutateAsync({ version: tour.data.version, status: 'draft' }),
+    ];
+    // The page goes, and a sign-in page empties the cache.
+    unmount();
+    forget();
+    await Promise.all(saves);
+    expect(client.getQueryData(queryKeys.staff.listing(id))).toBeUndefined();
+    expect(client.getQueryData(queryKeys.staff.tour(id))).toBeUndefined();
+  });
+
+  it('leaves the next member’s own first read of the house alone', async () => {
+    const { api, client, wrapper } = setup();
+    const id = sampleListingId(1);
+    const { version } = await api.staff.getListing(id);
+    api.controls.setLatency(30);
+    const { result } = renderHook(
+      () => ({ house: useStaffListing(id), assign: useAssignPhotographer(id) }),
+      { wrapper },
+    );
+    const read = Promise.withResolvers<undefined>();
+    const getListing = api.staff.getListing.bind(api.staff);
+    client.clear();
+    vi.spyOn(api.staff, 'getListing').mockImplementation(async (...args) => {
+      await read.promise;
+      return getListing(...args);
+    });
+    const next = renderHook(() => useStaffListing(id), { wrapper });
+    await act(() => result.current.assign.mutateAsync({ version, photographerId: null }));
+    read.resolve(undefined);
+    await waitFor(() => {
+      expect(next.result.current.isSuccess).toBe(true);
+    });
+  });
+
+  it('keeps a house gone that was taken while its save ran', async () => {
+    const { api, client, wrapper } = setup();
+    const id = sampleListingId(1);
+    const { result, rerender } = renderHook(
+      ({ isTaken }: { readonly isTaken: boolean }) => {
+        useDropTakenListing(id, isTaken);
+        return { house: useStaffListing(id), assign: useAssignPhotographer(id) };
+      },
+      { wrapper, initialProps: { isTaken: false } },
+    );
+    await waitFor(() => {
+      expect(result.current.house.isSuccess).toBe(true);
+    });
+    const version = result.current.house.data?.version ?? 0;
+    api.controls.setLatency(30);
+    const save = result.current.assign.mutateAsync({ version, photographerId: null });
+    rerender({ isTaken: true });
+    await act(() => save);
+    expect(client.getQueryData(queryKeys.staff.listing(id))).toBeUndefined();
+  });
+
+  it('refuses a staff write at once while offline, instead of holding it back', async () => {
+    const { api, wrapper } = setup();
+    const lead = (await api.staff.listLeads({}, FIRST_PAGE)).items[0];
+    if (lead === undefined) throw new Error('The samples have leads.');
+    const { result } = renderHook(() => useUpdateLead(lead.id), { wrapper });
+    api.controls.setFailure('NETWORK');
+    onlineManager.setOnline(false);
+    try {
+      act(() => {
+        const { version } = lead;
+        result.current.mutate({ version, status: 'won', assignedTo: null, notes: null });
+      });
+      await waitFor(() => {
+        expect(result.current.error).toMatchObject({ code: 'NETWORK' });
+      });
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('reads the leads again after a conflict, so a second try works', async () => {

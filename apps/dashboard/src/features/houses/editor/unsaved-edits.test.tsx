@@ -163,6 +163,33 @@ describe('unsaved edits in the house editor', () => {
     expect(result.current.trouble).toBeNull();
   });
 
+  it('sees no conflict in the older house the page still shows right after a save', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const [house] = (await api.staff.listListings({ code: CODE }, {})).items;
+    if (!house) throw new Error(`No sample house ${CODE}.`);
+    const { result } = renderHook(() => usePhotoOrder(house, () => Promise.resolve(house)), {
+      wrapper: wrapperFor(api),
+    });
+    api.controls.setLatency(150);
+    act(() => {
+      result.current.move(0, 1);
+    });
+    act(() => {
+      result.current.save();
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    act(() => {
+      result.current.move(0, 2);
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.trouble).toBeNull();
+    expect(result.current.isChanged).toBe(true);
+  });
+
   it('keeps a new photo order through a reload after someone changed the price', async () => {
     const api = createSampleApi({ now: () => SAMPLE_EPOCH });
     const [house] = (await api.staff.listListings({ code: CODE }, {})).items;

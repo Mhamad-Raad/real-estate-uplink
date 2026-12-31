@@ -1,0 +1,14 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+index bc002d95cc94ea3c31a7eda9ed8dccce1444746b..c2883c5771c19f3a58635755db30d11c958cfa34 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/bottomsheet/SheetDelegate.kt
+@@ -423,7 +423,8 @@ class SheetDelegate(
+      * this is acceptable.
+      */
+     private fun tryResolveContainerHeight(): Int? {
+-        screen.container?.let { return it.height }
++        // Not laid out yet when a link starts the app: its height is still 0.
++        screen.container?.height?.takeIf { it > 0 }?.let { return it }
+ 
+         val context = screen.reactContext
+ 
