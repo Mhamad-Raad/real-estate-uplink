@@ -57,6 +57,32 @@ export const useRefreshListingOnNews = (listingId: string, news: string) => {
   }, [client, listingId, news]);
 };
 
+const REFUSED_MS = 15_000;
+
+/**
+ * While the files on screen are refused (`refusedAt`, when that was) the house is read again every
+ * 15 seconds, and the files once it answers: until the house is gone too, or the files are back. Not
+ * while the tab is hidden or offline, as React Query then rests.
+ */
+export const useAskWhileRefused = (listingId: string, refusedAt: number | undefined) => {
+  const api = useUplinkApi();
+  const client = useQueryClient();
+  const isRefused = refusedAt !== undefined;
+  const { dataUpdatedAt } = useQuery({
+    queryKey: queryKeys.staff.listing(listingId),
+    queryFn: ({ signal }) => api.staff.getListing(listingId, { signal }),
+    enabled: isRefused,
+    refetchInterval: REFUSED_MS,
+  });
+  const hasAnswered = isRefused && dataUpdatedAt > refusedAt;
+  useEffect(() => {
+    if (!hasAnswered) return;
+    const queryKey = queryKeys.staff.listingMedia(listingId);
+    // Several places may show the files: they ask together.
+    void client.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+  }, [client, hasAnswered, listingId]);
+};
+
 /** Reads the files and the house again: a file that is added, done or gone changes both. */
 export const useRefreshListingMedia = (listingId: string) => {
   const client = useQueryClient();

@@ -1,6 +1,11 @@
 'use client';
 
-import { isRefusedByApi, useListingMedia, useRefreshListingOnNews } from '@uplink/api-client';
+import {
+  isRefusedByApi,
+  useAskWhileRefused,
+  useListingMedia,
+  useRefreshListingOnNews,
+} from '@uplink/api-client';
 import type { StaffListing, StaffMedia } from '@uplink/contracts';
 
 const newest = (files: readonly StaffMedia[]) =>
@@ -35,6 +40,10 @@ const REFUSED = 'refused';
 export const useHouseFiles = (listing: StaffListing) => {
   const media = useListingMedia(listing.id);
   const news = media.data === undefined ? '' : newsFor(listing, media.data);
-  useRefreshListingOnNews(listing.id, isRefusedByApi(media.error) ? REFUSED : news);
+  const isRefused = isRefusedByApi(media.error);
+  useRefreshListingOnNews(listing.id, isRefused ? REFUSED : news);
+  // Without files on screen there is nothing to take away, and the page offers to try again.
+  const isStillShown = isRefused && media.data !== undefined;
+  useAskWhileRefused(listing.id, isStillShown ? media.errorUpdatedAt : undefined);
   return media;
 };
