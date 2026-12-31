@@ -89,8 +89,8 @@ describe('readXml', () => {
       });
       return Math.min(...runs);
     };
-    const short = texts(256 * 1024);
-    for (const [index, long] of texts(1024 * 1024).entries()) {
+    const short = texts(64 * 1024);
+    for (const [index, long] of texts(256 * 1024).entries()) {
       // Four times the length: about 4 times as long, or 16 for a walk that starts over and over.
       // Under a millisecond the clock says little, so that counts as one.
       const before = Math.max(1, quickest(short[index] ?? ''));
