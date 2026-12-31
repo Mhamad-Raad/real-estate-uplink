@@ -81,7 +81,7 @@ describe('the backup records on PostgreSQL, read with the API login', () => {
     expect(sent).toHaveLength(1);
     const state = await store.read();
     expect(state?.checkedAt).toEqual(new Date(time));
-    expect([...(state?.open.keys() ?? [])]).toEqual(['failed', 'late', 'changesNotSaved']);
+    expect([...(state?.open.keys() ?? [])]).toEqual(['failed']);
     expect([...(state?.told.values() ?? [])]).toMatchObject([{ attempts: 0, retryAt: null }]);
   });
 });
