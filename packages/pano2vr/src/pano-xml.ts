@@ -3,7 +3,7 @@
  * views, titles and the links between rooms. Everything else in the file (info points, sounds,
  * user data such as places, tags, authors and contact details) is never read.
  */
-import { TOUR_LIMITS } from '@uplink/contracts';
+import { PANO_XML_MAX_BYTES, TOUR_LIMITS } from '@uplink/contracts';
 import { Pano2vrError, type Pano2vrProblem } from './errors.ts';
 import { isTilePattern } from './room-files.ts';
 import { cleanTitle } from './room-names.ts';
@@ -37,8 +37,6 @@ export type Pano2vrRoom = CubeFacts & {
 
 export type Pano2vrTour = { readonly startId: string; readonly rooms: readonly Pano2vrRoom[] };
 
-/** A real tour of 25 rooms is about 65 KB. */
-export const MAX_XML_BYTES = 2 * 1024 * 1024;
 /**
  * The widest face we read. The widest panorama we make (8192 px) shows about 2600 px of a face, so
  * when a face is wider than this, its next smaller level has all the detail we can keep.
@@ -132,7 +130,10 @@ const readLinks = (
  */
 export const parsePanoXml = (xml: string): Pano2vrTour => {
   // Every character takes a byte or more, so the first check saves encoding a huge text.
-  if (xml.length > MAX_XML_BYTES || new TextEncoder().encode(xml).byteLength > MAX_XML_BYTES) {
+  if (
+    xml.length > PANO_XML_MAX_BYTES ||
+    new TextEncoder().encode(xml).byteLength > PANO_XML_MAX_BYTES
+  ) {
     throw new Pano2vrError('too_large');
   }
   const tour = readXml(xml);

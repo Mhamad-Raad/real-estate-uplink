@@ -10,7 +10,7 @@ type OpenElement = { name: string; attributes: Map<string, string>; children: Xm
 
 /** Pano2VR nests four deep. */
 const MAX_DEPTH = 32;
-/** Elements and attributes together. A real tour of 25 rooms has about 5,000. */
+/** Elements and attributes together. A tour has a few hundred for each room. */
 const MAX_PARTS = 100_000;
 
 const NAME = /[A-Za-z_][\w:.-]*/y;
@@ -148,7 +148,8 @@ class Reader {
 
 /**
  * Reads the XML a Pano2VR tour is written in: elements, attributes and character references.
- * Comments, text and processing instructions are skipped; a DOCTYPE and anything not well formed
- * is refused. `text` may come from anyone.
+ * Comments, text and processing instructions are skipped, whatever is in them, so this is no check
+ * that a file is well formed. Refused are a DOCTYPE, tags that do not match, broken attributes and
+ * unknown references. `text` may come from anyone.
  */
 export const readXml = (text: string): XmlElement => new Reader(text).read();

@@ -12,10 +12,27 @@ describe('englishPart', () => {
     expect(englishPart('Guest\nRoom\u0000\u202E\uD800')).toBe('Guest Room');
   });
 
-  it('treats an empty or numbered title as no name', () => {
-    expect(englishPart('')).toBe('');
-    expect(englishPart('12')).toBe('');
+  it('drops control characters before it joins spaces', () => {
+    expect(englishPart('Guest \u0000 \u200B Room')).toBe('Guest Room');
+    expect(englishPart('\uFEFFGuest\u061C\u00AD\u2060Room')).toBe('GuestRoom');
   });
+
+  it('keeps the joiner that Kurdish words are written with', () => {
+    expect(englishPart('ژووری\u200Cنووستن')).toBe('ژووری\u200Cنووستن');
+  });
+
+  it('treats an empty or numbered title as no name, in any digits', () => {
+    for (const title of ['', '12', '١٢', '۱۲']) expect(englishPart(title), title).toBe('');
+  });
+
+  it.each(['\u200B', '\u2060\u00AD', '\u061C', '\u200C', '\u3164', '-', '…', '😀'])(
+    'treats a title with nothing to read in it as no name (%#)',
+    (title) => {
+      expect(englishPart(title)).toBe('');
+      const given = new Map([['node1', title]]);
+      expect(roomNames([{ id: 'node1', title: 'Hall' }], given).get('node1')).toBeNull();
+    },
+  );
 });
 
 describe('roomNames', () => {
@@ -48,12 +65,13 @@ describe('roomNames', () => {
   });
 
   it('keeps every name within the length a tour allows, its number included', () => {
-    const title = '😀'.repeat(300);
+    // Two units a letter, so a cut in the wrong place would leave half of one.
+    const title = '𝐀'.repeat(300);
     const names = roomNames([
       { id: 'node1', title },
       { id: 'node2', title },
     ]);
-    expect([...names.values()]).toEqual([`${'😀'.repeat(39)} 1`, `${'😀'.repeat(39)} 2`]);
+    expect([...names.values()]).toEqual([`${'𝐀'.repeat(39)} 1`, `${'𝐀'.repeat(39)} 2`]);
   });
 });
 

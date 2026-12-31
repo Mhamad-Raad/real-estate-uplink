@@ -67,8 +67,7 @@ describe('readXml', () => {
   });
 
   it('takes time in step with the length, whatever the text is made of', () => {
-    const size = 2 * 1024 * 1024;
-    const texts = [
+    const texts = (size: number) => [
       `<a x="${'&'.repeat(size)}"/>`,
       `<a x="${'&amp;'.repeat(size / 5)}"/>`,
       `<a x="${' '.repeat(size)}`,
@@ -81,9 +80,21 @@ describe('readXml', () => {
       '<a>'.repeat(size / 3),
       `<a>${'<'.repeat(size)}`,
     ];
-    const start = performance.now();
-    for (const text of texts) codeOf(text);
-    // Far above what it takes (under half a second together), far below any quadratic walk.
-    expect(performance.now() - start).toBeLessThan(5000);
+    /** The quickest of a few runs, so a busy machine changes little. */
+    const quickest = (text: string) => {
+      const runs = Array.from({ length: 4 }, () => {
+        const start = performance.now();
+        codeOf(text);
+        return performance.now() - start;
+      });
+      return Math.min(...runs);
+    };
+    const short = texts(256 * 1024);
+    for (const [index, long] of texts(1024 * 1024).entries()) {
+      // Four times the length: about 4 times as long, or 16 for a walk that starts over and over.
+      // Under a millisecond the clock says little, so that counts as one.
+      const before = Math.max(1, quickest(short[index] ?? ''));
+      expect(quickest(long) / before, `text ${String(index)}`).toBeLessThan(10);
+    }
   });
 });
