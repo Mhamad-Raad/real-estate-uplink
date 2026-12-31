@@ -340,6 +340,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
   `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
+- 2026-12-31: in the dashboard's browser code, import nothing by value from `@uplink/api-client/sample` or
+  `@uplink/contracts/samples` outside `src/mocks/sample-adapter.ts`: one small helper puts all sample houses
+  back in every page (25 KB). Photo addresses have their own entry, `@uplink/contracts/samples/photo-urls`.
+  A staff method that moves to the API leaves `STILL_SAMPLES` in `src/mocks/real-staff.ts`. The speed check's
+  sample run allows the houses list 26 KB more than the real one, for that script (`budgets.ts`).
 - 2026-12-22: `src/ui` must not import `expo-router`: every Jest test that imports `@/ui` would then fail on
   an ES module. UI pieces take callbacks such as `onBack`; screens call the router.
 - 2026-12-22: Next typed routes check only literal links. A link built in a function needs `as Route`
