@@ -1,22 +1,20 @@
 import { isUplinkApiError, type StaffMediaApi, UplinkApiError } from '@uplink/api-client';
 import {
-  type MediaContentType,
   type MediaRuleCode,
   mediaRuleCodes,
+  type MediaUpload,
   type MediaUploadLinks,
 } from '@uplink/contracts';
 import { refusedRuleOf } from '@/lib/write-error';
-import type { UploadKind } from './file-check';
 
 type Target = {
   readonly api: StaffMediaApi;
-  readonly listingId: string;
-  readonly kind: UploadKind;
+  /** Asks for a new upload of the whole file, whatever it is of. */
+  readonly startUpload: () => Promise<MediaUpload>;
 };
 
 type FileToSend = {
-  readonly file: File;
-  readonly contentType: MediaContentType;
+  readonly file: Blob;
   /** An upload that began before: it goes on with the parts that are missing. */
   readonly mediaId?: string;
   readonly signal: AbortSignal;
@@ -42,11 +40,8 @@ const storageTrouble = (error: unknown) =>
     : error;
 
 /** Not cancelled halfway: only with the answer in hand is there an id to clear it by. */
-const start = async ({ api, listingId, kind }: Target, send: FileToSend) => {
-  const sent = { contentType: send.contentType, bytes: send.file.size };
-  const upload = await (kind === 'document'
-    ? api.startAgreementUpload(listingId, sent)
-    : api.startMediaUpload(listingId, { kind, ...sent }));
+const start = async ({ startUpload }: Target, send: FileToSend) => {
+  const upload = await startUpload();
   send.onStarted(upload.media.id);
   return { id: upload.media.id, links: upload };
 };

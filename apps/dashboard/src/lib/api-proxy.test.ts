@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { apiErrorSchema } from '@uplink/contracts';
+import { apiErrorSchema, TOUR_IMPORT_MAX_BODY_BYTES } from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiProxy } from './api-proxy';
 import { MAX_BODY_BYTES } from './api-proxy-body';
@@ -262,6 +262,26 @@ describe('request bodies', () => {
     expect((await proxy(post(streamOf(MAX_BODY_BYTES)))).status).toBe(200);
     expect(new Headers(sent[0]?.init.headers).get('content-length')).toBe(String(MAX_BODY_BYTES));
     expect((sent[0]?.init.body as Uint8Array).byteLength).toBe(MAX_BODY_BYTES);
+  });
+
+  it.each([
+    ['/v1/staff/listings/house-1/tour/imports', 200],
+    ['/v1/staff/listings/house-1/tour/imports/', 413],
+    ['/v1/staff/listings/house-1/tour', 413],
+    ['/v1/staff/listings/a/b/tour/imports', 413],
+    ['/v1/staff/tour-imports/import-1/rooms/room-1/upload', 413],
+  ])('takes the text of a tour folder on its own path only: %s', async (path, status) => {
+    const { proxy } = proxyWith(() => Response.json({}));
+    const send = (size: number) =>
+      proxy(
+        browserRequest(path, {
+          method: 'POST',
+          body: streamOf(size),
+          duplex: 'half',
+        } as RequestInit),
+      );
+    expect((await send(MAX_BODY_BYTES + 1)).status).toBe(status);
+    expect((await send(TOUR_IMPORT_MAX_BODY_BYTES + 1)).status).toBe(413);
   });
 
   it('sends an empty body as length 0', async () => {
