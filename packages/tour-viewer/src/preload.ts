@@ -1,4 +1,4 @@
-import { Cache } from '@photo-sphere-viewer/core';
+import { Cache, type Viewer } from '@photo-sphere-viewer/core';
 import type { VirtualTourLink, VirtualTourNode } from '@photo-sphere-viewer/virtual-tour-plugin';
 
 /**
@@ -35,8 +35,15 @@ export const preloadAhead =
   ({ links = [] }: VirtualTourNode, door: VirtualTourLink) =>
     !isLowMemory() && isDoorAhead(links, door, yaw());
 
-/** Lets go of the pictures of rooms the visitor left, now and from here on. */
+/** Lets go of the pictures of the rooms the visitor left. */
 export const keepFewRooms = () => {
   Cache.maxItems = ROOMS_KEPT_IN_LOW_MEMORY;
   Cache.purge();
+};
+
+/** The library itself clears up only once a minute, and a quick walk passes many rooms in one. */
+export const keepFewRoomsWhen = (viewer: Viewer, isLowMemory: () => boolean) => {
+  viewer.addEventListener('panorama-loaded', () => {
+    if (isLowMemory()) keepFewRooms();
+  });
 };

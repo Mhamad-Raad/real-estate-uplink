@@ -10,7 +10,7 @@ import { doorElement, doorSceneId, doorSize, hotspotElement } from './elements.t
 import { followGyroscope } from './gyroscope.ts';
 import { NO_LOCAL_FILES, type LocalFiles } from './local-files.ts';
 import { toNodes } from './nodes.ts';
-import { keepFewRooms, preloadAhead } from './preload.ts';
+import { keepFewRooms, keepFewRoomsWhen, preloadAhead } from './preload.ts';
 import { keepNewestLoad } from './steady-loading.ts';
 import { retryTiles } from './tile-retries.ts';
 import { transitionFor, zoomsThrough } from './transition.ts';
@@ -132,15 +132,15 @@ const createViewer = (
   });
   keepNewestLoad(viewer);
   retryTiles(viewer);
+  keepFewRoomsWhen(viewer, isLowMemory);
   return viewer;
 };
 
-const prepare = (container: HTMLElement, { reduceMotion, lowMemory }: ViewerOptions) => {
+const prepare = (container: HTMLElement, { reduceMotion }: ViewerOptions) => {
   // Doors are placed by position from the start edge, so the page stays left to right. Each
   // name picks its own direction.
   container.dir = 'ltr';
   container.classList.toggle('uplink-reduce-motion', reduceMotion);
-  if (lowMemory) keepFewRooms();
 };
 
 /** A drag or a room change stops following the phone; only a drag ends it. */
