@@ -33,4 +33,4 @@ export * from './tour/staff-tour.ts';
 export * from './tour/tour-graph.ts';
 export * from './tour/tour-import.ts';
 export * from './tour/tour.ts';
-export { mediaOrigin } from './shared/media-url.ts';
+export { mediaOrigin, mediaUrlParts, mediaUrlSchema } from './shared/media-url.ts';

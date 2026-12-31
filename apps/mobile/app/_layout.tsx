@@ -14,12 +14,13 @@ import { provideBundledMedia } from '@/lib/bundled-media';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
-import { sampleApi, sampleMedia } from '@/mocks';
+import { appApi, sampleMedia } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
 applyStoredAppearance();
-// The only place that knows the sample data. Iteration 5 puts the real API here and drops the pictures.
-const api = keepAppConfig(sampleApi);
+// The only place that knows the sample data: all of it, or, with `EXPO_PUBLIC_API_URL`, only what the
+// API does not serve yet. Iteration 5 leaves the real API alone here and drops the pictures.
+const api = keepAppConfig(appApi);
 provideBundledMedia(sampleMedia);
 
 const navigationTheme = ({ scheme, color }: Theme) => {

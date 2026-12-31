@@ -55,9 +55,14 @@ const TourContent = ({ code }: { readonly code: string }) => {
   const locale = useLocale();
   const tour = useTour(code, locale);
   const house: Href = { pathname: '/house/[code]', params: { code } };
-  if (tour.data) return <TourStage key={code} code={code} tour={tour.data} />;
-  if (tour.isError) {
-    const failure = readFailure(tour.error);
+  const failure = tour.isError ? readFailure(tour.error) : null;
+  // A tour already on the phone goes on without the API, unless the API says that it is gone.
+  if (tour.data && failure !== 'missing') {
+    return (
+      <TourStage key={code} code={code} tour={tour.data} onReload={() => void tour.refetch()} />
+    );
+  }
+  if (failure !== null) {
     return (
       <Waiting exit={house}>
         {failure === 'missing' ? (

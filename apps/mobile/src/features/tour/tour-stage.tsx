@@ -16,7 +16,12 @@ import { hotspotTitle, roomOf } from './tour-state';
 import { PANORAMA_BACKGROUND, TourView, type TourViewHandle } from './tour-view';
 import { useTourStage } from './use-tour-stage';
 
-type StageProps = { readonly code: string; readonly tour: Tour };
+type StageProps = {
+  readonly code: string;
+  readonly tour: Tour;
+  /** Asks for the tour again: a room may have failed because staff replaced or hid the tour. */
+  readonly onReload: () => void;
+};
 
 /** Above the bottom bar: the info point card, a short message, or the offline note. */
 const BottomStack = ({ stage, tour }: { stage: ReturnType<typeof useTourStage>; tour: Tour }) => {
@@ -35,7 +40,7 @@ const BottomStack = ({ stage, tour }: { stage: ReturnType<typeof useTourStage>; 
 };
 
 /** The tour on screen with its glass controls, or what to do when it cannot be shown. */
-export const TourStage = ({ code, tour }: StageProps) => {
+export const TourStage = ({ code, tour, onReload }: StageProps) => {
   const { t } = useTranslation();
   const router = useRouter();
   const reduceMotion = useReduceMotion();
@@ -71,8 +76,14 @@ export const TourStage = ({ code, tour }: StageProps) => {
         </View>
       )}
       {phase === 'failed' && (
-        <View style={[StyleSheet.absoluteFill, styles.cover, styles.centered]}>
-          <ErrorState onRetry={stage.retry} />
+        <View style={[StyleSheet.absoluteFill, styles.cover, styles.failure]}>
+          <OfflineBanner />
+          <ErrorState
+            onRetry={() => {
+              onReload();
+              stage.retry();
+            }}
+          />
         </View>
       )}
       {phase === 'unsupported' && (
@@ -132,6 +143,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: PANORAMA_BACKGROUND },
   page: { flex: 1 },
   centered: { alignItems: 'center', justifyContent: 'center' },
+  failure: { justifyContent: 'center', paddingHorizontal: space[5] },
   cover: { backgroundColor: PANORAMA_BACKGROUND },
   stack: { position: 'absolute', start: space[4], end: space[4], gap: space[3] },
 });
