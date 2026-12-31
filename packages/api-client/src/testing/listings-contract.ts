@@ -1,4 +1,5 @@
 import {
+  housePhotographersSchema,
   type ListingWrite,
   photoOrderSchema,
   priceHistoryPageSchema,
@@ -21,6 +22,8 @@ export type ListingsApi = Pick<
   | 'unfeatureListing'
   | 'changeListingStatus'
   | 'reorderListingPhotos'
+  | 'assignPhotographer'
+  | 'listHousePhotographers'
   | 'listAreas'
   | 'createArea'
   | 'setAreaArchived'
@@ -31,8 +34,9 @@ export type ListingsContractWorld = {
   readonly staff: ListingsApi;
   /** Signed in as a viewer, who sees houses without the owner and changes none. */
   readonly viewer: ListingsApi;
-  /** Signed in as a photographer to whom no house is assigned. */
+  /** Signed in as an active photographer to whom no house is assigned. */
   readonly photographer: ListingsApi;
+  readonly photographerId: string;
   /** The id of a house with at least two photos. */
   readonly houseWithPhotos: () => Promise<string>;
   /** A valid new house in an active neighbourhood, as the dashboard form sends it. */
@@ -243,6 +247,52 @@ const keepsPhotographersToTheirHouses = async (setup: ListingsContractSetup) => 
   await expectFailure(photographer.reorderListingPhotos(id, { version, photoIds }), 'FORBIDDEN');
 };
 
+const givesAPhotographerTheirHouse = async (setup: ListingsContractSetup) => {
+  const { staff, photographer, photographerId, houseWithPhotos } = await setup();
+  const { id, version, photos } = await staff.getListing(await houseWithPhotos());
+  const request = { version, photographerId };
+  const given = staffListingSchema.parse(await staff.assignPhotographer(id, request));
+  expect(given).toMatchObject({ photographerId, version: version + 1 });
+  const again = await staff.assignPhotographer(id, { version: given.version, photographerId });
+  expect(again.version).toBe(given.version);
+  await expectFailure(staff.assignPhotographer(id, request), 'VERSION_CONFLICT');
+
+  const page = await photographer.listListings({}, { limit: 5 });
+  expect(page.items.map((house) => house.id)).toEqual([id]);
+  const seen = await photographer.getListing(id);
+  expect(seen.owner).toBeUndefined();
+  await photographer.listListingPrices(id, { limit: 5 });
+  const photoIds = photos.map((photo) => photo.id).reverse();
+  const order = await photographer.reorderListingPhotos(id, { version: given.version, photoIds });
+  expect(order.photos.map((photo) => photo.id)).toEqual(photoIds);
+  const own = { version: order.version, photographerId: null };
+  await expectFailure(photographer.assignPhotographer(id, own), 'FORBIDDEN');
+  await expectFailure(
+    photographer.changeListingStatus(id, { version: order.version, status: 'archived' }),
+    'FORBIDDEN',
+  );
+
+  expect((await staff.assignPhotographer(id, own)).photographerId).toBeNull();
+  await expectFailure(photographer.getListing(id), 'FORBIDDEN');
+  expect((await photographer.listListings({}, { limit: 5 })).items).toEqual([]);
+};
+
+const offersOnlyActivePhotographers = async (setup: ListingsContractSetup) => {
+  const world = await setup();
+  const { staff, viewer, photographer, photographerId } = world;
+  const { id, createdBy } = await added(world, world.write());
+  const choices = housePhotographersSchema.parse(await staff.listHousePhotographers(id));
+  expect(choices.every(({ isAvailable }) => isAvailable)).toBe(true);
+  expect(choices.map((choice) => choice.id)).toContain(photographerId);
+  expect(choices.map((choice) => choice.id)).not.toContain(createdBy);
+  expect(await viewer.listHousePhotographers(id)).toEqual([]);
+  await expectFailure(photographer.listHousePhotographers(id), 'FORBIDDEN');
+  const refused = staff.assignPhotographer(id, { version: 1, photographerId: createdBy });
+  const { details } = await expectFailure(refused, 'VALIDATION_FAILED');
+  expect(details?.rule).toBe('photographer_unavailable');
+  await expectFailure(viewer.assignPhotographer(id, { version: 1, photographerId }), 'FORBIDDEN');
+};
+
 /** What every adapter of the staff house calls must do, the same way the API does. */
 export const describeStaffListingsContract = (adapter: string, setup: ListingsContractSetup) => {
   describe(`${adapter}: staff listings contract`, () => {
@@ -268,5 +318,9 @@ export const describeStaffListingsContract = (adapter: string, setup: ListingsCo
       keepsPrivateFieldsAndWritesToEditors(setup));
     it('shows a photographer only the houses assigned to them', () =>
       keepsPhotographersToTheirHouses(setup));
+    it('gives a photographer the house they are assigned to, until they are taken off it', () =>
+      givesAPhotographerTheirHouse(setup));
+    it('offers only active photographers for a house, to those who assign them', () =>
+      offersOnlyActivePhotographers(setup));
   });
 };

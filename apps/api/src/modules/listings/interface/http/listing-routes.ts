@@ -5,6 +5,10 @@ import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import { createRouter } from '../../../../shared/http/router.ts';
 import { staffContextOf } from '../../../../shared/http/staff-auth.ts';
 import { DomainError } from '../../../../shared/kernel/errors.ts';
+import type {
+  createAssignPhotographer,
+  createListHousePhotographers,
+} from '../../application/assign-photographer.ts';
 import type { createChangeListingStatus } from '../../application/change-listing-status.ts';
 import type { createCreateListing } from '../../application/create-listing.ts';
 import type {
@@ -22,7 +26,11 @@ import type { createUpdateListing } from '../../application/update-listing.ts';
 import type { Listing } from '../../domain/listing.ts';
 import { decodeCursor, encodeCursor, houseListOf, priceListOf } from './listing-cursor.ts';
 import { answerWith } from './listing-answer.ts';
-import { presentPriceChange, presentStaffListing } from './listing-presenters.ts';
+import {
+  presentPhotographer,
+  presentPriceChange,
+  presentStaffListing,
+} from './listing-presenters.ts';
 import { listingReadSpecs, listingWriteSpecs } from './listing-route-specs.ts';
 
 export type ListingUseCases = {
@@ -36,6 +44,8 @@ export type ListingUseCases = {
   readonly changeListingStatus: ReturnType<typeof createChangeListingStatus>;
   readonly featureListing: ReturnType<typeof createFeatureListing>;
   readonly unfeatureListing: ReturnType<typeof createUnfeatureListing>;
+  readonly assignPhotographer: ReturnType<typeof createAssignPhotographer>;
+  readonly listHousePhotographers: ReturnType<typeof createListHousePhotographers>;
 };
 
 export type ListingRouteGuards = {
@@ -171,6 +181,27 @@ const versionedRoutes = (
     });
 };
 
+const photographerRoutes = (
+  useCases: ListingUseCases,
+  guards: ListingRouteGuards,
+  mediaUrl: MediaUrl,
+) =>
+  createRouter()
+    .openapi(listingReadSpecs.photographers, async (c) => {
+      const id = c.req.valid('param').id;
+      const found = await useCases.listHousePhotographers(staffContextOf(c), id);
+      return c.json(found.map(presentPhotographer), 200);
+    })
+    .openapi(listingWriteSpecs(guards.writes, guards.create).assignPhotographer, async (c) => {
+      const target = targetOf(
+        c.req.valid('header')['if-match'],
+        c.req.valid('json'),
+        c.req.valid('param').id,
+      );
+      const saved = await useCases.assignPhotographer(staffContextOf(c), target);
+      return answerWith(mediaUrl)(c, await viewOf(useCases, c, saved), 200);
+    });
+
 /** The staff house routes. Answers carry the house's version as their ETag. */
 export const createStaffListingRoutes = (
   useCases: ListingUseCases,
@@ -180,4 +211,5 @@ export const createStaffListingRoutes = (
   createRouter()
     .route('/', readRoutes(useCases, mediaUrl))
     .route('/', createRoutes(useCases, guards, mediaUrl))
-    .route('/', versionedRoutes(useCases, guards, mediaUrl));
+    .route('/', versionedRoutes(useCases, guards, mediaUrl))
+    .route('/', photographerRoutes(useCases, guards, mediaUrl));

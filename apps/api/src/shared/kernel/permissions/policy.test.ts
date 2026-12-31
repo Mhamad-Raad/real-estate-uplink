@@ -18,6 +18,7 @@ const MATRIX: Readonly<
   'listing.create': [true, true, true, false, false],
   'listing.edit': [true, true, true, false, false],
   'listing.setPrices': [true, true, true, false, false],
+  'listing.assignPhotographer': [true, true, true, false, false],
   'listing.publish': [true, true, false, false, false],
   'listing.archive': [true, true, false, false, false],
   'listing.viewPrivate': [true, true, true, false, false],

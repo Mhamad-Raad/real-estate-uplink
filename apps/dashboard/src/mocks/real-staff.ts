@@ -19,6 +19,8 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     featureListing: http.staff.featureListing,
     unfeatureListing: http.staff.unfeatureListing,
     listListingPrices: http.staff.listListingPrices,
+    assignPhotographer: http.staff.assignPhotographer,
+    listHousePhotographers: http.staff.listHousePhotographers,
     reorderListingPhotos: http.staff.reorderListingPhotos,
     // The API has no tours yet, so no real house has one; the samples do not know these houses.
     getTour: () => Promise.resolve(null),

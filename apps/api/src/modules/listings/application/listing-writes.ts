@@ -34,7 +34,8 @@ export type ListingAuditAction =
   | 'listing.setPrices'
   | 'listing.changeStatus'
   | 'listing.feature'
-  | 'listing.unfeature';
+  | 'listing.unfeature'
+  | 'listing.assignPhotographer';
 
 /** Photographers only work on the houses assigned to them. */
 export const ensureMay = (context: StaffContext, action: StaffAction, listing: Listing) => {

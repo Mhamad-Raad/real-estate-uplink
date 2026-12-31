@@ -28,6 +28,34 @@ describe('the sample API acting as a role', () => {
     },
   );
 
+  it('keeps a photographer to the tours and the count of their own houses', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const theirs = api.actingAs('photographer').staff;
+    const { items } = await api.staff.listListings({}, { limit: 50 });
+    const house = items.find(({ tourId }) => tourId !== null);
+    const [rebin] = (await api.staff.listTeam()).filter(({ role }) => role === 'photographer');
+    if (house === undefined || rebin === undefined) throw new Error('No sample house or member');
+    const counted = async () =>
+      Object.values((await theirs.getOverview()).listings).reduce((sum, count) => sum + count, 0);
+    const tour = await api.staff.getTour(house.id);
+    if (tour === null) throw new Error('No sample tour');
+    const status = { version: tour.version, status: 'draft' } as const;
+
+    expect(await codeOf(theirs.getTour(house.id))).toBe('FORBIDDEN');
+    expect(await codeOf(theirs.changeTourStatus(house.id, status))).toBe('FORBIDDEN');
+    expect(await counted()).toBe(0);
+
+    const request = { version: house.version, photographerId: rebin.id };
+    await api.staff.assignPhotographer(house.id, request);
+    expect(await codeOf(theirs.getTour(house.id))).toBe('resolved');
+    expect(await codeOf(theirs.changeTourStatus(house.id, status))).toBe('resolved');
+    expect(await counted()).toBe(1);
+
+    const viewer = api.actingAs('viewer').staff;
+    expect(await codeOf(viewer.getTour(house.id))).toBe('resolved');
+    expect(await codeOf(viewer.changeTourStatus(house.id, status))).toBe('FORBIDDEN');
+  });
+
   it('shows a viewer no owner or notes, and refuses their house writes', async () => {
     const staff = staffAs('viewer');
     const page = await staff.listListings({}, { limit: 50 });

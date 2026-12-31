@@ -1,4 +1,8 @@
 import type { Database } from '@uplink/db';
+import {
+  createAssignPhotographer,
+  createListHousePhotographers,
+} from './modules/listings/application/assign-photographer.ts';
 import { createChangeListingStatus } from './modules/listings/application/change-listing-status.ts';
 import { createCreateListing } from './modules/listings/application/create-listing.ts';
 import {
@@ -19,6 +23,7 @@ import {
 } from './modules/listings/application/read-public-listings.ts';
 import { createSetListingPrices } from './modules/listings/application/set-listing-prices.ts';
 import { createUpdateListing } from './modules/listings/application/update-listing.ts';
+import { createDrizzleHousePhotographers } from './modules/listings/infrastructure/drizzle-house-photographers.ts';
 import { createDrizzleListingAreas } from './modules/listings/infrastructure/drizzle-listing-areas.ts';
 import { createDrizzleListingPhotos } from './modules/listings/infrastructure/drizzle-listing-photos.ts';
 import { createDrizzleListingRepository } from './modules/listings/infrastructure/drizzle-listing-repository.ts';
@@ -161,6 +166,7 @@ export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => 
     exchangeRate: createSettingsExchangeRate(executor),
   };
   const photos = createDrizzleListingPhotos(executor);
+  const photographers = createDrizzleHousePhotographers(executor);
   const reads = { listings, search: createDrizzleListingSearch(executor), priceHistory };
   return {
     listListings: createListStaffListings(reads),
@@ -173,6 +179,8 @@ export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => 
     changeListingStatus: createChangeListingStatus(writes),
     featureListing: createFeatureListing(writes),
     unfeatureListing: createUnfeatureListing(writes),
+    assignPhotographer: createAssignPhotographer({ ...writes, photographers }),
+    listHousePhotographers: createListHousePhotographers({ listings, photographers }),
   };
 };
 

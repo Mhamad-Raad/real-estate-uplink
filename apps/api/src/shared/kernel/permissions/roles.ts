@@ -10,6 +10,7 @@ export const STAFF_ACTIONS = [
   'listing.create',
   'listing.edit',
   'listing.setPrices',
+  'listing.assignPhotographer',
   'listing.publish',
   'listing.archive',
   'listing.viewPrivate',

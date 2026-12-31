@@ -19,22 +19,30 @@ export const shownPage = (store: SampleStore, page: Page<StaffListing>): Page<St
   items: page.items.map((listing) => shownListing(store, listing)),
 });
 
+export const editsHouses = (store: SampleStore) => EDITS_HOUSES.has(store.actor.role);
+
 /** Refuses a house write to a role that never edits houses, before anything changes. */
 export const ensureEditsHouses = (store: SampleStore) => {
-  if (!EDITS_HOUSES.has(store.actor.role)) {
+  if (!editsHouses(store)) {
     throw sampleError('FORBIDDEN', 'This role cannot change houses.');
   }
 };
 
-/**
- * Photographers see only the houses assigned to them, as in the API. Nothing assigns a house yet,
- * so they see none.
- */
-const seesHouses = (store: SampleStore) => store.actor.role !== 'photographer';
+/** Photographers see only the houses assigned to them, as in the API. */
+const seesHouse = ({ actor }: SampleStore, { photographerId }: StaffListing) =>
+  actor.role !== 'photographer' || photographerId === actor.id;
 
 export const listingsInReach = (store: SampleStore): readonly StaffListing[] =>
-  seesHouses(store) ? store.state.listings : [];
+  store.state.listings.filter((listing) => seesHouse(store, listing));
 
-export const ensureSeesHouse = (store: SampleStore) => {
-  if (!seesHouses(store)) throw sampleError('FORBIDDEN', 'This house is not yours to see.');
+/** Refuses work on photos and tours to a viewer, and to a photographer on a house that is not theirs. */
+export const ensureWorksOnMedia = (store: SampleStore, listing: StaffListing) => {
+  if (!editsHouses(store) && store.actor.role !== 'photographer') {
+    throw sampleError('FORBIDDEN', 'This role cannot change photos or tours.');
+  }
+  ensureSeesHouse(store, listing);
+};
+
+export const ensureSeesHouse = (store: SampleStore, listing: StaffListing) => {
+  if (!seesHouse(store, listing)) throw sampleError('FORBIDDEN', 'This house is not yours to see.');
 };

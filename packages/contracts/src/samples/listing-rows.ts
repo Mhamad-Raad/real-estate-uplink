@@ -133,6 +133,7 @@ export const listingFromRow = (row: ListingRow, context: SampleContext): StaffLi
     photos: Array.from({ length: 6 }, (_, index) => samplePhoto(code, index, row.number)),
     tourId: row.tourRooms === undefined ? null : sampleTourId(row.number),
     ownerAgreementMediaId: status === 'draft' ? null : sampleId(`agreement:${code}`),
+    photographerId: null,
     publishedAt: isListed(status) ? daysBefore(now, row.daysAgo) : null,
     closedAt: isClosed(status) ? daysBefore(now, Math.max(0, row.daysAgo - 5)) : null,
     createdBy: agent,

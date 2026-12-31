@@ -31,6 +31,7 @@ const PRIVATE = {
   street: 'Secret Street 14',
   lat: '35.5673',
   lng: '45.4373',
+  photographerName: `Sample ${PHOTOGRAPHER.role}`,
 };
 
 const write = (overrides: Partial<ListingWrite> = {}): ListingWrite =>
@@ -69,10 +70,11 @@ const review = async (overrides?: Partial<ListingWrite>) => {
   const house = await useCases.createListing(as(AGENT), write(overrides));
   for (let n = 0; n < 5; n += 1) await addPhoto(house.id);
   const agreementId = await addAgreement(house.id);
-  await db
-    .update(listings)
-    .set({ photographerId: PHOTOGRAPHER.id })
-    .where(eq(listings.id, house.id));
+  await useCases.assignPhotographer(as(AGENT), {
+    id: house.id,
+    version: await versionOf(house.id),
+    photographerId: PHOTOGRAPHER.id,
+  });
   await move(house.id, 'in_review');
   return { ...house, agreementId };
 };
@@ -146,7 +148,7 @@ const ENDPOINTS: readonly Endpoint[] = [
 ];
 
 const FIELD_NAMES =
-  /"(owner|ownerName|ownerPhone|phone|internalNotes|notes|ownerAgreementMediaId|photographerId|createdBy|updatedBy|updatedAt|version|priceUsdCents|searchText|publicLocation|featured|storageKey|key)"/;
+  /"(owner|ownerName|ownerPhone|phone|internalNotes|notes|ownerAgreementMediaId|photographer|photographers|photographerId|createdBy|updatedBy|updatedAt|version|priceUsdCents|searchText|publicLocation|featured|storageKey|key)"/;
 
 const expectNothingPrivate = (text: string) => {
   for (const value of Object.values(PRIVATE)) expect(text).not.toContain(value);

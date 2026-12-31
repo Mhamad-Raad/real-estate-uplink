@@ -1,4 +1,5 @@
 import {
+  housePhotographersSchema,
   photoOrderSchema,
   priceHistoryPageSchema,
   pageQueryOf,
@@ -20,7 +21,9 @@ export type HttpListingMethods =
   | 'featureListing'
   | 'unfeatureListing'
   | 'listListingPrices'
-  | 'reorderListingPhotos';
+  | 'reorderListingPhotos'
+  | 'assignPhotographer'
+  | 'listHousePhotographers';
 
 const housePageSchema = pageSchema(staffListingSchema);
 const LISTINGS = '/v1/staff/listings';
@@ -28,7 +31,10 @@ const houseAt = (id: string, rest = '') => `${LISTINGS}/${encodeURIComponent(id)
 
 const reads = (
   client: HttpClient,
-): Pick<StaffApi, 'listListings' | 'getListing' | 'listListingPrices'> => ({
+): Pick<
+  StaffApi,
+  'listListings' | 'getListing' | 'listListingPrices' | 'listHousePhotographers'
+> => ({
   listListings: (query, page, options) =>
     client.call({
       method: 'GET',
@@ -47,6 +53,12 @@ const reads = (
       answer: priceHistoryPageSchema,
       signal: options?.signal,
     }),
+  listHousePhotographers: (id, options) =>
+    route(client, 'GET', housePhotographersSchema)(
+      houseAt(id, '/photographers'),
+      undefined,
+      options,
+    ),
 });
 
 export const httpListingsApi = (client: HttpClient): Pick<StaffApi, HttpListingMethods> => {
@@ -71,6 +83,8 @@ export const httpListingsApi = (client: HttpClient): Pick<StaffApi, HttpListingM
       saved('POST')(houseAt(id, '/feature'), request, options),
     unfeatureListing: (id, request, options) =>
       saved('POST')(houseAt(id, '/unfeature'), request, options),
+    assignPhotographer: (id, request, options) =>
+      saved('PUT')(houseAt(id, '/photographer'), request, options),
     reorderListingPhotos: (id, request, options) =>
       route(client, 'PUT', photoOrderSchema)(houseAt(id, '/media/order'), request, options),
   };

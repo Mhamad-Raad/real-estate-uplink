@@ -21,9 +21,11 @@ import { isUplinkApiError } from '../errors.ts';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
 import { samplePhotoOrder } from './staff-listing-photos.ts';
+import { samplePhotographerApi } from './staff-listing-photographer.ts';
 import {
   ensureEditsHouses,
   ensureSeesHouse,
+  ensureWorksOnMedia,
   listingsInReach,
   shownListing,
   shownPage,
@@ -61,7 +63,7 @@ export const findListing = (store: SampleStore, id: string) => {
 /** A house for a member who asked to see it. */
 const findSeen = (store: SampleStore, id: string) => {
   const listing = findListing(store, id);
-  ensureSeesHouse(store);
+  ensureSeesHouse(store, listing);
   return listing;
 };
 
@@ -124,6 +126,7 @@ const addListing = (store: SampleStore, fields: ListingWrite): StaffListing => {
     photos: [],
     tourId: null,
     ownerAgreementMediaId: null,
+    photographerId: null,
     publishedAt: null,
     closedAt: null,
     createdBy: store.actor.id,
@@ -179,6 +182,7 @@ const systemFields = (listing: StaffListing) => ({
   photos: listing.photos,
   tourId: listing.tourId,
   ownerAgreementMediaId: listing.ownerAgreementMediaId,
+  photographerId: listing.photographerId,
   publishedAt: listing.publishedAt,
   closedAt: listing.closedAt,
   createdBy: listing.createdBy,
@@ -261,10 +265,9 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
 
 const priceWrites = sampleListingPriceWrites(findListing, replaceListing);
 const reorderPhotos = samplePhotoOrder(findListing, replaceListing);
+const photographerApi = samplePhotographerApi(findListing, replaceListing);
 
-export const sampleListingsApi = (
-  store: SampleStore,
-): Pick<
+type ListingsApi = Pick<
   StaffApi,
   | 'getOverview'
   | 'listListings'
@@ -277,7 +280,11 @@ export const sampleListingsApi = (
   | 'unfeatureListing'
   | 'listListingPrices'
   | 'reorderListingPhotos'
-> => {
+  | 'assignPhotographer'
+  | 'listHousePhotographers'
+>;
+
+export const sampleListingsApi = (store: SampleStore): ListingsApi => {
   /** A house write as the acting member: refused unless they edit houses, answered as they see it. */
   const write = (options: Parameters<typeof answer>[1], run: () => StaffListing) =>
     answer(store, options, () => {
@@ -285,6 +292,7 @@ export const sampleListingsApi = (
       return shownListing(store, run());
     });
   return {
+    ...photographerApi(store),
     getOverview: (options) => answer(store, options, () => overview(store)),
     listListings: (query, page, options) =>
       answer(store, options, () => shownPage(store, paginate(listListings(store, query), page))),
@@ -306,10 +314,9 @@ export const sampleListingsApi = (
         findSeen(store, id);
         return priceWrites.listPrices(store, id, page);
       }),
-    // The API also lets photographers order photos of their own houses; here they have none.
     reorderListingPhotos: (id, request, options) =>
       answer(store, options, () => {
-        ensureEditsHouses(store);
+        ensureWorksOnMedia(store, findListing(store, id));
         return reorderPhotos(store, id, request);
       }),
   };

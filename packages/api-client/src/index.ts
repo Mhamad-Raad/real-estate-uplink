@@ -1,4 +1,4 @@
-export { isRetryable, isUplinkApiError, UplinkApiError } from './errors.ts';
+export { isRetryable, isRefusedByApi, isUplinkApiError, UplinkApiError } from './errors.ts';
 export { createIdempotencyKey } from './idempotency.ts';
 export type { StaffAuthApi } from './auth-port.ts';
 export type { CallOptions, PublicApi, StaffApi, UplinkApi, WriteOptions } from './port.ts';
@@ -11,6 +11,8 @@ export {
 } from './react/provider.tsx';
 /** What decides when loaded data refreshes. A browser tells them itself; the phone app has to. */
 export { focusManager, onlineManager } from '@tanstack/react-query';
+export * from './react/photographer-hooks.ts';
 export * from './react/public-hooks.ts';
+export { useDropTakenListing } from './react/record-cache.ts';
 export * from './react/staff-hooks.ts';
 export * from './react/staff-record-hooks.ts';
