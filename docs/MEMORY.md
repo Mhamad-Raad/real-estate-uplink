@@ -348,6 +348,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - 2026-12-30: the tour library's own background is a white gradient, seen until the first room is drawn
   (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
+- 2026-12-31: a link that starts the app opens over Home (`unstable_settings.anchor` in `app/_layout.tsx`),
+  or a sheet would fill the screen with no way out. Before the first launch is finished the router skips
+  this with a warning in development.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
   before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.

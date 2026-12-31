@@ -24,6 +24,9 @@ applyStoredAppearance();
 const api = keepAppConfig(sampleApi);
 provideBundledMedia(sampleMedia);
 
+/** A link that starts the app opens over Home, so a sheet is a sheet and there is always a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 const navigationTheme = ({ scheme, color }: Theme) => {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   return {
