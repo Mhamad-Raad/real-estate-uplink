@@ -35,6 +35,13 @@ export class UplinkApiError extends Error {
 export const isUplinkApiError = (error: unknown): error is UplinkApiError =>
   error instanceof UplinkApiError;
 
+/**
+ * Whether the API itself said this is not allowed. A proxy's or a firewall's own 403 page has no
+ * request id, and says nothing about what the person may see.
+ */
+export const isRefusedByApi = (error: unknown): boolean =>
+  isUplinkApiError(error) && error.code === 'FORBIDDEN' && error.requestId !== undefined;
+
 /** Errors that will not change by asking again. Network trouble and server errors are retried. */
 const FINAL: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   'VALIDATION_FAILED',

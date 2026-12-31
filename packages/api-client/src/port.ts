@@ -5,8 +5,10 @@ import type {
   ArchiveAreaRequest,
   Area,
   CreateAreaRequest,
+  AssignPhotographerRequest,
   ChangeListingStatusRequest,
   FeatureListingRequest,
+  HousePhotographer,
   CreateLeadRequest,
   CreateLeadResponse,
   CreateSubmissionRequest,
@@ -117,6 +119,14 @@ export type StaffApi = {
     request: UnfeatureListingRequest,
     options?: CallOptions,
   ): Promise<StaffListing>;
+  /** Gives the house to an active photographer, who then sees it, or to nobody. */
+  assignPhotographer(
+    id: string,
+    request: AssignPhotographerRequest,
+    options?: CallOptions,
+  ): Promise<StaffListing>;
+  /** Who the house can go to, and who has it. Those who may not assign get only the latter. */
+  listHousePhotographers(id: string, options?: CallOptions): Promise<HousePhotographer[]>;
   /** The house's price history, newest change first. */
   listListingPrices(
     id: string,

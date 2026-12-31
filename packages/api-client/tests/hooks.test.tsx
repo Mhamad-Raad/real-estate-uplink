@@ -2,7 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { sampleAreaId, sampleListingId, SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createIdempotencyKey,
   createQueryClient,
@@ -13,6 +13,8 @@ import {
   UplinkApiProvider,
   useActivity,
   useAppConfig,
+  useAssignPhotographer,
+  useChangeTourStatus,
   useCreateLead,
   useHome,
   useListing,
@@ -21,6 +23,7 @@ import {
   useSearchListings,
   useStaffLeads,
   useStaffListing,
+  useStaffTour,
   useStaffSubmissions,
   useUpdateLead,
   useUpdateSubmission,
@@ -137,6 +140,62 @@ describe('hooks', () => {
     await waitFor(() => {
       expect(client.getQueryState(queryKeys.staff.overview())?.dataUpdateCount).toBe(2);
     });
+  });
+
+  it('keeps a saved house and tour when a read from before the save arrives late', async () => {
+    const { api, client, wrapper } = setup();
+    const id = sampleListingId(1);
+    const useAll = () => ({
+      house: useStaffListing(id),
+      tour: useStaffTour(id),
+      assign: useAssignPhotographer(id),
+      changeTour: useChangeTourStatus(id),
+    });
+    const { result } = renderHook(useAll, { wrapper });
+    await waitFor(() => {
+      expect(result.current.house.isSuccess && result.current.tour.isSuccess).toBe(true);
+    });
+    const house = await api.staff.getListing(id);
+    const tour = await api.staff.getTour(id);
+    const [photographer] = await api.staff.listHousePhotographers(id);
+    if (tour === null || photographer === undefined) throw new Error('No tour or photographer');
+    /** Starts a slow read, saves, and only then lets the read answer. */
+    const saveDuringRead = async (
+      queryKey: readonly unknown[],
+      hold: (until: Promise<undefined>) => void,
+      save: () => Promise<unknown>,
+    ) => {
+      const held = Promise.withResolvers<undefined>();
+      hold(held.promise);
+      void client.refetchQueries({ queryKey, exact: true });
+      await act(save);
+      await act(async () => {
+        held.resolve(undefined);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    };
+
+    await saveDuringRead(
+      queryKeys.staff.listing(id),
+      (until) => {
+        vi.spyOn(api.staff, 'getListing').mockImplementationOnce(() => until.then(() => house));
+      },
+      () =>
+        result.current.assign.mutateAsync({
+          version: house.version,
+          photographerId: photographer.id,
+        }),
+    );
+    expect(result.current.house.data?.photographerId).toBe(photographer.id);
+
+    await saveDuringRead(
+      queryKeys.staff.tour(id),
+      (until) => {
+        vi.spyOn(api.staff, 'getTour').mockImplementationOnce(() => until.then(() => tour));
+      },
+      () => result.current.changeTour.mutateAsync({ version: tour.version, status: 'draft' }),
+    );
+    expect(result.current.tour.data?.status).toBe('draft');
   });
 
   it('reads the leads again after a conflict, so a second try works', async () => {

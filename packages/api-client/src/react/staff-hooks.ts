@@ -24,6 +24,7 @@ import {
 import type { CallOptions } from '../port.ts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
+import { keepAnswer, useRefreshAround } from './record-cache.ts';
 
 /** The first page has no cursor. */
 const firstPage = (): string | null => null;
@@ -82,20 +83,13 @@ export const useStaffListing = (id: string) => {
   });
 };
 
-/** After a listing changes: its page is updated, lists, counts and the history are refreshed. */
+/** After a listing changes: its page shows what was saved, and everything around it is refreshed. */
 const useListingSaved = () => {
   const client = useQueryClient();
+  const refresh = useRefreshAround();
   return async (listing: StaffListing) => {
-    client.setQueryData(queryKeys.staff.listing(listing.id), listing);
-    await Promise.all(
-      [
-        queryKeys.staff.listings(),
-        queryKeys.staff.listingPrices(listing.id),
-        queryKeys.staff.overview(),
-        queryKeys.staff.activity(),
-        queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
-    );
+    await keepAnswer(client, queryKeys.staff.listing(listing.id), listing);
+    await refresh(listing.id);
   };
 };
 
@@ -193,7 +187,7 @@ export const useStaffTour = (listingId: string) => {
 const useTourSaved = (listingId: string) => {
   const client = useQueryClient();
   return async (tour: StaffTour) => {
-    client.setQueryData(queryKeys.staff.tour(listingId), tour);
+    await keepAnswer(client, queryKeys.staff.tour(listingId), tour);
     await Promise.all(
       [
         queryKeys.staff.listing(listingId),

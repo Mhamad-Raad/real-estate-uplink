@@ -7,9 +7,10 @@ import { STEPS, type Step } from './submission-form';
 
 /**
  * Each new step starts at the top, however it was reached, and screen readers hear which step it
- * is. Problems scroll back up too, where the marked fields begin, and are read out.
+ * is, with the `reason` when the app moved there by itself. Problems scroll back up too, where the
+ * marked fields begin, and are read out.
  */
-export const useStepMover = (step: Step, isFilled: boolean) => {
+export const useStepMover = (step: Step, isFilled: boolean, reason: string | null) => {
   const { t } = useTranslation();
   const isStill = useReduceMotion();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -31,8 +32,9 @@ export const useStepMover = (step: Step, isFilled: boolean) => {
       current: formatNumber(STEPS.indexOf(step) + 1),
       total: formatNumber(STEPS.length),
     });
-    AccessibilityInfo.announceForAccessibility(`${progress}. ${t(`submit.steps.${step}`)}`);
-  }, [step, t, isFilled]);
+    const parts = [progress, t(`submit.steps.${step}`), ...(reason === null ? [] : [reason])];
+    AccessibilityInfo.announceForAccessibility(parts.join('. '));
+  }, [step, t, isFilled, reason]);
 
   return {
     scrollRef,

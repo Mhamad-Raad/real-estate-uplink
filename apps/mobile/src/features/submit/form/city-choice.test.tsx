@@ -9,6 +9,13 @@ import { CityChoice } from './city-choice';
 
 jest.mock('react-native-gesture-handler', () => ({}));
 
+it('reads "Loading" as one stop while the cities load', async () => {
+  storage.clearAll();
+  const api = createSampleApi({ latencyMs: 60_000 });
+  await renderOnboarding(<CityChoice cityId={null} onChange={jest.fn()} />, { api });
+  expect(screen.getByLabelText('Loading').props.accessible).toBe(true);
+});
+
 it('offers the kept cities when the refresh fails', async () => {
   storage.set('app-config', JSON.stringify(createSamples().appConfig));
   const client = createAppQueryClient();

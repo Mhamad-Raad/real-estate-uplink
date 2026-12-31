@@ -1,4 +1,5 @@
 import type { Listing } from '../domain/listing.ts';
+import type { HousePhotographer } from '../domain/listing-photographer.ts';
 import type { PlaceArea } from '../domain/listing-place.ts';
 import type { PriceChange } from '../domain/price-history.ts';
 import type { Deal, GeoPoint } from '../domain/vocabulary.ts';
@@ -52,8 +53,8 @@ export type ListingRepository = {
   /**
    * Writes the row only while the stored one still has `expectedVersion`, and answers whether it
    * did; the use case then throws a version conflict, which undoes the unit of work. It writes
-   * what these use cases change (details, price, Featured place, status and its times, the
-   * derived columns, the stamp), never the photos, tour or agreement, which the media and tours
+   * what these use cases change (details, price, Featured place, photographer, status and
+   * its times, the derived columns, the stamp), never the photos, tour or agreement, which the media and tours
    * modules own.
    */
   readonly update: (row: ListingRow, expectedVersion: number) => Promise<boolean>;
@@ -70,6 +71,19 @@ export type ListingRepository = {
  */
 export type ListingAreas = {
   readonly lockForListing: (areaId: string) => Promise<PlaceArea | null>;
+};
+
+/**
+ * The team members houses are given to, by name only. `lockForHouse` holds a share lock on the
+ * staff row until the unit of work ends, so a photographer who is being switched off, or moved to
+ * another role, cannot be given a house at the same moment. The team module never locks houses, so
+ * the two cannot deadlock. Null when no such member exists.
+ */
+export type HousePhotographers = {
+  readonly lockForHouse: (id: string) => Promise<HousePhotographer | null>;
+  readonly find: (id: string) => Promise<HousePhotographer | null>;
+  /** The active photographers, by name. */
+  readonly listAvailable: () => Promise<readonly HousePhotographer[]>;
 };
 
 /**
