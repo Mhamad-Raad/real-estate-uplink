@@ -161,11 +161,23 @@ inEnglish('publishing', () => {
     await expect(page.getByText('Tour published')).toBeVisible();
   });
 
+  test('says that customers do not see saved changes, and publishes them', async ({ page }) => {
+    await openEditor(page);
+    await page.getByLabel('Name in English').fill('Entrance');
+    await page.getByLabel('Floor', { exact: true }).fill('1');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Customers do not see the changes yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Publish the changes' }).click();
+    await expect(page.getByText('Tour published')).toBeVisible();
+    await expect(page.getByText('Customers do not see the changes yet')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Hide from customers' })).toBeEnabled();
+  });
+
   test('asks to save before publishing changes', async ({ page }) => {
     await openEditor(page);
     await page.getByLabel('Name in English').fill('Entrance');
     await expect(page.getByRole('button', { name: 'Hide from customers' })).toBeDisabled();
-    await expect(page.getByText('Save your changes before publishing.')).toBeVisible();
+    await expect(page.getByText('Save your changes before publishing or hiding.')).toBeVisible();
   });
 
   test('refuses a tour with a room that cannot be reached', async ({ page }) => {
@@ -173,6 +185,10 @@ inEnglish('publishing', () => {
     await page.getByRole('button', { name: 'Remove the door to Kitchen' }).click();
     await expect(page.getByText('Kitchen cannot be reached from the start room.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Edit Kitchen' })).toContainText('No door to it');
+    await page.getByRole('button', { name: 'Place a door to Kitchen' }).click();
+    await page.getByRole('button', { name: 'Place at the centre of the view' }).click();
+    await expect(page.getByText('Kitchen cannot be reached from the start room.')).toBeHidden();
   });
 });
 
@@ -222,7 +238,7 @@ inEnglish('states and roles', () => {
     await page.goto('/tours');
     const row = page.getByRole('row').filter({ hasText: 'No tour yet' }).first();
     await row.getByRole('link').click();
-    await expect(page.getByText('This house has no tour yet')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Choose the folder' })).toBeVisible();
     await page.goto('/tours/UPL-9999');
     await expect(page.getByText('No house has this code')).toBeVisible();
     await page.goto('/tours/not-a-code');
@@ -231,8 +247,10 @@ inEnglish('states and roles', () => {
 
   test('a viewer sees the tour but cannot change it', async ({ page }) => {
     await openEditor(page);
+    await expect(page.getByRole('heading', { name: 'A newer tour' })).toBeVisible();
     await actAs(page, 'Viewer');
     await expect(page.getByText('your role cannot change it')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'A newer tour' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add door' })).toHaveCount(0);
     await expect(page.getByLabel('Name in English')).toBeDisabled();
