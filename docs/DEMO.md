@@ -59,7 +59,9 @@ Add `--device` for a real phone. On Android, build again when the computer gets 
 build allows plain http to that one address only.
 
 - **Real there:** areas, search, the map, houses and tours. Home shows the API's hot and newest houses.
-- **Still samples:** the contact forms and "sell your house". Nothing sent there arrives anywhere.
+- **Not there yet:** call-back requests and "sell your house". The API cannot take them, so the forms say that
+  sending failed. Call and WhatsApp work.
+- Only team builds (`EXPO_PUBLIC_SHOW_KIT=1`) take an API address for now.
 - Without `EXPO_PUBLIC_API_URL` the app runs on its samples alone, as before.
 
 ## Who can reach what
@@ -68,8 +70,15 @@ The API, the storage and the dashboard listen on this computer only. Phones use 
 (`scripts/demo/gateway.mjs`) on the Wi-Fi address. It passes on reads of the public API and of public
 photos and tours, and nothing else. Anyone on the same Wi-Fi can read those while the demo runs.
 
+The app's dev server (port 8081) is open to the whole network too: it hands out the app's source code. On a
+network you do not trust, run `pnpm demo --no-app` with an app that is already built, or do not run the demo.
+
+The demo refuses to start when a setting (`.env` or this terminal) leads to a database, a storage or a mail
+server that is not on this computer.
+
 ## When something is wrong
 
+- **A house lost its sample tour** after an update: run `pnpm db:seed`.
 - **A port is taken:** something else uses 3000, 4000 or 4100. Stop it and start again.
 - **"An owner exists already":** the database has its first owner or the samples. Leave out `--name`
   and `--email`, or start over with `pnpm db:down -v`, which deletes the whole local database and files.

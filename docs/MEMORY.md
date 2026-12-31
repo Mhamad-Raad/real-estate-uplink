@@ -46,7 +46,8 @@ Facts only. No secrets, keys, passwords or personal data.
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app reads
   them when built with `EXPO_PUBLIC_API_URL` (`apps/mobile/src/mocks/real-public.ts`), and runs on samples
-  without it; the contact and submit forms stay samples until their routes exist. The dashboard houses table, the editor, photo order and the new
+  without it. Only team builds take the address, and there the contact and submit forms fail, until their
+  routes exist. The dashboard houses table, the editor, photo order and the new
   "Add a house" page (`/houses/new`) use the API when it is configured. Photo and agreement uploads are in
   the photos tab (#94, `features/houses/editor/uploads`): `e2e:api` sends real files, publishes the house
   and finds it in the public list

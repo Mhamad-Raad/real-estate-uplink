@@ -48,9 +48,11 @@ export const mediaUrlParts = (url: string): MediaUrlParts | undefined => {
 export const mediaOrigin = (url: string): string | undefined => mediaUrlParts(url)?.origin;
 
 /**
- * The one rule for the address of a photo or a tour image. The API serves https (its settings refuse
- * anything else in production); plain http is only for servers on this computer or its own network,
- * and store builds of the app load none of it. Printable ASCII (the API percent-encodes the rest), and no login.
+ * The one rule for the address of a photo or a tour image. The API serves https, and its settings
+ * refuse anything else in production. Plain http is only for servers on this computer or its own
+ * network: store builds for Android load none of it, and neither does their tour page. iOS itself
+ * would, as every build may reach the local network, so there the API's settings are what counts.
+ * Printable ASCII (the API percent-encodes the rest), and no login.
  */
 export const mediaUrlSchema = z
   .url({ protocol: /^https?$/ })
