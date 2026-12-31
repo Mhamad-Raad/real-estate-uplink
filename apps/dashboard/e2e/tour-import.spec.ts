@@ -1,38 +1,14 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
-import { FIXTURE_XML } from '@uplink/pano2vr/testing';
 import { answerQuestion, expectAccessible, isPhone, setPreferenceCookies, THEMES } from './helpers';
 import { expect, test } from './test';
+import { folderInput, writeExport } from './tour-folder';
 
 const TILE = readFileSync(new URL('fixtures/panorama-tile.jpg', import.meta.url));
 const BASE = readFileSync(new URL('fixtures/panorama-base.jpg', import.meta.url));
 const LEAVE = 'The tour is still being sent. Leave? You can go on later with the same folder.';
-
-/** A made-up export of two rooms, with files beside it that must stay where they are. */
-const writeExport = async (folder: string, xml = FIXTURE_XML) => {
-  const write = async (path: string, content: string | Buffer) => {
-    const at = join(folder, path);
-    await mkdir(dirname(at), { recursive: true });
-    await writeFile(at, content);
-  };
-  await write('pano.xml', xml);
-  await write('index.html', '<p>not ours</p>');
-  await write('media/song.mp3', 'not ours');
-  const thirds = [0, 1, 2];
-  for (const node of ['node2', 'node5']) {
-    for (const face of [0, 1, 2, 3, 4, 5]) {
-      for (const [col, row] of thirds.flatMap((a) => thirds.map((b) => [a, b] as const))) {
-        await write(
-          `tiles/${node}/cf_${String(face)}/l_1/c_${String(col)}/tile_${String(row)}.jpg`,
-          TILE,
-        );
-      }
-    }
-  }
-  return folder;
-};
 
 const servePanoramas = (page: Page) =>
   page.route('https://samples.uplink.invalid/tours/**', (route) =>
@@ -41,8 +17,6 @@ const servePanoramas = (page: Page) =>
       body: route.request().url().endsWith('/base.jpg') ? BASE : TILE,
     }),
   );
-
-const folderInput = (page: Page) => page.locator('input[data-kind="tour-folder"]');
 
 /** A house of the sample list that has no tour yet. */
 const openHouseWithoutTour = async (page: Page) => {
@@ -70,7 +44,7 @@ test('a folder becomes a draft in the editor, and the packer loads only for it',
 }, testInfo) => {
   await setPreferenceCookies(context, { locale: 'en' });
   // The export is one level down in what is picked.
-  await writeExport(join(testInfo.outputPath('house'), 'output'));
+  await writeExport(join(testInfo.outputPath('house'), 'output'), TILE);
   await openHouseWithoutTour(page);
   await page.waitForLoadState('networkidle');
   const scripts: string[] = [];
@@ -95,7 +69,7 @@ test('a newer folder leaves the published tour until it is published', async ({
   context,
 }, testInfo) => {
   await setPreferenceCookies(context, { locale: 'en' });
-  const folder = await writeExport(testInfo.outputPath('output'));
+  const folder = await writeExport(testInfo.outputPath('output'), TILE);
   await servePanoramas(page);
   await page.goto('/houses/UPL-0001/tour');
   await page.getByRole('button', { name: 'Put in a newer folder' }).click();
@@ -113,7 +87,7 @@ test('leaving asks first while rooms are sent, and stopping clears them', async 
   context,
 }, testInfo) => {
   await setPreferenceCookies(context, { locale: 'en' });
-  const folder = await writeExport(testInfo.outputPath('output'));
+  const folder = await writeExport(testInfo.outputPath('output'), TILE);
   await openHouseWithoutTour(page);
   await holdParts(page);
   await folderInput(page).setInputFiles(folder);
@@ -140,7 +114,7 @@ for (const theme of THEMES) {
     context,
   }, testInfo) => {
     await setPreferenceCookies(context, { locale: 'ckb', theme });
-    const folder = await writeExport(testInfo.outputPath('output'));
+    const folder = await writeExport(testInfo.outputPath('output'), TILE);
     await mkdir(testInfo.outputPath('empty'), { recursive: true });
     await writeFile(testInfo.outputPath('empty/photo.jpg'), TILE);
     await servePanoramas(page);
