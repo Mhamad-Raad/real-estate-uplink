@@ -31,7 +31,6 @@ export const dashboardLeads = {
     nobody: 'No one',
     more: 'Show more',
     open: 'Open the lead for {{code}}',
-    moveTo: 'Move to',
     drag: 'Drag the lead for {{code}} to another column',
     dragHelp:
       'Press space to pick up a lead, the arrow keys to move it between columns, and space again to drop it. Escape cancels.',
@@ -55,6 +54,10 @@ export const dashboardLeads = {
     saveNotes: 'Save notes',
     saved: 'Lead updated',
     conflict: 'Someone else changed this lead first. It now shows their version; try again.',
+    notesConflictTitle: 'Someone else changed these notes first',
+    notesConflictBody:
+      'What you typed is still here. Reload to see their version, then make your changes again.',
+    reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
     readOnly: 'Your role can look at leads but not change them.',
   },

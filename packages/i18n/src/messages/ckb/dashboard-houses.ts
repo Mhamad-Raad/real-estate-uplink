@@ -236,7 +236,6 @@ export const dashboardHouses = {
       noneBody: 'لە دەستکاریکەری گەشتدا ژوورەکان زیاد بکە.',
       rooms: 'ژوورەکان: {{rooms}}',
       statusLabel: 'باری گەشت',
-      statuses: { draft: 'ڕەشنووس', published: 'بڵاوکراوە' },
     },
     translations: {
       heading: 'دەقەکان بە سێ زمان',

@@ -233,7 +233,6 @@ export const dashboardHouses = {
       noneBody: 'أضف الغرف في محرر الجولة.',
       rooms: 'الغرف: {{rooms}}',
       statusLabel: 'حالة الجولة',
-      statuses: { draft: 'مسودة', published: 'منشورة' },
     },
     translations: {
       heading: 'النص بثلاث لغات',

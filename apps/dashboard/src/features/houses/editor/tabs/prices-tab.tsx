@@ -17,7 +17,7 @@ import { ListingFormFrame } from '../form/editor-form';
 import { SelectField, TextField } from '../form/fields';
 import { type Reload, useListingForm } from '../form/use-listing-form';
 import { FormSection } from '../form-section';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 import { type PricesValues, priceOf, pricesSlice } from './prices-values';
 
 type Form = ReturnType<typeof useListingForm<PricesValues>>['form'];
@@ -27,7 +27,7 @@ const TERM_KINDS: readonly PriceTerms['kind'][] = ['cash', 'installments', 'rent
 /** The price as customers will see it, worked out by the contracts, never on this screen. */
 const Preview = ({ form }: { readonly form: Form }) => {
   const { t } = useTranslation();
-  const locale = useUiLocale();
+  const locale = useLocale();
   const values = useWatch({ control: form.control, name: 'price' });
   const parsed = staffPriceSchema.safeParse(priceOf(values));
   if (!parsed.success) return null;

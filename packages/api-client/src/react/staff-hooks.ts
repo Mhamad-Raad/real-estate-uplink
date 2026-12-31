@@ -36,10 +36,11 @@ export const FIRST_PAGE = { limit: PAGE_LIMIT.max } as const;
 const usePagedQuery = <Item>(
   queryKey: readonly unknown[],
   load: (page: { cursor?: string; limit: number }, options: CallOptions) => Promise<Page<Item>>,
-  initialPage?: Page<Item>,
+  { initialPage, enabled = true }: { initialPage?: Page<Item> | undefined; enabled?: boolean } = {},
 ) =>
   useInfiniteQuery({
     queryKey,
+    enabled,
     queryFn: ({ pageParam, signal }) =>
       load(pageParam === null ? FIRST_PAGE : { cursor: pageParam, limit: PAGE_LIMIT.max }, {
         signal,
@@ -61,10 +62,16 @@ export const useOverview = (initial?: Overview) => {
   });
 };
 
-export const useStaffListings = (query: StaffListingQuery) => {
+/** Not `enabled`, it asks for nothing: for a search that is not complete yet. */
+export const useStaffListings = (
+  query: StaffListingQuery,
+  { enabled = true }: { readonly enabled?: boolean } = {},
+) => {
   const api = useUplinkApi();
-  return usePagedQuery(queryKeys.staff.listings(query), (page, options) =>
-    api.staff.listListings(query, page, options),
+  return usePagedQuery(
+    queryKeys.staff.listings(query),
+    (page, options) => api.staff.listListings(query, page, options),
+    { enabled },
   );
 };
 
@@ -246,6 +253,6 @@ export const useActivity = (query: ActivityQuery, initialPage?: Page<ActivityEnt
   return usePagedQuery(
     queryKeys.staff.activity(query),
     (page, options) => api.staff.listActivity(query, page, options),
-    initialPage,
+    { initialPage },
   );
 };

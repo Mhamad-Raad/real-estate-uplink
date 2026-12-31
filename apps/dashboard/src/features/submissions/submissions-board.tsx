@@ -94,7 +94,9 @@ const Row = ({
           {isolateLtr(submission.reference)}
         </button>
       </TableCell>
-      <TableCell dir="auto">{submission.ownerName}</TableCell>
+      <TableCell>
+        <span dir="auto">{submission.ownerName}</span>
+      </TableCell>
       <TableCell className="whitespace-nowrap">{formatPhone(submission.ownerPhone)}</TableCell>
       <TableCell>{areaName(submission.areaId)}</TableCell>
       <TableCell>{t(`types.${submission.propertyType}`)}</TableCell>
@@ -107,8 +109,8 @@ const Row = ({
           {t(`dashboardSubmissions.statuses.${submission.status}`)}
         </Badge>
       </TableCell>
-      <TableCell dir="auto">
-        {nameOf(submission.assignedTo) ?? t('dashboardSubmissions.nobody')}
+      <TableCell>
+        <span dir="auto">{nameOf(submission.assignedTo) ?? t('dashboardSubmissions.nobody')}</span>
       </TableCell>
       <TableCell className="whitespace-nowrap">
         {formatDate(new Date(submission.createdAt), locale)}

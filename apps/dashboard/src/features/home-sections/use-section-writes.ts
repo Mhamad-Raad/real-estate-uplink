@@ -11,17 +11,15 @@ import { writableSection } from './section-draft';
 
 /**
  * Toasts a failed write in the words for its kind. After a conflict the sections are read again,
- * so the next try starts from the newest version; `onConflict` lets an editor close.
+ * so the next try starts from the newest version.
  */
-export const useWriteFailure = (onConflict?: () => void) => {
+const useWriteFailure = () => {
   const { t } = useTranslation();
   const sections = useHomeSections();
   return (error: unknown) => {
     const isConflict = writeErrorOf(error) === 'conflict';
     toast.error(t(isConflict ? 'dashboardHomeSections.conflict' : 'dashboardHomeSections.failed'));
-    if (!isConflict) return;
-    void sections.refetch();
-    onConflict?.();
+    if (isConflict) void sections.refetch();
   };
 };
 

@@ -21,8 +21,12 @@ import {
   useOverview,
   useSaveListing,
   useSearchListings,
+  useStaffLeads,
   useStaffListing,
   useStaffTour,
+  useStaffSubmissions,
+  useUpdateLead,
+  useUpdateSubmission,
   useUplinkApi,
 } from '../src/index.ts';
 import { createSampleApi, type SampleApi } from '../src/sample/index.ts';
@@ -192,6 +196,54 @@ describe('hooks', () => {
       () => result.current.changeTour.mutateAsync({ version: tour.version, status: 'draft' }),
     );
     expect(result.current.tour.data?.status).toBe('draft');
+  });
+
+  it('reads the leads again after a conflict, so a second try works', async () => {
+    const { wrapper, api } = setup();
+    const lead = (await api.staff.listLeads({}, FIRST_PAGE)).items[0];
+    if (lead === undefined) throw new Error('The samples have leads.');
+    const { result } = renderHook(
+      () => ({ list: useStaffLeads({}), update: useUpdateLead(lead.id) }),
+      { wrapper },
+    );
+    const shown = () =>
+      result.current.list.data?.pages[0]?.items.find(({ id }) => id === lead.id)?.version;
+    await waitFor(() => {
+      expect(shown()).toBe(lead.version);
+    });
+    const change = { status: 'won', assignedTo: null, notes: null } as const;
+    await api.staff.updateLead(lead.id, { ...change, version: lead.version, notes: 'Theirs' });
+    const send = (version: number) => result.current.update.mutateAsync({ ...change, version });
+    await act(() => expect(send(lead.version)).rejects.toMatchObject({ code: 'VERSION_CONFLICT' }));
+    await waitFor(() => {
+      expect(shown()).toBe(lead.version + 1);
+    });
+    await act(() => expect(send(lead.version + 1)).resolves.toMatchObject({ status: 'won' }));
+  });
+
+  it('reads the submissions again after a conflict', async () => {
+    const { wrapper, api } = setup();
+    const submission = (await api.staff.listSubmissions({ status: 'new' }, FIRST_PAGE)).items[0];
+    if (submission === undefined) throw new Error('The samples have a new submission.');
+    const { id, version } = submission;
+    const { result } = renderHook(
+      () => ({ list: useStaffSubmissions({}), update: useUpdateSubmission(id) }),
+      { wrapper },
+    );
+    const shown = () => result.current.list.data?.pages[0]?.items.find((item) => item.id === id);
+    await waitFor(() => {
+      expect(shown()?.status).toBe('new');
+    });
+    const change = { version, status: 'contacted', listingId: null, assignedTo: null } as const;
+    await api.staff.updateSubmission(id, change);
+    await act(() =>
+      expect(result.current.update.mutateAsync(change)).rejects.toMatchObject({
+        code: 'VERSION_CONFLICT',
+      }),
+    );
+    await waitFor(() => {
+      expect(shown()?.status).toBe('contacted');
+    });
   });
 
   it('starts from data the server already loaded, without loading again', async () => {
