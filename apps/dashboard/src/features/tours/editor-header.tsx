@@ -5,6 +5,7 @@ import { isolateLtr } from '@uplink/i18n';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Badge, Button, PageHeader } from '@/ui';
+import { publishBlocker, PublishActions } from './publish-actions';
 import { PreviewDialog } from './preview-dialog';
 import type { TourEditorState } from './use-tour-editor';
 
@@ -27,8 +28,9 @@ export const EditorHeader = ({
   canPublish,
 }: EditorHeaderProps) => {
   const { t } = useTranslation();
-  const needsSaveId = useId();
   const isPublished = saved.status === 'published';
+  const noteId = useId();
+  const blocker = publishBlocker(editor);
   const canSave = editor.isDirty && editor.problems.length === 0;
   return (
     <>
@@ -37,6 +39,9 @@ export const EditorHeader = ({
           <Badge tone={isPublished ? 'success' : 'neutral'}>
             {t(`dashboardTours.status.${saved.status}`)}
           </Badge>
+          {saved.hasUnpublishedChanges && (
+            <Badge tone="warning">{t('dashboardTours.changesHidden')}</Badge>
+          )}
           <span role="status" className="text-caption text-text-3">
             {editor.isDirty ? t('dashboardTours.unsaved') : t('dashboardTours.allSaved')}
           </span>
@@ -46,22 +51,12 @@ export const EditorHeader = ({
               {t('dashboardTours.save')}
             </Button>
           )}
-          {canPublish && (
-            <Button
-              variant="secondary"
-              isLoading={editor.isChangingStatus}
-              disabled={editor.isDirty}
-              aria-describedby={editor.isDirty ? needsSaveId : undefined}
-              onClick={editor.onChangeStatus}
-            >
-              {t(isPublished ? 'dashboardTours.unpublish' : 'dashboardTours.publish')}
-            </Button>
-          )}
+          {canPublish && <PublishActions saved={saved} editor={editor} noteId={noteId} />}
         </div>
       </PageHeader>
-      {canPublish && editor.isDirty && (
-        <p id={needsSaveId} className="-mt-6 mb-6 text-caption text-text-3">
-          {t('dashboardTours.saveFirst')}
+      {canPublish && blocker !== undefined && (
+        <p id={noteId} className="-mt-6 mb-6 text-caption text-text-3">
+          {t(`dashboardTours.${blocker}`)}
         </p>
       )}
       {!canEdit && (

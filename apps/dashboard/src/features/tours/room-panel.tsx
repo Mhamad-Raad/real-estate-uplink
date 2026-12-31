@@ -1,12 +1,17 @@
 'use client';
 
-import { pickText, type StaffTourScene, TOUR_LIMITS } from '@uplink/contracts';
+import {
+  pickText,
+  type StaffTourScene,
+  staffTourSceneSchema,
+  TOUR_LIMITS,
+} from '@uplink/contracts';
 import type { EditorItem } from '@uplink/tour-viewer';
 import { Trash2 } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocale } from '@/lib/use-locale';
-import { Button, cn, LanguageFields } from '@/ui';
+import { Button, cn, Field, Input, LanguageFields } from '@/ui';
 import type { DraftAction } from './tour-draft';
 
 type RoomPanelProps = {
@@ -168,7 +173,40 @@ const InfoPoints = ({ scene, roomName, selected, canEdit, dispatch, onSelect }: 
   );
 };
 
-/** The room being edited: its names, its doors and its info points. */
+/**
+ * The floor the room is on. What is typed stays in the field until it is a floor, so a minus sign or
+ * an empty field on the way there changes nothing.
+ */
+const Floor = ({ scene, canEdit, dispatch }: RoomPanelProps) => {
+  const { t } = useTranslation();
+  const [typed, setTyped] = useState<string>();
+  return (
+    <Field label={t('dashboardTours.room.floor')} hint={t('dashboardTours.room.floorHint')}>
+      {(control) => (
+        <Input
+          {...control}
+          type="number"
+          dir="ltr"
+          className="w-28"
+          disabled={!canEdit}
+          value={typed ?? String(scene.floor)}
+          onChange={({ currentTarget: { value, valueAsNumber } }) => {
+            setTyped(value);
+            const floor = staffTourSceneSchema.shape.floor.safeParse(valueAsNumber);
+            if (floor.success) {
+              dispatch({ type: 'setFloor', sceneId: scene.id, floor: floor.data });
+            }
+          }}
+          onBlur={() => {
+            setTyped(undefined);
+          }}
+        />
+      )}
+    </Field>
+  );
+};
+
+/** The room being edited: its names, its floor, its doors and its info points. */
 export const RoomPanel = (props: RoomPanelProps) => {
   const { t } = useTranslation();
   const { scene, canEdit, dispatch } = props;
@@ -189,6 +227,7 @@ export const RoomPanel = (props: RoomPanelProps) => {
           dispatch({ type: 'rename', sceneId: scene.id, locale, text });
         }}
       />
+      <Floor key={scene.id} {...props} />
       {canEdit && !props.isStart && (
         <Button
           variant="secondary"

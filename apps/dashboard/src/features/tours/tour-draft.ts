@@ -20,6 +20,7 @@ export type DraftAction =
       readonly locale: Locale;
       readonly text: string;
     }
+  | { readonly type: 'setFloor'; readonly sceneId: string; readonly floor: number }
   | { readonly type: 'move'; readonly from: number; readonly to: number }
   | { readonly type: 'setStart'; readonly sceneId: string }
   | { readonly type: 'setStartView'; readonly sceneId: string; readonly view: ViewDirection }
@@ -93,6 +94,8 @@ export const draftReducer = (tour: TourWrite, action: DraftAction): TourWrite =>
         ...scene,
         name: withText(scene.name, action.locale, action.text),
       }));
+    case 'setFloor':
+      return updateScene(tour, action.sceneId, (scene) => ({ ...scene, floor: action.floor }));
     case 'move':
       return { ...tour, scenes: moveItem(tour.scenes, action.from, action.to) };
     case 'setStart':
@@ -161,6 +164,10 @@ export const draftProblems = (tour: TourWrite): DraftProblem[] => {
   if (named.length > 0) return named;
   return tourWriteSchema.safeParse(tour).success ? [] : [{ kind: 'invalid' }];
 };
+
+/** The rooms no door leads to from the start room, as a folder may bring them. */
+export const cutOffRooms = (problems: readonly DraftProblem[]): ReadonlySet<string> =>
+  new Set(problems.flatMap((problem) => (problem.kind === 'unreachable' ? [problem.sceneId] : [])));
 
 /** The parts of a saved tour that staff write, for comparing with the draft. */
 export const writableParts = ({ startSceneId, scenes }: TourWrite): TourWrite => ({

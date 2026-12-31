@@ -1,14 +1,15 @@
 'use client';
 
 import { isUplinkApiError, useChangeTourStatus, useSaveTour } from '@uplink/api-client';
-import type { StaffTour, TourWrite } from '@uplink/contracts';
+import { type StaffTour, tourRuleCodes, type TourStatus, type TourWrite } from '@uplink/contracts';
 import { useMemo, useReducer, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLeaveGuard } from '@/lib/use-leave-guard';
+import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { draftProblems, draftReducer, isSameTour, writableParts } from './tour-draft';
 
-/** Publishes a saved tour, or hides a published one from customers. */
+/** Publishes the saved draft, also over an earlier published one, or hides the tour. */
 const useStatusChange = (
   listingId: string,
   saved: StaffTour,
@@ -16,8 +17,7 @@ const useStatusChange = (
 ) => {
   const { t } = useTranslation();
   const changeStatus = useChangeTourStatus(listingId);
-  const onChange = () => {
-    const status = saved.status === 'published' ? 'draft' : 'published';
+  const onChange = (status: TourStatus) => {
     changeStatus.mutate(
       { version: saved.version, status },
       {
@@ -31,6 +31,9 @@ const useStatusChange = (
   };
   return { onChange, isPending: changeStatus.isPending };
 };
+
+const failureOf = (error: unknown) =>
+  refusedRuleOf(error, tourRuleCodes) === 'tour_not_walkable' ? 'notWalkable' : 'failed';
 
 type Reload = () => Promise<StaffTour | null | undefined>;
 
@@ -69,7 +72,7 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
 
   const onFailure = (error: unknown) => {
     if (isUplinkApiError(error) && error.code === 'VERSION_CONFLICT') setHasSaveConflict(true);
-    else toast.error(t('dashboardTours.failed'));
+    else toast.error(t(`dashboardTours.${failureOf(error)}`));
   };
 
   const onSave = () => {

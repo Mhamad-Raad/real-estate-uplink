@@ -1,6 +1,13 @@
 import { type StaffTourScene, TOUR_LIMITS, type TourWrite } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
-import { draftProblems, draftReducer, isSameTour, nextHotspotId, placement } from './tour-draft';
+import {
+  cutOffRooms,
+  draftProblems,
+  draftReducer,
+  isSameTour,
+  nextHotspotId,
+  placement,
+} from './tour-draft';
 
 const scene = (id: string, links: string[]): StaffTourScene => ({
   id,
@@ -93,6 +100,23 @@ describe('draftReducer', () => {
     expect(find(removed, 'kitchen').links.map(({ to }) => to)).toEqual(['bath']);
     const viewed = draftReducer(tour, { type: 'setStartView', sceneId: 'bath', view: at });
     expect(find(viewed, 'bath').initialView).toEqual(at);
+  });
+});
+
+describe('the floor of a room', () => {
+  it('changes for that room only', () => {
+    const raised = draftReducer(tour, { type: 'setFloor', sceneId: 'bath', floor: 1 });
+    expect(raised.scenes.map(({ floor }) => floor)).toEqual([0, 0, 1]);
+    expect(isSameTour(tour, raised)).toBe(false);
+  });
+});
+
+describe('cutOffRooms', () => {
+  it('holds the rooms no door leads to, and none once a door is placed', () => {
+    const cut = draftReducer(tour, { type: 'removeLink', sceneId: 'kitchen', index: 1 });
+    expect([...cutOffRooms(draftProblems(cut))]).toEqual(['bath']);
+    const fixed = draftReducer(cut, { type: 'addLink', sceneId: 'hall', to: 'bath', at });
+    expect(cutOffRooms(draftProblems(fixed)).size).toBe(0);
   });
 });
 
