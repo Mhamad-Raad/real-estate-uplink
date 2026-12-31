@@ -20,6 +20,7 @@ import {
   rentPeriodSchema,
   staffRoleSchema,
   submissionStatusSchema,
+  tourImportStatusSchema,
   tourStatusSchema,
 } from '@uplink/contracts';
 import { pgEnum } from 'drizzle-orm/pg-core';
@@ -44,6 +45,7 @@ export const locationPrecision = pgEnum('location_precision', valuesOf(locationP
 export const deedType = pgEnum('deed_type', valuesOf(deedTypeSchema));
 export const featureCode = pgEnum('feature_code', valuesOf(featureCodeSchema));
 export const tourStatus = pgEnum('tour_status', valuesOf(tourStatusSchema));
+export const tourImportStatus = pgEnum('tour_import_status', valuesOf(tourImportStatusSchema));
 export const submissionStatus = pgEnum('submission_status', valuesOf(submissionStatusSchema));
 export const leadChannel = pgEnum('lead_channel', valuesOf(leadChannelSchema));
 export const leadStatus = pgEnum('lead_status', valuesOf(leadStatusSchema));

@@ -48,15 +48,23 @@ export class InMemoryMediaStore {
   readonly steps: string[] = [];
   #ids = 0;
   #depth = 0;
+  readonly #others: (() => () => void)[] = [];
+
+  /** Has units of work undo another store too: `keep` remembers it and answers how to go back. */
+  alsoUndo(keep: () => () => void) {
+    this.#others.push(keep);
+  }
 
   readonly transactions: Transactions = {
     run: async (work) => {
       const before = copy(this.state);
+      const undoOthers = this.#others.map((keep) => keep());
       this.#depth += 1;
       try {
         return await work();
       } catch (error) {
         this.state = before;
+        for (const undo of undoOthers) undo();
         throw error;
       } finally {
         this.#depth -= 1;

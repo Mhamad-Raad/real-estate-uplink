@@ -1,5 +1,5 @@
 import type { Bbox } from '@uplink/contracts';
-import { listings, media, tours, tourScenes } from '@uplink/db';
+import { listings, media, tours } from '@uplink/db';
 import { and, eq, exists, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from 'drizzle-orm';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type { InstallmentLimits, PublicHouseFilter } from '../application/public-read-ports.ts';
@@ -43,13 +43,12 @@ export const isPublicHouse = (db: Executor): SQL | undefined =>
     hasShownPhoto(db),
   );
 
-/** The published tour of a house, when it has rooms. */
+/** A tour customers can see: its published copy, never its draft. */
 const hasTour = (db: Executor) =>
   exists(
     db
       .select({ one: sql`1` })
       .from(tours)
-      .innerJoin(tourScenes, eq(tourScenes.tourId, tours.id))
       .where(and(eq(tours.listingId, listings.id), eq(tours.status, 'published'))),
   );
 

@@ -4,6 +4,7 @@ import { useTeam } from '@uplink/api-client';
 import { UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useIsSampleSection } from '@/lib/sample-sections';
 import { useCan } from '@/lib/staff-role';
 import {
   Button,
@@ -28,6 +29,8 @@ export const TeamBoard = () => {
   const canManage = useCan('manageTeam');
   const team = useTeam();
   const [isInviting, setIsInviting] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
+  const isSample = useIsSampleSection('team');
   const body = () => {
     if (team.isPending) return <LoadingRows />;
     if (team.data === undefined) return <ErrorState onRetry={() => void team.refetch()} />;
@@ -65,6 +68,8 @@ export const TeamBoard = () => {
       {canManage ? (
         <Button
           className="self-start"
+          // An invite to a sample team would reach nobody; the note on the page says so.
+          disabled={isSample}
           onClick={() => {
             setIsInviting(true);
           }}
@@ -78,13 +83,19 @@ export const TeamBoard = () => {
         </p>
       )}
       {body()}
-      <Sheet open={isInviting} onOpenChange={setIsInviting} title={t('dashboardTeam.inviteTitle')}>
+      <Sheet
+        open={isInviting}
+        onOpenChange={setIsInviting}
+        title={t('dashboardTeam.inviteTitle')}
+        hasChanges={hasChanges}
+      >
         {isInviting && team.data && (
           <InviteForm
             team={team.data}
             onDone={() => {
               setIsInviting(false);
             }}
+            onChanged={setHasChanges}
           />
         )}
       </Sheet>

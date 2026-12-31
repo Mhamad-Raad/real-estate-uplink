@@ -139,6 +139,7 @@ export const LeadsBoard = () => {
   const { t } = useTranslation();
   const [query, setQuery] = useState<StaffLeadQuery>({});
   const [open, setOpen] = useState<Pick<StaffLead, 'id' | 'listing'>>();
+  const [hasChanges, setHasChanges] = useState(false);
   const leads = useStaffLeads(query);
   const rows = leads.data?.pages.flatMap(({ items }) => items) ?? [];
   const body = () => {
@@ -165,12 +166,13 @@ export const LeadsBoard = () => {
       <LoadMore list={leads} label={t('dashboardLeads.more')} />
       <Sheet
         open={open !== undefined}
+        hasChanges={hasChanges}
         onOpenChange={(isOpen) => {
           if (!isOpen) setOpen(undefined);
         }}
         title={open ? t('dashboardLeads.detailTitle', { code: isolateLtr(open.listing.code) }) : ''}
       >
-        {open && <LeadDetail id={open.id} />}
+        {open && <LeadDetail id={open.id} onChanged={setHasChanges} />}
       </Sheet>
     </div>
   );

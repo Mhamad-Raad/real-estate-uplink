@@ -13,6 +13,7 @@ import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { assertOutsideRepo } from '@uplink/contracts/samples/outside-repo';
+import { FLOOR_PATCH } from '@uplink/pano2vr/images';
 import { importPano2vr } from './pano2vr/import-tour.ts';
 import { TEST_TOUR_PORT } from './test-tour-layout.ts';
 
@@ -21,8 +22,8 @@ const { values, positionals } = parseArgs({
   options: {
     'media-url': { type: 'string' },
     names: { type: 'string' },
-    nadir: { type: 'string', default: '15' },
-    feather: { type: 'string', default: '3' },
+    nadir: { type: 'string', default: String(FLOOR_PATCH.radius) },
+    feather: { type: 'string', default: String(FLOOR_PATCH.feather) },
   },
 });
 

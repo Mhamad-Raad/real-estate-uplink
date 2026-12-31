@@ -176,8 +176,11 @@ Facts only. No secrets, keys, passwords or personal data.
 ## Things learned (gotchas)
 
 - 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
-  tile folders `l_<n>` count levels from the smallest; tiles after the first in a row or column start with
-  the overlap pixels. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+  tile folders `l_<n>` count levels from the smallest; every tile has the overlap pixels on all four sides,
+  at the edges of the face too. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+- 2026-12-31: `packages/pano2vr` is the one place that reads an export and stitches rooms: root entry for use
+  cases, `/images` for pixels, `/testing` for a made-up export. The API renders room packs in a thread
+  (`room-pack-runner.ts`): about 5 s and 320 MB a room, 25 rooms about 2 minutes on two fast cores.
 - 2026-12-30: the panorama library shares one request per image across the page. A room opened right after
   its request was cancelled joins the cancelled one and never arrives, so `keepNewestLoad`
   (`packages/tour-viewer/src/steady-loading.ts`) asks once more (#89, seen in `next dev`, which mounts twice).
@@ -780,6 +783,14 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Dashboard pages with edits to lose call `useLeaveGuard(hasChanges)` (`src/lib/use-leave-guard.ts`): it asks
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
+- A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
+  It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
+- A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`;
+  files through `useFileArrived` and its neighbours (`staff-media-hooks.ts`), so a slow list never holds up an upload.
+- Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
+  they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
+  calls move to the API, take it out of that list, or it still says it is made up.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
   on a conflict; what was typed stays until Reload (house, company settings, area and
   home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.

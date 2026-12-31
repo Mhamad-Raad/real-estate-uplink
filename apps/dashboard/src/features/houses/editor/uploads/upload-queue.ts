@@ -1,5 +1,5 @@
 import Uppy, { RestrictionError } from '@uppy/core';
-import type { SentContentType } from '@uplink/contracts';
+import type { SentContentType, StaffMedia } from '@uplink/contracts';
 import { createTurns } from '@/lib/uploads/turns';
 import { canTryAgain, type UploadProblem, uploadProblemOf } from './upload-problem';
 
@@ -24,9 +24,10 @@ export type SendRequest = {
 };
 
 type QueueOptions = {
-  readonly send: (request: SendRequest) => Promise<void>;
+  /** Resolves with the file as the house has it, when the API said so. */
+  readonly send: (request: SendRequest) => Promise<StaffMedia | undefined>;
   /** The house has the whole file; the row stays until this is done, so nothing blinks. */
-  readonly onArrived: () => Promise<void>;
+  readonly onArrived: (file: StaffMedia | undefined) => Promise<void>;
   /** Clears a file from the house that was cancelled, or started and will not be finished. */
   readonly discard: (
     mediaId: string,
@@ -166,26 +167,27 @@ export class UploadQueue {
     const item = this.items.get(id);
     // Also when a file cancelled in the queue was picked again: its first turn sends it.
     if (item?.state !== 'waiting' || item.controller !== undefined) return;
-    const isSent = await this.trySending(id, item);
+    const sent = await this.trySending(id, item);
     if (!this.isListed(id, item)) {
       this.discard(item);
-    } else if (isSent) {
-      await this.options.onArrived();
+    } else if (sent !== undefined) {
+      await this.options.onArrived(sent.file);
       if (this.isListed(id, item)) this.succeed(id, item);
     }
   }
 
+  /** Undefined when it failed. */
   private async trySending(id: string, item: Item) {
     const controller = new AbortController();
     item.controller = controller;
     try {
       if (this.isSignedOut) controller.abort();
-      await this.run(id, item, controller.signal);
+      const file = await this.run(id, item, controller.signal);
       item.isWhole = true;
-      return true;
+      return { file };
     } catch (error) {
       if (this.isListed(id, item)) this.fail(id, item, error);
-      return false;
+      return undefined;
     } finally {
       delete item.controller;
     }
@@ -196,7 +198,7 @@ export class UploadQueue {
     const { file, contentType, mediaId } = item;
     item.state = 'sending';
     this.publish();
-    await this.options.send({
+    return this.options.send({
       file,
       contentType,
       ...(mediaId !== undefined && { mediaId }),

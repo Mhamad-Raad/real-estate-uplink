@@ -60,6 +60,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [editing, setEditing] = useState<Editing>();
+  const [hasChanges, setHasChanges] = useState(false);
   const close = () => {
     setEditing(undefined);
   };
@@ -134,6 +135,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
           if (!isOpen) close();
         }}
         title={title}
+        hasChanges={hasChanges}
       >
         {editing && areas.data && (
           <AreaEditor
@@ -142,6 +144,7 @@ export const AreasBoard = ({ initialAreas }: { readonly initialAreas?: readonly 
             start={editing.start}
             areas={areas.data}
             onDone={close}
+            onChanged={setHasChanges}
           />
         )}
       </Sheet>

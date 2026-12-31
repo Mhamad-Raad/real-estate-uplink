@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { apiErrorSchema, TOUR_IMPORT_MAX_BODY_BYTES } from '@uplink/contracts';
+import {
+  apiErrorSchema,
+  TOUR_IMPORT_MAX_BODY_BYTES,
+  TOUR_SAVE_MAX_BODY_BYTES,
+} from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiProxy } from './api-proxy';
 import { MAX_BODY_BYTES } from './api-proxy-body';
@@ -282,6 +286,23 @@ describe('request bodies', () => {
       );
     expect((await send(MAX_BODY_BYTES + 1)).status).toBe(status);
     expect((await send(TOUR_IMPORT_MAX_BODY_BYTES + 1)).status).toBe(413);
+  });
+
+  it('takes a whole tour when it is saved, and nowhere else', async () => {
+    const { proxy } = proxyWith(() => Response.json({}));
+    const save = async (path: string, size: number) =>
+      (
+        await proxy(
+          browserRequest(path, {
+            method: 'PUT',
+            body: streamOf(size),
+            duplex: 'half',
+          } as RequestInit),
+        )
+      ).status;
+    expect(await save('/v1/staff/listings/house-1/tour', TOUR_SAVE_MAX_BODY_BYTES)).toBe(200);
+    expect(await save('/v1/staff/listings/house-1/tour', TOUR_SAVE_MAX_BODY_BYTES + 1)).toBe(413);
+    expect(await save('/v1/staff/listings/house-1/tour/status', MAX_BODY_BYTES + 1)).toBe(413);
   });
 
   it('sends an empty body as length 0', async () => {

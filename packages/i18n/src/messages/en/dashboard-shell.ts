@@ -6,6 +6,7 @@ export const dashboardShell = {
     skipToContent: 'Skip to content',
     notifications: 'Notifications',
     leaveWarning: 'Leave without saving your changes?',
+    sampleNote: 'Sample data: made up, and nothing you change here is saved.',
     nav: {
       label: 'Sections',
       open: 'Open sections',
@@ -25,6 +26,9 @@ export const dashboardShell = {
       staff: 'Staff',
       signOut: 'Sign out',
       signOutFailed: 'Could not sign out. Check the connection and try again.',
+      ended: 'Your session ended. Copy what you typed, then reload the page to sign in again.',
+      changed:
+        'Someone else signed in here, or your role changed. Copy what you typed, then reload the page.',
     },
     notFound: {
       title: 'This page does not exist',

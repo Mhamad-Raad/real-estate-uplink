@@ -61,6 +61,8 @@ describe('migrations', () => {
         'staff_verifications',
         'submissions',
         'tour_hotspots',
+        'tour_import_rooms',
+        'tour_imports',
         'tour_links',
         'tour_scenes',
         'tours',

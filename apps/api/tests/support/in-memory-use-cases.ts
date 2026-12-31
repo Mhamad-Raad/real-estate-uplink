@@ -49,6 +49,8 @@ import {
 } from '../../src/modules/listings/application/read-public-listings.ts';
 import { createSetListingPrices } from '../../src/modules/listings/application/set-listing-prices.ts';
 import { createUpdateListing } from '../../src/modules/listings/application/update-listing.ts';
+import { createGetPublicTour } from '../../src/modules/tours/application/public-tour.ts';
+import type { PublishedTour } from '../../src/modules/tours/domain/tour.ts';
 import type { ListingUseCases } from '../../src/modules/listings/interface/http/listing-routes.ts';
 
 /** The listings use cases on the in-memory store. */
@@ -94,6 +96,7 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
   const publicHouses = new InMemoryPublicHouses();
   const publicReads = publicHouses.dependencies(clock.now);
   const media = inMemoryMedia();
+  const publicTours = new Map<string, PublishedTour>();
   const backups: { health: BackupHealth } = { health: { ok: true } };
   const useCases: UseCases = {
     areas: {
@@ -117,7 +120,22 @@ export const inMemoryUseCases = (now = new Date('2026-12-22T10:00:00Z')) => {
     },
     idempotency: { store: new InMemoryIdempotencyStore(), transactions, clock },
     media: media.useCases,
+    tours: media.tours,
+    getPublicTour: createGetPublicTour({
+      findByCode: (code) => Promise.resolve(publicTours.get(code) ?? null),
+    }),
     getBackupHealth: () => Promise.resolve(backups.health),
   };
-  return { useCases, areas, settings, log, inUse, listingStore, publicHouses, media, backups };
+  return {
+    useCases,
+    areas,
+    settings,
+    log,
+    inUse,
+    listingStore,
+    publicHouses,
+    publicTours,
+    media,
+    backups,
+  };
 };

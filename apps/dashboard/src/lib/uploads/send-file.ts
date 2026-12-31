@@ -4,6 +4,7 @@ import {
   mediaRuleCodes,
   type MediaUpload,
   type MediaUploadLinks,
+  type StaffMedia,
 } from '@uplink/contracts';
 import { refusedRuleOf } from '@/lib/write-error';
 
@@ -113,20 +114,24 @@ const sendParts = async (api: StaffMediaApi, id: string, first: Links, send: Fil
 /**
  * Sends one file: asks for its links only now, sends the parts (with new links when the old ones
  * ran out), and tells the API it is all there. It can be called again with the id it started.
+ * Resolves with the file as the house has it; undefined when it had arrived before.
  */
-export const sendFile = async (target: Target, send: FileToSend): Promise<void> => {
+export const sendFile = async (
+  target: Target,
+  send: FileToSend,
+): Promise<StaffMedia | undefined> => {
   const { api } = target;
   const upload = await open(target, send);
-  if (upload === undefined) return;
+  if (upload === undefined) return undefined;
   const { id, links } = upload;
   await sendParts(api, id, links, send);
   send.signal.throwIfAborted();
   try {
-    await api.completeUpload(id);
+    return await api.completeUpload(id);
   } catch (error) {
-    if (broke(error, 'not_uploading')) return;
+    if (broke(error, 'not_uploading')) return undefined;
     if (!broke(error, 'upload_incomplete')) throw error;
     await sendParts(api, id, await api.renewUploadLinks(id, { signal: send.signal }), send);
-    await api.completeUpload(id);
+    return api.completeUpload(id);
   }
 };

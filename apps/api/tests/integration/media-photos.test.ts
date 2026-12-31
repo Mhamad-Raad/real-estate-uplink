@@ -16,7 +16,7 @@ afterAll(async () => {
 
 /** The house as the listings module reads it, for its page and for publishing. */
 const readHouse = async (id: string) => {
-  const { getListing } = createUseCases(env.db, systemClock, env.useCases).listings;
+  const { getListing } = createUseCases(env.db, systemClock, env.fileUseCases).listings;
   const { listing, photos } = await getListing(env.context, id);
   return { version: listing.version, counted: listing.photoIds, shown: photos.map((p) => p.id) };
 };

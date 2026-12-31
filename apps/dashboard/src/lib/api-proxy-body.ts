@@ -1,14 +1,28 @@
-import { TOUR_IMPORT_MAX_BODY_BYTES } from '@uplink/contracts';
+import { TOUR_IMPORT_MAX_BODY_BYTES, TOUR_SAVE_MAX_BODY_BYTES } from '@uplink/contracts';
 
 /** The API's own limit (`MAX_BODY_BYTES` in apps/api): staff calls send small JSON only. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
-/** The one call that sends more: the text of a tour folder's `pano.xml`. */
-const TOUR_IMPORT_PATH = /^\/v1\/staff\/listings\/[^/]+\/tour\/imports$/;
+/** The calls that send more, and how much the API takes of each. */
+const LARGER_CALLS = [
+  // The text of a tour folder's `pano.xml`.
+  {
+    method: 'POST',
+    path: /^\/v1\/staff\/listings\/[^/]+\/tour\/imports$/,
+    limit: TOUR_IMPORT_MAX_BODY_BYTES,
+  },
+  // A whole tour: every room with its names, doors and info points.
+  {
+    method: 'PUT',
+    path: /^\/v1\/staff\/listings\/[^/]+\/tour$/,
+    limit: TOUR_SAVE_MAX_BODY_BYTES,
+  },
+] as const;
 
 /** The most a call may send to this path, as the API itself allows. */
-export const bodyLimitFor = (method: string, path: string) =>
-  method === 'POST' && TOUR_IMPORT_PATH.test(path) ? TOUR_IMPORT_MAX_BODY_BYTES : MAX_BODY_BYTES;
+export const bodyLimitFor = (method: string, path: string): number =>
+  LARGER_CALLS.find((call) => call.method === method && call.path.test(path))?.limit ??
+  MAX_BODY_BYTES;
 
 const declaredTooLarge = (headers: Headers, limit: number) => {
   const length = Number(headers.get('content-length') ?? '0');

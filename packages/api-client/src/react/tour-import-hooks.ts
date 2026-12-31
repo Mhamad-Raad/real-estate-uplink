@@ -50,6 +50,11 @@ export const useTourImport = (listingId: string) => {
   return query;
 };
 
+/**
+ * A write to the import, as the other staff writes: it never waits for reads, and offline it fails
+ * at once. The import is read again whatever the answer: it may never have been read before, and a
+ * refusal means what is on screen is old.
+ */
 const useImportWrite = <Variables, Result>(
   listingId: string,
   write: (variables: Variables) => Promise<Result>,
@@ -58,10 +63,12 @@ const useImportWrite = <Variables, Result>(
   const client = useQueryClient();
   const queryKey = queryKeys.staff.tourImport(listingId);
   return useMutation({
+    networkMode: 'always',
     mutationFn: write,
     onSuccess: (result) => keepAnswer(client, queryKey, importOf(result)),
-    // Refused, so what is on screen is old: someone else started an import, or it ended.
-    onError: () => client.invalidateQueries({ queryKey }),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey });
+    },
   });
 };
 

@@ -94,6 +94,21 @@ describe('seedSamples', () => {
     expect(rows.every(({ start }) => start !== null)).toBe(true);
   });
 
+  it('publishes a copy of each published tour, with the images its rooms have', async () => {
+    const rows = await db.select().from(tours).where(eq(tours.status, 'published'));
+    expect(rows).toHaveLength(samples.tours.filter((tour) => tour.status === 'published').length);
+    for (const { published, publishedVersion, version } of rows) {
+      expect(publishedVersion).toBe(version);
+      const [scene] = published?.scenes ?? [];
+      const [file] = await db
+        .select()
+        .from(media)
+        .where(eq(media.id, scene?.mediaId ?? ''));
+      expect(file?.tiles).toEqual(scene?.tiles);
+      expect(file?.variants?.[0]?.key).toBe(scene?.baseKey);
+    }
+  });
+
   it('moves the code sequences past the sample codes', async () => {
     const next = await db.execute<{ value: string }>(
       sql`select nextval('listing_code_seq') as value`,

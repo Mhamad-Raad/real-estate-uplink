@@ -172,6 +172,10 @@ describe('parsePanoXml', () => {
     const levels = '<level width="5200"/><level width="2600"/><level width="1300"/>';
     const [room] = parsePanoXml(changed(/<level[^>]*>\s*<level[^>]*>/, levels)).rooms;
     expect(room).toMatchObject({ faceSize: 2600, level: 1 });
+    expect(problemOf(changed(/<level[^>]*>\s*<level[^>]*>/, '<level width="255"/>'))).toEqual([
+      'unexpected_tiles',
+      1,
+    ]);
     expect(problemOf(changed(/<level[^>]*>\s*<level[^>]*>/, '<level width="5200"/>'))).toEqual([
       'unexpected_tiles',
       1,

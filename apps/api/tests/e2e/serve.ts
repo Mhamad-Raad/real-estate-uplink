@@ -13,7 +13,7 @@ import { createLogger } from '../../src/shared/infrastructure/logger.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
 import type { Mailer } from '../../src/shared/kernel/mailer.ts';
 import { TEST_LIMITS } from '../support/in-memory-app.ts';
-import { wireMedia, wireMediaWorker } from '../../src/media-wiring.ts';
+import { wireFiles, wireFileWorker } from '../../src/media-wiring.ts';
 import {
   createJobQueue,
   ensureMediaQueues,
@@ -109,15 +109,15 @@ const api = connectDatabase({ DATABASE_URL: database.appUrl, DATABASE_POOL_MAX: 
 const boss = createJobQueue({ url: database.appUrl, service: 'api', logger });
 await boss.start();
 await ensureMediaQueues(boss);
-const media = { db: api.db, env: storage.env, boss, background, clock: systemClock };
-await workMediaQueues(boss, wireMediaWorker({ ...media, logger }), logger);
+const files = { db: api.db, env: storage.env, boss, background, clock: systemClock };
+await workMediaQueues(boss, wireFileWorker({ ...files, logger }), logger);
 const auth = wireAuth({ db: api.db, env: authEnv, logger, mailer, background, clock: systemClock });
 const app = createApp({
   env,
   logger,
   socketAddress: (c) => getConnInfo(c).remote.address,
   checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-  useCases: createUseCases(api.db, systemClock, wireMedia(media)),
+  useCases: createUseCases(api.db, systemClock, wireFiles(files)),
   auth: auth.useCases,
   rateLimiter: auth.limiter,
   resolveActor: createResolveActor(auth.useCases),

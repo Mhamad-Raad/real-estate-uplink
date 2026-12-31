@@ -1,9 +1,7 @@
 'use client';
 
 import {
-  isRefusedByApi,
   useCancelTourImport,
-  useRefreshListing,
   useRetryMedia,
   useStartTourImport,
   type useTourImport,
@@ -36,9 +34,8 @@ const filesProblemOf = (found: Exclude<RoomFiles, { rooms: unknown }>): ImportPr
     : { kind: 'too_large', room: found.tooLarge };
 
 /** The rooms this page sends, until it is left or the import ends. */
-const useSender = (listingId: string, tourImport: ImportQuery) => {
+const useSender = (tourImport: ImportQuery) => {
   const api = useUplinkApi();
-  const refreshListing = useRefreshListing(listingId);
   const [sending, setSending] = useState<Sending>();
   const sender = useRef<RoomSender | null>(null);
   const isHere = useRef(false);
@@ -65,9 +62,7 @@ const useSender = (listingId: string, tourImport: ImportQuery) => {
   }, [runningId, sending]);
 
   const onNews = async () => {
-    const { error } = await refetch();
-    // The house may have been taken from this photographer; reading it again tells.
-    if (isRefusedByApi(error)) await refreshListing();
+    await refetch();
   };
 
   const begin = async (plan: TourImport, rooms: readonly RoomToSend[]) => {
@@ -144,7 +139,7 @@ const useFolder = (
 
 /** Adding a tour from a folder on this page: picking it, sending its rooms, trying again. */
 export const useImportWork = (listingId: string, tourImport: ImportQuery) => {
-  const { rooms, isMine, sender, begin, onNews } = useSender(listingId, tourImport);
+  const { rooms, isMine, sender, begin, onNews } = useSender(tourImport);
   const { problem, isReading, pick } = useFolder(listingId, begin);
   const retryMedia = useRetryMedia(listingId);
   return {

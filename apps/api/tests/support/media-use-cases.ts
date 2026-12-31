@@ -1,16 +1,15 @@
 import type { ImageProcessor } from '../../src/modules/media/application/ports.ts';
-import {
-  createMediaUseCases,
-  createMediaWorkerJobs,
-} from '../../src/modules/media/application/media-use-cases.ts';
 import type { Media } from '../../src/modules/media/domain/media.ts';
 import { MediaRejection } from '../../src/modules/media/domain/media-errors.ts';
+import { sha256Text } from '../../src/modules/tours/infrastructure/hash-text.ts';
+import { createFileUseCases, createFileWorkerJobs } from '../../src/media-wiring.ts';
 import { InMemoryMediaStore } from './in-memory-media.ts';
 import {
   inMemoryBackground,
   InMemoryMediaFiles,
   InMemoryUploadStorage,
 } from './in-memory-media-storage.ts';
+import { InMemoryTourStore } from './in-memory-tours.ts';
 import { memoryLogger } from './logger.ts';
 import { LISTING_ID, MEDIA_AT, mediaOf } from './media-fixtures.ts';
 
@@ -64,13 +63,20 @@ export class FakeImageProcessor implements ImageProcessor {
     }
   };
 
+  readonly roomPack: ImageProcessor['roomPack'] = async (pack, _facts, write) => {
+    this.#check(pack);
+    for (const path of ['base.jpg', 'low.jpg', 'tiles/0/0_0.jpg', 'tiles/1/0_0.jpg']) {
+      await write(path, encoded(path));
+    }
+  };
+
   readonly documentImage = (bytes: Uint8Array) => {
     this.#check(bytes);
     return Promise.resolve(encoded('scan'));
   };
 }
 
-/** The media use cases and worker jobs on in-memory adapters, with one draft house. */
+/** The media and tour use cases and worker jobs on in-memory adapters, with one draft house. */
 export const inMemoryMedia = () => {
   const store = new InMemoryMediaStore();
   store.addListing({ id: LISTING_ID });
@@ -82,6 +88,7 @@ export const inMemoryMedia = () => {
   const { background, settled } = inMemoryBackground();
   const time = { now: MEDIA_AT };
   const clock = { now: () => time.now };
+  const tourStore = new InMemoryTourStore(store, clock.now);
   const dependencies = {
     media: store.media,
     listings: store.listings,
@@ -92,17 +99,25 @@ export const inMemoryMedia = () => {
     transactions: store.transactions,
     clock,
     background,
+    tours: tourStore.tours,
+    imports: tourStore.imports,
+    hashText: sha256Text,
   };
+  const fileUseCases = createFileUseCases(dependencies);
   return {
     store,
+    tourStore,
     storage,
     files,
     images,
     settled,
     log,
     time,
-    useCases: createMediaUseCases(dependencies),
-    worker: createMediaWorkerJobs({ ...dependencies, images, logger: log.logger }),
+    /** Both modules' use cases, as `createUseCases` takes them. */
+    fileUseCases,
+    useCases: fileUseCases.media,
+    tours: fileUseCases.tours,
+    worker: createFileWorkerJobs({ ...dependencies, images, logger: log.logger }),
   };
 };
 

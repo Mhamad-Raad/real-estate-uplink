@@ -11,7 +11,7 @@ import {
 } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useStaffRole } from '@/lib/staff-role';
 import { Button, Dialog, Menu, MenuItem, Skeleton, toast } from '@/ui';
@@ -123,6 +123,7 @@ const StatusControls = ({
   const next = possible.filter((status) => roleMayMoveTo(role, status));
   const problems = publishProblems(listing);
   const blocked = (status: ListingStatus) => status === 'published' && problems.length > 0;
+  const changeButton = useRef<HTMLButtonElement>(null);
   const { target, open, confirm, isPending, error } = useStatusChange(listing, onConflict);
   const statusWord = (status: ListingStatus) => t(`dashboardHouses.status.${status}`);
   return (
@@ -138,7 +139,7 @@ const StatusControls = ({
         {next.length > 0 && (
           <Menu
             trigger={
-              <Button variant="secondary" size="sm">
+              <Button ref={changeButton} variant="secondary" size="sm">
                 {t('dashboardHouses.statusBar.change')}
                 <ChevronDown aria-hidden className="size-4" />
               </Button>
@@ -170,6 +171,8 @@ const StatusControls = ({
         onOpenChange={(isOpen) => {
           if (!isOpen && !isPending) open(null);
         }}
+        // The menu item that opened it is gone.
+        onReturnFocus={() => changeButton.current?.focus()}
         title={t('dashboardHouses.statusBar.confirmTitle', {
           status: target === null ? '' : statusWord(target),
         })}

@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { tourWriteSchema } from '@uplink/contracts';
 import { parsePanoXml } from '@uplink/pano2vr';
-import { FIXTURE_XML } from '@uplink/pano2vr/testing';
+import { FIXTURE_XML, LOGO_COLOUR, colourAt, fixtureFace } from '@uplink/pano2vr/testing';
 import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { insideExport, readCubeFaces } from '../../scripts/pano2vr/cube-faces.ts';
-import { importPano2vr, levelsFor, panoramaWidth } from '../../scripts/pano2vr/import-tour.ts';
-import { FACE_COLOURS, LOGO_COLOUR, expectedFace, writeFixtureExport } from './fixture.ts';
+import { insideExport, readRoomFaces } from '../../scripts/pano2vr/cube-faces.ts';
+import { importPano2vr, levelsFor } from '../../scripts/pano2vr/import-tour.ts';
+import { writeFixtureExport } from './fixture.ts';
 
 const MEDIA = 'http://127.0.0.1:8790/private/house-9';
 let exportDir = '';
@@ -37,13 +37,13 @@ const pixelOf = async (file: string, x: number, y: number) => {
   return { pixel: [...data.subarray(at, at + 3)], width: info.width, height: info.height };
 };
 
-describe('readCubeFaces', () => {
+describe('readRoomFaces', () => {
   it('puts each face together from its overlapping tiles, pixel for pixel', async () => {
     const [room] = parsePanoXml(FIXTURE_XML).rooms;
     if (!room) throw new Error('The fixture has rooms.');
-    const faces = await readCubeFaces(exportDir, room);
+    const faces = await readRoomFaces(exportDir, room);
     for (const [index, face] of faces.entries()) {
-      expect(distance(face.data, expectedFace(index))).toBe(0);
+      expect(distance(face.data, fixtureFace(index).data)).toBe(0);
     }
   });
 
@@ -66,16 +66,13 @@ describe('readCubeFaces', () => {
   });
 });
 
-describe('levelsFor and panoramaWidth', () => {
-  it('match the media worker: 2048 at least, then 4096 and up in 512 px tiles', () => {
-    expect(panoramaWidth(288)).toBe(2048);
-    expect(panoramaWidth(2000)).toBe(8192);
-    expect(panoramaWidth(10_000)).toBe(16_384);
+describe('levelsFor', () => {
+  it('matches the media worker: 4096, then 8192, in 512 px tiles', () => {
     expect(levelsFor(8192)).toEqual([
       { width: 4096, cols: 8, rows: 4 },
       { width: 8192, cols: 16, rows: 8 },
     ]);
-    expect(levelsFor(2048)).toEqual([{ width: 2048, cols: 4, rows: 2 }]);
+    expect(levelsFor(4096)).toEqual([{ width: 4096, cols: 8, rows: 4 }]);
   });
 });
 
@@ -83,7 +80,7 @@ describe('importPano2vr', () => {
   it('writes a tour that passes the contract, with rooms, doors, start views and names', async () => {
     const tour = await importPano2vr(exportDir, outDir, {
       mediaUrl: MEDIA,
-      nadir: { radius: 20, feather: 2 },
+      nadir: { radius: 15, feather: 3 },
     });
     const written: unknown = JSON.parse(await readFile(join(outDir, 'tour.json'), 'utf8'));
     expect(tourWriteSchema.parse(written)).toEqual(tour);
@@ -96,7 +93,7 @@ describe('importPano2vr', () => {
       tiles: {
         baseUrl: `${MEDIA}/rooms/room-1/base.jpg`,
         tilesUrl: `${MEDIA}/rooms/room-1/tiles`,
-        levels: [{ width: 2048, cols: 4, rows: 2 }],
+        levels: [{ width: 4096, cols: 8, rows: 4 }],
       },
     });
     expect(living?.links).toHaveLength(1);
@@ -117,20 +114,16 @@ describe('importPano2vr', () => {
 
   it('writes the panorama with the front in the middle, plus the base and every tile', async () => {
     const room = join(outDir, 'rooms', 'room-1');
-    const middle = await pixelOf(join(room, 'panorama.jpg'), 1024, 512);
-    expect([middle.width, middle.height]).toEqual([2048, 1024]);
-    const [red = 0, green = 0, blue = 0] = middle.pixel;
-    const [frontRed, frontGreen, frontBlue] = FACE_COLOURS[0];
-    expect(red).toBeGreaterThan(frontRed - 50);
-    expect(distance([green, blue], [frontGreen, frontBlue])).toBeLessThan(20);
+    const middle = await pixelOf(join(room, 'panorama.jpg'), 2048, 1024);
+    expect([middle.width, middle.height]).toEqual([4096, 2048]);
+    expect(distance(middle.pixel, colourAt(0, 0, 1))).toBeLessThan(5);
     expect((await pixelOf(join(room, 'base.jpg'), 0, 0)).width).toBe(2048);
-    expect((await readdir(join(room, 'tiles', '0'))).sort()).toEqual(
-      ['0_0', '0_1', '1_0', '1_1', '2_0', '2_1', '3_0', '3_1'].map((name) => `${name}.jpg`),
-    );
+    expect(await readdir(join(room, 'tiles'))).toEqual(['0']);
+    expect(await readdir(join(room, 'tiles', '0'))).toHaveLength(8 * 4);
   });
 
   it('covers the logo straight below the camera', async () => {
-    const bottom = await pixelOf(join(outDir, 'rooms', 'room-1', 'panorama.jpg'), 1024, 1023);
+    const bottom = await pixelOf(join(outDir, 'rooms', 'room-1', 'panorama.jpg'), 2048, 2047);
     expect(distance(bottom.pixel, LOGO_COLOUR)).toBeGreaterThan(100);
   });
 });

@@ -6,7 +6,7 @@ import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { ensureRealType, MAGIC_BYTES } from '../domain/file-type.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
 import { replacesAgreement } from '../domain/media-rules.ts';
-import { mediaSnapshot, type Media, type MediaFailure } from '../domain/media.ts';
+import { mediaSnapshot, ROOM_PACK_TYPE, type Media, type MediaFailure } from '../domain/media.ts';
 import { privatePrefixOf, publicPrefixOf } from '../domain/image-plan.ts';
 import { ABANDONED_AFTER_SECONDS, UPLOAD_LIMITS } from '../domain/upload-rules.ts';
 import type {
@@ -15,11 +15,13 @@ import type {
   MediaJobs,
   MediaListings,
   MediaRepository,
+  RawFile,
   ReadyChanges,
+  RoomPacks,
   StoredObjects,
   UploadStorage,
 } from './ports.ts';
-import { renderMedia } from './render-media.ts';
+import { renderMedia, renderRoomPack } from './render-media.ts';
 import { purgeRemoved } from './staff-media-writes.ts';
 
 export type MediaJobDependencies = {
@@ -33,6 +35,7 @@ export type MediaJobDependencies = {
   readonly transactions: Transactions;
   readonly clock: Clock;
   readonly logger: Logger;
+  readonly roomPacks: RoomPacks;
 };
 
 const NOTHING: StoredObjects = {
@@ -87,6 +90,9 @@ const finishReady = async (
     }
     // The upload still holds the camera's metadata (location included): it goes now.
     await jobs.purge({ ...NOTHING, privateKeys: [current.storageKey] });
+    if (current.contentType === ROOM_PACK_TYPE) {
+      await dependencies.roomPacks.roomReady(current.listingId);
+    }
     if (current.kind !== 'document') return;
     const currentId = settled.listing.ownerAgreementMediaId;
     const agreement = currentId === null ? null : await media.findById(currentId);
@@ -100,6 +106,25 @@ const finishReady = async (
       after: { ownerAgreementMediaId: current.id },
     });
   });
+
+/** Checks the file is what it was said to be, then renders what its kind shows. */
+const render = async (
+  dependencies: MediaJobDependencies,
+  current: Media,
+  raw: RawFile,
+): Promise<ReadyChanges> => {
+  if (current.contentType === null) throw new MediaRejection('type_not_allowed');
+  const type = ensureRealType(
+    raw.bytes.subarray(0, MAGIC_BYTES),
+    current.contentType,
+    current.kind,
+  );
+  if (type !== ROOM_PACK_TYPE) return renderMedia(dependencies, current, raw, type);
+  const facts = await dependencies.roomPacks.factsOf(current.id);
+  // Its import ended while the pack was on its way; the file goes with it.
+  if (facts === null) throw new MediaRejection('type_not_allowed');
+  return renderRoomPack(dependencies, current, raw, facts);
+};
 
 const fail = async (
   dependencies: MediaJobDependencies,
@@ -132,17 +157,11 @@ export const createProcessMedia =
     // Already done, or sent twice: nothing to do.
     if (current.status !== 'processing') return;
     try {
-      if (current.contentType === null) throw new MediaRejection('type_not_allowed');
       const raw = await dependencies.files.readRaw(
         current.storageKey,
         UPLOAD_LIMITS[current.kind].maxBytes,
       );
-      const type = ensureRealType(
-        raw.bytes.subarray(0, MAGIC_BYTES),
-        current.contentType,
-        current.kind,
-      );
-      await finishReady(dependencies, current, await renderMedia(dependencies, current, raw, type));
+      await finishReady(dependencies, current, await render(dependencies, current, raw));
     } catch (error) {
       if (!(error instanceof MediaRejection)) throw error;
       const { failure, cause } = error;

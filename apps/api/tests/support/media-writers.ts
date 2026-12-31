@@ -3,15 +3,15 @@ import { createScratchDatabase } from '@uplink/db/testing';
 import type { PgBoss } from 'pg-boss';
 import { inject } from 'vitest';
 import {
-  createMediaUseCases,
-  createMediaWorkerJobs,
-} from '../../src/modules/media/application/media-use-cases.ts';
-import {
   createJobQueue,
   ensureMediaQueues,
 } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
-import { wireMediaDependencies } from '../../src/media-wiring.ts';
+import {
+  createFileUseCases,
+  createFileWorkerJobs,
+  wireMediaDependencies,
+} from '../../src/media-wiring.ts';
 import {
   inMemoryBackground,
   InMemoryMediaFiles,
@@ -44,9 +44,10 @@ const mediaWriters = (db: Database, boss: PgBoss) => {
     clock: systemClock,
   });
   const dependencies = { ...wired, storage, files };
-  const useCases = createMediaUseCases(dependencies);
+  const fileUseCases = createFileUseCases(dependencies);
+  const useCases = fileUseCases.media;
   const { logger } = memoryLogger();
-  const worker = createMediaWorkerJobs({
+  const worker = createFileWorkerJobs({
     ...dependencies,
     images: new FakeImageProcessor(),
     logger,
@@ -119,7 +120,7 @@ const mediaWriters = (db: Database, boss: PgBoss) => {
     ];
     return { listingId, writes };
   };
-  return { houseWithWrites, addFile, useCases, context };
+  return { houseWithWrites, addFile, fileUseCases, useCases, context };
 };
 
 /** `mediaWriters` on a database of the file's own, and a second connection to watch it from. */

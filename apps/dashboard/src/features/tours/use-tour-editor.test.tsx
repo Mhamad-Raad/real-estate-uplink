@@ -49,6 +49,33 @@ describe('useTourEditor', () => {
     expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby');
   });
 
+  it('sees no conflict in the older tour the page still shows right after a save', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(
+      () => useTourEditor(listingId, first, () => Promise.resolve(first)),
+      { wrapper },
+    );
+    const rename = (text: string) => {
+      act(() => {
+        result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text });
+      });
+    };
+    api.controls.setLatency(150);
+    rename('Lobby');
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    rename('Lobby two');
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(result.current.hasConflict).toBe(false);
+    expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby two');
+  });
+
   it('reports a version conflict and takes the newer tour on reload', async () => {
     const { api, listingId, first, wrapper } = await setUp();
     const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
