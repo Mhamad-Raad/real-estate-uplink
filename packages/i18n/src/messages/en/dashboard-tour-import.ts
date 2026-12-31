@@ -5,6 +5,7 @@ export const dashboardTourImport = {
   dashboardTourImport: {
     add: 'Add the tour',
     replace: 'A newer tour',
+    open: 'Put in a newer folder',
     hint: 'Choose the output folder of the tour, the one with pano.xml in it. The browser may ask to upload every file; only the pictures of the rooms are sent.',
     replaceHint:
       'Room names and floors you wrote stay. Doors and start views come from the new folder, and info points are removed.',
@@ -21,7 +22,7 @@ export const dashboardTourImport = {
       not_a_folder: 'Drop one folder, not files.',
       unreadable: 'The folder could not be read. Was it moved? Choose it again.',
       missing:
-        '{{files}} files are missing from the folder, for example {{example}}. Nothing was sent. Copy the whole folder, or export the tour again, then choose it again.',
+        'Files missing from the folder: {{files}}, for example {{example}}. Nothing was sent. Copy the whole folder, or export the tour again, then choose it again.',
       too_large: 'The pictures of {{room}} are too large: at most {{megabytes}} MB for a room.',
       pano_xml_invalid: 'The pano.xml in this folder could not be read. Export the tour again.',
       too_many_rooms: 'This tour has too many rooms. A tour takes at most {{rooms}}.',
@@ -54,7 +55,7 @@ export const dashboardTourImport = {
     roomProblems: {
       unreadable: 'A picture of this room could not be read. Choose the folder again.',
       signed_out: 'Your session ended. Sign in from another tab, then try again.',
-      offline: 'The connection was lost. It goes on when the connection is back.',
+      offline: 'The connection was lost. It goes on when the connection is back, or try again.',
       forbidden: 'You may not send rooms to this house.',
       failed: 'It was not sent. Try again.',
     },
