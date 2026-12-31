@@ -12,7 +12,13 @@ const KNOWN_FIELDS = [
   'ours',
   'official',
   'terms',
+  'archived',
+  'photos',
+  'featured',
 ] as const;
+
+/** Fields whose values mean nothing to a reader (ids, payment plans) or are not in the log. */
+const CHANGE_ONLY: readonly string[] = ['listingId', 'terms', 'photos', 'featured'];
 
 export type KnownField = (typeof KNOWN_FIELDS)[number];
 
@@ -20,8 +26,8 @@ export type KnownField = (typeof KNOWN_FIELDS)[number];
 export const isKnownField = (field: string): field is KnownField =>
   KNOWN_FIELDS.some((known) => known === field);
 
-/** Fields whose values mean nothing to a reader (ids, whole payment plans): only "changed" shows. */
-export const isChangeOnly = (field: string) => field === 'listingId' || field === 'terms';
+/** Whether the log says only that the field changed, without its values. */
+export const isChangeOnly = (field: string) => CHANGE_ONLY.includes(field);
 
 export type ChangeValue = string | number | boolean | null;
 

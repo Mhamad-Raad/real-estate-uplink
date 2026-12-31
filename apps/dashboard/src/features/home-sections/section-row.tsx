@@ -81,7 +81,8 @@ export const SectionRow = (props: SectionRowProps) => {
           <GripVertical aria-hidden className="size-5" />
         </button>
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1">
+      {/* On a phone the text fills the first line beside the handle, and the controls go below. */}
+      <div className="flex min-w-0 grow basis-[calc(100%-3.25rem)] flex-col gap-0.5 px-1 sm:basis-0">
         <span className="truncate text-body-strong" dir="auto">
           {title}
         </span>

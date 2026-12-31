@@ -15,7 +15,7 @@ import { FactsRow } from './facts-row';
 import { Glass } from './glass';
 import { IconButton } from './icon-button';
 import { ParallaxPhoto } from './parallax-photo';
-import { describePrice } from './price';
+import { describePrice, spokenPrice } from './price';
 import { PriceTag } from './price-tag';
 
 /** A card from the API, with its title and area already in the app's language. */
@@ -42,12 +42,10 @@ type ListingCardProps = {
 const useCardLabel = ({ title, area, facts, price, hasTour }: ListingCardData) => {
   const { t } = useTranslation();
   const locale = useLocale();
-  const { ours, installments } = describePrice(price, locale, t);
   const parts = [
     title,
     area,
-    ours,
-    installments,
+    ...spokenPrice(describePrice(price, locale, t), t),
     facts.bedrooms !== undefined && t('units.bedrooms', { count: facts.bedrooms }),
     facts.bathrooms !== undefined && t('units.bathrooms', { count: facts.bathrooms }),
     formatArea(facts.sizeM2, locale),

@@ -55,7 +55,7 @@ const Filters = ({
   readonly onChange: (query: StaffLeadQuery) => void;
 }) => {
   const { t } = useTranslation();
-  const { active } = useMembers();
+  const { all } = useMembers();
   return (
     <div className="flex flex-wrap gap-4">
       <div className="w-60">
@@ -85,13 +85,14 @@ const Filters = ({
       <div className="w-60">
         <Field label={t('dashboardLeads.assigneeFilter')}>
           {(control) => (
+            // Members who were switched off too: their open leads still need someone.
             <Select
               {...control}
               placeholder={t('dashboardLeads.everyone')}
               value={query.assignedTo ?? ALL}
               options={[
                 { value: ALL, label: t('dashboardLeads.everyone') },
-                ...active.map(({ id, name }) => ({ value: id, label: name })),
+                ...all.map(({ id, name }) => ({ value: id, label: name })),
               ]}
               onValueChange={(assignedTo) => {
                 onChange({

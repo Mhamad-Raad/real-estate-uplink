@@ -25,6 +25,10 @@ import { InMemoryIdempotencyStore } from './in-memory-idempotency-store.ts';
 import { InMemoryListingStore } from './in-memory-listings.ts';
 import { InMemoryPublicHouses } from './in-memory-public-houses.ts';
 import { AREAS as LISTING_AREAS } from './listing-fixtures.ts';
+import {
+  createAssignPhotographer,
+  createListHousePhotographers,
+} from '../../src/modules/listings/application/assign-photographer.ts';
 import { createChangeListingStatus } from '../../src/modules/listings/application/change-listing-status.ts';
 import { createCreateListing } from '../../src/modules/listings/application/create-listing.ts';
 import {
@@ -51,6 +55,7 @@ import type { ListingUseCases } from '../../src/modules/listings/interface/http/
 const listingUseCases = (store: InMemoryListingStore, now: () => Date): ListingUseCases => {
   const writes = store.dependencies(now);
   const reads = store.readDependencies();
+  const photographers = store.housePhotographers;
   return {
     listListings: createListStaffListings(reads),
     getListing: createGetStaffListing(reads),
@@ -62,6 +67,8 @@ const listingUseCases = (store: InMemoryListingStore, now: () => Date): ListingU
     changeListingStatus: createChangeListingStatus(writes),
     featureListing: createFeatureListing(writes),
     unfeatureListing: createUnfeatureListing(writes),
+    assignPhotographer: createAssignPhotographer({ ...writes, photographers }),
+    listHousePhotographers: createListHousePhotographers({ ...writes, photographers }),
   };
 };
 

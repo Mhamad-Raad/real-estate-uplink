@@ -173,9 +173,10 @@ const SAMPLES_ONLY_IN_MOCKS = {
 /**
  * App layers: routes -> features -> ui and lib. Features use each other only through index.ts.
  * Sample data only in mocks.
- * @param {{ routes: string }} options folder that holds the route files
+ * @param {{ routes: string, mocksInLib?: boolean }} options folder that holds the route files, and
+ *   whether `src/lib` may import `src/mocks` too
  */
-export const appBoundaries = ({ routes }) =>
+export const appBoundaries = ({ routes, mocksInLib = false }) =>
   defineConfig(
     SAMPLES_ONLY_IN_MOCKS,
     layers(
@@ -195,7 +196,7 @@ export const appBoundaries = ({ routes }) =>
           ...any('ui', 'lib'),
         ]),
         allow('ui', any('ui', 'lib')),
-        allow('lib', any('lib', 'mocks')),
+        allow('lib', any('lib', ...(mocksInLib ? ['mocks'] : []))),
         allow('mocks', any('mocks', 'lib')),
       ],
     ),

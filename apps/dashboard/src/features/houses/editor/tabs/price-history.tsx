@@ -4,13 +4,13 @@ import { useListingPrices } from '@uplink/api-client';
 import type { PriceChange } from '@uplink/contracts';
 import { formatDate, formatMoney, formatNumber } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 import { ErrorState, LoadMore, Skeleton } from '@/ui';
 import { FormSection } from '../form-section';
 
 const Change = ({ change }: { readonly change: PriceChange }) => {
   const { t } = useTranslation();
-  const locale = useUiLocale();
+  const locale = useLocale();
   const valueText = (value: number | null) => {
     if (value === null) return t('dashboardHouses.history.noValue');
     return change.field === 'months'

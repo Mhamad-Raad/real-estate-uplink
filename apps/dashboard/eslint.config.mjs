@@ -6,6 +6,6 @@ export default [
   ...base,
   ...react,
   next.configs['core-web-vitals'],
-  ...appBoundaries({ routes: 'app' }),
+  ...appBoundaries({ routes: 'app', mocksInLib: true }),
   ...logicalDirection,
 ];

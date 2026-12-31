@@ -373,7 +373,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   (2 s of white on a busy Android). `src/markers.css` makes it dark, and `sceneChanged` waits for the
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
-  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`).
+  missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
+  before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.
 - 2026-12-23: the sample rooms are drawn by `packages/tour-viewer/scripts/sample-room-svg.ts`; run
   `pnpm --filter @uplink/tour-viewer sample-tour` after changing them or `SAMPLE_TOUR_LEVEL`. Previews land
   in `packages/tour-viewer/.sample-tour/`.
@@ -667,8 +668,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   notes reach only `listing.viewPrivate` roles (Owner, Admin, Agent), so `StaffListing.owner` is optional.
   Photo URLs: `samples/` keys go to the sample host, others to `MEDIA_PUBLIC_ORIGIN` (MinIO's bucket
   address locally, so it may have a path). Both modules use `shared/http/media-url.ts`.
-- The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). Only the
-  sample adapter runs it so far; the HTTP adapter runs it once it has the house calls.
+- The house calls have a contract suite in `@uplink/api-client/testing` (`listings-contract.ts`). The
+  sample adapter and the HTTP adapter run it, the latter also against the real API on Postgres.
 - Public house reads have their own port, adapter (`drizzle-public-houses.ts`) and presenters, and never select
   the owner, notes, staff ids or the exact point; the map box compares only `public_location`. Every new
   `/v1/public/*` route must be added to `ENDPOINTS` in `public-private-fields.test.ts`, or that test fails.
@@ -702,7 +703,9 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - Sample photos point at `samples.uplink.invalid`; the mobile app shows them through `photoSource()`
   (`src/lib/photo-source.ts`). Sample tours open with no server: their rooms are bundled
   (`src/mocks/sample-tour-files.ts`) and handed to the viewer page as `localFile` commands
-  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23).
+  (`src/lib/tour-files.ts`, DECISIONS 2026-12-23). Only `app/_layout.tsx` imports `src/mocks` (API and
+  pictures): Iteration 5 swaps the API there, drops `provideBundledMedia` and deletes the folder.
+  `assets/samples` stays until the intro and the kit have other pictures.
 - Saved houses live in MMKV (`saved-houses`, `{ code, savedAt }`, newest first). Every heart on a card uses
   `useSaved()` from `@/features/saved`; cards from the API become `ListingCard` data with
   `toListingCardData()` (`src/ui`). Feature names are `listing.features.<code>` words.
@@ -728,8 +731,13 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   is signed in when it sends, and never sends again as another member or after 23 hours, as the API then no
   longer knows the key. In those cases, after a `FORBIDDEN` or after three failed tries the page asks to look
   in the Houses table and offers to start over with a new key.
-- Photographers see no houses yet, on the API or the samples: nothing sets `listings.photographer_id` (#116). The
-  `actAs` option of `createSampleApi` follows this; the dashboard's "Act as" switch changes only the screens.
+- Photographers see only the houses given to them. Owner, Admin and Agent give a house at the top of the
+  editor's Details tab, saved at once (`PUT /v1/staff/listings/{id}/photographer`, versioned, #116). The names
+  come from `GET .../{id}/photographers`, never from the team list, which has emails. The samples follow the
+  same rules for houses, photos and tours (their overview keeps the team's inbox numbers) and start with no
+  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house only when the API itself refuses it (`isRefusedByApi`) to a photographer;
+  anyone else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
+  first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
@@ -746,10 +754,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
-  on a conflict; what was typed stays until Reload (house editor, company settings, area editor). When the
-  note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
+  on a conflict; what was typed stays until Reload (house, company settings, area and
+  home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
 - The house and tour editors stay open for typing while a save runs: later edits stay as new changes on top
-  of what was saved. The settings and area forms switch their fields off instead.
+  of what was saved. The settings, area and home section forms switch their fields off instead.
 - A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
   `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
   `dashboardSettings.rules`.
@@ -763,7 +771,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
   explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
-  read again. The activity log stores money as `"<smallest unit> <currency>"`.
+  read again. The activity log stores money as `"<smallest unit> <currency>"`. A new field in the log needs its
+  words in `dashboardActivity.fields` and `change-words.ts`, and its write in `recorded-fields.test.ts`.
+- The dashboard finds a house by its code through `useHouseByCode` (`src/lib`): looking, found, missing or
+  failed. Where a field handles Enter itself (`manual-houses.tsx`), ignore Enter while
+  it looks; in a real form the busy `Button` stops the send.
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,
