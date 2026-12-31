@@ -39,14 +39,10 @@ const writeTiles = async (
 
 /**
  * Writes a room's files from its six faces: `base.jpg` (2048 px), `low.jpg` (4096 px) and the tiles
- * of each level, smallest first. The panorama is stitched
- * and cut one row of tiles at a time and never exists as a whole.
+ * of each level (level 0 is 4096 px wide, level 1 is 8192). The panorama is stitched and cut one row
+ * of tiles at a time and never exists as a whole.
  */
-export const writePanorama = async (
-  faces: CubeFaces,
-  width: PanoramaWidth,
-  writer: PanoramaWriter,
-) => {
+const writePanorama = async (faces: CubeFaces, width: PanoramaWidth, writer: PanoramaWriter) => {
   const low = createImage(LOW_WIDTH, LOW_WIDTH / 2);
   for (let top = 0; top < width / 2; top += TILE_SIZE) {
     const strip = stitchRows(faces, width, top, TILE_SIZE);
