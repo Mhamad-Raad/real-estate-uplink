@@ -87,6 +87,12 @@ Facts only. No secrets, keys, passwords or personal data.
     5. `sh infra/staging/create-api-login.sh`, with the API login password made by `openssl rand -hex 32`
        (the same one goes in `DATABASE_URL` of `.env.api`)
     6. `c up -d --wait`
+    7. the first owner account, who gets a link to choose a password (and later the backup alerts). The
+       script needs the owner login; it is passed by name, so `ps` and the shell history never show it:
+       `printf 'Migration login: ' && read -rs DATABASE_MIGRATION_URL && export DATABASE_MIGRATION_URL`
+       (type `postgres://uplink:<POSTGRES_PASSWORD>@postgres:5432/uplink_staging`), then
+       `c run --rm -e DATABASE_MIGRATION_URL api node apps/api/src/bootstrap-owner.ts --name "…" --email "…"`,
+       then `unset DATABASE_MIGRATION_URL`
   - the deploy workflow with the API and dashboard images (not written yet);
   - turn on the outside check: repository variable `STAGING_API_ORIGIN` = `https://<API host>` (GitHub,
     Settings, Actions variables). Until then `.github/workflows/staging-backups.yml` is skipped. Run it once
@@ -94,12 +100,15 @@ Facts only. No secrets, keys, passwords or personal data.
   - `DATABASE_MIGRATION_URL` must not be in `.env.api`: the API and the worker refuse to start with it in
     production. `bootstrap-owner` is the one script that takes it.
 - **Backup alerts (#84):** `infra/staging/backup.sh` (cron) writes each run into `backup_runs`, which the API
-  login can only read. The worker checks every minute, in production only, and emails every active owner in
-  their language: the newest run failed, no good run for 26 hours (or never), or WAL does not reach the
-  storage (newest push failed, none arrived for 5 minutes). Once per problem, daily while it lasts, and when
-  it is over. `GET /health/backups` answers 200 or 503 for the daily GitHub check, which works without our
-  worker, mail or server. Limits: WAL dropped by pgBackRest's 4 GiB queue limit counts as sent (the failed
-  pushes before it do alert); a worker restart repeats an open alert; GitHub turns schedules off after 60 days
+  login can only read. The worker looks every minute, in production only, and emails every active owner in
+  their language: the newest run failed, no good run for 26 hours (or never), or pushes of WAL failed for over
+  5 minutes. That last one stays open until a full backup begun after the last failed push succeeds, because
+  pgBackRest throws WAL away past its 4 GiB queue limit and reports success; `sh infra/staging/backup.sh`
+  closes it at once, else the nightly run does. Once per problem, daily while it lasts, and when it is over;
+  a failed email waits 5 minutes, then longer, up to an hour. What the watch knows is one row, `backup_watch`,
+  changed under a lock. `GET /health/backups` reads that row: 503 for an open problem and also when the
+  watch was silent for 10 minutes (so always on a developer's computer, where it does not run). The daily
+  GitHub check asks it, and works without our worker, mail or server. GitHub turns schedules off after 60 days
   without a commit in a public repo, and emails a warning first
 - **Private sample houses (a photographer's real tours, private use only):** made with `import-pano2vr`
   and `cut-photos` into a folder outside the repo. To see them as UPL-0101 (house, Slemani, sale) and
