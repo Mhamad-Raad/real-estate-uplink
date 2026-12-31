@@ -4,9 +4,11 @@ import type { AppConfig } from '@uplink/contracts';
 import { createSamples } from '@uplink/contracts/samples';
 import type { ReactNode } from 'react';
 import { Text } from 'react-native';
+import * as notFound from '../../../../app/+not-found';
 import * as nativeIntent from '../../../../app/+native-intent';
 import * as rootLayout from '../../../../app/_layout';
 import { ContactSheet } from '@/features/contact';
+import { HouseScreen } from '@/features/listing';
 import { PrivacyScreen } from '@/features/settings';
 import { TourScreen } from '@/features/tour';
 import { storage } from '@/lib/storage';
@@ -18,6 +20,7 @@ import { CitySheet } from '../screens/city-sheet';
 jest.mock('react-native-gesture-handler', () => ({
   GestureHandlerRootView: ({ children }: { readonly children: ReactNode }) => children,
 }));
+jest.mock('@maplibre/maplibre-react-native', () => ({}));
 jest.mock('expo-location', () => ({ Accuracy: { Lowest: 1 } }));
 jest.mock('@uplink/tour-viewer/webview-html', () => ({ default: '', allowsLocalMedia: false }), {
   virtual: true,
@@ -38,6 +41,7 @@ const stub = (name: string) => () => <Text>{name}</Text>;
 const routes = {
   _layout: rootLayout,
   '+native-intent': nativeIntent,
+  '+not-found': notFound,
   '(tabs)/_layout': () => <Slot />,
   '(tabs)/index': stub('home screen'),
   language: stub('language screen'),
@@ -157,6 +161,59 @@ describe('a link that starts the app', () => {
     });
     await back();
     expect(screen).toHavePathname('/');
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it.each(['cold', 'warm'])('leaves a missing house to the one Home (%s start)', async (start) => {
+    finishFirstLaunch();
+    const missing = '/house/UPL-9999';
+    await renderRouter(
+      { ...routes, 'house/[code]/index': HouseScreen },
+      { initialUrl: start === 'cold' ? missing : '/' },
+    );
+    if (start === 'warm') {
+      await act(() => {
+        router.push(missing);
+      });
+    }
+    await fireEvent.press(await screen.findByText('See other houses'));
+    expect(screen).toHavePathname('/');
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it.each(['/nonsense', '/house/UPL-0002/nonsense'])(
+    'says the page does not exist at %s, with a way Home',
+    async (url) => {
+      finishFirstLaunch();
+      await open(url);
+      expect(screen.getByText('This page does not exist')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Home'));
+      expect(screen).toHavePathname('/');
+      expect(screen.queryByText('This page does not exist')).toBeNull();
+      expect(router.canGoBack()).toBe(false);
+    },
+  );
+
+  it('starts the first launch at a wrong address, then opens Home', async () => {
+    storage.set('locale', 'en');
+    await open('/nonsense');
+    expect(screen).toHavePathname('/intro');
+    await act(() => {
+      markIntroSeen();
+    });
+    await fireEvent.press(await screen.findByText('Slemani'));
+    await waitFor(() => {
+      expect(screen).toHavePathname('/');
+    });
+    expect(router.canGoBack()).toBe(false);
+  });
+
+  it('shows the update screen at a wrong address too', async () => {
+    mockBuild.version = '0.0.9';
+    finishFirstLaunch();
+    keepCopy();
+    await open('/nonsense');
+    expect(screen.getByText('update screen')).toBeTruthy();
     expect(router.canGoBack()).toBe(false);
   });
 

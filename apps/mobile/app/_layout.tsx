@@ -84,6 +84,8 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
         <Stack.Screen name="about" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="terms" />
+        {/* Named here, or a wrong address would get past the first launch and the update screen. */}
+        <Stack.Screen name="+not-found" />
       </Stack.Protected>
       <Stack.Protected guard={isOpen && isKitEnabled}>
         <Stack.Screen name="kit/index" />

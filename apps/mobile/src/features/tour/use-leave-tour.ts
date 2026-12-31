@@ -3,8 +3,9 @@ import { leave } from '@/lib/leave';
 import { useScreenNavigation } from '@/lib/use-on-leave';
 
 /**
- * Closes the tour to the page it was opened from. A link has only Home behind it, so there the tour
- * closes to its house. Without a house (a broken code) it closes to Home.
+ * Closes the tour to the page under it. With only Home under it, as for a link that started the app, it
+ * closes to its house. A link opened while the app runs puts the tour on top of whatever is open, and
+ * Close goes back to that. Without a house (a broken code) a tour over Home closes to Home.
  */
 export const useLeaveTour = (code: string | null) => {
   const router = useRouter();

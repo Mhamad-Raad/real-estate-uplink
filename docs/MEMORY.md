@@ -350,7 +350,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   viewer's `render` after `node-changed`, so the app's loader stays until the room is drawn.
 - 2026-12-31: a link that starts the app opens over Home (`unstable_settings.anchor` in `app/_layout.tsx`),
   or a sheet would fill the screen with no way out. Before the first launch is finished the router skips
-  this with a warning in development.
+  this with a warning in development. On a tour opened this way, Close goes to the house and Android Back
+  goes Home.
 - 2026-12-29: screens a link can open close with `leave(router, fallback)` (`src/lib/leave.ts`), and tell a
   missing thing from no internet with `readFailure` (`src/lib/read-failure.ts`). A house link opened
   before the first launch is finished is kept by `app/+native-intent.ts` and opens after the city step.

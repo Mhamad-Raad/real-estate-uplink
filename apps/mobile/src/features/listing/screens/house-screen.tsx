@@ -80,7 +80,7 @@ const houseNavigation = (router: Router, onOpenHouse: (code: string) => void, co
     leave(router, '/');
   },
   onBrowse: () => {
-    router.navigate('/');
+    router.dismissTo('/');
   },
   onTour: () => {
     router.push({ pathname: '/house/[code]/tour', params: { code } });
