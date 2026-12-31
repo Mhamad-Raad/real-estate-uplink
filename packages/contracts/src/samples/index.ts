@@ -18,15 +18,11 @@ import { SLEMANI_LISTINGS } from './slemani-listings.ts';
 
 export {
   SAMPLE_DOORS,
-  SAMPLE_MEDIA_ORIGIN,
   SAMPLE_OVEN,
-  SAMPLE_PHOTO_FILES,
   SAMPLE_TOUR_FILES,
   SAMPLE_TOUR_LEVEL,
   SAMPLE_TOUR_ROOMS,
-  type SamplePhotoFile,
   type SampleTourRoom,
-  samplePhotoFile,
   sampleTourFile,
 } from './media.ts';
 export {
@@ -34,10 +30,16 @@ export {
   type PrivateSampleHouse,
   PRIVATE_HOUSE_KEY,
   privateHouseFactsSchema,
-  privatePhotoPath,
-  privatePhotoUrl,
   privateSampleHouseSchema,
 } from './private-houses.ts';
+export {
+  privatePhotoPath,
+  privatePhotoUrl,
+  SAMPLE_MEDIA_ORIGIN,
+  SAMPLE_PHOTO_FILES,
+  type SamplePhotoFile,
+  samplePhotoFile,
+} from './photo-urls.ts';
 export { sampleAreaId } from './areas.ts';
 export { sampleCode, sampleListingId } from './listing-rows.ts';
 export { intBetween, pick, sampleId, seededRandom, seedFrom, type Random } from './random.ts';

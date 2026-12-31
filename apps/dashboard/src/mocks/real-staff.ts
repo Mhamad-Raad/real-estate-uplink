@@ -1,5 +1,32 @@
-import type { UplinkApi } from '@uplink/api-client';
+import type { StaffApi, UplinkApi } from '@uplink/api-client';
 import type { HttpApi } from '@uplink/api-client/http';
+
+/**
+ * Named one by one: the samples load with the first call, so they cannot be spread. A new method
+ * must be put on one side or the other, or this does not compile.
+ */
+const STILL_SAMPLES = [
+  'getOverview',
+  'saveTour',
+  'changeTourStatus',
+  'listSubmissions',
+  'getSubmission',
+  'updateSubmission',
+  'listLeads',
+  'getLead',
+  'updateLead',
+  'listHomeSections',
+  'saveHomeSection',
+  'reorderHomeSections',
+  'listTeam',
+  'inviteStaff',
+  'updateStaff',
+  'sendPasswordLink',
+  'listActivity',
+] as const satisfies readonly (keyof StaffApi)[];
+
+const pick = <Api extends object, Name extends keyof Api>(api: Api, names: readonly Name[]) =>
+  Object.fromEntries(names.map((name) => [name, api[name]])) as Pick<Api, Name>;
 
 /**
  * What the API already serves (houses, areas and settings) comes from it; everything else stays on
@@ -9,7 +36,6 @@ import type { HttpApi } from '@uplink/api-client/http';
 export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
   public: sample.public,
   staff: {
-    ...sample.staff,
     listListings: http.staff.listListings,
     getListing: http.staff.getListing,
     createListing: http.staff.createListing,
@@ -30,5 +56,6 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     setAreaArchived: http.staff.setAreaArchived,
     getSettings: http.staff.getSettings,
     updateSettings: http.staff.updateSettings,
+    ...pick(sample.staff, STILL_SAMPLES),
   },
 });
