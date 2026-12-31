@@ -80,21 +80,24 @@ describe('readXml', () => {
       '<a>'.repeat(size / 3),
       `<a>${'<'.repeat(size)}`,
     ];
-    /** The quickest of a few runs, so a busy machine changes little. */
-    const quickest = (text: string) => {
-      const runs = Array.from({ length: 4 }, () => {
-        const start = performance.now();
-        codeOf(text);
-        return performance.now() - start;
-      });
-      return Math.min(...runs);
+    const timeOf = (text: string) => {
+      const start = performance.now();
+      codeOf(text);
+      return performance.now() - start;
     };
-    const short = texts(64 * 1024);
-    for (const [index, long] of texts(256 * 1024).entries()) {
-      // Four times the length: about 4 times as long, or 16 for a walk that starts over and over.
-      // Under a millisecond the clock says little, so that counts as one.
-      const before = Math.max(1, quickest(short[index] ?? ''));
-      expect(quickest(long) / before, `text ${String(index)}`).toBeLessThan(10);
+    /** The quickest of a few runs, so a busy machine changes little. */
+    const quickest = (text: string) => Math.min(...Array.from({ length: 4 }, () => timeOf(text)));
+    // The small pair first: a walk that is much too slow fails there, in seconds and not in minutes.
+    for (const size of [4 * 1024, 32 * 1024]) {
+      const short = texts(size);
+      for (const [index, long] of texts(16 * size).entries()) {
+        // 16 times the length: about 16 times as long, or 256 for a walk that starts over and over.
+        // Under a millisecond the clock says little, so that counts as one.
+        const limit = 64 * Math.max(1, quickest(short[index] ?? ''));
+        const time = timeOf(long);
+        const best = time < limit ? time : quickest(long);
+        expect(best, `text ${String(index)} of ${String(16 * size)}`).toBeLessThan(limit);
+      }
     }
   });
 });
