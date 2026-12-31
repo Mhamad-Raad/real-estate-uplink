@@ -17,17 +17,40 @@ export const mockGestures = () => ({
 });
 
 type StubPin = { readonly id: string };
+type Shown = [west: number, south: number, east: number, north: number];
 type StubMapProps = {
   readonly pins: readonly StubPin[];
   readonly selectedId: string | undefined;
   readonly onSelect: (id: string | undefined) => void;
+  readonly start?: { readonly zoom: number } | undefined;
+  readonly onMove?: (shown: Shown, isByHand: boolean) => void;
+  readonly onRestart?: () => void;
 };
 
-/** The map draws natively; this stand-in shows one button per pin it was given. */
-export const MockCityMap = ({ pins, selectedId, onSelect }: StubMapProps) => (
+/** What the map shows once a test drags it with `stub-map-drag`: a corner of Slemani. */
+export const mockDraggedTo: { shown: Shown } = {
+  shown: [45.4, 35.55, 45.45, 35.6],
+};
+
+/** Where the map flies by itself with `stub-map-fly`, as after a tap on a cluster. */
+export const mockFlownTo: { shown: Shown } = { shown: [45.44, 35.56, 45.46, 35.58] };
+
+/** The map draws natively; this stand-in shows a button per pin and one for each thing it reports. */
+export const MockCityMap = ({
+  pins,
+  selectedId,
+  onSelect,
+  start,
+  onMove,
+  onRestart,
+}: StubMapProps) => (
   <View testID="stub-map">
     <Text testID="stub-map-count">{String(pins.length)}</Text>
     <Text testID="stub-map-selected">{selectedId ?? ''}</Text>
+    <Text testID="stub-map-start">{start === undefined ? 'city' : 'part'}</Text>
+    <Pressable testID="stub-map-drag" onPress={() => onMove?.(mockDraggedTo.shown, true)} />
+    <Pressable testID="stub-map-fly" onPress={() => onMove?.(mockFlownTo.shown, false)} />
+    <Pressable testID="stub-map-restart" onPress={() => onRestart?.()} />
     {pins.map((pin) => (
       <Pressable
         key={pin.id}

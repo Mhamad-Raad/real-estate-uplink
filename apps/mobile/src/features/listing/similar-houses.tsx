@@ -57,11 +57,12 @@ const SimilarRow = ({
 export const SimilarHouses = ({ code, onOpen }: SimilarHousesProps) => {
   const { t } = useTranslation();
   const similar = useSimilarListings(code);
-  if (similar.isSuccess && similar.data.length === 0) return null;
+  if (similar.data?.length === 0) return null;
   return (
     <Section title={t('listing.similarTitle')}>
       {similar.isPending && <ListingCardSkeleton />}
-      {similar.isError && (
+      {/* Houses already shown stay when reading them again fails. */}
+      {similar.isError && similar.data === undefined && (
         <View style={styles.failed}>
           <AppText tone="text3">{t('listing.similarFailed')}</AppText>
           <Button
@@ -73,7 +74,7 @@ export const SimilarHouses = ({ code, onOpen }: SimilarHousesProps) => {
           />
         </View>
       )}
-      {similar.isSuccess && <SimilarRow items={similar.data} onOpen={onOpen} />}
+      {similar.data && <SimilarRow items={similar.data} onOpen={onOpen} />}
     </Section>
   );
 };

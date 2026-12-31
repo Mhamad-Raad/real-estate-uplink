@@ -1,30 +1,30 @@
 import { useTour } from '@uplink/api-client';
 import { listingCodeSchema } from '@uplink/contracts';
 import { space } from '@uplink/design-tokens';
-import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { leave } from '@/lib/leave';
 import { useLocale } from '@/lib/locale';
 import { readFailure } from '@/lib/read-failure';
 import { AlwaysDark } from '@/lib/theme';
 import { EmptyState, ErrorState, IconButton, LogoGridLoader, OfflineBanner } from '@/ui';
 import { TourStage } from '../tour-stage';
 import { PANORAMA_BACKGROUND } from '../tour-view';
+import { useLeaveTour } from '../use-leave-tour';
 
 type WaitingProps = {
-  /** Where Close goes when a link opened the tour and nothing is behind it. */
-  readonly exit: Href;
+  /** The house of the tour, or null when the link has a broken code. */
+  readonly code: string | null;
   readonly children: ReactNode;
 };
 
 /** Before the tour arrives: the dark room, a loader or a message, and always a way out. */
-const Waiting = ({ exit, children }: WaitingProps) => {
+const Waiting = ({ code, children }: WaitingProps) => {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useLeaveTour(code);
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.screen, styles.centered]}>
@@ -33,9 +33,7 @@ const Waiting = ({ exit, children }: WaitingProps) => {
         <IconButton
           icon="close"
           label={t('actions.close')}
-          onPress={() => {
-            leave(router, exit);
-          }}
+          onPress={close}
           surface="none"
           testID="tour-close"
         />
@@ -54,12 +52,11 @@ const TourContent = ({ code }: { readonly code: string }) => {
   const { t } = useTranslation();
   const locale = useLocale();
   const tour = useTour(code, locale);
-  const house: Href = { pathname: '/house/[code]', params: { code } };
   if (tour.data) return <TourStage key={code} code={code} tour={tour.data} />;
   if (tour.isError) {
     const failure = readFailure(tour.error);
     return (
-      <Waiting exit={house}>
+      <Waiting code={code}>
         {failure === 'missing' ? (
           <Missing />
         ) : (
@@ -72,7 +69,7 @@ const TourContent = ({ code }: { readonly code: string }) => {
     );
   }
   return (
-    <Waiting exit={house}>
+    <Waiting code={code}>
       <View testID="tour-loading">
         <LogoGridLoader delay={0} label={t('tour.loading')} />
       </View>
@@ -92,7 +89,7 @@ export const TourScreen = () => {
       {parsed.success ? (
         <TourContent code={parsed.data} />
       ) : (
-        <Waiting exit="/">
+        <Waiting code={null}>
           <Missing />
         </Waiting>
       )}

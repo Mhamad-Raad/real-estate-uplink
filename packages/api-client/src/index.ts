@@ -13,10 +13,13 @@ export type {
 export { queryKeys } from './query-keys.ts';
 export {
   createQueryClient,
+  shouldRetry,
   UplinkApiProvider,
   useForgetAnswers,
   useUplinkApi,
 } from './react/provider.tsx';
+/** What decides when loaded data refreshes. A browser tells them itself; the phone app has to. */
+export { focusManager, onlineManager } from '@tanstack/react-query';
 export * from './react/photographer-hooks.ts';
 export * from './react/public-hooks.ts';
 export { useDropTakenListing } from './react/record-cache.ts';

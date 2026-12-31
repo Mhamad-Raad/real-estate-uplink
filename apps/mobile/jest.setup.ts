@@ -3,6 +3,13 @@ import { setUpTests } from 'react-native-reanimated';
 // The native side does not exist in tests. The storage library then uses its in-memory version.
 jest.mock('react-native-nitro-modules', () => ({ NitroModules: {} }));
 
+// The root layout listens to the network. A phone that says nothing counts as online.
+jest.mock('expo-network', () => ({
+  useNetworkState: () => ({}),
+  addNetworkStateListener: () => ({ remove: () => undefined }),
+  getNetworkStateAsync: () => Promise.resolve({}),
+}));
+
 setUpTests();
 
 // The first test of a file also loads and compiles the app, which takes long on a busy CI machine.

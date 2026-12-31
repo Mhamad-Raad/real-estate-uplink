@@ -36,6 +36,8 @@ const mockRouter = {
   replace: jest.fn(),
   canGoBack: jest.fn(() => true),
 };
+/** The page under the tour. */
+const mockBehind = { name: 'house/[code]/index' };
 const mockNetwork = { isConnected: true, isInternetReachable: true };
 const mockParams = { code: '' };
 /** Another screen opens over the tour. */
@@ -68,6 +70,7 @@ jest.mock('react-native-webview', () => ({
 }));
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useNavigation: () => ({ getState: () => ({ index: 1, routes: [mockBehind, { name: 'tour' }] }) }),
   useLocalSearchParams: () => mockParams,
   useFocusEffect: (effect: () => () => void) => {
     mockUseEffect(() => {
@@ -136,6 +139,7 @@ beforeEach(() => {
   storage.clearAll();
   jest.clearAllMocks();
   mockRouter.canGoBack.mockReturnValue(true);
+  mockBehind.name = 'house/[code]/index';
 });
 
 describe('TourScreen', () => {
@@ -311,8 +315,8 @@ describe('TourScreen', () => {
     expect(mockPage.mounts).toBe(2);
   });
 
-  it('goes to the house page on Close when a link opened the tour', async () => {
-    mockRouter.canGoBack.mockReturnValue(false);
+  it('goes to the house page on Close when a link opened the tour over Home', async () => {
+    mockBehind.name = '(tabs)';
     await showFirstRoom();
     await fireEvent.press(screen.getByTestId('tour-close'));
     expect(mockRouter.back).not.toHaveBeenCalled();

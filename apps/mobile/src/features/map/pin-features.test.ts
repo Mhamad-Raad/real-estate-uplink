@@ -1,23 +1,19 @@
 import { LOCALES } from '@uplink/i18n';
 import { mapLabel, pinFeatures } from './pin-features';
-import type { MapPin } from './sample-pins';
+import type { PricePin } from './shapes';
 
-const pins: MapPin[] = [
+const pins: PricePin[] = [
   {
     id: 'slemani-0',
-    code: 'UPL-0001',
     lngLat: [45.43, 35.56],
     price: { amount: 12_000_000, currency: 'USD' },
-    type: 'house',
-    bedrooms: 3,
+    precision: 'exact',
   },
   {
     id: 'slemani-1',
-    code: 'UPL-0002',
     lngLat: [45.44, 35.57],
     price: { amount: 150_000_000, currency: 'IQD' },
-    type: 'apartment',
-    bedrooms: 2,
+    precision: 'approximate',
   },
 ];
 
@@ -29,6 +25,15 @@ describe('pinFeatures', () => {
       [45.44, 35.57],
     ]);
     expect(features.map(({ properties }) => properties.id)).toEqual(['slemani-0', 'slemani-1']);
+  });
+
+  it('says which places are only approximate, for the soft circle', () => {
+    const { features } = pinFeatures(pins, 'en');
+    expect(features.map(({ properties }) => properties.precision)).toEqual([
+      'exact',
+      'approximate',
+    ]);
+    expect(features[1]?.properties.radius).toBeCloseTo(19.3, 1);
   });
 
   it('labels prices short, in the language, without direction marks', () => {

@@ -145,12 +145,12 @@ describe('legal pages', () => {
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
-  it('goes to Settings when a link opened the page with nothing behind it', async () => {
+  it('goes Home when a link opened the page with nothing behind it', async () => {
     mockRouter.back.mockClear();
     mockRouter.canGoBack.mockReturnValueOnce(false);
     await show(<PrivacyScreen />);
     await fireEvent.press(screen.getByTestId('top-bar-back'));
-    expect(mockRouter.replace).toHaveBeenCalledWith('/settings');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });
