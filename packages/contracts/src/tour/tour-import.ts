@@ -11,6 +11,12 @@ export const PANO_XML_MAX_BYTES = 2 * 1024 * 1024;
 /** The largest body of the one route that takes it: the text again as JSON, with its escapes. */
 export const TOUR_IMPORT_MAX_BODY_BYTES = 3 * 1024 * 1024;
 
+/**
+ * The largest body of a tour save. Far above a real tour (25 rooms are about 40 KB), and above what
+ * other writes may send.
+ */
+export const TOUR_SAVE_MAX_BODY_BYTES = 1024 * 1024;
+
 /** Tile files one import may ask for, all rooms together; a tour of 25 rooms has about 3,000. */
 export const TOUR_IMPORT_MAX_FILES = 20_000;
 

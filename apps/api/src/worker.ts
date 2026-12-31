@@ -16,7 +16,7 @@ import { pruneRateLimits } from './shared/infrastructure/postgres-rate-limit-sto
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { createSmtpMailer } from './shared/infrastructure/smtp-mailer.ts';
 import { systemClock } from './shared/kernel/clock.ts';
-import { wireMediaWorker } from './media-wiring.ts';
+import { wireFileWorker } from './media-wiring.ts';
 
 const TICK_MS = 60_000;
 // A job still running when the process stops is tried again once it expires (PLAN §5).
@@ -31,8 +31,8 @@ const start = async (env: Env) => {
   const boss = createJobQueue({ url: env.DATABASE_URL, service: 'worker', logger });
   await boss.start();
   await ensureMediaQueues(boss);
-  const media = wireMediaWorker({ db, env, boss, background, clock: systemClock, logger });
-  await workMediaQueues(boss, media, logger);
+  const files = wireFileWorker({ db, env, boss, background, clock: systemClock, logger });
+  await workMediaQueues(boss, files, logger);
   // The job queue runs the feature jobs; the loop keeps the clean-ups.
   const jobs: Job[] = [
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
@@ -41,7 +41,13 @@ const start = async (env: Env) => {
     {
       id: 'media.pruneAbandonedUploads',
       run: async () => {
-        await media.pruneAbandonedUploads();
+        await files.pruneAbandonedUploads();
+      },
+    },
+    {
+      id: 'tours.expireImports',
+      run: async () => {
+        await files.expireTourImports();
       },
     },
     { id: 'media.reportDeadPurges', run: createReportDeadPurges(boss, logger) },

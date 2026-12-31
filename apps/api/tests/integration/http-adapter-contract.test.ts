@@ -24,7 +24,7 @@ const PASSWORD = 'a contract pass phrase';
 let routes: Awaited<ReturnType<typeof listingDatabase>> | undefined;
 beforeAll(async () => {
   routes = await listingDatabase('http_adapter_contract', {
-    mediaOf: (db) => Promise.resolve(mediaRowsOnly(db)),
+    filesOf: (db) => Promise.resolve(mediaRowsOnly(db)),
   });
 });
 afterAll(async () => {

@@ -42,7 +42,7 @@ export const seededDatabase = async (
     logger: memoryLogger().logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, { now: () => SAMPLE_EPOCH }, inMemoryMedia().useCases),
+    useCases: createUseCases(db, { now: () => SAMPLE_EPOCH }, inMemoryMedia().fileUseCases),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
     resolveActor: (c) => Promise.resolve(c.req.header('X-Test-Staff') === 'owner' ? OWNER : null),

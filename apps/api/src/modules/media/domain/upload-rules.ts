@@ -1,5 +1,5 @@
 import { MediaRuleError } from './media-errors.ts';
-import type { ContentType, MediaKind } from './media.ts';
+import { ROOM_PACK_TYPE, type ContentType, type MediaKind } from './media.ts';
 
 const MIB = 1024 * 1024;
 
@@ -11,6 +11,10 @@ export const UPLOAD_LIMITS: Readonly<
   panorama: { types: ['image/jpeg', 'image/png', 'image/webp'], maxBytes: 80 * MIB },
   document: { types: ['application/pdf', 'image/jpeg', 'image/png'], maxBytes: 20 * MIB },
 };
+
+/** Whether the worker opens this type for this kind. Rooms also come packed, from a tour import. */
+export const isTypeOfKind = (kind: MediaKind, type: ContentType) =>
+  UPLOAD_LIMITS[kind].types.includes(type) || (kind === 'panorama' && type === ROOM_PACK_TYPE);
 
 /** How many files of a kind one house may hold, failed ones not counted. */
 export const MAX_FILES: Readonly<Record<MediaKind, number>> = {

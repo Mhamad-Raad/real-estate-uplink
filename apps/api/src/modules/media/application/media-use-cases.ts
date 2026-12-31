@@ -16,6 +16,7 @@ import type {
   MediaJobs,
   MediaListings,
   MediaRepository,
+  RoomPacks,
   UploadStorage,
 } from './ports.ts';
 import { createRenewUpload } from './renew-upload.ts';
@@ -51,7 +52,11 @@ export type MediaUseCases = ReturnType<typeof createMediaUseCases>;
 
 /** What the worker does with them. */
 export const createMediaWorkerJobs = (
-  dependencies: MediaDependencies & { readonly images: ImageProcessor; readonly logger: Logger },
+  dependencies: MediaDependencies & {
+    readonly images: ImageProcessor;
+    readonly logger: Logger;
+    readonly roomPacks: RoomPacks;
+  },
 ) => ({
   processMedia: createProcessMedia(dependencies),
   failMedia: createFailMedia(dependencies),
