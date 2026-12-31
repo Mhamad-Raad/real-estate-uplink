@@ -26,7 +26,6 @@ export const dashboardShell = {
       signOut: 'Sign out',
       signOutFailed: 'Could not sign out. Check the connection and try again.',
     },
-    soon: { title: 'This part is coming soon', body: 'We build it in the next step.' },
     notFound: {
       title: 'This page does not exist',
       body: 'The link is wrong or the page was removed.',

@@ -78,6 +78,10 @@ export const dashboardHomeSections = {
     hiddenNow: '{{title}} is hidden from the app',
     reordered: 'New order saved',
     conflict: 'Someone else changed this first. It now shows their version; try again.',
+    conflictTitle: 'Someone else changed this section first',
+    conflictBody:
+      'What you typed is still here. Reload to see their version, then make your changes again.',
+    reload: 'Reload',
     failed: 'That did not work. Check your connection and try again.',
     emptyTitle: 'No sections yet',
     emptyBody: 'Add a section to fill the home screen of the app.',

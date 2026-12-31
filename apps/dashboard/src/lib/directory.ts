@@ -5,7 +5,7 @@ import { pickText } from '@uplink/contracts';
 import { useMemo } from 'react';
 import { useLocale } from './use-locale';
 
-/** Team members by id, all of them, and the ones work can go to (active only). Names are people's own. */
+/** The team, names by id, and who work can go to. Names are people's own. */
 export const useMembers = () => {
   const team = useTeam();
   return useMemo(() => {
@@ -13,7 +13,6 @@ export const useMembers = () => {
     const byId = new Map(members.map((member) => [member.id, member]));
     return {
       all: members,
-      active: members.filter(({ isActive }) => isActive),
       nameOf: (id: string | null) => (id === null ? undefined : byId.get(id)?.name),
       /** Who work can go to: active members, plus the current assignee even when switched off. */
       choicesFor: (current: string | null) =>

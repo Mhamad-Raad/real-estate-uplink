@@ -71,8 +71,8 @@ export const MemberRow = (props: MemberRowProps) => {
   const writes = useChange(props);
   return (
     <TableRow>
-      <TableCell dir="auto" className="text-body-strong">
-        {member.name}
+      <TableCell className="text-body-strong">
+        <span dir="auto">{member.name}</span>
       </TableCell>
       <TableCell>
         <span dir="ltr">{member.email}</span>
