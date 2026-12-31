@@ -719,10 +719,10 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   on links, Back, Forward, reload and close (`instrumentation-client.ts` must stay, it puts our `popstate`
   listener before the router's). It does not see `router.push`; ask before calling that.
 - Dashboard forms on a versioned record keep the version they were read from and show `ReloadNote` (`src/ui`)
-  on a conflict; what was typed stays until Reload (house editor, company settings, area editor). When the
-  note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
+  on a conflict; what was typed stays until Reload (house, company settings, area and
+  home section editors, lead notes). When the note goes, it hands the keyboard to the first field of its form or `data-reload-scope` part.
 - The house and tour editors stay open for typing while a save runs: later edits stay as new changes on top
-  of what was saved. The settings and area forms switch their fields off instead.
+  of what was saved. The settings, area and home section forms switch their fields off instead.
 - A refused write names its rule in `details.rule`. The codes are in contracts (`areaRuleCodes`,
   `settingsRuleCodes`), `refusedRuleOf` reads them and the words are in `dashboardAreas.rules` and
   `dashboardSettings.rules`.
@@ -736,7 +736,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   while the page is open. It goes out with the other sample switches.
 - Dashboard writes send the version read, one change at a time (controls wait while a save runs), and
   explain a conflict through `writeErrorOf` (`src/lib/write-error.ts`); after a conflict the list is
-  read again. The activity log stores money as `"<smallest unit> <currency>"`.
+  read again. The activity log stores money as `"<smallest unit> <currency>"`. A new field in the log needs its
+  words in `dashboardActivity.fields` and `change-words.ts`, and its write in `recorded-fields.test.ts`.
+- The dashboard finds a house by its code through `useHouseByCode` (`src/lib`): looking, found, missing or
+  failed. Where a field handles Enter itself (`manual-houses.tsx`), ignore Enter while
+  it looks; in a real form the busy `Button` stops the send.
 - The "Act as (sample)" switch and `window.uplinkSampleControls` ship with the sample adapter; take both
   out when the real API and sign-in replace it.
 - Kurdish and Arabic words of the dashboard tours, submissions, leads, home sections, areas, team,

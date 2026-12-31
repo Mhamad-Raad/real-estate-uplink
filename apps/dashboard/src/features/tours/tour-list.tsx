@@ -11,7 +11,7 @@ import {
   buttonStyles,
   EmptyState,
   ErrorState,
-  Skeleton,
+  LoadingRows,
   Table,
   TableBody,
   TableCell,
@@ -23,29 +23,12 @@ import {
 
 const ALL = {};
 
-const LoadingRows = () => (
-  <div aria-hidden className="flex flex-col gap-2">
-    {[0, 1, 2, 3, 4, 5].map((row) => (
-      <Skeleton key={row} className="h-10" />
-    ))}
-  </div>
-);
-
 /** Every house with whether it has a tour, and the way into its editor. */
 export const TourList = () => {
   const { t } = useTranslation();
   const locale = useLocale();
   const listings = useStaffListings(ALL);
-  if (listings.isPending) {
-    return (
-      <div aria-busy>
-        <span role="status" className="sr-only">
-          {t('states.loading')}
-        </span>
-        <LoadingRows />
-      </div>
-    );
-  }
+  if (listings.isPending) return <LoadingRows />;
   if (listings.data === undefined) return <ErrorState onRetry={() => void listings.refetch()} />;
   const rows = listings.data.pages.flatMap(({ items }) => items);
   if (rows.length === 0) {
@@ -75,7 +58,9 @@ export const TourList = () => {
               <TableCell className="font-mono whitespace-nowrap">
                 {isolateLtr(listing.code)}
               </TableCell>
-              <TableCell dir="auto">{pickText(listing.title, locale)}</TableCell>
+              <TableCell>
+                <span dir="auto">{pickText(listing.title, locale)}</span>
+              </TableCell>
               <TableCell>
                 <Badge tone={listing.tourId === null ? 'neutral' : 'accent'}>
                   {t(

@@ -1,10 +1,11 @@
 'use client';
 
-import { useStaffListings, useStaffTour } from '@uplink/api-client';
+import { useStaffTour } from '@uplink/api-client';
 import { listingCodeSchema, type StaffListing } from '@uplink/contracts';
 import { isolateLtr } from '@uplink/i18n';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
+import { useHouseByCode } from '@/lib/use-house-by-code';
 import { buttonStyles, EmptyState, ErrorState, PageHeader, Skeleton } from '@/ui';
 import { TourWorkspace } from './tour-workspace';
 
@@ -102,29 +103,26 @@ const NotFound = ({ title }: { readonly title: string }) => {
   );
 };
 
-const FindListing = ({ code, title }: { readonly code: string; readonly title: string }) => {
-  const listings = useStaffListings({ q: code });
-  if (listings.isPending) return <Loading title={title} />;
-  if (listings.data === undefined) {
-    return (
-      <>
-        <PageHeader title={title} />
-        <ErrorState onRetry={() => void listings.refetch()} />
-      </>
-    );
-  }
-  const listing = listings.data.pages
-    .flatMap(({ items }) => items)
-    .find((item) => item.code === code);
-  if (!listing) return <NotFound title={title} />;
-  return <ListingTour listing={listing} title={title} />;
-};
-
 /** Finds the house by the code in the address, then opens its tour. */
 export const TourEditorScreen = ({ code }: { readonly code: string }) => {
   const { t } = useTranslation();
   const title = t('dashboardTours.editorTitle', { code: isolateLtr(code) });
-  // A code that cannot exist is not worth a search.
-  if (!listingCodeSchema.safeParse(code).success) return <NotFound title={title} />;
-  return <FindListing code={code} title={title} />;
+  const lookup = useHouseByCode(listingCodeSchema.safeParse(code).success ? code : undefined);
+  switch (lookup.status) {
+    case 'looking':
+      return <Loading title={title} />;
+    case 'failed':
+      return (
+        <>
+          <PageHeader title={title} />
+          <ErrorState onRetry={lookup.retry} />
+        </>
+      );
+    case 'found':
+      return <ListingTour listing={lookup.house} title={title} />;
+    // A code that cannot exist is not worth a search.
+    case 'idle':
+    case 'missing':
+      return <NotFound title={title} />;
+  }
 };

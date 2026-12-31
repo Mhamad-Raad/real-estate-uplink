@@ -7,17 +7,23 @@ import Link from 'next/link';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buttonStyles, cn, ErrorState, focusRing, Skeleton } from '@/ui';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 
 const SHOWN = 6;
 
 /** Houses and tours are known by their code, so their line links to the page that edits them. */
 const EntryLabel = ({ entry }: { readonly entry: ActivityEntry }) => {
+  // The settings are one record; its stored label is not a word for people.
+  if (entry.entity === 'settings') return null;
   const isCode = listingCodeSchema.safeParse(entry.entityLabel).success;
   if (!isCode) return <span>{isolate(entry.entityLabel)}</span>;
   const code = encodeURIComponent(entry.entityLabel);
   const label = isolateLtr(entry.entityLabel);
-  const linkStyles = cn('text-accent underline-offset-4 hover:underline', focusRing);
+  // Taller than its line, for a thumb, without moving the lines apart.
+  const linkStyles = cn(
+    '-my-2.5 inline-block py-2.5 text-accent underline-offset-4 hover:underline',
+    focusRing,
+  );
   switch (entry.entity) {
     case 'listing':
       return (
@@ -38,7 +44,7 @@ const EntryLabel = ({ entry }: { readonly entry: ActivityEntry }) => {
 
 const Entry = ({ entry }: { readonly entry: ActivityEntry }) => {
   const { t } = useTranslation();
-  const locale = useUiLocale();
+  const locale = useLocale();
   return (
     <li className="flex flex-col gap-1 py-3">
       <span className="text-body-strong">
