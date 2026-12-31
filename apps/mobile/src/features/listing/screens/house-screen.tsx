@@ -53,10 +53,12 @@ const HouseLoader = ({
   readonly navigation: HouseNavigation & { readonly onBrowse: () => void };
 }) => {
   const house = useListing(code);
-  useEndFlight(code, house.isError);
-  if (house.isPending) return <HouseSkeleton />;
   // A house already on screen stays when reading it again fails, unless it is gone.
-  if (house.isError && (!house.data || readFailure(house.error) === 'missing')) {
+  const isGone = house.isError && readFailure(house.error) === 'missing';
+  const hasNothing = house.isError && (house.data === undefined || isGone);
+  useEndFlight(code, hasNothing);
+  if (house.isPending) return <HouseSkeleton />;
+  if (hasNothing) {
     return (
       <Message
         kind={readFailure(house.error)}
@@ -78,7 +80,7 @@ const houseNavigation = (router: Router, onOpenHouse: (code: string) => void, co
     leave(router, '/');
   },
   onBrowse: () => {
-    router.navigate('/');
+    router.dismissTo('/');
   },
   onTour: () => {
     router.push({ pathname: '/house/[code]/tour', params: { code } });

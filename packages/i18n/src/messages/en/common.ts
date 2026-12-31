@@ -22,7 +22,6 @@ export const common = {
     sentBody: 'We will contact you soon.',
     offline: 'You are offline. This is the last information we have.',
   },
-  building: { title: 'We are building this screen', body: 'It will be ready soon.' },
   types: { house: 'House', apartment: 'Apartment', farm: 'Farm' },
   deal: { buy: 'Buy', installments: 'Installments', rent: 'Rent' },
   status: { new: 'New', reserved: 'Reserved', sold: 'Sold', rented: 'Rented' },

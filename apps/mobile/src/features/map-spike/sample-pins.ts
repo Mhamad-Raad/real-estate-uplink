@@ -1,19 +1,13 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
 import type { Money, PropertyType } from '@uplink/contracts';
+import type { PricePin } from '../map';
 import { CITIES, CITY_IDS, type CityId } from './cities';
 import { between, gaussian, seededRandom, seedFrom, type Random } from './seeded-random';
 
 export const SAMPLE_PINS_PER_CITY = 500;
 
-/** What the map needs to draw a pin: where it is and what it costs. */
-export type PricePin = {
-  readonly id: string;
-  readonly lngLat: LngLat;
-  readonly price: Money;
-};
-
 /** A made-up pin for the spike, with what its card shows. */
-export type MapPin = PricePin & {
+export type SamplePin = PricePin & {
   readonly code: string;
   readonly type: PropertyType;
   readonly bedrooms: number;
@@ -56,7 +50,7 @@ const samplePlace = (random: Random, cityId: CityId, neighbourhoods: readonly Ln
 };
 
 /** Made-up houses spread like a real city: dense neighbourhoods and some on the edges. */
-export const samplePins = (cityId: CityId, count = SAMPLE_PINS_PER_CITY): readonly MapPin[] => {
+export const samplePins = (cityId: CityId, count = SAMPLE_PINS_PER_CITY): readonly SamplePin[] => {
   const random = seededRandom(seedFrom(cityId));
   const [lng, lat] = CITIES[cityId].center;
   const neighbourhoods = Array.from({ length: NEIGHBOURHOODS }, (): LngLat => [
@@ -68,6 +62,7 @@ export const samplePins = (cityId: CityId, count = SAMPLE_PINS_PER_CITY): readon
     id: `${cityId}-${index}`,
     code: `UPL-${String(firstCode + index).padStart(4, '0')}`,
     lngLat: samplePlace(random, cityId, neighbourhoods),
+    precision: 'exact',
     price: samplePrice(random),
     type: sampleType(random),
     bedrooms: 1 + Math.floor(random() * 6),

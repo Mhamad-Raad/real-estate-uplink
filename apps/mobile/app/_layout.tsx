@@ -13,15 +13,20 @@ import { createAppQueryClient, keepAppConfig } from '@/lib/app-config-copy';
 import { provideBundledMedia } from '@/lib/bundled-media';
 import { isKitEnabled } from '@/lib/kit-enabled';
 import { translator } from '@/lib/locale';
+import { refreshWithThePhone } from '@/lib/refresh-with-the-phone';
 import { applyStoredAppearance, useTheme } from '@/lib/theme';
 import { appApi, sampleMedia } from '@/mocks';
 import { sheetOptions, ToastProvider } from '@/ui';
 
+refreshWithThePhone();
 applyStoredAppearance();
 // The only place that knows the sample data: all of it, or, with `EXPO_PUBLIC_API_URL`, only what the
 // API does not serve yet. Iteration 5 leaves the real API alone here and drops the pictures.
 const api = keepAppConfig(appApi);
 provideBundledMedia(sampleMedia);
+
+/** A link that starts the app opens over Home, so a sheet is a sheet and there is always a way back. */
+export const unstable_settings = { anchor: '(tabs)' };
 
 const navigationTheme = ({ scheme, color }: Theme) => {
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -80,6 +85,8 @@ const AppStack = ({ theme }: { readonly theme: Theme }) => {
         <Stack.Screen name="about" />
         <Stack.Screen name="privacy" />
         <Stack.Screen name="terms" />
+        {/* Named here, or a wrong address would get past the first launch and the update screen. */}
+        <Stack.Screen name="+not-found" />
       </Stack.Protected>
       <Stack.Protected guard={isOpen && isKitEnabled}>
         <Stack.Screen name="kit/index" />

@@ -2,7 +2,8 @@ import { radius, space } from '@uplink/design-tokens';
 import type { RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText, Chip, Glass } from '@/ui';
-import type { CityMapHandle, MapPin, OpenedCluster } from '../map';
+import type { CityMapHandle, OpenedCluster } from '../map';
+import type { SamplePin } from './sample-pins';
 import { TEAM_WORDS } from './team-words';
 
 /** What the last cluster opening did: the cluster, `none` when nothing could be opened, or nothing yet. */
@@ -11,7 +12,7 @@ export type ClusterReadout = OpenedCluster | 'none' | null;
 type MapSpikeControlsProps = {
   readonly map: RefObject<CityMapHandle | null>;
   /** The house "Open a house" shows. Fixed by the seeded data, so every run opens the same one. */
-  readonly pin: MapPin | undefined;
+  readonly pin: SamplePin | undefined;
   readonly readout: ClusterReadout;
   readonly onNoCluster: () => void;
 };
