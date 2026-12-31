@@ -15,8 +15,11 @@ export const useHouseByCode = (code: string | undefined): HouseLookup => {
     enabled: code !== undefined,
   });
   if (code === undefined) return { status: 'idle' };
-  if (listings.isPending) return { status: 'looking' };
-  if (listings.data === undefined) {
+  const house = listings.data?.pages[0]?.items[0];
+  if (house !== undefined) return { status: 'found', house };
+  // An old "no such house" may be cached: it counts only once it was asked again.
+  if (listings.isPending || listings.isFetching) return { status: 'looking' };
+  if (listings.isError) {
     return {
       status: 'failed',
       retry: () => {
@@ -24,6 +27,5 @@ export const useHouseByCode = (code: string | undefined): HouseLookup => {
       },
     };
   }
-  const house = listings.data.pages[0]?.items[0];
-  return house === undefined ? { status: 'missing' } : { status: 'found', house };
+  return { status: 'missing' };
 };
