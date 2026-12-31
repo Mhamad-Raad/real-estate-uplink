@@ -44,8 +44,9 @@ const CityMapView = ({
   const { t } = useTranslation();
   const { color } = useTheme();
   const locale = useLocale();
-  const { map, camera, source, onPinsPress } = useMapActions({
+  const { map, camera, source, onPinsPress, onMapPress } = useMapActions({
     ref,
+    pins,
     selectedId,
     onSelect,
     onClusterOpen,
@@ -79,9 +80,7 @@ const CityMapView = ({
         logo={false}
         compass={false}
         touchPitch={false}
-        onPress={() => {
-          onSelect(undefined);
-        }}
+        onPress={onMapPress}
         onRegionDidChange={({ nativeEvent: { bounds, userInteraction } }) => {
           onMove?.(bounds, userInteraction);
         }}

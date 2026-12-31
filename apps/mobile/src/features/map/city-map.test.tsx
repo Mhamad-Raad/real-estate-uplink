@@ -14,6 +14,7 @@ import { LOAD_TIMEOUT_MS } from './use-map-load';
 const mockUseImperativeHandle = useImperativeHandle;
 const mockCamera = { jumpTo: jest.fn(), easeTo: jest.fn() };
 type MapEvents = {
+  readonly onPress: () => void;
   readonly onDidFinishRenderingMapFully: () => void;
   readonly onDidFailLoadingMap: () => void;
   readonly onRegionDidChange: (event: {
@@ -191,6 +192,117 @@ describe('CityMap', () => {
     await tap({ cluster: true, cluster_id: 3, point_count: 2 });
     expect(onSelect).toHaveBeenLastCalledWith(undefined);
     expect(mockCamera.easeTo).toHaveBeenCalledWith(expect.objectContaining({ zoom: 16 }));
+  });
+
+  describe('a cluster answer that comes late', () => {
+    /** Taps a cluster, does something else, and only then lets the map answer. */
+    const answerAfter = async (
+      meanwhile: (view: Awaited<ReturnType<typeof show>>, onSelect: jest.Mock) => Promise<unknown>,
+      zoom = 16,
+    ) => {
+      let answer: (zoom: number) => void = () => undefined;
+      mockSource.getClusterExpansionZoom.mockReturnValueOnce(
+        new Promise<number>((resolve) => {
+          answer = resolve;
+        }),
+      );
+      mockSource.getClusterLeaves.mockResolvedValue([
+        leaf('slemani-1', [45.4, 35.5]),
+        leaf('slemani-2', [45.4, 35.5]),
+      ]);
+      const onSelect = jest.fn();
+      const view = await show(
+        <CityMap city={CITIES.slemani} pins={pins} selectedId={undefined} onSelect={onSelect} />,
+      );
+      await tap({ cluster: true, cluster_id: 3, point_count: 2 });
+      await meanwhile(view, onSelect);
+      onSelect.mockClear();
+      mockCamera.easeTo.mockClear();
+      await act(async () => {
+        answer(zoom);
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
+      });
+      return onSelect;
+    };
+
+    it.each([
+      ['opens a house', 16],
+      ['moves the map', 14],
+    ])('is dropped after a tap on a pin, when it %s', async (_, zoom) => {
+      const onSelect = await answerAfter(() => tap({ id: 'slemani-4' }), zoom);
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(mockCamera.easeTo).not.toHaveBeenCalled();
+    });
+
+    it('is dropped after a tap on the map', async () => {
+      const onSelect = await answerAfter(async (_, selected) => {
+        await act(async () => {
+          mockMap.events?.onPress();
+          await Promise.resolve();
+        });
+        expect(selected).toHaveBeenLastCalledWith(undefined);
+      });
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('is dropped after a tap on another cluster', async () => {
+      const onSelect = await answerAfter(async () => {
+        mockSource.getClusterExpansionZoom.mockResolvedValueOnce(13);
+        await tap({ cluster: true, cluster_id: 4, point_count: 5 });
+        expect(mockCamera.easeTo).toHaveBeenCalledTimes(1);
+      });
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('is dropped when the map got new pins', async () => {
+      const onSelect = await answerAfter((view, selected) =>
+        view.rerender(
+          inApp(
+            <CityMap
+              city={CITIES.slemani}
+              pins={pins.slice(0, 2)}
+              selectedId={undefined}
+              onSelect={selected}
+            />,
+          ),
+        ),
+      );
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('is dropped when another card was opened or closed meanwhile', async () => {
+      const onSelect = await answerAfter((view, selected) =>
+        view.rerender(
+          inApp(
+            <CityMap
+              city={CITIES.slemani}
+              pins={pins}
+              selectedId="slemani-4"
+              onSelect={selected}
+            />,
+          ),
+        ),
+      );
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it('still counts when the map only drew again', async () => {
+      const onSelect = await answerAfter((view, selected) =>
+        view.rerender(
+          inApp(
+            <CityMap
+              city={CITIES.slemani}
+              pins={pins}
+              selectedId={undefined}
+              onSelect={selected}
+            />,
+          ),
+        ),
+      );
+      expect(onSelect).toHaveBeenLastCalledWith('slemani-1');
+    });
   });
 
   describe('a tap inside a soft circle', () => {
