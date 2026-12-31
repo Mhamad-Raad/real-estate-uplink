@@ -1,5 +1,11 @@
 -- No tour was ever made but the samples': their rooms were kept without the images' keys. They go, and
--- seeding again adds them whole. A tour of any other house would stop this migration below.
+-- seeding again adds them whole. A tour of any other house would lose its images here, so it stops
+-- the migration instead.
+DO $$ BEGIN
+	IF EXISTS (SELECT FROM "tours" t JOIN "listings" l ON l."id" = t."listing_id" WHERE NOT l."is_sample") THEN
+		RAISE EXCEPTION 'A house that is not a sample has a tour, whose images this migration cannot keep';
+	END IF;
+END $$;--> statement-breakpoint
 DELETE FROM "tours" WHERE "listing_id" IN (SELECT "id" FROM "listings" WHERE "is_sample");--> statement-breakpoint
 DELETE FROM "media" WHERE "kind" = 'panorama' AND "storage_key" LIKE 'samples/panoramas/%';--> statement-breakpoint
 CREATE TYPE "public"."tour_import_status" AS ENUM('running', 'finished', 'cancelled', 'expired');--> statement-breakpoint
