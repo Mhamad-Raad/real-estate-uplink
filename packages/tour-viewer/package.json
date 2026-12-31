@@ -33,9 +33,9 @@
     "@uplink/design-tokens": "workspace:*"
   },
   "devDependencies": {
-    "@types/jsdom": "^30.0.0",
     "@types/node": "catalog:",
     "@uplink/config": "workspace:*",
+    "@uplink/pano2vr": "workspace:*",
     "eslint": "catalog:",
     "jsdom": "^31.3.0",
     "sharp": "^0.35.6",

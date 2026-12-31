@@ -1,13 +1,14 @@
 import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parsePanoXml } from '@uplink/pano2vr';
+import { FIXTURE_XML } from '@uplink/pano2vr/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { checkTiles, tileFile } from '../../scripts/pano2vr/cube-faces.ts';
+import { checkTiles, insideExport } from '../../scripts/pano2vr/cube-faces.ts';
 import { importPano2vr } from '../../scripts/pano2vr/import-tour.ts';
 import { coverNadir } from '../../scripts/pano2vr/nadir.ts';
-import { parsePanoXml } from '../../scripts/pano2vr/pano-xml.ts';
 import { createImage } from '../../scripts/pano2vr/projection.ts';
-import { FIXTURE_XML, writeFixtureExport } from './fixture.ts';
+import { writeFixtureExport } from './fixture.ts';
 
 const OPTIONS = {
   mediaUrl: 'http://127.0.0.1:8790/private/house-9',
@@ -57,7 +58,7 @@ describe('tiles', () => {
     await unlink(tile);
     await symlink(outside, tile);
     try {
-      expect(() => tileFile(exportDir, firstRoom(), 0, 0, 0)).toThrow(/leaves the export folder/);
+      expect(() => insideExport(exportDir, FIRST_TILE)).toThrow(/leaves the export folder/);
     } finally {
       await unlink(tile);
       await writeFile(tile, original);
