@@ -25,6 +25,7 @@ export { SavingsChip } from './savings-chip';
 export { Screen } from './screen';
 export { SegmentedControl } from './segmented-control';
 export { Sheet, sheetOptions } from './sheet';
+export { KeyboardRoom } from './keyboard-room';
 export { ListingCardSkeleton, Skeleton } from './skeleton';
 export { StatusBadge } from './status-badge';
 export { StatusBarCover } from './status-bar-cover';

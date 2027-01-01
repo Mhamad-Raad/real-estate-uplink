@@ -840,6 +840,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   Kurdish and Arabic lines that start with Latin letters, and lets words wrap after a hyphen
   (`src/ui/android-text.ts`). Android icons are letters too, so `Icon` divides their size by the text size. Coloured text over a photo gets
   a solid pill, not glass, and text on a sheet is `text2`: `text3` on iOS glass falls under 4.5:1.
+- Keyboard (mobile): `automaticallyAdjustKeyboardInsets` does nothing on Android. Wrap a scroll view that holds
+  text fields in `KeyboardRoom` (`src/ui/keyboard-room.tsx`), or the keyboard covers the field on a small phone.
 - Status bar (mobile): `StatusBarCover` hides what scrolls under the clock on the tab screens. A `Modal` on iOS
   keeps the status bar it opened with, unless `StatusBar` changes after `onShow` (`photo-viewer.tsx`).
 

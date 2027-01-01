@@ -6,7 +6,15 @@ import { useTranslation } from 'react-i18next';
 import { Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStyles } from '@/lib/theme';
-import { AppText, Button, ErrorState, LogoGridLoader, OfflineBanner, TextField } from '@/ui';
+import {
+  AppText,
+  Button,
+  ErrorState,
+  KeyboardRoom,
+  LogoGridLoader,
+  OfflineBanner,
+  TextField,
+} from '@/ui';
 import { AreaFilter } from '../components/area-filter';
 import { DealFilters } from '../components/deal-filters';
 import { FactsFilters } from '../components/facts-filters';
@@ -109,27 +117,29 @@ const SheetBody = ({ cityId }: { cityId: string }) => {
           setDraft(clearFilters(draft));
         }}
       />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[styles.content, isIos && { paddingBottom: barHeight + space[6] }]}
-        testID="search-sheet"
-      >
-        <OfflineBanner />
-        <SearchText
-          {...props}
-          onSubmit={() => {
-            show(draft);
-          }}
-        />
-        <DealFilters {...props} />
-        <AreaFilter cityId={cityId} {...props} />
-        <PriceFilter {...props} />
-        <FactsFilters {...props} />
-        <FeatureFilters {...props} />
-        <SortFilter {...props} />
-      </ScrollView>
+      <KeyboardRoom>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={[styles.content, isIos && { paddingBottom: barHeight + space[6] }]}
+          testID="search-sheet"
+        >
+          <OfflineBanner />
+          <SearchText
+            {...props}
+            onSubmit={() => {
+              show(draft);
+            }}
+          />
+          <DealFilters {...props} />
+          <AreaFilter cityId={cityId} {...props} />
+          <PriceFilter {...props} />
+          <FactsFilters {...props} />
+          <FeatureFilters {...props} />
+          <SortFilter {...props} />
+        </ScrollView>
+      </KeyboardRoom>
       <View
         style={[styles.bottom, { paddingBottom: insets.bottom + space[3] }]}
         onLayout={(event) => {
