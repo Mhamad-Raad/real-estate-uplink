@@ -31,7 +31,13 @@ export const EmptyState = ({ title, body, action }: Partial<MessageStateProps>) 
   );
 };
 
-export const ErrorState = ({ onRetry }: { readonly onRetry: () => void }) => {
+type ErrorStateProps = {
+  readonly onRetry: () => void;
+  /** The person asked again, and the answer is not there yet. */
+  readonly isRetrying?: boolean;
+};
+
+export const ErrorState = ({ onRetry, isRetrying = false }: ErrorStateProps) => {
   const { t } = useTranslation();
   return (
     <div role="alert">
@@ -39,7 +45,7 @@ export const ErrorState = ({ onRetry }: { readonly onRetry: () => void }) => {
         title={t('states.errorTitle')}
         body={t('states.errorBody')}
         action={
-          <Button variant="secondary" onClick={onRetry}>
+          <Button variant="secondary" isLoading={isRetrying} onClick={onRetry}>
             {t('actions.retry')}
           </Button>
         }

@@ -20,6 +20,7 @@
     "sample-tour": "node scripts/make-sample-tour.ts",
     "serve-test-tour": "node scripts/serve-test-tour.ts",
     "test": "vitest run",
+    "test-export": "node scripts/make-test-export.ts",
     "test-tour": "node scripts/make-test-tour.ts",
     "typecheck": "tsc --noEmit"
   },

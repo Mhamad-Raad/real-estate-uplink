@@ -1,5 +1,5 @@
 import { type ApiErrorCode, apiErrorSchema } from '@uplink/contracts';
-import { readBody } from './api-proxy-body';
+import { bodyLimitFor, readBody } from './api-proxy-body';
 import { answerHeaders, requestHeaders } from './api-proxy-headers';
 import { type ServerLog, serverLog } from './server-log';
 
@@ -12,6 +12,11 @@ import { type ServerLog, serverLog } from './server-log';
 export const isApiPath = (path: string) => path.startsWith('/v1/staff/') || path === '/v1/docs';
 
 const TIMEOUT_MS = 30_000;
+/** Finishing an upload joins its parts in storage first; just under what the browser waits. */
+const FINISH_TIMEOUT_MS = 85_000;
+const FINISH_PATH = /^\/v1\/staff\/media\/[^/]+\/complete$/;
+
+const timeoutFor = (path: string) => (FINISH_PATH.test(path) ? FINISH_TIMEOUT_MS : TIMEOUT_MS);
 
 /** An answer in the API's own error format, for when the API itself could not answer. */
 export const proxyError = (
@@ -49,13 +54,15 @@ type ProxyOptions = {
 
 type Call = { readonly requestId: string; readonly method: string; readonly path: string };
 
-const bodyOf = async (request: Request) =>
-  request.method === 'GET' || request.method === 'HEAD' ? undefined : readBody(request);
+const bodyOf = async (request: Request, path: string) =>
+  request.method === 'GET' || request.method === 'HEAD'
+    ? undefined
+    : readBody(request, bodyLimitFor(request.method, path));
 
 export const createApiProxy = ({
   origin,
   fetch: send = fetch,
-  timeoutMs = TIMEOUT_MS,
+  timeoutMs,
   log = serverLog,
 }: ProxyOptions) => {
   const failed = (call: Call, error: unknown) => {
@@ -69,7 +76,7 @@ export const createApiProxy = ({
     const { pathname, search } = new URL(request.url);
     const call = { requestId: crypto.randomUUID(), method: request.method, path: pathname };
     if (!isApiPath(pathname)) return proxyError(404, 'NOT_FOUND', 'No such route', call.requestId);
-    const body = await bodyOf(request);
+    const body = await bodyOf(request, pathname);
     if (body === 'tooLarge') {
       log('warn', 'A request body was too large', { ...call, status: 413 });
       const message = 'The request body is too large';
@@ -84,7 +91,10 @@ export const createApiProxy = ({
         ...(body !== undefined && body.byteLength > 0 && { body }),
         redirect: 'manual',
         cache: 'no-store',
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+        signal: AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(timeoutMs ?? timeoutFor(pathname)),
+        ]),
       });
       return new Response(upstream.body, {
         status: upstream.status,

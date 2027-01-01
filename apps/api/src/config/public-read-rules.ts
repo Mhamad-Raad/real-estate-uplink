@@ -24,5 +24,7 @@ export const publicReadRules = (env: PublicReadLimits) => ({
   search: perMinute('public-listings', env.RATE_LIMIT_PUBLIC_LISTINGS_PER_MINUTE),
   mapPins: perMinute('public-map-pins', env.RATE_LIMIT_PUBLIC_MAP_PINS_PER_MINUTE),
   detail: perMinute('public-listing', env.RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE),
+  // The tour is opened from the house page, so it takes as many reads as that page.
+  tour: perMinute('public-tour', env.RATE_LIMIT_PUBLIC_LISTING_PER_MINUTE),
   similar: perMinute('public-similar', env.RATE_LIMIT_PUBLIC_SIMILAR_PER_MINUTE),
 });

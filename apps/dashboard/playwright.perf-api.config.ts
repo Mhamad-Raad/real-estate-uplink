@@ -1,5 +1,5 @@
 import { defineConfig } from '@playwright/test';
-import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT } from './e2e/api/setup';
+import { API_PORT, DASHBOARD, MAIL_FILE, MEDIA_ENV, PORT, STORAGE_PORT } from './e2e/api/setup';
 import perf from './playwright.perf.config';
 
 /**
@@ -14,7 +14,7 @@ export default defineConfig({
   use: { ...perf.use, baseURL: DASHBOARD },
   webServer: [
     {
-      command: `node ../api/tests/e2e/serve.ts --port ${String(API_PORT)} --dashboard ${DASHBOARD} --mail ${MAIL_FILE}`,
+      command: `node ../api/tests/e2e/serve.ts --port ${String(API_PORT)} --storage-port ${String(STORAGE_PORT)} --dashboard ${DASHBOARD} --mail ${MAIL_FILE}`,
       url: `http://127.0.0.1:${String(API_PORT)}/v1/docs`,
       // The database container starts first; PostGIS runs emulated on arm64.
       timeout: 300_000,

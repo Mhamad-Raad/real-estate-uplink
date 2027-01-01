@@ -34,6 +34,7 @@ const config = (phase: string): NextConfig => {
       '@uplink/design-tokens',
       '@uplink/i18n',
       '@uplink/map-style',
+      '@uplink/pano2vr',
       '@uplink/tour-viewer',
     ],
     poweredByHeader: false,

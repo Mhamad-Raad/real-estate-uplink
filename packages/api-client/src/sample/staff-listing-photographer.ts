@@ -66,7 +66,7 @@ const photographersOf = (
   const own = store.state.team.filter(
     ({ id }) => id === photographerId && !offered.some((one) => one.id === id),
   );
-  const byName = offered.toSorted((a, b) => a.name.localeCompare(b.name));
+  const byName = [...offered].sort((a, b) => a.name.localeCompare(b.name));
   return [...own, ...byName].map(choiceOf);
 };
 

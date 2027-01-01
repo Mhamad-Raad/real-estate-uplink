@@ -1,6 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { createQueryClient, queryKeys, UplinkApiProvider } from '@uplink/api-client';
-import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
+import {
+  createQueryClient,
+  queryKeys,
+  type UplinkApi,
+  UplinkApiProvider,
+} from '@uplink/api-client';
+import { createSampleApi } from '@uplink/api-client/sample';
 import { createSamples } from '@uplink/contracts/samples';
 import { createTranslator } from '@uplink/i18n/messages';
 import { I18nextProvider } from 'react-i18next';
@@ -8,6 +13,7 @@ import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createAppQueryClient } from '@/lib/app-config-copy';
 import { storage } from '@/lib/storage';
+import { withRealPublic } from '@/mocks/real-public';
 import { ToastProvider } from '@/ui';
 import { ContactSheet } from './screens/contact-sheet';
 
@@ -41,7 +47,7 @@ const testClient = (client = createQueryClient()) => {
   return client;
 };
 
-const show = (api: SampleApi, locale: 'ckb' | 'ar' | 'en' = 'en', client = testClient()) =>
+const show = (api: UplinkApi, locale: 'ckb' | 'ar' | 'en' = 'en', client = testClient()) =>
   render(
     <SafeAreaProvider initialMetrics={metrics}>
       <UplinkApiProvider api={api} queryClient={client}>
@@ -131,6 +137,23 @@ describe('ContactSheet', () => {
       preferredTime: 'evening',
     });
   });
+
+  it.each(['UPL-0001', 'UPL-0999'])(
+    'never says that a request for %s was sent while the API cannot take it',
+    async (code) => {
+      mockParams.code = code;
+      const sample = createSampleApi();
+      await show(withRealPublic(sample, sample.public));
+      await fill('Sara', '07501234567');
+      await send();
+      expect((await screen.findByTestId('callback-error')).props.children).toBe(
+        'Please try again.',
+      );
+      expect(screen.queryByText('We will call you')).toBeNull();
+      expect(await ready('Call us')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /WhatsApp/ })).toBeTruthy();
+    },
+  );
 
   it('asks for the missing answers before sending', async () => {
     const api = createSampleApi();

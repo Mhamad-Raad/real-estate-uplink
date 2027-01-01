@@ -4,7 +4,7 @@ import { createContext, type ReactNode, use } from 'react';
 
 /** A section of the dashboard, as the first part of its address. */
 export type SampleSection =
-  'overview' | 'tours' | 'submissions' | 'leads' | 'home-sections' | 'team' | 'activity';
+  'overview' | 'submissions' | 'leads' | 'home-sections' | 'team' | 'activity';
 
 const SampleSectionsContext = createContext<readonly SampleSection[]>([]);
 

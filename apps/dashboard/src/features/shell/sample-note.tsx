@@ -15,8 +15,7 @@ export const SampleNote = () => {
       role="note"
       className="mb-6 rounded-input border border-warning bg-surface-2 p-3 text-body text-text"
     >
-      {/* The tours page lists the houses, which are real. */}
-      {t(section === 'tours' ? 'dashboard.sampleToursNote' : 'dashboard.sampleNote')}
+      {t('dashboard.sampleNote')}
     </p>
   );
 };

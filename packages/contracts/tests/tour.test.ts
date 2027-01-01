@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mediaOrigin, tileLevelSchema, tourGraphProblems, tourSchema } from '../src/index.ts';
+import {
+  mediaOrigin,
+  tileLevelSchema,
+  tourDraftProblems,
+  tourGraphProblems,
+  tourSchema,
+  unreachableSceneIds,
+} from '../src/index.ts';
 import { sampleTour, scene } from './sample-tour.ts';
 
 describe('tourSchema', () => {
@@ -31,6 +38,7 @@ describe('tourSchema', () => {
     'http://127.0.0.1:8790/hall/base.jpg',
     'http://localhost:8790/hall/base.jpg',
     'http://10.0.2.2:8790/hall/base.jpg',
+    'http://192.168.1.20:8790/hall/base.jpg',
     'https://media.example.com/hall/base.jpg?v=2',
   ])('accepts media at %s', (baseUrl) => {
     expect(tourSchema.safeParse(withTiles({ baseUrl })).success).toBe(true);
@@ -38,7 +46,7 @@ describe('tourSchema', () => {
 
   it.each([
     'http://media.example.com/hall/base.jpg',
-    'http://192.168.1.20:8790/hall/base.jpg',
+    'http://8.8.8.8:8790/hall/base.jpg',
     'https://user:secret@media.example.com/hall/base.jpg',
     'https://user@media.example.com/hall/base.jpg',
     'http://user@127.0.0.1:8790/hall/base.jpg',
@@ -119,6 +127,8 @@ describe('tourGraphProblems', () => {
   it('finds rooms no door leads to', () => {
     const tour = { startSceneId: 'hall', scenes: [scene('hall', []), scene('garden', ['hall'])] };
     expect(tourGraphProblems(tour)).toEqual(['Scene "garden" cannot be reached from the start.']);
+    expect(unreachableSceneIds(tour)).toEqual(['garden']);
+    expect(tourDraftProblems(tour)).toEqual([]);
   });
 
   it('finds repeated scenes and info points', () => {

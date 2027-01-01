@@ -110,6 +110,16 @@ describe('the media trigger', () => {
     expect([await versionOf(from.id), await versionOf(to.id)]).toEqual([3, 3]);
   });
 
+  it('leaves the version alone for the rooms of a tour import', async () => {
+    const house = await newHouse();
+    const roomId = await addPhoto(house.id, 'processing');
+    const roomPack = { kind: 'panorama', contentType: 'application/vnd.uplink.room-pack' } as const;
+    await db.update(media).set(roomPack).where(eq(media.id, roomId));
+    await db.update(media).set({ status: 'ready' }).where(eq(media.id, roomId));
+    await db.delete(media).where(eq(media.id, roomId));
+    expect(await versionOf(house.id)).toBe(1);
+  });
+
   it('makes a save over the version read before a photo changed a conflict', async () => {
     const house = await newHouse();
     await addPhoto(house.id);

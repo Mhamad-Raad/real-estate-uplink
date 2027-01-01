@@ -56,7 +56,7 @@ export const staffAuthApp = (prefix: string, nodeEnv: 'test' | 'production' = 't
     logger: log.logger,
     socketAddress: (c) => c.req.header('X-Test-Ip') ?? '203.0.113.1',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, systemClock, inMemoryMedia().useCases),
+    useCases: createUseCases(db, systemClock, inMemoryMedia().fileUseCases),
     auth: auth.useCases,
     rateLimiter: auth.limiter,
     resolveActor: createResolveActor(auth.useCases),

@@ -7,7 +7,6 @@ export const dashboardShell = {
     notifications: 'الإشعارات',
     leaveWarning: 'تطلع بدون ما تحفظ تغييراتك؟',
     sampleNote: 'بيانات تجريبية: مو حقيقية، وأي تغيير تسويه هنا ما ينحفظ.',
-    sampleToursNote: 'العقارات هنا حقيقية، بس جولاتها تجريبية: أي تغيير تسويه بالجولة ما ينحفظ.',
     nav: {
       label: 'الأقسام',
       open: 'فتح الأقسام',

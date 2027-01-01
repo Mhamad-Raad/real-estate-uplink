@@ -55,6 +55,14 @@ describe('the copy of the app config', () => {
     expect(handler).toHaveBeenCalledWith(full, false);
   });
 
+  it("never shows one server's numbers and cities in an app that talks to another", async () => {
+    const [first, second] = ['https://one.example.com', 'https://two.example.com'];
+    await keepAppConfig(createSampleApi(), first).public.getAppConfig();
+    expect(readAppConfigCopy(first)).toBeDefined();
+    expect(readAppConfigCopy(second)).toBeUndefined();
+    expect(readAppConfigCopy(undefined)).toBeUndefined();
+  });
+
   const fromOldApp = { ...config, exchangeRate: undefined };
   it.each([
     ['an old app version, without a field we need now', JSON.stringify(fromOldApp)],

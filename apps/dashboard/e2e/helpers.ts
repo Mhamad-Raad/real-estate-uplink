@@ -58,13 +58,11 @@ export const setSampleFailure = async (page: Page, failure: SampleSetup['failure
   }, failure);
 };
 
-/**
- * Answers the page's next question about unsaved changes, and checks that it was asked. `leave` is
- * what the person does to go.
- */
-export const answerLeaveQuestion = async (
+/** Answers the page's next question, and checks which it was. `leave` is what the person does to go. */
+export const answerQuestion = async (
   page: Page,
   answer: 'stay' | 'leave',
+  question: string,
   leave: () => Promise<void>,
 ) => {
   const asked = page.waitForEvent('dialog').then(async (dialog) => {
@@ -73,8 +71,15 @@ export const answerLeaveQuestion = async (
     return words;
   });
   await leave();
-  expect(await asked).toBe('Leave without saving your changes?');
+  expect(await asked).toBe(question);
 };
+
+/** The same, for the question about unsaved changes. */
+export const answerLeaveQuestion = (
+  page: Page,
+  answer: 'stay' | 'leave',
+  leave: () => Promise<void>,
+) => answerQuestion(page, answer, 'Leave without saving your changes?', leave);
 
 /**
  * The browser's Back (-1), Forward (1) or a jump over several pages. Not `page.goBack`, which waits
