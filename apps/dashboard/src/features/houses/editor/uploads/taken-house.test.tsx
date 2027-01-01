@@ -63,6 +63,7 @@ const setup = async () => {
     take: () => assign(null),
     house: queryKeys.staff.listing(id),
     files: queryKeys.staff.listingMedia(id),
+    tour: queryKeys.staff.tour(id),
   };
 };
 
@@ -82,7 +83,9 @@ describe('a house taken from the photographer who has it open', () => {
     { first: 'list', house: 200, list: 50, files: 350 },
     { first: 'files', house: 200, list: 350, files: 50 },
   ])('leaves nothing in memory when the $first answers first', async (wait) => {
-    const { staff, client, show, take, house, files } = await setup();
+    const { staff, client, show, take, house, files, tour } = await setup();
+    // Read earlier, on the tour's tab.
+    client.setQueryData(tour, null);
     show();
     await screen.findByText(words.rows.unfinished);
     await take();
@@ -107,6 +110,7 @@ describe('a house taken from the photographer who has it open', () => {
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(client.getQueryData(house)).toBeUndefined();
     expect(client.getQueryData(files)).toBeUndefined();
+    expect(client.getQueryData(tour)).toBeUndefined();
   });
 
   it('shows the loading shape, not an old error, when it is given back', async () => {

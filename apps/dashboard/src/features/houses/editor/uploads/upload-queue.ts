@@ -1,6 +1,6 @@
 import Uppy, { RestrictionError } from '@uppy/core';
 import type { SentContentType, StaffMedia } from '@uplink/contracts';
-import { createTurns } from './turns';
+import { createTurns } from '@/lib/uploads/turns';
 import { canTryAgain, type UploadProblem, uploadProblemOf } from './upload-problem';
 
 export type UploadRow = {

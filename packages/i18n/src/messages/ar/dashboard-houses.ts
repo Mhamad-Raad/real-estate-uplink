@@ -230,7 +230,6 @@ export const dashboardHouses = {
     tour: {
       heading: 'جولة 360°',
       noneTitle: 'ما في جولة بعد',
-      noneBody: 'أضف الغرف في محرر الجولة.',
       rooms: 'الغرف: {{rooms}}',
       statusLabel: 'حالة الجولة',
     },

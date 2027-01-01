@@ -156,9 +156,11 @@ Estimates are working days for one developer with coding agents.
 ## Iteration 4: 360° tours end to end (6–8 days)
 
 - [x] Tours module: scenes, links, hotspots, start view, validation, publish with version.
+- [ ] Import of a Pano2VR output folder from the dashboard (#101): API and worker done, page in its own pull
+      request.
 - [ ] `packages/tour-viewer` final: tiles adapter, transitions, gyroscope, door markers, room list,
       info points, low-memory mode, no-WebGL gallery fallback, typed bridge for the WebView.
-- [ ] Dashboard tour editor on real data; preview identical to mobile.
+- [x] Dashboard tour editor on real data; preview identical to mobile.
 - [ ] Mobile tour screen on real data (staging).
 - **Done when:** the photographer builds a 6–10 room tour in under 20 minutes and it plays smoothly on
   the mid-range Android.
