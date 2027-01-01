@@ -33,6 +33,7 @@ beforeEach(() => {
 afterEach(() => {
   Reflect.deleteProperty(HTMLInputElement.prototype, 'webkitdirectory');
   vi.mocked(toast.success).mockClear();
+  vi.restoreAllMocks();
 });
 
 const setup = async (tour: 'none' | 'draft' | 'published' = 'none') => {
@@ -75,6 +76,17 @@ const holdParts = (api: SampleApi) => {
     },
   };
   return { api: { ...api, staff }, letGo };
+};
+
+/** Loses the first parts: each of the two rooms asks for new links once before it gives up. */
+const dropParts = (api: SampleApi): SampleApi => {
+  const send = api.staff.sendUploadPart.bind(api.staff);
+  let drops = 4;
+  const sendUploadPart = (...args: Parameters<typeof send>) => {
+    drops -= 1;
+    return drops >= 0 ? Promise.reject(new UplinkApiError('NETWORK', 'no')) : send(...args);
+  };
+  return { ...api, staff: { ...api.staff, sendUploadPart } };
 };
 
 describe('adding a tour from a folder', () => {
@@ -146,23 +158,27 @@ describe('adding a tour from a folder', () => {
 
   it('goes on by itself after a short drop that no read noticed', async () => {
     const { api, listing, show } = await setup();
-    const send = api.staff.sendUploadPart.bind(api.staff);
-    // Each room asks for new links once before it gives up.
-    let drops = 4;
-    const staff = {
-      ...api.staff,
-      sendUploadPart: (...args: Parameters<typeof send>) => {
-        drops -= 1;
-        return drops >= 0 ? Promise.reject(new UplinkApiError('NETWORK', 'no')) : send(...args);
-      },
-    };
-    show(listing, { ...api, staff });
+    show(listing, dropParts(api));
     await pick(pickedExport());
     await waitFor(() => {
       expect(screen.getAllByText(words.roomProblems.offline)).toHaveLength(2);
     });
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith(words.finished);
+    }, LONG);
+  }, 60_000);
+
+  it('goes on by itself in a hidden tab, where the import is not read by its own clock', async () => {
+    const { api, listing, show } = await setup();
+    show(listing, dropParts(api));
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await pick(pickedExport());
+    await waitFor(() => {
+      expect(screen.getAllByText(words.roomProblems.offline)).toHaveLength(2);
+    });
+    await waitFor(() => {
+      expect(screen.queryAllByText(words.roomProblems.offline)).toHaveLength(0);
+      expect(screen.getByText(words.canLeave)).toBeTruthy();
     }, LONG);
   }, 60_000);
 

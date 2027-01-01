@@ -8,12 +8,14 @@ import {
   useUplinkApi,
 } from '@uplink/api-client';
 import { PANO_XML_MAX_BYTES, type TourImport, type TourImportPlan } from '@uplink/contracts';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/ui';
 import type { ExportFolder, FolderResult } from './export-folder';
 import { type ImportProblem, importProblemOf } from './import-problem';
 import type { RoomSender, SentRoom } from './room-sender';
+import { hasRoomsToSend } from './room-view';
 import type { RoomFiles, RoomToSend } from './rooms-to-send';
+import { useGoOn } from './use-go-on';
 import { useProblemWords } from './use-words';
 
 type ImportQuery = ReturnType<typeof useTourImport>;
@@ -42,29 +44,6 @@ const filesProblemOf = (
       }
     : { kind: 'too_large', room: found.tooLarge };
 
-/**
- * Sends the rooms again that lost the connection: when the browser is back online, when the import
- * can be read again after a failure, and after any newer read, as a short drop may pass unseen.
- */
-const useGoOn = (
-  { isError, failureCount, dataUpdatedAt }: ImportQuery,
-  sender: RefObject<RoomSender | null>,
-) => {
-  useEffect(() => {
-    const onOnline = () => sender.current?.goOn();
-    window.addEventListener('online', onOnline);
-    return () => {
-      window.removeEventListener('online', onOnline);
-    };
-  }, [sender]);
-  const isLost = isError || failureCount > 0;
-  const wasLost = useRef(isLost);
-  useEffect(() => {
-    if (!isLost) sender.current?.goOn(wasLost.current ? undefined : dataUpdatedAt);
-    wasLost.current = isLost;
-  }, [sender, isLost, dataUpdatedAt]);
-};
-
 /** The rooms this page sends, until it is left or the import ends. */
 const useSender = (tourImport: ImportQuery) => {
   const api = useUplinkApi();
@@ -73,6 +52,7 @@ const useSender = (tourImport: ImportQuery) => {
   const isHere = useRef(false);
   const { data, refetch } = tourImport;
   const runningId = data?.status === 'running' ? data.id : undefined;
+  const isMine = sending !== undefined && sending.importId === runningId;
 
   useEffect(() => {
     isHere.current = true;
@@ -90,7 +70,7 @@ const useSender = (tourImport: ImportQuery) => {
     sender.current = null;
   }, [runningId, sending]);
   // After the effect above: the read that tells of the end sends nothing more.
-  useGoOn(tourImport, sender);
+  useGoOn(tourImport, sender, isMine && hasRoomsToSend(sending.rooms));
 
   const onNews = async () => {
     await refetch();
@@ -113,7 +93,6 @@ const useSender = (tourImport: ImportQuery) => {
     sender.current.start();
   };
 
-  const isMine = sending !== undefined && sending.importId === runningId;
   return { rooms: isMine ? sending.rooms : NOTHING_SENT, isMine, sender, begin, onNews };
 };
 

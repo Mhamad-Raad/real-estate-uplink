@@ -1,7 +1,7 @@
 import type { TourImport, TourImportRoom } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
 import type { SentRoom } from './room-sender';
-import { summaryOf, viewOfRoom } from './room-view';
+import { hasRoomsToSend, summaryOf, viewOfRoom } from './room-view';
 
 const room = (id: string, change: Partial<TourImportRoom> = {}): TourImportRoom => ({
   id,
@@ -39,6 +39,23 @@ describe('viewOfRoom', () => {
     const refused = room('a', { status: 'failed', failure: 'not_panorama', mediaId: 'theirs' });
     expect(viewOfRoom(refused, sent('sent', 100, { sentAt: 1000 }), 1001).kind).toBe('refused');
     expect(viewOfRoom(refused, sent('sent', 100), 1001).kind).toBe('refused');
+  });
+});
+
+describe('hasRoomsToSend', () => {
+  it.each([
+    [[sent('sent', 100), sent('sending', 10)], true],
+    [[sent('sent', 100), sent('failed', 10, { problem: 'offline' })], true],
+    [[sent('sent', 100), sent('failed', 10, { problem: 'failed' })], false],
+    [
+      [sent('failed', 0, { problem: 'signed_out' }), sent('failed', 0, { problem: 'offline' })],
+      false,
+    ],
+    [[], false],
+  ])('case %#', (rooms, expected) => {
+    expect(hasRoomsToSend(new Map(rooms.map((room, index) => [String(index), room])))).toBe(
+      expected,
+    );
   });
 });
 

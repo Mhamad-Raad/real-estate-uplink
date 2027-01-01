@@ -8,6 +8,17 @@ export type RoomView =
   | { readonly kind: 'stopped'; readonly problem: RoomProblem }
   | { readonly kind: 'refused'; readonly failure: NonNullable<TourImportRoom['failure']> };
 
+/** Whether rooms go up by themselves still; after the session ended, or a refusal, a person must act. */
+export const hasRoomsToSend = (sent: ReadonlyMap<string, SentRoom>) => {
+  const rooms = [...sent.values()];
+  return (
+    !rooms.some(({ problem }) => problem === 'signed_out') &&
+    rooms.some(
+      ({ state, problem }) => state === 'waiting' || state === 'sending' || problem === 'offline',
+    )
+  );
+};
+
 const percentOf = ({ bytes, sentBytes }: SentRoom) =>
   Math.min(100, Math.floor((sentBytes / bytes) * 100));
 
