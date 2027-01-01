@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { Cache } from '@photo-sphere-viewer/core';
 import type { GyroscopeState, ViewerOptions } from '@uplink/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TRANSITION_MS } from '../src/transition.ts';
@@ -91,6 +92,44 @@ afterEach(() => {
   for (const viewer of mounted.splice(0)) viewer.destroy();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
+});
+
+describe('mountTourViewer fetching rooms ahead', () => {
+  it('fetches the first image of the room next door, but not when memory is short', async () => {
+    const tour = mount();
+    await tour.arrive();
+    expect(tour.page.preloaded).toEqual(['https://media.example.com/kitchen/base.jpg']);
+    const small = mount({ lowMemory: true });
+    await small.arrive();
+    expect(small.page.preloaded).toEqual([]);
+  });
+});
+
+describe('mountTourViewer on a phone short of memory', () => {
+  const rooms = ['one', 'two', 'three', 'four'];
+  const visit = () => {
+    Cache.items = {};
+    for (const room of rooms) Cache.add(`${room}.jpg`, room, new Blob());
+  };
+
+  it('keeps the pictures of two rooms as soon as a room opens', async () => {
+    const small = mount({ lowMemory: true });
+    visit();
+    await small.arrive();
+    expect(Object.keys(Cache.items)).toHaveLength(2);
+  });
+
+  it('does so from the moment the phone runs short', async () => {
+    const tour = mount();
+    visit();
+    await tour.arrive();
+    expect(Object.keys(Cache.items)).toHaveLength(rooms.length);
+    tour.viewer.switchToLowMemory();
+    expect(Object.keys(Cache.items)).toHaveLength(2);
+    visit();
+    await tour.arrive();
+    expect(Object.keys(Cache.items)).toHaveLength(2);
+  });
 });
 
 describe('mountTourViewer following the phone', () => {

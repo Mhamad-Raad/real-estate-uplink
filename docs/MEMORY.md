@@ -42,8 +42,10 @@ Facts only. No secrets, keys, passwords or personal data.
   rate (#67), and `bootstrap-settings` writes a new database's settings (#76)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
-  pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
-  on samples (Iteration 5 connects it). The dashboard houses table, the editor, photo order and the new
+  pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app reads
+  them when built with `EXPO_PUBLIC_API_URL` (`apps/mobile/src/mocks/real-public.ts`), and runs on samples
+  without it. Only team builds take the address, and there the contact and submit forms fail, until their
+  routes exist. The dashboard houses table, the editor, photo order and the new
   "Add a house" page (`/houses/new`) use the API when it is configured. Photo and agreement uploads are in
   the photos tab (#94, `features/houses/editor/uploads`): `e2e:api` sends real files, publishes the house
   and finds it in the public list
@@ -194,6 +196,12 @@ Facts only. No secrets, keys, passwords or personal data.
   (`room-pack-runner.ts`): about 6 s a room on two fast cores, and up to 20 s expected on a small server.
   The largest room needs almost 800 MB, so the worker gets at least 1 GB. A constant imported into a loop
   over pixels is five times slower in Vitest (looked up each time): copy it to the file, as `projection.ts` does.
+- 2027-01-01: to walk through an imported tour on a phone: `pnpm demo` (docs/DEMO.md). To check it beside your own
+  local data, set `COMPOSE_PROJECT_NAME`, and remove that project's containers and volumes afterwards.
+- 2027-01-01: Hermes has no `Array.prototype.toSorted`: the app crashed on start while every test passed. Copy the
+  list and use `sort`. Tests of the app now run without it and the rest Hermes lacks (the list is in `jest.setup.ts`).
+- 2027-01-01: under `node --watch` Node posts its own `watch:import` messages on a worker thread's channel, so a
+  `message` handler must skip what is not ours, and must not throw: that ends the whole process.
 - 2026-12-30: the panorama library shares one request per image across the page. A room opened right after
   its request was cancelled joins the cancelled one and never arrives, so `keepNewestLoad`
   (`packages/tour-viewer/src/steady-loading.ts`) asks once more (#89, seen in `next dev`, which mounts twice).
@@ -738,8 +746,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   written in and not as parameters. Areas are left joins and the photo check is a scalar subquery on purpose:
   with inner joins or `exists` Postgres sorted the whole city (`public-listings-plans.test.ts`, 5,000 houses).
 - Photo and tour URLs share one rule (`packages/contracts/src/shared/media-url.ts`): https, and plain http only
-  on this computer (`localhost`, `127.0.0.1`, `10.0.2.2` for the Android emulator), so uploads on the local
-  stack show. Production still refuses to start unless `MEDIA_PUBLIC_ORIGIN` is https.
+  on this computer (`localhost`, `127.0.0.1`, `10.0.2.2` for the Android emulator) or at a private network
+  address (`192.168.…`, `10.…`, `172.16–31.…`), so uploads on the local stack show, also on a phone. Production still refuses to start unless `MEDIA_PUBLIC_ORIGIN` is https.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
