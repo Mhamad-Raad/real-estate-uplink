@@ -1,3 +1,4 @@
+import type { AuditChange } from '../../audit/application/audit-trail.ts';
 import type { ViewScope } from '../../../shared/kernel/permissions/index.ts';
 import type { Listing } from '../domain/listing.ts';
 import type { Deal, ListingStatus, PropertyType } from '../domain/vocabulary.ts';
@@ -94,4 +95,39 @@ export type PriceHistoryPage = {
 /** The price history of one house, newest change first; positions key on the change time. */
 export type PriceHistoryReader = {
   readonly list: (listingId: string, slice: ListingSlice) => Promise<PriceHistoryPage>;
+};
+
+/** A saved row of the house's audit log: who, when, and the parts that changed. */
+export type ListingHistoryRecord = {
+  readonly id: number;
+  /** Null for a change the system made, not a person. */
+  readonly actor: { readonly id: string; readonly name: string } | null;
+  readonly before: AuditChange['before'];
+  readonly after: AuditChange['after'];
+  readonly at: Date;
+};
+
+/** Where a page of the audit log ended: the time in microseconds and the row's number. */
+export type ListingHistoryPosition = { readonly key: number; readonly id: number };
+
+export type ListingHistorySlice = {
+  readonly after: ListingHistoryPosition | null;
+  readonly limit: number;
+};
+
+export type HistoryPage<Item> = {
+  readonly items: readonly Item[];
+  readonly next: ListingHistoryPosition | null;
+};
+
+/** Only rows that touch one of these audited fields are read. */
+export type ListingHistoryFilter = { readonly keys: readonly string[] };
+
+/** What the audit log holds about one house, newest first. Permissions are the use case's. */
+export type ListingHistoryReader = {
+  readonly list: (
+    listingId: string,
+    filter: ListingHistoryFilter,
+    slice: ListingHistorySlice,
+  ) => Promise<HistoryPage<ListingHistoryRecord>>;
 };

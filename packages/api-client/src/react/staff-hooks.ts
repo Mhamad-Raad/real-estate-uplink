@@ -136,6 +136,14 @@ export const useListingPrices = (id: string) => {
   );
 };
 
+/** Who changed a house, when and what, newest change first. */
+export const useListingHistory = (id: string) => {
+  const api = useUplinkApi();
+  return usePagedQuery(queryKeys.staff.listingHistory(id), (page, options) =>
+    api.staff.listListingHistory(id, page, options),
+  );
+};
+
 /** A save that hits VERSION_CONFLICT means someone else saved first: reload and try again. */
 export const useSaveListing = (id: string) => {
   const api = useUplinkApi();

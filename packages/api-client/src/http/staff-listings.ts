@@ -1,5 +1,6 @@
 import {
   housePhotographersSchema,
+  listingHistoryPageSchema,
   photoOrderSchema,
   priceHistoryPageSchema,
   pageQueryOf,
@@ -21,6 +22,7 @@ export type HttpListingMethods =
   | 'featureListing'
   | 'unfeatureListing'
   | 'listListingPrices'
+  | 'listListingHistory'
   | 'reorderListingPhotos'
   | 'assignPhotographer'
   | 'listHousePhotographers';
@@ -33,7 +35,11 @@ const reads = (
   client: HttpClient,
 ): Pick<
   StaffApi,
-  'listListings' | 'getListing' | 'listListingPrices' | 'listHousePhotographers'
+  | 'listListings'
+  | 'getListing'
+  | 'listListingPrices'
+  | 'listListingHistory'
+  | 'listHousePhotographers'
 > => ({
   listListings: (query, page, options) =>
     client.call({
@@ -51,6 +57,14 @@ const reads = (
       path: houseAt(id, '/prices'),
       query: pageQueryOf(page),
       answer: priceHistoryPageSchema,
+      signal: options?.signal,
+    }),
+  listListingHistory: (id, page, options) =>
+    client.call({
+      method: 'GET',
+      path: houseAt(id, '/history'),
+      query: pageQueryOf(page),
+      answer: listingHistoryPageSchema,
       signal: options?.signal,
     }),
   listHousePhotographers: (id, options) =>

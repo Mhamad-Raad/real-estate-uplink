@@ -15,6 +15,7 @@ import type {
   createFeatureListing,
   createUnfeatureListing,
 } from '../../application/feature-listing.ts';
+import type { createListListingHistory } from '../../application/listing-history.ts';
 import type {
   createGetStaffListing,
   createListingViews,
@@ -24,9 +25,17 @@ import type {
 import type { createSetListingPrices } from '../../application/set-listing-prices.ts';
 import type { createUpdateListing } from '../../application/update-listing.ts';
 import type { Listing } from '../../domain/listing.ts';
-import { decodeCursor, encodeCursor, houseListOf, priceListOf } from './listing-cursor.ts';
+import {
+  decodeCursor,
+  decodeHistoryCursor,
+  encodeCursor,
+  encodeHistoryCursor,
+  houseListOf,
+  priceListOf,
+} from './listing-cursor.ts';
 import { answerWith } from './listing-answer.ts';
 import {
+  presentHistoryEntry,
   presentPhotographer,
   presentPriceChange,
   presentStaffListing,
@@ -38,6 +47,7 @@ export type ListingUseCases = {
   readonly getListing: ReturnType<typeof createGetStaffListing>;
   readonly listingViews: ReturnType<typeof createListingViews>;
   readonly listPriceHistory: ReturnType<typeof createListPriceHistory>;
+  readonly listHistory: ReturnType<typeof createListListingHistory>;
   readonly createListing: ReturnType<typeof createCreateListing>;
   readonly updateListing: ReturnType<typeof createUpdateListing>;
   readonly setListingPrices: ReturnType<typeof createSetListingPrices>;
@@ -109,6 +119,14 @@ const readRoutes = (useCases: ListingUseCases, mediaUrl: MediaUrl) => {
       const page = await useCases.listPriceHistory(staffContextOf(c), id, slice);
       const nextCursor = page.next === null ? null : encodeCursor(list, page.next);
       return c.json({ items: page.items.map(presentPriceChange), nextCursor }, 200);
+    })
+    .openapi(specs.history, async (c) => {
+      const { cursor, limit } = c.req.valid('query');
+      const id = c.req.valid('param').id;
+      const slice = { after: decodeHistoryCursor(id, cursor), limit: limit ?? PAGE_LIMIT.default };
+      const page = await useCases.listHistory(staffContextOf(c), id, slice);
+      const nextCursor = page.next === null ? null : encodeHistoryCursor(id, page.next);
+      return c.json({ items: page.items.map(presentHistoryEntry), nextCursor }, 200);
     });
 };
 

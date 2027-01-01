@@ -26,6 +26,7 @@ import type { Pano2vrTour } from '@uplink/pano2vr';
 import type { z } from 'zod';
 import { UplinkApiError } from '../errors.ts';
 import type { CallOptions } from '../port.ts';
+import { type KeptHistory, startingHistory } from './starting-history.ts';
 
 /** A file sent to the sample API: what arrived of it, and how often it was looked at since. */
 export type SampleUpload = {
@@ -61,6 +62,8 @@ export type SampleState = {
   activity: ActivityEntry[];
   /** Newest change first, every house together. */
   priceHistory: { readonly listingId: string; readonly change: PriceChange }[];
+  /** What changed on each house, newest first. */
+  listingHistory: KeptHistory[];
   settings: StaffSettings;
   /** Files sent to this copy; the samples' own photos and agreements are not here. */
   readonly uploads: Map<string, SampleUpload>;
@@ -107,6 +110,7 @@ export const createStore = (
       ),
       tourImports: new Map(),
       priceHistory: [],
+      listingHistory: startingHistory(samples.listings, samples.team),
       leadKeys: new Map(),
       submissionKeys: new Map(),
       listingKeys: new Map(),

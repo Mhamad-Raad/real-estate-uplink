@@ -1,6 +1,12 @@
-import type { HousePhotographer, PriceChange, StaffListing } from '@uplink/contracts';
+import type {
+  HousePhotographer,
+  ListingHistoryEntry,
+  PriceChange,
+  StaffListing,
+} from '@uplink/contracts';
 import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import { assertNever } from '../../../../shared/kernel/assert-never.ts';
+import type { ListingHistoryView } from '../../application/listing-history.ts';
 import type { ListingView } from '../../application/read-listings.ts';
 import type { PriceHistoryRecord } from '../../application/read-ports.ts';
 import type { Listing } from '../../domain/listing.ts';
@@ -102,4 +108,13 @@ export const presentPriceChange = (change: PriceHistoryRecord): PriceChange => (
   rentPeriod: change.rentPeriod,
   changedBy: change.changedBy,
   changedAt: change.changedAt.toISOString(),
+});
+
+/** A change as the use case built it: no value but the status and the prices is ever in it. */
+export const presentHistoryEntry = (entry: ListingHistoryView): ListingHistoryEntry => ({
+  id: entry.id,
+  actor: entry.actor === null ? null : { id: entry.actor.id, name: entry.actor.name },
+  action: entry.action,
+  changes: [...entry.changes],
+  at: entry.at.toISOString(),
 });

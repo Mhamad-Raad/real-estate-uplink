@@ -35,6 +35,7 @@ import {
   createFeatureListing,
   createUnfeatureListing,
 } from '../../src/modules/listings/application/feature-listing.ts';
+import { createListListingHistory } from '../../src/modules/listings/application/listing-history.ts';
 import {
   createGetStaffListing,
   createListingViews,
@@ -63,6 +64,7 @@ const listingUseCases = (store: InMemoryListingStore, now: () => Date): ListingU
     getListing: createGetStaffListing(reads),
     listingViews: createListingViews(store.photos),
     listPriceHistory: createListPriceHistory(reads),
+    listHistory: createListListingHistory({ listings: store.listings, history: store.history }),
     createListing: createCreateListing(writes),
     updateListing: createUpdateListing(writes),
     setListingPrices: createSetListingPrices(writes),

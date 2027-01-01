@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { idSchema, type StaffListingQuery } from '@uplink/contracts';
 import { z } from 'zod';
 import { DomainError } from '../../../../shared/kernel/errors.ts';
-import type { ListingPosition } from '../../application/read-ports.ts';
+import type { ListingHistoryPosition, ListingPosition } from '../../application/read-ports.ts';
 
 /** A cursor that does not parse, or belongs to another list or order. */
 export class InvalidCursorError extends DomainError {
@@ -69,3 +69,14 @@ export const houseListOf = ({ sort = DEFAULT_SORT, ...filters }: StaffListingQue
 
 /** The list a price history cursor belongs to: one house's. */
 export const priceListOf = (listingId: string) => `prices:${listingId}`;
+
+const historyPositionSchema = z.object({ key: z.int(), id: z.int().min(1) });
+
+/** The list a history cursor belongs to: one house's. */
+const historyListOf = (listingId: string) => `history:${listingId}`;
+
+export const encodeHistoryCursor = (listingId: string, { key, id }: ListingHistoryPosition) =>
+  encodePosition(historyListOf(listingId), { key, id });
+
+export const decodeHistoryCursor = (listingId: string, cursor: string | undefined) =>
+  decodePosition(historyListOf(listingId), historyPositionSchema, cursor);

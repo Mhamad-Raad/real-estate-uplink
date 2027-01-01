@@ -77,6 +77,7 @@ export const useRefreshAround = () => {
       [
         queryKeys.staff.listings(),
         queryKeys.staff.listingPrices(id),
+        queryKeys.staff.listingHistory(id),
         queryKeys.staff.overview(),
         queryKeys.staff.activity(),
         queryKeys.public.all(),

@@ -262,8 +262,8 @@ describe('house editor tab', () => {
     const house = await api.staff.createListing(listing, {
       idempotencyKey: 'a-key-for-one-new-house',
     });
-    // As on the real API: the log is still the samples' and knows no real house.
-    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    // As for a house the API holds no changes of.
+    vi.spyOn(api.staff, 'listListingHistory').mockResolvedValue({ items: [], nextCursor: null });
     show(api, 'history', house.code);
     expect(await screen.findByText('Price history')).toBeTruthy();
     await waitFor(() => {
@@ -278,7 +278,7 @@ describe('house editor tab', () => {
     const house = await api.staff.createListing(listing, {
       idempotencyKey: 'a-key-for-one-new-house',
     });
-    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    vi.spyOn(api.staff, 'listListingHistory').mockResolvedValue({ items: [], nextCursor: null });
     vi.spyOn(api.staff, 'listListingPrices').mockRejectedValue(
       new UplinkApiError('FORBIDDEN', 'Not read'),
     );
@@ -333,14 +333,11 @@ describe('house editor tab', () => {
     expect(screen.getAllByText(/to .?\$1,000/).length).toBeGreaterThan(0);
   });
 
-  it('never says nothing changed for an edited house the log does not hold', async () => {
+  it('says nothing changed only when neither the history nor the prices hold anything', async () => {
     const api = sampleApi();
-    const { id, version, price } = await houseOf(api, 'UPL-0001');
-    await api.staff.setListingPrices(id, { version, price: { ...price, ours: 100_000 } });
-    vi.spyOn(api.staff, 'listActivity').mockResolvedValue({ items: [], nextCursor: null });
+    vi.spyOn(api.staff, 'listListingHistory').mockResolvedValue({ items: [], nextCursor: null });
     show(api, 'history');
-    expect(await screen.findByText(/Only price changes are shown for now/)).toBeTruthy();
-    expect(screen.queryByText('Nothing has changed yet')).toBeNull();
+    expect(await screen.findByText('Nothing has changed yet')).toBeTruthy();
   });
 });
 

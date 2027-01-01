@@ -16,7 +16,13 @@ import {
   type HousePhotographer,
 } from '../../src/modules/listings/domain/listing-photographer.ts';
 import type { ListingReadDependencies } from '../../src/modules/listings/application/read-listings.ts';
-import type { ListingPhotos } from '../../src/modules/listings/application/read-ports.ts';
+import type {
+  HistoryPage,
+  ListingHistoryReader,
+  ListingHistoryRecord,
+  ListingHistorySlice,
+  ListingPhotos,
+} from '../../src/modules/listings/application/read-ports.ts';
 import type { PlaceArea } from '../../src/modules/listings/domain/listing-place.ts';
 import type { Transactions } from '../../src/shared/kernel/transactions.ts';
 
@@ -35,6 +41,20 @@ const copy = (state: State): State => ({
   audit: [...state.audit],
   lastCodeNumber: state.lastCodeNumber,
 });
+
+/** A page of audit rows in the order given, of those that hold one of `keys`, as Postgres picks. */
+export const pageOfRecords = (
+  rows: readonly ListingHistoryRecord[],
+  keys: readonly string[],
+  { after, limit }: ListingHistorySlice,
+): HistoryPage<ListingHistoryRecord> => {
+  const told = rows.filter((row) => keys.some((key) => key in { ...row.before, ...row.after }));
+  const start = after === null ? 0 : told.findIndex(({ id }) => id === after.id) + 1;
+  const items = told.slice(start, start + limit);
+  const last = items.at(-1);
+  const hasMore = told.length > start + limit && last !== undefined;
+  return { items, next: hasMore ? { key: last.at.getTime() * 1000, id: last.id } : null };
+};
 
 const idOf = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
@@ -151,6 +171,24 @@ export class InMemoryListingStore {
       this.#inUnit(`audit ${entry.action}`);
       this.state.audit.push(entry);
       return Promise.resolve();
+    },
+  };
+
+  /** The house's audit entries, newest first; the actor's name is their id. */
+  readonly history: ListingHistoryReader = {
+    list: (listingId, { keys }, slice) => {
+      const rows = this.state.audit
+        .map(({ actorId, before, after, at, entityId }, index) => ({
+          entityId,
+          id: index + 1,
+          actor: actorId === null ? null : { id: actorId, name: actorId },
+          before,
+          after,
+          at,
+        }))
+        .filter(({ entityId }) => entityId === listingId)
+        .reverse();
+      return Promise.resolve(pageOfRecords(rows, keys, slice));
     },
   };
 

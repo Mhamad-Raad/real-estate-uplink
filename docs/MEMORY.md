@@ -25,7 +25,7 @@ Facts only. No secrets, keys, passwords or personal data.
   for example the contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
-  (newest there: the new house page, the refusal reasons, the view-only and price history words),
+  (newest there: the new house page, the refusal reasons, the view-only, price history and house history words),
   the upload words (`dashboard-uploads.ts`), adding a tour (`dashboard-tour-import.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the backup emails
   (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
@@ -803,8 +803,15 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for submissions, leads, home sections, overview,
-  team and the activity log, so sample links between them and real houses do not match. A real house's
-  History tab lists only price changes until the log has a route.
+  team and the activity log, so sample links between them and real houses do not match.
+- A house's History tab reads `GET /v1/staff/listings/{id}/history` (`useListingHistory`): the audit rows with
+  entity `listing`, told from what changed. Only the status and the two prices carry values; every other part is
+  named, and the owner and notes only for `listing.viewPrivate`. The action comes from the parts the reader may
+  see, and a row with none is not listed for them (the query skips it, so pages stay full). A new audited field
+  of a house needs a word in `PART_OF` (`listing-history.ts`, a test checks it), in contracts and in the tab;
+  without one it is not told. Not in it: rows kept under `media`, `tour` or `tourImport` (adding or removing a
+  photo, tour edits, imports), and `tour.rooms.clear`, which is kept under `listing` but only says how many
+  unused files went. The Activity log page has no route yet.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
   test: house steps are in `e2e/api/houses-flow.ts`, files in `uploads-flow.ts`, the tour in `tour-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).

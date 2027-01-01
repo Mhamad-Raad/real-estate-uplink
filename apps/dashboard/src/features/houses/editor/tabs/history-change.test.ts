@@ -1,34 +1,48 @@
 import { createTranslator } from '@uplink/i18n/messages';
 import { describe, expect, it } from 'vitest';
-import { changeText } from './history-change';
+import { changeLines } from './history-change';
 
 const { t } = createTranslator('en');
-const context = { t, locale: 'en', currency: 'USD' } as const;
-const plain = (text: string | undefined) => text?.replace(/[\u2066-\u2069]/g, '');
+const context = { t, locale: 'en' } as const;
+const plain = (lines: string[]) => lines.map((text) => text.replace(/[\u2066-\u2069]/g, ''));
 
 describe('history change words', () => {
-  it('shows price changes as money, with or without the logged currency', () => {
-    expect(
-      plain(changeText({ field: 'ours', before: '23300000 USD', after: 22_800_000 }, context)),
-    ).toBe('Our price: from $233,000 to $228,000');
-    expect(
-      plain(changeText({ field: 'official', before: '150000000 IQD', after: null }, context)),
-    ).toBe('Official price: from 150,000,000 IQD to nothing');
+  it('shows price changes as money, each side in its own currency', () => {
+    const lines = changeLines(
+      [
+        {
+          field: 'official',
+          before: { amount: 150_000_000, currency: 'IQD' },
+          after: { amount: 11_000_000, currency: 'USD' },
+        },
+      ],
+      context,
+    );
+    expect(plain(lines)).toEqual(['Official price: from 150,000,000 IQD to $110,000']);
   });
 
   it('says a status that starts with its own preposition once in Kurdish', () => {
-    const inKurdish = { ...context, t: createTranslator('ckb').t, locale: 'ckb' } as const;
-    const change = { field: 'status', before: 'in_review', after: 'published' };
-    expect(changeText(change, inKurdish)).toBe('بار: لە پشکنیندا بۆ بڵاوکراوە');
+    const inKurdish = { t: createTranslator('ckb').t, locale: 'ckb' } as const;
+    const change = { field: 'status', before: 'in_review', after: 'published' } as const;
+    expect(changeLines([change], inKurdish)).toEqual(['بار: لە پشکنیندا بۆ بڵاوکراوە']);
   });
 
-  it('puts statuses in words and names other changes without values', () => {
-    expect(changeText({ field: 'status', before: 'in_review', after: 'published' }, context)).toBe(
+  it('puts the values first, then names the other parts in one line', () => {
+    const lines = changeLines(
+      [
+        { field: 'terms' },
+        { field: 'status', before: 'in_review', after: 'published' },
+        { field: 'photos' },
+      ],
+      context,
+    );
+    expect(lines).toEqual([
       'Status: from In review to Published',
-    );
-    expect(changeText({ field: 'terms', before: '{}', after: '{}' }, context)).toBe(
-      'The payment terms changed',
-    );
-    expect(changeText({ field: 'assignedTo', before: null, after: 'x' }, context)).toBeUndefined();
+      'Changed: Payment terms, Photo order',
+    ]);
+  });
+
+  it('has no line when nothing is named', () => {
+    expect(changeLines([], context)).toEqual([]);
   });
 });
