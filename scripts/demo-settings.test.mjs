@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { remoteSettings } from './demo/check-settings.mjs';
+import { isLocalDocker, remoteSettings } from './demo/check-settings.mjs';
 
 const LOCAL = {
   NODE_ENV: 'development',
@@ -30,6 +30,12 @@ for (const [name, value] of [
   ['DATABASE_URL', 'secret'],
   ['DATABASE_MIGRATION_URL', 'postgres://a:secret@db.example.com/uplink'],
   ['DATABASE_MIGRATION_URL', 'postgres://a:secret@127.0.0.1.example.com/uplink'],
+  // A tunnel to a real server ends on this computer, on another port.
+  ['DATABASE_URL', 'postgres://a:secret@127.0.0.1:5433/uplink'],
+  ['DATABASE_URL', 'postgres://a:secret@127.0.0.1/uplink'],
+  ['DATABASE_URL', 'postgres://a:secret@127.0.0.1:55432/uplink?port=5433'],
+  ['S3_ENDPOINT', 'http://127.0.0.1:9000'],
+  ['SMTP_URL', 'smtp://127.0.0.1:25'],
   ['S3_ENDPOINT', 'https://secret.r2.example.com'],
   ['MEDIA_PUBLIC_ORIGIN', 'https://media.example.com'],
   ['SMTP_URL', 'smtps://a:secret@smtp.example.com'],
@@ -38,6 +44,35 @@ for (const [name, value] of [
     assert.deepEqual(remoteSettings({ ...LOCAL, [name]: value }), [name]);
   });
 }
+
+test('takes the ports the local services were given', () => {
+  const ports = { UPLINK_DB_PORT: '6001', UPLINK_S3_PORT: '6002', UPLINK_SMTP_PORT: '6003' };
+  const moved = {
+    ...ports,
+    DATABASE_URL: 'postgres://a:b@127.0.0.1:6001/uplink',
+    S3_ENDPOINT: 'http://127.0.0.1:6002',
+    SMTP_URL: 'smtp://127.0.0.1:6003',
+  };
+  assert.deepEqual(remoteSettings(moved), []);
+  assert.deepEqual(remoteSettings({ ...LOCAL, UPLINK_DB_PORT: '6001' }), [
+    'DATABASE_URL',
+    'DATABASE_MIGRATION_URL',
+  ]);
+});
+
+test('knows a Docker on another computer', () => {
+  for (const host of ['unix:///var/run/docker.sock', 'npipe:////./pipe/docker_engine']) {
+    assert.equal(isLocalDocker(host), true, host);
+  }
+  for (const host of [
+    'ssh://me@db.example.com',
+    'tcp://203.0.113.9:2376',
+    'tcp://127.0.0.1:2375',
+    '',
+  ]) {
+    assert.equal(isLocalDocker(host), false, host);
+  }
+});
 
 const script = fileURLToPath(new URL('./demo/check-settings.mjs', import.meta.url));
 

@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { isLocalDocker } from './demo/check-settings.mjs';
 import { createGateway } from './demo/gateway.mjs';
 import { lanAddresses } from './demo/lan-address.mjs';
 
@@ -15,8 +16,6 @@ import { lanAddresses } from './demo/lan-address.mjs';
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const LOGS = join(ROOT, 'node_modules/.cache/uplink-demo');
 const API = 'http://127.0.0.1:4000';
-// The port `pnpm db:up` gives the storage (infra/docker/compose.local.yml).
-const STORAGE = `http://127.0.0.1:${process.env.UPLINK_S3_PORT || '59000'}`;
 const DASHBOARD = 'http://localhost:3000';
 const MAIL = 'http://localhost:58025';
 const PORTS = { api: 4000, dashboard: 3000, gateway: 4100 };
@@ -43,14 +42,23 @@ const readInput = () => {
   return values;
 };
 
-/** Stops before anything starts unless every setting the servers will read stays on this computer. */
-const assertLocalSettings = () => {
+/**
+ * Stops before anything starts unless every setting the servers will read leads to the local services
+ * and Docker runs on this computer. Returns the storage's origin.
+ */
+const checkSettings = () => {
   const check = join(ROOT, 'scripts/demo/check-settings.mjs');
-  const { status } = spawnSync(process.execPath, ['--env-file-if-exists=.env', check], {
-    cwd: ROOT,
-    stdio: ['ignore', 'inherit', 'inherit'],
-  });
-  if (status !== 0) throw new DemoError('The demo did not start.');
+  const options = { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] };
+  const settings = spawnSync(process.execPath, ['--env-file-if-exists=.env', check], options);
+  if (settings.status !== 0) throw new DemoError('The demo did not start.');
+  // Counts DOCKER_HOST and DOCKER_CONTEXT as well, as the commands of `pnpm db:up` do.
+  const format = ['--format', '{{.Endpoints.docker.Host}}'];
+  const docker = spawnSync('docker', ['context', 'inspect', ...format], options);
+  if (docker.status !== 0) throw new DemoError('Docker did not answer. Install or start it first.');
+  if (!isLocalDocker(docker.stdout.trim())) {
+    throw new DemoError('Docker is set to another computer. Choose the one here, then try again.');
+  }
+  return `http://127.0.0.1:${settings.stdout}`;
 };
 
 const chooseHost = (wanted) => {
@@ -155,7 +163,7 @@ const prepareDatabase = async ({ name, email }) => {
   await run(['db:seed']);
 };
 
-const startServers = async (host) => {
+const startServers = async (host, storage) => {
   mkdirSync(LOGS, { recursive: true });
   start('api', ['--filter', '@uplink/api', 'dev'], {
     PORT: String(PORTS.api),
@@ -163,14 +171,14 @@ const startServers = async (host) => {
     // The dashboard and the gateway both say which address they were called from.
     TRUST_PROXY: '1',
     DASHBOARD_ORIGIN: DASHBOARD,
-    S3_ENDPOINT: STORAGE,
-    MEDIA_PUBLIC_ORIGIN: `${STORAGE}/uplink-media-public`,
+    S3_ENDPOINT: storage,
+    MEDIA_PUBLIC_ORIGIN: `${storage}/uplink-media-public`,
   });
   const dashboard = ['--filter', '@uplink/dashboard', 'dev', '--hostname', '127.0.0.1'];
   start('dashboard', [...dashboard, '--port', String(PORTS.dashboard)], {
     API_PRIVATE_ORIGIN: API,
   });
-  const gateway = createGateway({ host, port: PORTS.gateway, api: API, storage: STORAGE });
+  const gateway = createGateway({ host, port: PORTS.gateway, api: API, storage });
   await new Promise((resolve, reject) => {
     gateway.once('error', reject);
     gateway.listen(PORTS.gateway, host, resolve);
@@ -183,13 +191,13 @@ const startServers = async (host) => {
 
 const main = async () => {
   const input = readInput();
-  assertLocalSettings();
+  const storage = checkSettings();
   const host = chooseHost(input.host);
   await assertFree('API', PORTS.api, '127.0.0.1');
   await assertFree('dashboard', PORTS.dashboard, '127.0.0.1');
   await assertFree('phones', PORTS.gateway, host);
   await prepareDatabase(input);
-  const phones = await startServers(host);
+  const phones = await startServers(host, storage);
   say(`\nDashboard  ${DASHBOARD}\nEmails     ${MAIL}\nPhones     ${phones}\nLogs       ${LOGS}\n`);
   const app = { EXPO_PUBLIC_API_URL: phones, EXPO_PUBLIC_SHOW_KIT: '1' };
   if (input['no-app']) {

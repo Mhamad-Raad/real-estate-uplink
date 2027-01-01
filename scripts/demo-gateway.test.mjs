@@ -166,6 +166,28 @@ for (const path of ['/uplink-media-public/a.jpg', '/v1/public/areas']) {
   });
 }
 
+test('a phone that reads slowly still gets the whole picture', async () => {
+  const size = 32 * 1024 * 1024;
+  const gateway = await gatewayTo((_incoming, response) => {
+    response.writeHead(200, { 'content-type': 'image/jpeg', 'content-length': size });
+    response.end(Buffer.alloc(size));
+  });
+  const received = await new Promise((resolve, reject) => {
+    const outgoing = request(`${gateway}/uplink-media-public/a.jpg`, (answer) => {
+      let length = 0;
+      answer.on('error', reject);
+      // Nothing is read for much longer than the servers may be silent.
+      setTimeout(() => {
+        answer.on('data', (chunk) => (length += chunk.length));
+        answer.on('end', () => resolve(length));
+      }, 700);
+    });
+    outgoing.on('error', reject);
+    outgoing.end();
+  });
+  assert.equal(received, size);
+});
+
 test('HEAD does not claim that an answer of the API is empty', async () => {
   const answer = await ask('/v1/public/areas', { method: 'HEAD' });
   assert.equal(answer.status, 200);

@@ -73,8 +73,9 @@ photos and tours, and nothing else. Anyone on the same Wi-Fi can read those whil
 The app's dev server (port 8081) is open to the whole network too: it hands out the app's source code. On a
 network you do not trust, run `pnpm demo --no-app` with an app that is already built, or do not run the demo.
 
-The demo refuses to start when a setting (`.env` or this terminal) leads to a database, a storage or a mail
-server that is not on this computer.
+The demo starts only with the local database, storage and mail of `pnpm db:up`. It refuses when a setting (`.env`
+or this terminal) leads anywhere else, also to another port here, which may be a tunnel, or when Docker is set to
+another computer.
 
 ## When something is wrong
 
