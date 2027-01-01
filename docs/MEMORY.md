@@ -193,8 +193,8 @@ Facts only. No secrets, keys, passwords or personal data.
   over pixels is five times slower in Vitest (looked up each time): copy it to the file, as `projection.ts` does.
 - 2027-01-01: to walk through an imported tour on a phone: `pnpm demo` (docs/DEMO.md). To check it beside your own
   local data, set `COMPOSE_PROJECT_NAME`, and remove that project's containers and volumes afterwards.
-- 2027-01-01: Hermes has no `Array.prototype.toSorted`: the app crashed on start while every test passed. Tests of
-  the app now run without it (`jest.setup.ts`); copy the list and use `sort`.
+- 2027-01-01: Hermes has no `Array.prototype.toSorted`: the app crashed on start while every test passed. Copy the
+  list and use `sort`. Tests of the app now run without it and the rest Hermes lacks (the list is in `jest.setup.ts`).
 - 2027-01-01: under `node --watch` Node posts its own `watch:import` messages on a worker thread's channel, so a
   `message` handler must skip what is not ours, and must not throw: that ends the whole process.
 - 2026-12-30: the panorama library shares one request per image across the page. A room opened right after
