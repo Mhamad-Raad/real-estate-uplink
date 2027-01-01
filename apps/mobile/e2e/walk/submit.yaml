@@ -56,10 +56,11 @@ appId: com.uplinkstudio.realestate
 - tapOn: { text: '${output.words.step}', optional: true }
 - runFlow: next.yaml
 - extendedWaitUntil:
-    visible: { id: submit-consent }
+    visible: { id: submit-notes }
     timeout: 5000
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: 43-submit-finish
+- scrollUntilVisible: { element: { id: submit-consent }, timeout: 20000 }
 - tapOn: { id: submit-consent }
 - scrollUntilVisible: { element: '${output.words.sendHouse}', timeout: 60000 }
 - tapOn: '${output.words.sendHouse}'
