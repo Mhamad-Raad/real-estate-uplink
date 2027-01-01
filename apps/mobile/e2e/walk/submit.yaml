@@ -14,10 +14,12 @@ appId: com.uplinkstudio.realestate
 - takeScreenshot: 40-submit-owner-errors
 - tapOn: { id: submit-name }
 - inputText: 'Hama Karim'
+- scrollUntilVisible: { element: { id: submit-phone }, timeout: 20000 }
 - tapOn: { id: submit-phone }
 - inputText: '07501234567'
 - takeScreenshot: 40-submit-owner-keyboard
-- tapOn: '${output.words.step}'
+# Closes the keyboard. On a small phone this title has scrolled away, and the button works without it.
+- tapOn: { text: '${output.words.step}', optional: true }
 - runFlow: next.yaml
 - extendedWaitUntil:
     visible: { id: 'submit-city-[0-9a-f-]{36}' }
@@ -51,7 +53,7 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: submit-price }
 - inputText: '1200000'
 - takeScreenshot: 42-submit-price-keyboard
-- tapOn: '${output.words.step}'
+- tapOn: { text: '${output.words.step}', optional: true }
 - runFlow: next.yaml
 - extendedWaitUntil:
     visible: { id: submit-consent }
