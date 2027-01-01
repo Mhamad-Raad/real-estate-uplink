@@ -1,5 +1,26 @@
-import type { UplinkApi } from '@uplink/api-client';
+import type { StaffApi, UplinkApi } from '@uplink/api-client';
 import type { HttpApi } from '@uplink/api-client/http';
+import type { SampleSection } from '@/lib/sample-sections';
+
+/**
+ * The sections still on samples, each with its calls; take a section out when its calls go to the
+ * API, and its note goes too. Named one by one: the samples load with the first call, so they
+ * cannot be spread. A new method must be put on one side or the other, or this does not compile.
+ */
+const STILL_SAMPLES = {
+  overview: ['getOverview'],
+  tours: ['saveTour', 'changeTourStatus'],
+  submissions: ['listSubmissions', 'getSubmission', 'updateSubmission'],
+  leads: ['listLeads', 'getLead', 'updateLead'],
+  'home-sections': ['listHomeSections', 'saveHomeSection', 'reorderHomeSections'],
+  team: ['listTeam', 'inviteStaff', 'updateStaff', 'sendPasswordLink'],
+  activity: ['listActivity'],
+} as const satisfies Record<SampleSection, readonly (keyof StaffApi)[]>;
+
+export const SAMPLE_SECTIONS = Object.keys(STILL_SAMPLES) as readonly SampleSection[];
+
+const pick = <Api extends object, Name extends keyof Api>(api: Api, names: readonly Name[]) =>
+  Object.fromEntries(names.map((name) => [name, api[name]])) as Pick<Api, Name>;
 
 /**
  * What the API already serves (houses, areas and settings) comes from it; everything else stays on
@@ -9,7 +30,6 @@ import type { HttpApi } from '@uplink/api-client/http';
 export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
   public: sample.public,
   staff: {
-    ...sample.staff,
     listListings: http.staff.listListings,
     getListing: http.staff.getListing,
     createListing: http.staff.createListing,
@@ -19,6 +39,8 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     featureListing: http.staff.featureListing,
     unfeatureListing: http.staff.unfeatureListing,
     listListingPrices: http.staff.listListingPrices,
+    assignPhotographer: http.staff.assignPhotographer,
+    listHousePhotographers: http.staff.listHousePhotographers,
     reorderListingPhotos: http.staff.reorderListingPhotos,
     // The API has no tours yet, so no real house has one; the samples do not know these houses.
     getTour: () => Promise.resolve(null),
@@ -28,5 +50,6 @@ export const withRealStaff = (sample: UplinkApi, http: HttpApi): UplinkApi => ({
     setAreaArchived: http.staff.setAreaArchived,
     getSettings: http.staff.getSettings,
     updateSettings: http.staff.updateSettings,
+    ...pick(sample.staff, Object.values(STILL_SAMPLES).flat()),
   },
 });

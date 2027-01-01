@@ -2,7 +2,6 @@
 
 import { useStaffLead, useUpdateLead } from '@uplink/api-client';
 import {
-  LEAD_LIMITS,
   type LeadStatus,
   leadStatusSchema,
   pickText,
@@ -10,7 +9,6 @@ import {
   type UpdateLeadRequest,
 } from '@uplink/contracts';
 import { formatDate, formatPhone, isolateLtr, LOCALE_NAMES } from '@uplink/i18n';
-import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMembers } from '@/lib/directory';
 import { useCan } from '@/lib/staff-role';
@@ -18,22 +16,16 @@ import { useLocale } from '@/lib/use-locale';
 import { writeErrorOf } from '@/lib/write-error';
 import {
   AssigneeSelect,
-  Button,
   ErrorState,
+  Fact,
   Field,
   LoadingRows,
   Select,
-  Textarea,
   toast,
+  useHoldSheet,
 } from '@/ui';
 import { leadUpdate } from './lead-board';
-
-const Fact = ({ label, children }: { readonly label: string; readonly children: ReactNode }) => (
-  <div className="flex flex-col gap-0.5">
-    <dt className="text-caption text-text-3">{label}</dt>
-    <dd className="text-body">{children}</dd>
-  </div>
-);
+import { LeadNotes } from './lead-notes';
 
 const Facts = ({ lead }: { readonly lead: StaffLead }) => {
   const { t } = useTranslation();
@@ -74,67 +66,35 @@ const Facts = ({ lead }: { readonly lead: StaffLead }) => {
   );
 };
 
-/** Sends one change with the version read; a conflict reloads the lead and says so. */
-const useSend = (lead: StaffLead, refetch: () => unknown) => {
+/** Sends one change with the version read, and says how it went. */
+const useSend = (lead: StaffLead) => {
   const { t } = useTranslation();
   const update = useUpdateLead(lead.id);
-  const send = (request: UpdateLeadRequest) => {
+  const send = (request: UpdateLeadRequest, onConflict?: () => void) => {
     update.mutate(request, {
       onSuccess: () => toast.success(t('dashboardLeads.saved')),
       onError: (error) => {
         const isConflict = writeErrorOf(error) === 'conflict';
+        if (isConflict && onConflict) {
+          onConflict();
+          return;
+        }
         toast.error(t(isConflict ? 'dashboardLeads.conflict' : 'dashboardLeads.failed'));
-        if (isConflict) void refetch();
       },
     });
   };
   return { send, isPending: update.isPending };
 };
 
-const Notes = ({ lead, isSaving, onSend }: EditProps) => {
-  const { t } = useTranslation();
-  const [notes, setNotes] = useState(lead.notes ?? '');
-  return (
-    <form
-      className="flex flex-col gap-3"
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSend(leadUpdate(lead, { notes }));
-      }}
-    >
-      <Field label={t('dashboardLeads.notes')} hint={t('dashboardLeads.notesHint')}>
-        {(control) => (
-          <Textarea
-            {...control}
-            dir="auto"
-            maxLength={LEAD_LIMITS.notes}
-            value={notes}
-            onChange={(event) => {
-              setNotes(event.target.value);
-            }}
-          />
-        )}
-      </Field>
-      <Button
-        type="submit"
-        variant="secondary"
-        isLoading={isSaving}
-        disabled={notes.trim() === (lead.notes ?? '')}
-        className="self-start"
-      >
-        {t('dashboardLeads.saveNotes')}
-      </Button>
-    </form>
-  );
-};
-
 type EditProps = {
   readonly lead: StaffLead;
   readonly isSaving: boolean;
-  readonly onSend: (request: UpdateLeadRequest) => void;
+  readonly onSend: (request: UpdateLeadRequest, onConflict?: () => void) => void;
+  /** Told whether something typed is not saved yet; must be stable. */
+  readonly onChanged: (hasChanges: boolean) => void;
 };
 
-const Edit = ({ lead, isSaving, onSend }: EditProps) => {
+const Edit = ({ lead, isSaving, onSend, onChanged }: EditProps) => {
   const { t } = useTranslation();
   const { choicesFor } = useMembers();
   // One change at a time: each one needs the version the last one returned.
@@ -166,7 +126,7 @@ const Edit = ({ lead, isSaving, onSend }: EditProps) => {
         }}
       />
       {/* Not keyed by version: a status or assignee change must not wipe notes being typed. */}
-      <Notes lead={lead} isSaving={isSaving} onSend={onSend} />
+      <LeadNotes lead={lead} isSaving={isSaving} onSend={onSend} onChanged={onChanged} />
     </fieldset>
   );
 };
@@ -198,27 +158,29 @@ const ReadOnly = ({ lead }: { readonly lead: StaffLead }) => {
   );
 };
 
-const Loaded = ({
-  lead,
-  refetch,
-}: {
-  readonly lead: StaffLead;
-  readonly refetch: () => unknown;
-}) => {
+const Loaded = ({ lead, onChanged }: Pick<EditProps, 'lead' | 'onChanged'>) => {
   const canEdit = useCan('handleInbox');
-  const { send, isPending } = useSend(lead, refetch);
+  const { send, isPending } = useSend(lead);
+  useHoldSheet(isPending);
   return (
     <div className="flex flex-col gap-6">
       <Facts lead={lead} />
-      {canEdit ? <Edit lead={lead} isSaving={isPending} onSend={send} /> : <ReadOnly lead={lead} />}
+      {canEdit ? (
+        <Edit lead={lead} isSaving={isPending} onSend={send} onChanged={onChanged} />
+      ) : (
+        <ReadOnly lead={lead} />
+      )}
     </div>
   );
 };
 
 /** One lead: who reached us about which house, and where it stands. */
-export const LeadDetail = ({ id }: { readonly id: string }) => {
+export const LeadDetail = ({
+  id,
+  onChanged,
+}: { readonly id: string } & Pick<EditProps, 'onChanged'>) => {
   const lead = useStaffLead(id);
   if (lead.isPending) return <LoadingRows rows={8} />;
   if (lead.data === undefined) return <ErrorState onRetry={() => void lead.refetch()} />;
-  return <Loaded lead={lead.data} refetch={lead.refetch} />;
+  return <Loaded lead={lead.data} onChanged={onChanged} />;
 };

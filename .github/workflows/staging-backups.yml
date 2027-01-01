@@ -1,0 +1,28 @@
+name: Staging backups
+
+# The watch on the backups from outside the server. The worker on the server emails the owners about
+# a backup problem; this asks the same question once a day from here, so it still speaks up when
+# the worker, our email or the whole server is down. A failed run is emailed by GitHub.
+# It runs once the repository variable STAGING_API_ORIGIN (https://<API host>) is set.
+on:
+  schedule:
+    # After the 26-hour limit of a backup made at 00:30 the night before (infra/staging/backup.cron).
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Ask staging about its backups
+    if: vars.STAGING_API_ORIGIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: sh scripts/check-staging-backups.sh
+        env:
+          ORIGIN: ${{ vars.STAGING_API_ORIGIN }}

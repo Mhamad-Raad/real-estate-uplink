@@ -6,6 +6,7 @@ import {
   saveTourRequestSchema,
 } from '@uplink/contracts';
 import type { StaffApi } from '../port.ts';
+import { ensureSeesHouse, ensureWorksOnMedia } from './staff-listing-view.ts';
 import { findListing, replaceListing } from './staff-listings.ts';
 import { type SampleStore, answer, checkVersion, notFound, parseInput, record } from './store.ts';
 
@@ -16,12 +17,19 @@ const saveTour = (store: SampleStore, listingId: string, request: SaveTourReques
   if (current) checkVersion(current, version);
   const at = store.now().toISOString();
   const saved: StaffTour = current
-    ? { ...current, ...tour, version: version + 1, updatedAt: at }
+    ? {
+        ...current,
+        ...tour,
+        hasUnpublishedChanges: current.status === 'published',
+        version: version + 1,
+        updatedAt: at,
+      }
     : {
         ...tour,
         id: store.newId('tour'),
         listingId,
         status: 'draft',
+        hasUnpublishedChanges: false,
         version: 1,
         publishedAt: null,
         updatedAt: at,
@@ -57,6 +65,7 @@ const changeTourStatus = (
   const saved: StaffTour = {
     ...current,
     status,
+    hasUnpublishedChanges: false,
     version: version + 1,
     publishedAt: status === 'published' ? at : current.publishedAt,
     updatedAt: at,
@@ -77,11 +86,17 @@ export const sampleToursApi = (
 ): Pick<StaffApi, 'getTour' | 'saveTour' | 'changeTourStatus'> => ({
   getTour: (listingId, options) =>
     answer(store, options, () => {
-      findListing(store, listingId);
+      ensureSeesHouse(store, findListing(store, listingId));
       return store.state.tours.find((tour) => tour.listingId === listingId) ?? null;
     }),
   saveTour: (listingId, request, options) =>
-    answer(store, options, () => saveTour(store, listingId, request)),
+    answer(store, options, () => {
+      ensureWorksOnMedia(store, findListing(store, listingId));
+      return saveTour(store, listingId, request);
+    }),
   changeTourStatus: (listingId, request, options) =>
-    answer(store, options, () => changeTourStatus(store, listingId, request)),
+    answer(store, options, () => {
+      ensureWorksOnMedia(store, findListing(store, listingId));
+      return changeTourStatus(store, listingId, request);
+    }),
 });

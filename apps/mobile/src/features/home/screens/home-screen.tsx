@@ -9,6 +9,7 @@ import { Platform, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLocale } from '@/lib/locale';
 import { createStyles, useTheme } from '@/lib/theme';
+import { usePullToRefresh } from '@/lib/use-pull-to-refresh';
 import { EmptyState, ErrorState } from '@/ui';
 import { ResultCard, useCurrentCity } from '@/features/search';
 import { HomeHeader } from '../components/home-header';
@@ -41,7 +42,7 @@ const HomeStatus = ({ city, home }: { city: City; home: ReturnType<typeof useHom
   const { t } = useTranslation();
   const locale = useLocale();
   if (home.isPending) return <HomeSkeleton />;
-  if (home.isError) {
+  if (home.data === undefined) {
     return (
       <ErrorState
         onRetry={() => {
@@ -64,6 +65,7 @@ const CityHome = ({ city }: { city: City }) => {
   const { color } = useTheme();
   const insets = useSafeAreaInsets();
   const home = useHome(city.id);
+  const pull = usePullToRefresh(home.refetch);
   const rows = useMemo(() => (home.data ? homeRows(home.data) : []), [home.data]);
   return (
     <FlashList
@@ -89,16 +91,7 @@ const CityHome = ({ city }: { city: City }) => {
         />
       }
       ListEmptyComponent={<HomeStatus city={city} home={home} />}
-      refreshControl={
-        <RefreshControl
-          refreshing={home.isRefetching}
-          onRefresh={() => {
-            void home.refetch();
-          }}
-          tintColor={color.accent}
-          colors={[color.accent]}
-        />
-      }
+      refreshControl={<RefreshControl {...pull} tintColor={color.accent} colors={[color.accent]} />}
       testID="home-list"
     />
   );

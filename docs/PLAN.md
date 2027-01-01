@@ -213,8 +213,9 @@ monthly amount and months (1–360), a down payment below our price, and
 `down + monthly × months ≥ our_price`; rent needs a period. Every change writes `listing_prices`,
 months included; a change of currency, rent period or deal ends the old values and starts new ones.
 
-**Currency:** listings keep their currency. `price_usd_cents` is recomputed when the price or the
-`usdToIqd` setting changes (job). The dashboard warns if `usdToIqd` is older than 7 days. Apps show the
+**Currency:** listings keep their currency. `price_usd_cents` is set when the price changes, and
+every minute the worker corrects the houses whose value does not fit the `usdToIqd` setting, so a missed
+update mends itself. The dashboard warns if `usdToIqd` is older than 7 days. Apps show the
 listing's own currency.
 
 ## 7. Roles and permissions
@@ -273,7 +274,9 @@ signed GET URLs.
 (map), price_min/max (USD), down_payment_max, monthly_max, rent_period, bedrooms_min, bathrooms_min,
 size_min/max, furnished, features[], has_tour, q (text), sort (`newest`, `price_asc`, `price_desc`,
 `hot`). Text search matches the house's normalized `search_text` (titles and code only, never the
-address) and the areas' own `search_text` (names and aliases), with trigram similarity; a matching
+address) and the areas' own `search_text` (names and aliases): every typed word must be
+part of a word there. Kurdish and Arabic letter variants match; misspelled words do not (no typo help at
+launch, agreed 2027-01-01). A matching
 area finds the houses in it and in every area below it in the tree. Map uses bbox + `ST_Intersects` on the public point (snapped when the location is hidden, so a shrinking box cannot find the exact place), returns compact pins `{id, lat, lng, price, currency}`;
 clustering on device. Exact location is never returned when `location_precision = approximate`
 (the API returns a point snapped to a ~300 m grid and `precision: "approximate"`).

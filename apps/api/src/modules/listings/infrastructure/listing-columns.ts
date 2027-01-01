@@ -150,9 +150,9 @@ const termsColumns = (terms: PriceTerms) => {
 };
 
 /**
- * The columns the listings use cases write: details, price, Featured place, status and its
- * times, the derived columns and the stamp. Never the photos, tour, agreement or photographer,
- * which other modules own, nor what a house keeps from its creation.
+ * The columns the listings use cases write: details, price, Featured place, photographer, status
+ * and its times, the derived columns and the stamp. Never the photos, tour or agreement, which
+ * other modules own, nor what a house keeps from its creation.
  */
 export const writableColumns = ({ listing, derived }: ListingRow) => {
   const { facts, price, featured } = listing;
@@ -189,6 +189,7 @@ export const writableColumns = ({ listing, derived }: ListingRow) => {
     internalNotes: listing.internalNotes ?? null,
     featuredUntil: featured?.until ?? null,
     featuredRank: featured?.rank ?? null,
+    photographerId: listing.photographerId,
     publishedAt: listing.publishedAt,
     closedAt: listing.closedAt,
     updatedBy: listing.updatedBy,

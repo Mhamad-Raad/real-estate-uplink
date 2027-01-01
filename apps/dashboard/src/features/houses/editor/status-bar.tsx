@@ -1,6 +1,6 @@
 'use client';
 
-import { isUplinkApiError, useChangeListingStatus, useStaffListing } from '@uplink/api-client';
+import { isUplinkApiError, useChangeListingStatus } from '@uplink/api-client';
 import {
   type ListingStatus,
   MIN_PHOTOS_TO_PUBLISH,
@@ -11,7 +11,7 @@ import {
 } from '@uplink/contracts';
 import { formatNumber } from '@uplink/i18n';
 import { ChevronDown } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCan, useStaffRole } from '@/lib/staff-role';
 import { Button, Dialog, Menu, MenuItem, Skeleton, toast } from '@/ui';
@@ -19,6 +19,7 @@ import { HouseByCode } from '../shared/house-by-code';
 import { StatusBadge } from '../shared/status-badge';
 import { missingFrom } from './status-problems';
 import { roleMayMoveTo } from './status-steps';
+import { useShownHouse } from './use-shown-house';
 
 const ProblemList = ({ problems }: { readonly problems: readonly PublishProblem[] }) => {
   const { t } = useTranslation();
@@ -90,7 +91,8 @@ const ChangeError = ({ error }: { readonly error: unknown }) => {
 };
 
 const LoadedStatus = ({ id }: { readonly id: string }) => {
-  const house = useStaffListing(id);
+  const { house, isTaken } = useShownHouse(id);
+  if (isTaken) return null;
   if (!house.data) return <Skeleton className="h-11 w-48" />;
   return (
     <StatusControls
@@ -120,6 +122,7 @@ const StatusControls = ({
   const next = possible.filter((status) => roleMayMoveTo(role, status));
   const problems = publishProblems(listing);
   const blocked = (status: ListingStatus) => status === 'published' && problems.length > 0;
+  const changeButton = useRef<HTMLButtonElement>(null);
   const { target, open, confirm, isPending, error } = useStatusChange(listing, onConflict);
   const statusWord = (status: ListingStatus) => t(`dashboardHouses.status.${status}`);
   return (
@@ -135,7 +138,7 @@ const StatusControls = ({
         {next.length > 0 && (
           <Menu
             trigger={
-              <Button variant="secondary" size="sm">
+              <Button ref={changeButton} variant="secondary" size="sm">
                 {t('dashboardHouses.statusBar.change')}
                 <ChevronDown aria-hidden className="size-4" />
               </Button>
@@ -166,6 +169,8 @@ const StatusControls = ({
         onOpenChange={(isOpen) => {
           if (!isOpen && !isPending) open(null);
         }}
+        // The menu item that opened it is gone.
+        onReturnFocus={() => changeButton.current?.focus()}
         title={t('dashboardHouses.statusBar.confirmTitle', {
           status: target === null ? '' : statusWord(target),
         })}

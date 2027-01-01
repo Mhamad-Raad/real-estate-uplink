@@ -4,6 +4,7 @@ import type { Locale } from '@uplink/i18n';
 import { baseLayers, TILES } from './base-layers.ts';
 import { labelLayers } from './label-layers.ts';
 
+export type { Expression } from './expression.ts';
 export { FONTS } from './label-layers.ts';
 
 /** Where the map's tiles and fonts come from; the dashboard's content policy allows it by name. */

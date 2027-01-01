@@ -13,7 +13,7 @@ type LanguageFieldsProps = {
   readonly maxLength: number;
   /** Shown under the Kurdish field, which is the one that must be written. */
   readonly requiredError: string | undefined;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
   readonly onChange: (locale: Locale, text: string) => void;
 };
 
@@ -24,7 +24,7 @@ export const LanguageFields = ({
   value,
   maxLength,
   requiredError,
-  disabled,
+  disabled = false,
   onChange,
 }: LanguageFieldsProps) => (
   <fieldset className="flex flex-col gap-3">

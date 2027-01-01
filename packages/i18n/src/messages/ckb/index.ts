@@ -23,6 +23,7 @@ import { dashboardHomeSections } from './dashboard-home-sections.ts';
 import { dashboardAreas } from './dashboard-areas.ts';
 import { dashboardTeam } from './dashboard-team.ts';
 import { dashboardActivity } from './dashboard-activity.ts';
+import { backupEmail } from './backup-email.ts';
 import { staffEmail } from './staff-email.ts';
 import { dashboardSettings } from './dashboard-settings.ts';
 
@@ -53,6 +54,7 @@ export const ckbParts = {
   dashboardTeam,
   dashboardActivity,
   staffEmail,
+  backupEmail,
   dashboardSettings,
 } as const;
 

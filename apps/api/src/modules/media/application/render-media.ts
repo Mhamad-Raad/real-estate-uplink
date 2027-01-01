@@ -1,15 +1,25 @@
+import { roomPanoramaWidth } from '@uplink/pano2vr';
 import {
   documentKeyOf,
   ensurePhotoHeight,
   ensurePixelsAllowed,
   MAX_PIXELS,
   photoWidths,
+  type PanoramaPlan,
   planPanorama,
   publicFolderOf,
 } from '../domain/image-plan.ts';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { ContentType, Media, MediaVariant } from '../domain/media.ts';
-import type { ImageProcessor, MediaFiles, PhotoOutput, RawFile, ReadyChanges } from './ports.ts';
+import type {
+  ImageProcessor,
+  ImageSize,
+  MediaFiles,
+  PhotoOutput,
+  RawFile,
+  ReadyChanges,
+  RoomPackFacts,
+} from './ports.ts';
 
 export type RenderDependencies = { readonly files: MediaFiles; readonly images: ImageProcessor };
 
@@ -62,6 +72,24 @@ const renderPhoto = async (
   };
 };
 
+/** What the row keeps of a room: the same whether it came as a panorama or as a room pack. */
+const roomChanges = (
+  size: ImageSize,
+  checksum: string,
+  folder: string,
+  plan: PanoramaPlan,
+): ReadyChanges => ({
+  ...size,
+  checksum,
+  placeholder: null,
+  variants: [
+    { width: plan.baseWidth, key: `${folder}/base.jpg` },
+    { width: plan.lowWidth, key: `${folder}/low.jpg` },
+  ],
+  tiles: { folderKey: `${folder}/tiles`, levels: plan.levels },
+  documentKey: null,
+});
+
 const renderPanorama = async (
   { files, images }: RenderDependencies,
   media: Media,
@@ -74,17 +102,26 @@ const renderPanorama = async (
   await images.panorama(raw.bytes, plan, MAX_PIXELS.panorama, (path, file) =>
     files.writePublic(`${folder}/${path}`, file.body, file.contentType),
   );
-  return {
-    ...size,
-    checksum: raw.sha256,
-    placeholder: null,
-    variants: [
-      { width: plan.baseWidth, key: `${folder}/base.jpg` },
-      { width: plan.lowWidth, key: `${folder}/low.jpg` },
-    ],
-    tiles: { folderKey: `${folder}/tiles`, levels: plan.levels },
-    documentKey: null,
-  };
+  return roomChanges(size, raw.sha256, folder, plan);
+};
+
+/**
+ * Renders the tiles of an imported room (`ROOM_PACK_TYPE`) into what an ordinary panorama gets, under
+ * the same kind of keys, so nothing that shows rooms can tell them apart.
+ */
+export const renderRoomPack = async (
+  { files, images }: RenderDependencies,
+  media: Pick<Media, 'id'>,
+  raw: RawFile,
+  facts: RoomPackFacts,
+): Promise<ReadyChanges> => {
+  const width = roomPanoramaWidth(facts);
+  const size = { width, height: width / 2 };
+  const folder = publicFolderOf(media.id, raw.sha256);
+  await images.roomPack(raw.bytes, facts, (path, file) =>
+    files.writePublic(`${folder}/${path}`, file.body, file.contentType),
+  );
+  return roomChanges(size, raw.sha256, folder, planPanorama(size.width, size.height));
 };
 
 /**

@@ -1,7 +1,7 @@
 'use client';
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { createContext, type ReactNode, use, useState } from 'react';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { createContext, type ReactNode, use, useCallback, useState } from 'react';
 import { isRetryable, isUplinkApiError } from '../errors.ts';
 import type { UplinkApi } from '../port.ts';
 
@@ -16,6 +16,10 @@ const waitAsked = (error: unknown) =>
 const isWorthRetrying = (error: unknown) =>
   isRetryable(error) && (waitAsked(error) ?? 0) * 1000 <= MAX_DELAY_MS;
 
+/** Whether a read that failed this many times before is tried again by itself. */
+export const shouldRetry = (failures: number, error: unknown) =>
+  failures < MAX_RETRIES && isWorthRetrying(error);
+
 /**
  * Retries network and server trouble with backoff, after the wait the API asked for; never a
  * request that was refused.
@@ -25,7 +29,7 @@ export const createQueryClient = () =>
     defaultOptions: {
       queries: {
         staleTime: 60_000,
-        retry: (failures, error) => failures < MAX_RETRIES && isWorthRetrying(error),
+        retry: shouldRetry,
         retryDelay: (failures, error) =>
           Math.min((waitAsked(error) ?? 2 ** failures) * 1000, MAX_DELAY_MS),
       },
@@ -56,4 +60,12 @@ export const useUplinkApi = (): UplinkApi => {
   const api = use(UplinkApiContext);
   if (!api) throw new Error('useUplinkApi needs an UplinkApiProvider above it.');
   return api;
+};
+
+/** Drops every answer kept in memory, for when the next person must not find them. */
+export const useForgetAnswers = () => {
+  const client = useQueryClient();
+  return useCallback(() => {
+    client.clear();
+  }, [client]);
 };

@@ -6,7 +6,7 @@ import { formatDate } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, Skeleton, LoadMore } from '@/ui';
 import { FormSection } from '../form-section';
-import { useUiLocale } from '@/lib/use-ui-locale';
+import { useLocale } from '@/lib/use-locale';
 import { changeText } from './history-change';
 import { PriceHistory } from './price-history';
 
@@ -18,7 +18,7 @@ const Entry = ({
   readonly currency: Currency;
 }) => {
   const { t } = useTranslation();
-  const locale = useUiLocale();
+  const locale = useLocale();
   const changes = entry.changes.flatMap(
     (change) => changeText(change, { t, locale, currency }) ?? [],
   );

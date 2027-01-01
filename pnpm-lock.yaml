@@ -216,6 +216,9 @@ overrides:
   parse5@>=7.0.0 <8.1.1: ^8.1.1
   plist@<5.0.1: ^5.0.1
 
+patchedDependencies:
+  react-native-screens@4.31.0: c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2
+
 importers:
 
   .:
@@ -265,6 +268,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@uplink/pano2vr':
+        specifier: workspace:*
+        version: link:../../packages/pano2vr
       better-auth:
         specifier: ^1.7.31
         version: 1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(kysely@0.29.10)(pg@8.23.1))(next@16.5.3(@babel/core@7.29.21(supports-color@7.2.0))(@opentelemetry/api@1.10.0)(@playwright/test@1.66.1)(@types/node@24.19.5)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)))
@@ -483,6 +489,9 @@ importers:
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@uplink/map-style':
+        specifier: workspace:*
+        version: link:../../packages/map-style
       '@uplink/tour-viewer':
         specifier: workspace:*
         version: link:../../packages/tour-viewer
@@ -533,7 +542,7 @@ importers:
         version: 58.0.6(expo@58.1.4)(react@19.3.0)
       expo-router:
         specifier: ~58.1.1
-        version: 58.1.1(260674573deede3c2871bdd639540c28)
+        version: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       expo-splash-screen:
         specifier: ~58.0.15
         version: 58.0.15(expo@58.1.4)(supports-color@7.2.0)(typescript@6.0.3)
@@ -575,7 +584,7 @@ importers:
         version: 5.11.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-screens:
         specifier: ~4.31.0
-        version: 4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+        version: 4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -823,14 +832,36 @@ importers:
   packages/map-style:
     dependencies:
       '@maplibre/maplibre-gl-style-spec':
-        specifier: ^27.6.0
-        version: 27.7.0
+        specifier: ~26.4.4
+        version: 26.4.4
       '@uplink/design-tokens':
         specifier: workspace:*
         version: link:../design-tokens
       '@uplink/i18n':
         specifier: workspace:*
         version: link:../i18n
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@uplink/config':
+        specifier: workspace:*
+        version: link:../config
+      eslint:
+        specifier: 'catalog:'
+        version: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.4(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/pano2vr:
+    dependencies:
+      '@uplink/contracts':
+        specifier: workspace:*
+        version: link:../contracts
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -872,15 +903,15 @@ importers:
         specifier: workspace:*
         version: link:../design-tokens
     devDependencies:
-      '@types/jsdom':
-        specifier: ^30.0.0
-        version: 30.0.0
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
       '@uplink/config':
         specifier: workspace:*
         version: link:../config
+      '@uplink/pano2vr':
+        specifier: workspace:*
+        version: link:../pano2vr
       eslint:
         specifier: 'catalog:'
         version: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
@@ -4418,9 +4449,6 @@ packages:
 
   '@types/jsdom@21.1.7':
     resolution: {integrity: sha512-yOriVnggzrnQ3a9OKOCxaVuSug3w3/SbOj5i7VwXWZEyUNl3bLF9V3MfxGbZKuwqJOQyRfqXyROBB1CoZLFWzA==}
-
-  '@types/jsdom@30.0.0':
-    resolution: {integrity: sha512-uAHGxujGE0cDaKGdK28zgDotFtNA7MKq5DXl8LrfdxdCI8VHcg15oJz+amHTChPNI5JpgEPQWc2xFdrw3em/nQ==}
 
   '@types/json-schema@7.0.15':
     resolution: {integrity: sha512-5+fP8P8MFNC+AyZCDxrB2pkZFPGzqQWUzpSeuuVLvm8VMcorNYavBqoFcxK8bQz4Qsbn4oUEEem4wDLfcysGHA==}
@@ -8290,9 +8318,6 @@ packages:
   undici-types@7.24.6:
     resolution: {integrity: sha512-WRNW+sJgj5OBN4/0JpHFqtqzhpbnV0GuB+OozA9gCL7a993SmU+1JBZCzLNxYsbMfIeDL+lTsphD5jN5N+n0zg==}
 
-  undici-types@8.14.1:
-    resolution: {integrity: sha512-yzyRonQ9qjBl2nyeY0t5/7K6j54Liqfi7zPRCn+GH1a+sIAUG+PMatjpIeKyZKgphmKmvtl5nX7xa3J6RJMqgQ==}
-
   undici@8.14.1:
     resolution: {integrity: sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ==}
     engines: {node: '>=22.19.0'}
@@ -9948,7 +9973,7 @@ snapshots:
       wrap-ansi: 7.0.0
       ws: 8.23.4
     optionalDependencies:
-      expo-router: 58.1.1(260674573deede3c2871bdd639540c28)
+      expo-router: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
     transitivePeerDependencies:
       - '@expo/dom-webview'
@@ -10238,7 +10263,7 @@ snapshots:
       react: 19.3.0
     optionalDependencies:
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
-      expo-router: 58.1.1(260674573deede3c2871bdd639540c28)
+      expo-router: 58.1.1(7880fe9cdc441b4d6739439b8313a841)
       react-dom: 19.3.0(react@19.3.0)
     transitivePeerDependencies:
       - supports-color
@@ -12502,13 +12527,6 @@ snapshots:
       '@types/tough-cookie': 4.0.5
       parse5: 8.1.1
 
-  '@types/jsdom@30.0.0':
-    dependencies:
-      '@types/node': 24.19.5
-      '@types/tough-cookie': 4.0.5
-      parse5: 8.1.1
-      undici-types: 8.14.1
-
   '@types/json-schema@7.0.15': {}
 
   '@types/node@18.19.130':
@@ -13922,7 +13940,7 @@ snapshots:
       expo: 58.1.4(f7409f38376ceedb568e123287f03a75)
       react: 19.3.0
 
-  expo-router@58.1.1(260674573deede3c2871bdd639540c28):
+  expo-router@58.1.1(7880fe9cdc441b4d6739439b8313a841):
     dependencies:
       '@expo/log-box': 58.0.16(@expo/dom-webview@58.0.2)(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       '@expo/metro-runtime': 58.0.19(@expo/log-box@58.0.16)(expo@58.1.4)(react-dom@19.3.0(react@19.3.0))(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
@@ -13944,7 +13962,7 @@ snapshots:
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
       react-native-drawer-layout: 4.2.14(5f41dcc91e6d9e532c87cd2a24244ec2)
       react-native-safe-area-context: 5.11.1(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
-      react-native-screens: 4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
+      react-native-screens: 4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       server-only: 0.0.1
       sf-symbols-typescript: 2.2.0
       standard-navigation: 0.0.5
@@ -16169,7 +16187,7 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0)
 
-  react-native-screens@4.31.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
+  react-native-screens@4.31.0(patch_hash=c09e01e29ab415756fecd3a3a8ea3f9f7ac61b251b6abb7daa52413a928a6ec2)(react-native@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.4)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0):
     dependencies:
       react: 19.3.0
       react-freeze: 1.0.4(react@19.3.0)
@@ -16923,8 +16941,6 @@ snapshots:
   undici-types@5.26.5: {}
 
   undici-types@7.24.6: {}
-
-  undici-types@8.14.1: {}
 
   undici@8.14.1: {}
 

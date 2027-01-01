@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { messages } from '@uplink/i18n/messages';
 import { writeOf } from '../src/features/houses/editor/form/listing-write';
 import {
   answerLeaveQuestion,
@@ -52,6 +53,22 @@ test('the editor reads right to left in Arabic and passes the scan', async ({ pa
   await expect(english).toHaveAttribute('dir', 'ltr');
   await expectAccessible(page);
 });
+
+for (const locale of ['ckb', 'ar', 'en'] as const) {
+  test(`a photographer is given the house and it is kept, ${locale}`, async ({ page, context }) => {
+    await setPreferenceCookies(context, { locale });
+    const words = messages[locale].dashboardHouses.photographer;
+    await page.goto(`/houses/${CODE}`);
+    const choice = page.getByRole('combobox', { name: words.label, exact: true });
+    await expect(choice).toHaveText(words.nobody);
+    await choice.click();
+    await expectAccessible(page, { isMenuOpen: true });
+    await page.getByRole('option', { name: 'Rebin' }).click();
+    await expect(page.getByText(words.saved)).toBeVisible();
+    await expect(choice).toHaveText(/Rebin/);
+    await expectAccessible(page);
+  });
+}
 
 test('a price above the official price is refused on its field', async ({ page }) => {
   await page.goto(`/houses/${CODE}/prices`);

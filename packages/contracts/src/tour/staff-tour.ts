@@ -11,6 +11,7 @@ import {
   viewDirectionSchema,
 } from './tour.ts';
 
+/** Whether customers see a tour of the house: `published` stays so while its draft is changed. */
 export const tourStatusSchema = z.enum(['draft', 'published']);
 
 const nameSchema = i18nLineSchema(TOUR_LIMITS.nameLength);
@@ -53,23 +54,33 @@ const addGraphProblems = (tour: TourGraphInput, context: z.RefinementCtx) => {
 
 export const tourWriteSchema = z.strictObject(tourWriteShape).superRefine(addGraphProblems);
 
-export const staffTourSchema = z
-  .strictObject({
-    ...tourWriteShape,
-    id: idSchema,
-    listingId: idSchema,
-    status: tourStatusSchema,
-    version: versionSchema,
-    publishedAt: instantSchema.nullable(),
-    updatedAt: instantSchema,
-  })
-  .superRefine(addGraphProblems);
+/**
+ * The tour staff work on: its draft. Saves and imports change only this; customers keep what was
+ * published last until the draft is published over it. A draft may have problems still, such as a
+ * room no door leads to in the folder it came from; it is fixed before it is saved or published.
+ */
+export const staffTourSchema = z.strictObject({
+  ...tourWriteShape,
+  id: idSchema,
+  listingId: idSchema,
+  status: tourStatusSchema,
+  /** `published`, but customers see an earlier version than this one. Always false for a draft. */
+  hasUnpublishedChanges: z.boolean(),
+  version: versionSchema,
+  publishedAt: instantSchema.nullable(),
+  updatedAt: instantSchema,
+});
 
+/** The API keeps each room's own images: the `tiles` sent back are not read. */
 export const saveTourRequestSchema = z.strictObject({
   version: versionSchema,
   tour: tourWriteSchema,
 });
 
+/**
+ * `published` shows customers the draft at this version, also over an earlier published one;
+ * `draft` hides the tour from them.
+ */
 export const changeTourStatusRequestSchema = z.strictObject({
   version: versionSchema,
   status: tourStatusSchema,

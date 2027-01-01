@@ -61,14 +61,19 @@ export type SampleStore = {
   readonly settingsId: string;
 };
 
+const memberIn = (team: readonly StaffMember[], role: StaffRole): StaffMember => {
+  const member = team.find((one) => one.role === role);
+  if (!member) throw new Error(`The samples have no ${role}.`);
+  return member;
+};
+
 export const createStore = (
   samples: Samples,
   runtime: SampleRuntime,
   now: () => Date,
   actAs: StaffRole = 'owner',
 ): SampleStore => {
-  const actor = samples.team.find(({ role }) => role === actAs);
-  if (!actor) throw new Error(`The samples have no ${actAs}.`);
+  const actor = memberIn(samples.team, actAs);
   let created = 0;
   return {
     state: {
@@ -88,6 +93,12 @@ export const createStore = (
     },
   };
 };
+
+/** The same data and clock, with another member at the keyboard. */
+export const actingAs = (store: SampleStore, role: StaffRole): SampleStore => ({
+  ...store,
+  actor: memberIn(store.state.team, role),
+});
 
 export const sampleError = (
   code: ApiErrorCode,

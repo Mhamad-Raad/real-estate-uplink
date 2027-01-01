@@ -35,6 +35,7 @@ export const dashboardActivity = {
       publish: '{{actor}} {{entity}} {{label}}ی بڵاوکردەوە',
       sign_in: '{{actor}} چووە ژوورەوە',
     },
+    settingsChanged: '{{actor}} ڕێکخستنەکانی گۆڕی',
     fields: {
       status: 'دۆخ',
       assignedTo: 'بەرپرس',
@@ -47,6 +48,9 @@ export const dashboardActivity = {
       ours: 'نرخ لە ڕێگەی ئێمەوە',
       official: 'نرخی فەرمی',
       terms: 'مەرجەکانی پارەدان',
+      archived: 'ئەرشیفکراو',
+      photos: 'وێنەکان',
+      featured: 'تایبەتکردن',
     },
     // No "لە" (from) in front: the status "لە پشکنیندا" already starts with it.
     change: '{{field}}: {{before}} بۆ {{after}}',

@@ -21,31 +21,48 @@ export const ConvertForm = ({ submission, isSaving, onSend }: ConvertFormProps) 
   const locale = useLocale();
   const [typed, setTyped] = useState('');
   const [showError, setShowError] = useState(false);
-  const { house, isLooking } = useHouseByCode(codeOf(typed));
-  const hint = () => {
-    if (isLooking) return t('dashboardSubmissions.lookingUp');
-    if (house)
-      return t('dashboardSubmissions.foundHouse', { title: pickText(house.title, locale) });
-    return t('dashboardSubmissions.pickHouseHint');
+  const lookup = useHouseByCode(codeOf(typed));
+  const note = () => {
+    switch (lookup.status) {
+      case 'looking':
+        return { hint: t('dashboardSubmissions.lookingUp') };
+      case 'found': {
+        const title = pickText(lookup.house.title, locale);
+        return { hint: t('dashboardSubmissions.foundHouse', { title }) };
+      }
+      case 'failed':
+        return { error: t('dashboardSubmissions.failed') };
+      case 'idle':
+      case 'missing':
+        return showError
+          ? { error: t('dashboardSubmissions.houseNeeded') }
+          : { hint: t('dashboardSubmissions.pickHouseHint') };
+    }
+  };
+  const send = () => {
+    switch (lookup.status) {
+      case 'looking':
+        return;
+      case 'found':
+        onSend(submissionUpdate(submission, { status: 'converted', listingId: lookup.house.id }));
+        return;
+      case 'failed':
+        lookup.retry();
+        return;
+      case 'idle':
+      case 'missing':
+        setShowError(true);
+    }
   };
   return (
     <form
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!house) {
-          setShowError(true);
-          return;
-        }
-        onSend(submissionUpdate(submission, { status: 'converted', listingId: house.id }));
+        send();
       }}
     >
-      <Field
-        label={t('dashboardSubmissions.pickHouse')}
-        {...(showError && !house
-          ? { error: t('dashboardSubmissions.houseNeeded') }
-          : { hint: hint() })}
-      >
+      <Field label={t('dashboardSubmissions.pickHouse')} {...note()}>
         {(control) => (
           <Input
             {...control}
@@ -60,8 +77,12 @@ export const ConvertForm = ({ submission, isSaving, onSend }: ConvertFormProps) 
           />
         )}
       </Field>
-      <Button type="submit" isLoading={isSaving} className="self-start">
-        {t('dashboardSubmissions.confirmConvert')}
+      <Button
+        type="submit"
+        isLoading={isSaving || lookup.status === 'looking'}
+        className="self-start"
+      >
+        {lookup.status === 'failed' ? t('actions.retry') : t('dashboardSubmissions.confirmConvert')}
       </Button>
     </form>
   );

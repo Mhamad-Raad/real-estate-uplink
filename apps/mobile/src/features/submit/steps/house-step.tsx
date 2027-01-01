@@ -5,7 +5,7 @@ import { TextField } from '@/ui';
 import { AreaPicker } from '../form/area-picker';
 import { ChoiceChips } from '../form/choice-chips';
 import { CityChoice } from '../form/city-choice';
-import { submitForm } from '../form-store';
+import { submitForm, useSubmitForm } from '../form-store';
 import type { StepProps } from './step-props';
 
 const { shape } = createSubmissionRequestSchema;
@@ -61,7 +61,10 @@ const SizeFields = ({ draft, problems }: StepProps) => {
 
 export const HouseStep = ({ draft, problems }: StepProps) => {
   const { t } = useTranslation();
-  const areaError = problems.has('areaId') ? t('submit.errors.area') : undefined;
+  const { isAreaRefused } = useSubmitForm();
+  const areaError = problems.has('areaId')
+    ? t(isAreaRefused ? 'submit.errors.areaRefused' : 'submit.errors.area')
+    : undefined;
   return (
     <>
       <CityChoice

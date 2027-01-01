@@ -8,7 +8,7 @@ import {
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import type { ListingWrite, StaffListing, StaffRole } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { messages } from '@uplink/i18n/messages';
@@ -341,5 +341,43 @@ describe('house editor tab', () => {
     show(api, 'history');
     expect(await screen.findByText(/Only price changes are shown for now/)).toBeTruthy();
     expect(screen.queryByText('Nothing has changed yet')).toBeNull();
+  });
+});
+
+describe('offline', () => {
+  const goOffline = (api: SampleApi) => {
+    api.controls.setFailure('NETWORK');
+    fireEvent(window, new Event('offline'));
+  };
+  afterEach(() => {
+    fireEvent(window, new Event('online'));
+  });
+
+  it('says at once that a save did not work, and keeps what was typed', async () => {
+    const api = sampleApi();
+    show(api, 'translations');
+    const title = await kurdishTitle();
+    fireEvent.change(title, { target: { value: 'Mine' } });
+    goOffline(api);
+    fireEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+    await screen.findByText(messages.en.dashboardHouses.save.failed);
+    expect(title.value).toBe('Mine');
+  });
+
+  it('says it in the status question too, which can be tried again or closed', async () => {
+    const api = sampleApi();
+    show(api, 'details', 'UPL-0010');
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Change status' }), {
+      key: 'Enter',
+    });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Make it In review' }));
+    goOffline(api);
+    const words = messages.en.dashboardHouses;
+    fireEvent.click(await screen.findByRole('button', { name: words.statusBar.confirm }));
+    await screen.findByText(words.save.failed);
+    fireEvent.click(screen.getByRole('button', { name: messages.en.actions.cancel }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
   });
 });

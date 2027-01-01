@@ -50,3 +50,19 @@ test('moves from the houses to the editor tabs and on to the tour editor', async
     page.getByRole('heading', { level: 1, name: `Tour of ${SHOWN_CODE}` }),
   ).toBeVisible();
 });
+
+for (const path of ['/submissions', '/tours', '/team']) {
+  test(`${path} in ckb: every cell starts on the right, a Latin name too`, async ({
+    page,
+    context,
+  }) => {
+    await setPreferenceCookies(context, { locale: 'ckb' });
+    await page.goto(path);
+    const cells = page.getByRole('cell');
+    await expect(cells.first()).toBeVisible();
+    const directions = await cells.evaluateAll((all) =>
+      all.map((cell) => getComputedStyle(cell).direction),
+    );
+    expect(new Set(directions)).toEqual(new Set(['rtl']));
+  });
+}

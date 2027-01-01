@@ -1,9 +1,13 @@
-import type { PriceChange, StaffListing } from '@uplink/contracts';
+import type { HousePhotographer, PriceChange, StaffListing } from '@uplink/contracts';
 import type { MediaUrl } from '../../../../shared/http/media-url.ts';
 import { assertNever } from '../../../../shared/kernel/assert-never.ts';
 import type { ListingView } from '../../application/read-listings.ts';
 import type { PriceHistoryRecord } from '../../application/read-ports.ts';
 import type { Listing } from '../../domain/listing.ts';
+import {
+  canTakeHouses,
+  type HousePhotographer as Photographer,
+} from '../../domain/listing-photographer.ts';
 import type { ListingPrice } from '../../domain/listing-price.ts';
 import { copyFacts, copyText, presentPhoto } from './presenter-parts.ts';
 
@@ -70,6 +74,7 @@ export const presentStaffListing = (
   photos: photos.map(presentPhoto(mediaUrl)),
   tourId: listing.tourId,
   ownerAgreementMediaId: listing.ownerAgreementMediaId,
+  photographerId: listing.photographerId,
   publishedAt: instant(listing.publishedAt),
   closedAt: instant(listing.closedAt),
   createdBy: listing.createdBy,
@@ -78,6 +83,13 @@ export const presentStaffListing = (
   createdAt: listing.createdAt.toISOString(),
   updatedAt: listing.updatedAt.toISOString(),
   isSample: listing.isSample,
+});
+
+/** The name and whether they can still take houses; never the role or anything else of theirs. */
+export const presentPhotographer = (photographer: Photographer): HousePhotographer => ({
+  id: photographer.id,
+  name: photographer.name,
+  isAvailable: canTakeHouses(photographer),
 });
 
 export const presentPriceChange = (change: PriceHistoryRecord): PriceChange => ({

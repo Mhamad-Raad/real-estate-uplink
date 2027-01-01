@@ -36,11 +36,16 @@ export const lastLinkToOwner = () => {
   return `${url.pathname}${url.hash}`;
 };
 
-export const signIn = async (page: Page) => {
-  await page.goto('/login');
+/** The first step, on the sign-in page that is open. */
+export const fillSignIn = async (page: Page) => {
   await page.getByLabel('Email').fill(OWNER_EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Next' }).click();
+};
+
+export const signIn = async (page: Page) => {
+  await page.goto('/login');
+  await fillSignIn(page);
 };
 
 export const acceptInvite = async (page: Page) => {
@@ -53,8 +58,8 @@ export const acceptInvite = async (page: Page) => {
   await expect(page.getByText('Your password is saved. Sign in with it now.')).toBeVisible();
 };
 
-/** Turns on two-factor with the key shown; returns one of the backup codes. */
-export const turnOnTwoFactor = async (page: Page) => {
+/** Turns on two-factor with the key shown, which opens `next`; returns one of the backup codes. */
+export const turnOnTwoFactor = async (page: Page, next = /\/overview$/) => {
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Start' }).click();
   await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
@@ -62,7 +67,7 @@ export const turnOnTwoFactor = async (page: Page) => {
   const backupCode = (await page.getByRole('listitem').first().textContent()) ?? '';
   await page.getByLabel('Six-digit code').fill(totpCode(manualKey));
   await page.getByRole('button', { name: 'Turn on' }).click();
-  await expect(page).toHaveURL(/\/overview$/);
+  await expect(page).toHaveURL(next);
   return backupCode.trim();
 };
 

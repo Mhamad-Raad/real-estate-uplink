@@ -188,16 +188,28 @@ export class EnvError extends Error {
   }
 }
 
+/**
+ * The API and the worker log in as a role that owns nothing. The owner login is for migrations and
+ * the seed only, so a server env file that hands it to them by mistake stops them at once.
+ */
+const ownerLoginProblems = (present: Readonly<Record<string, string | undefined>>) =>
+  present.NODE_ENV === 'production' && present.DATABASE_MIGRATION_URL !== undefined
+    ? [
+        'DATABASE_MIGRATION_URL: must not be set in production: it is the owner login, only for migrations',
+      ]
+    : [];
+
 /** Parses the environment once at startup. Empty values count as missing. */
 export const loadEnv = (source: Readonly<Record<string, string | undefined>>): Env => {
   const present = Object.fromEntries(
     Object.entries(source).filter(([, value]) => value !== undefined && value !== ''),
   );
   const result = envSchema.safeParse(present);
-  if (result.success) return result.data;
-  throw new EnvError(
-    result.error.issues.map(
-      (issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`,
-    ),
-  );
+  const problems = ownerLoginProblems(present);
+  if (result.success && problems.length === 0) return result.data;
+  const issues = result.error?.issues ?? [];
+  throw new EnvError([
+    ...issues.map((issue) => `${issue.path.join('.') || 'environment'}: ${issue.message}`),
+    ...problems,
+  ]);
 };

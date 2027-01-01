@@ -24,6 +24,7 @@
     "@uplink/contracts": "workspace:*",
     "@uplink/db": "workspace:*",
     "@uplink/i18n": "workspace:*",
+    "@uplink/pano2vr": "workspace:*",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.4",

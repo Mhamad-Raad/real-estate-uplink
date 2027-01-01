@@ -4,7 +4,7 @@ import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import { areaRuleCodes, type StaffArea } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import { messages } from '@uplink/i18n/messages';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { StaffRoleProvider } from '@/lib/staff-role';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import type * as Ui from '@/ui';
@@ -170,6 +170,10 @@ describe('editing an area someone else changed first', () => {
       });
     });
     answer('Reload');
+    vi.stubGlobal('confirm', () => true);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     answer('Close');
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
@@ -212,6 +216,48 @@ describe('editing an area someone else changed first', () => {
     });
     expect(nameField().value).toBe('Mine');
     expect(screen.getByText(CONFLICT)).toBeTruthy();
+  });
+});
+
+describe('closing the area editor', () => {
+  const editSlemani = async (typed: string) => {
+    const ask = vi.fn(() => false);
+    vi.stubGlobal('confirm', ask);
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    show();
+    await press('Edit Slemani');
+    const name = screen.getByLabelText<HTMLInputElement>('Name in English');
+    fireEvent.change(name, { target: { value: typed } });
+    return { ask, name };
+  };
+
+  it('asks when something was typed, and keeps it when the answer is no', async () => {
+    const { ask, name } = await editSlemani('Mine');
+    answer('Close');
+    expect(ask).toHaveBeenCalledOnce();
+    expect(name.value).toBe('Mine');
+  });
+
+  it('asks nothing once the typed text is back to what is saved', async () => {
+    const { ask, name } = await editSlemani('Mine');
+    fireEvent.change(name, { target: { value: 'Slemani' } });
+    answer('Close');
+    expect(ask).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('asks nothing after a save', async () => {
+    const { ask } = await editSlemani('Mine');
+    answer('Save the area');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+    expect(ask).not.toHaveBeenCalled();
   });
 });
 

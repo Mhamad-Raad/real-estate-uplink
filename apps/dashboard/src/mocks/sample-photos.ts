@@ -1,5 +1,4 @@
-import { samplePhotoFile } from '@uplink/api-client/sample';
-import type { SamplePhotoFile } from '@uplink/contracts/samples';
+import { type SamplePhotoFile, samplePhotoFile } from '@uplink/contracts/samples/photo-urls';
 import type { StaticImageData } from 'next/image';
 import house1 from './photos/house-1.jpg';
 import house2 from './photos/house-2.jpg';

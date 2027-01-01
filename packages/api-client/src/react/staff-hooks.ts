@@ -24,6 +24,7 @@ import {
 import type { CallOptions } from '../port.ts';
 import { queryKeys } from '../query-keys.ts';
 import { useUplinkApi } from './provider.tsx';
+import { keepAnswer, useRefreshAround } from './record-cache.ts';
 
 /** The first page has no cursor. */
 const firstPage = (): string | null => null;
@@ -35,10 +36,11 @@ export const FIRST_PAGE = { limit: PAGE_LIMIT.max } as const;
 const usePagedQuery = <Item>(
   queryKey: readonly unknown[],
   load: (page: { cursor?: string; limit: number }, options: CallOptions) => Promise<Page<Item>>,
-  initialPage?: Page<Item>,
+  { initialPage, enabled = true }: { initialPage?: Page<Item> | undefined; enabled?: boolean } = {},
 ) =>
   useInfiniteQuery({
     queryKey,
+    enabled,
     queryFn: ({ pageParam, signal }) =>
       load(pageParam === null ? FIRST_PAGE : { cursor: pageParam, limit: PAGE_LIMIT.max }, {
         signal,
@@ -60,10 +62,16 @@ export const useOverview = (initial?: Overview) => {
   });
 };
 
-export const useStaffListings = (query: StaffListingQuery) => {
+/** Not `enabled`, it asks for nothing: for a search that is not complete yet. */
+export const useStaffListings = (
+  query: StaffListingQuery,
+  { enabled = true }: { readonly enabled?: boolean } = {},
+) => {
   const api = useUplinkApi();
-  return usePagedQuery(queryKeys.staff.listings(query), (page, options) =>
-    api.staff.listListings(query, page, options),
+  return usePagedQuery(
+    queryKeys.staff.listings(query),
+    (page, options) => api.staff.listListings(query, page, options),
+    { enabled },
   );
 };
 
@@ -75,59 +83,49 @@ export const useStaffListing = (id: string) => {
   });
 };
 
-/** After a listing changes: its page is updated, lists, counts and the history are refreshed. */
-const useListingSaved = () => {
+/**
+ * A write to a house: its page shows the answer, and everything around it is refreshed without
+ * waiting for that. Offline it fails at once, so the form can say so and keep what was typed.
+ */
+const useListingWrite = <Variables>(write: (variables: Variables) => Promise<StaffListing>) => {
   const client = useQueryClient();
-  return async (listing: StaffListing) => {
-    client.setQueryData(queryKeys.staff.listing(listing.id), listing);
-    await Promise.all(
-      [
-        queryKeys.staff.listings(),
-        queryKeys.staff.listingPrices(listing.id),
-        queryKeys.staff.overview(),
-        queryKeys.staff.activity(),
-        queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
-    );
-  };
+  const refresh = useRefreshAround();
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: write,
+    onSuccess: async (listing) => {
+      await keepAnswer(client, queryKeys.staff.listing(listing.id), listing);
+      void refresh(listing.id);
+    },
+  });
 };
 
 /** The key is made once per form send (`createIdempotencyKey`), so a retry adds the house once. */
 export const useCreateListing = () => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: ({ listing, idempotencyKey }: { listing: ListingWrite; idempotencyKey: string }) =>
+  return useListingWrite(
+    ({ listing, idempotencyKey }: { listing: ListingWrite; idempotencyKey: string }) =>
       api.staff.createListing(listing, { idempotencyKey }),
-    onSuccess,
-  });
+  );
 };
 
 export const useSetListingPrices = (id: string) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: (request: SetListingPricesRequest) => api.staff.setListingPrices(id, request),
-    onSuccess,
-  });
+  return useListingWrite((request: SetListingPricesRequest) =>
+    api.staff.setListingPrices(id, request),
+  );
 };
 
 export const useFeatureListing = (id: string) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: (request: FeatureListingRequest) => api.staff.featureListing(id, request),
-    onSuccess,
-  });
+  return useListingWrite((request: FeatureListingRequest) => api.staff.featureListing(id, request));
 };
 
 export const useUnfeatureListing = (id: string) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: (request: UnfeatureListingRequest) => api.staff.unfeatureListing(id, request),
-    onSuccess,
-  });
+  return useListingWrite((request: UnfeatureListingRequest) =>
+    api.staff.unfeatureListing(id, request),
+  );
 };
 
 /** A house's price history, newest change first. */
@@ -141,20 +139,14 @@ export const useListingPrices = (id: string) => {
 /** A save that hits VERSION_CONFLICT means someone else saved first: reload and try again. */
 export const useSaveListing = (id: string) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: (request: SaveListingRequest) => api.staff.saveListing(id, request),
-    onSuccess,
-  });
+  return useListingWrite((request: SaveListingRequest) => api.staff.saveListing(id, request));
 };
 
 export const useChangeListingStatus = (id: string) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: (request: ChangeListingStatusRequest) => api.staff.changeListingStatus(id, request),
-    onSuccess,
-  });
+  return useListingWrite((request: ChangeListingStatusRequest) =>
+    api.staff.changeListingStatus(id, request),
+  );
 };
 
 /** `house` with its photos in the order the API answered, at the version after it. */
@@ -166,12 +158,9 @@ const inOrder = (house: StaffListing, { version, photos }: PhotoOrder): StaffLis
 /** Saves the photo order of `house`, which must hold the photos the request names. */
 export const useReorderListingPhotos = (house: StaffListing) => {
   const api = useUplinkApi();
-  const onSuccess = useListingSaved();
-  return useMutation({
-    mutationFn: async (request: ReorderListingPhotosRequest) =>
-      inOrder(house, await api.staff.reorderListingPhotos(house.id, request)),
-    onSuccess,
-  });
+  return useListingWrite(async (request: ReorderListingPhotosRequest) =>
+    inOrder(house, await api.staff.reorderListingPhotos(house.id, request)),
+  );
 };
 
 export const useStaffTour = (listingId: string) => {
@@ -182,39 +171,41 @@ export const useStaffTour = (listingId: string) => {
   });
 };
 
-/** After a tour changes: it is cached, and its house, the history and public pages are refreshed. */
-const useTourSaved = (listingId: string) => {
+/** A write to a tour, as `useListingWrite`; its house, the history and public pages are refreshed. */
+const useTourWrite = <Variables>(
+  listingId: string,
+  write: (variables: Variables) => Promise<StaffTour>,
+) => {
   const client = useQueryClient();
-  return async (tour: StaffTour) => {
-    client.setQueryData(queryKeys.staff.tour(listingId), tour);
-    await Promise.all(
-      [
+  return useMutation({
+    networkMode: 'always',
+    mutationFn: write,
+    onSuccess: async (tour) => {
+      await keepAnswer(client, queryKeys.staff.tour(listingId), tour);
+      for (const queryKey of [
         queryKeys.staff.listing(listingId),
         queryKeys.staff.listings(),
         queryKeys.staff.activity(),
         queryKeys.public.all(),
-      ].map((queryKey) => client.invalidateQueries({ queryKey })),
-    );
-  };
+      ]) {
+        void client.invalidateQueries({ queryKey });
+      }
+    },
+  });
 };
 
 export const useSaveTour = (listingId: string) => {
   const api = useUplinkApi();
-  const onSuccess = useTourSaved(listingId);
-  return useMutation({
-    mutationFn: (request: SaveTourRequest) => api.staff.saveTour(listingId, request),
-    onSuccess,
-  });
+  return useTourWrite(listingId, (request: SaveTourRequest) =>
+    api.staff.saveTour(listingId, request),
+  );
 };
 
 export const useChangeTourStatus = (listingId: string) => {
   const api = useUplinkApi();
-  const onSuccess = useTourSaved(listingId);
-  return useMutation({
-    mutationFn: (request: ChangeTourStatusRequest) =>
-      api.staff.changeTourStatus(listingId, request),
-    onSuccess,
-  });
+  return useTourWrite(listingId, (request: ChangeTourStatusRequest) =>
+    api.staff.changeTourStatus(listingId, request),
+  );
 };
 
 export const useStaffSubmissions = (query: StaffSubmissionQuery) => {
@@ -252,6 +243,6 @@ export const useActivity = (query: ActivityQuery, initialPage?: Page<ActivityEnt
   return usePagedQuery(
     queryKeys.staff.activity(query),
     (page, options) => api.staff.listActivity(query, page, options),
-    initialPage,
+    { initialPage },
   );
 };

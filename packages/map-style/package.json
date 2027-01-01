@@ -12,7 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@maplibre/maplibre-gl-style-spec": "^27.6.0",
+    "@maplibre/maplibre-gl-style-spec": "~26.4.4",
     "@uplink/design-tokens": "workspace:*",
     "@uplink/i18n": "workspace:*"
   },

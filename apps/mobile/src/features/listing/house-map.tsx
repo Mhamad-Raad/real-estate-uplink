@@ -1,13 +1,13 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
 import type { PublicLocation } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
+import { createMapStyle } from '@uplink/map-style';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { createStyles, useTheme } from '@/lib/theme';
 import { AppText, Button, useToast } from '@/ui';
-import { createMapStyle } from '@/features/map';
 import { circlePolygon } from './circle-polygon';
 
 const HEIGHT = 200;

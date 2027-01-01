@@ -1,14 +1,22 @@
 'use client';
 
+import type { Route } from 'next';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
+import { signInPath } from '@/lib/sign-in-path';
 import { buttonStyles, cn } from '@/ui';
 
 /** Back to the first sign-in step. */
-export const BackToSignIn = ({ label }: { readonly label?: 'back' | 'toSignIn' }) => {
+export const BackToSignIn = ({
+  label,
+  returnTo,
+}: {
+  readonly label?: 'back' | 'toSignIn';
+  readonly returnTo?: Route | undefined;
+}) => {
   const { t } = useTranslation();
   return (
-    <Link href="/login" className={buttonStyles({ variant: 'secondary' })}>
+    <Link href={signInPath(returnTo)} className={buttonStyles({ variant: 'secondary' })}>
       {label === 'toSignIn' ? t('dashboardAuth.newPassword.toSignIn') : t('dashboardAuth.back')}
     </Link>
   );

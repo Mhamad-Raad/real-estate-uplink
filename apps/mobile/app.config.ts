@@ -45,7 +45,8 @@ const config: ExpoConfig = {
     },
   },
   plugins: [
-    'expo-router',
+    // Its own page that lists every screen: a link could open it, untranslated.
+    ['expo-router', { sitemap: false }],
     ['expo-localization', { supportsRTL: true }],
     [
       'expo-splash-screen',

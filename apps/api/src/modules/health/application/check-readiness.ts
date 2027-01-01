@@ -1,4 +1,5 @@
 import { describeError, type ErrorDescription } from '../../../shared/kernel/describe-error.ts';
+import { withTimeout } from '../../../shared/kernel/with-timeout.ts';
 
 /** Something the API needs before it can serve traffic, such as the database. */
 export type ReadinessProbe = {
@@ -13,20 +14,6 @@ export type ComponentReadiness =
 export type Readiness = {
   readonly ready: boolean;
   readonly components: readonly ComponentReadiness[];
-};
-
-const withTimeout = async (check: () => Promise<void>, timeoutMs: number) => {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`no answer within ${String(timeoutMs)} ms`));
-    }, timeoutMs);
-  });
-  try {
-    await Promise.race([check(), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
 };
 
 const probe = async (
