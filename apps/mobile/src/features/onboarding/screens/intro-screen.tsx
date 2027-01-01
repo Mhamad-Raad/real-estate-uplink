@@ -25,12 +25,17 @@ const SWIPE = 48;
 const FORWARD = I18nManager.isRTL ? 1 : -1;
 const LAST = INTRO_PAGES.length - 1;
 
+/** On a short phone the picture gives way, so the words under it fit without scrolling. */
+const SHORT_PHONE = 700;
+const pictureHeightFor = ({ width, height }: { readonly width: number; readonly height: number }) =>
+  Math.min(height * (height < SHORT_PHONE ? 0.4 : 0.46), width * 1.1);
+
 /** Three short pages after the language, shown once. Skip or finishing moves on to the city. */
 export const IntroScreen = () => {
   const styles = useStyles();
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const phone = useWindowDimensions();
   const [page, setPage] = useState(0);
   const current = INTRO_PAGES[page] ?? INTRO_PAGES[0];
   const title = t(`intro.${current.key}.title`);
@@ -72,7 +77,6 @@ export const IntroScreen = () => {
   });
 
   const { Picture } = current;
-  const pictureHeight = Math.min(height * 0.46, width * 1.1);
   return (
     <View style={[styles.screen, { paddingTop: insets.top + space[3] }]}>
       <View style={styles.topBar}>
@@ -96,7 +100,7 @@ export const IntroScreen = () => {
             style={styles.page}
           >
             <View
-              style={{ height: pictureHeight }}
+              style={{ height: pictureHeightFor(phone) }}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
