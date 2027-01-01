@@ -120,6 +120,17 @@ describe('the History tab', () => {
     expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 
+  it('offers older changes when the newest page has none to show', async () => {
+    const api = sampleApi();
+    const house = await houseIn(api);
+    vi.spyOn(api.staff, 'listListingHistory')
+      .mockResolvedValueOnce({ items: [], nextCursor: 'older' })
+      .mockResolvedValueOnce({ items: [entry({ action: 'create' })], nextCursor: null });
+    show(api, house);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }));
+    expect(await screen.findByText('Created')).toBeTruthy();
+  });
+
   it('shows its skeleton, then an error that can be tried again', async () => {
     const api = sampleApi();
     const house = await houseIn(api);

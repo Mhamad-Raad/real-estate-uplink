@@ -142,8 +142,8 @@ type HistoryDependencies = {
 };
 
 /**
- * Who changed a house, when and what, newest first, for anyone who may see the house. Only those
- * who see the owner and the notes on the house learn that they changed, or that anything did.
+ * Who changed a house, when and what, newest first, for anyone who may see the house. The history
+ * tells only those who see the owner and the notes on the house that these changed.
  */
 export const createListListingHistory =
   ({ listings, history }: HistoryDependencies) =>
