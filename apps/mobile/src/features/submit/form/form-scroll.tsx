@@ -3,7 +3,7 @@ import type { ComponentRef, ReactNode, Ref } from 'react';
 import { Platform, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createStyles } from '@/lib/theme';
-import { AppText } from '@/ui';
+import { AppText, KeyboardRoom, StatusBarCover } from '@/ui';
 
 type FormScrollProps = {
   readonly title: string;
@@ -27,22 +27,25 @@ export const FormScroll = ({ title, scrollRef, isOverTabs = false, children }: F
   const top = isAndroid ? insets.top : 0;
   const bottom = isAndroid && isOverTabs ? insets.bottom : 0;
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={styles.scroll}
-      contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[
-        styles.content,
-        { paddingTop: top + space[6], paddingBottom: bottom + space[10] },
-      ]}
-    >
-      <AppText variant="title1" accessibilityRole="header">
-        {title}
-      </AppText>
-      {children}
-    </ScrollView>
+    <KeyboardRoom>
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: top + space[6], paddingBottom: bottom + space[10] },
+        ]}
+      >
+        <AppText variant="title1" accessibilityRole="header">
+          {title}
+        </AppText>
+        {children}
+      </ScrollView>
+      {isOverTabs && <StatusBarCover />}
+    </KeyboardRoom>
   );
 };
 

@@ -1,3 +1,4 @@
+import { mediaUrlParts, mediaUrlSchema } from '@uplink/contracts';
 import { createHash } from 'node:crypto';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -5,7 +6,18 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 const OUT_DIR = 'dist';
 const SCRIPT = /<script type="module"[^>]*>([\s\S]*?)<\/script>/g;
 // Test panoramas are served over http from this computer (see scripts/serve-test-tour.ts).
-const LOCAL_MEDIA = 'http://127.0.0.1:* http://localhost:* http://10.0.2.2:*';
+const THIS_COMPUTER = 'http://127.0.0.1:* http://localhost:* http://10.0.2.2:*';
+
+/**
+ * The computer whose API the app talks to over plain http, by its address on the local network
+ * (`EXPO_PUBLIC_API_URL`, see apps/mobile/src/lib/api-url.ts). A page policy cannot name a range of
+ * addresses, so only this one is let in.
+ */
+const apiComputer = () => {
+  const url = process.env.EXPO_PUBLIC_API_URL ?? '';
+  const parts = mediaUrlSchema.safeParse(url).success ? mediaUrlParts(url) : undefined;
+  return parts === undefined || parts.isHttps ? '' : ` http://${parts.host}:*`;
+};
 
 /** Lets the page run only its own script, by hash, instead of any inline script. */
 const withPolicy = (html: string, allowsLocalMedia: boolean) => {
@@ -17,7 +29,7 @@ const withPolicy = (html: string, allowsLocalMedia: boolean) => {
     .digest('base64');
   const page = html
     .replace('__SCRIPT_SOURCE__', `'sha256-${hash}'`)
-    .replaceAll('__LOCAL_MEDIA__', allowsLocalMedia ? LOCAL_MEDIA : '')
+    .replaceAll('__LOCAL_MEDIA__', allowsLocalMedia ? `${THIS_COMPUTER}${apiComputer()}` : '')
     .replaceAll(' ;', ';');
   if (/__(SCRIPT_SOURCE|LOCAL_MEDIA)__/.test(page))
     throw new Error('A page policy placeholder was left.');

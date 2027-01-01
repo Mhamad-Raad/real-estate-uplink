@@ -1,6 +1,13 @@
 import { type StaffTourScene, TOUR_LIMITS, type TourWrite } from '@uplink/contracts';
 import { describe, expect, it } from 'vitest';
-import { draftProblems, draftReducer, isSameTour, nextHotspotId, placement } from './tour-draft';
+import {
+  cutOffRooms,
+  draftProblems,
+  draftReducer,
+  isSameTour,
+  nextHotspotId,
+  placement,
+} from './tour-draft';
 
 const scene = (id: string, links: string[]): StaffTourScene => ({
   id,
@@ -56,16 +63,45 @@ describe('draftReducer', () => {
     expect(draftReducer(tour, { type: 'setStart', sceneId: 'attic' }).startSceneId).toBe('hall');
   });
 
-  it('keeps one door per room: placing it again moves it to the end', () => {
-    const added = draftReducer(tour, { type: 'addLink', sceneId: 'kitchen', to: 'hall', at });
-    expect(find(added, 'kitchen').links).toEqual([
+  it('moves only the chosen door when a folder brought two to the same room', () => {
+    const twice: TourWrite = {
+      ...tour,
+      scenes: tour.scenes.map((item) =>
+        item.id === 'kitchen' ? scene('kitchen', ['hall', 'bath', 'hall']) : item,
+      ),
+    };
+    const kitchen = find(twice, 'kitchen');
+    const chosen = placement('door', kitchen, 'hall', at, { kind: 'link', index: 2 });
+    if (chosen === undefined) throw new Error('Nothing placed');
+    expect(chosen.item).toEqual({ kind: 'link', index: 2 });
+    expect(find(draftReducer(twice, chosen.action), 'kitchen').links).toEqual([
+      { to: 'hall', yaw: 1, pitch: 0 },
       { to: 'bath', yaw: 1, pitch: 0 },
       { to: 'hall', ...at },
+    ]);
+    // Another door is chosen, or none: the first one there moves.
+    expect(placement('door', kitchen, 'hall', at, { kind: 'link', index: 1 })?.item).toEqual({
+      kind: 'link',
+      index: 0,
+    });
+  });
+
+  it('keeps one door per room: placing it again moves it', () => {
+    const added = draftReducer(tour, {
+      type: 'putLink',
+      sceneId: 'kitchen',
+      to: 'hall',
+      index: 0,
+      at,
+    });
+    expect(find(added, 'kitchen').links).toEqual([
+      { to: 'hall', ...at },
+      { to: 'bath', yaw: 1, pitch: 0 },
     ]);
   });
 
   it('never adds a door from a room to itself', () => {
-    const same = draftReducer(tour, { type: 'addLink', sceneId: 'hall', to: 'hall', at });
+    const same = draftReducer(tour, { type: 'putLink', sceneId: 'hall', to: 'hall', index: 1, at });
     expect(find(same, 'hall').links).toHaveLength(1);
   });
 
@@ -96,6 +132,23 @@ describe('draftReducer', () => {
   });
 });
 
+describe('the floor of a room', () => {
+  it('changes for that room only', () => {
+    const raised = draftReducer(tour, { type: 'setFloor', sceneId: 'bath', floor: 1 });
+    expect(raised.scenes.map(({ floor }) => floor)).toEqual([0, 0, 1]);
+    expect(isSameTour(tour, raised)).toBe(false);
+  });
+});
+
+describe('cutOffRooms', () => {
+  it('holds the rooms no door leads to, and none once a door is placed', () => {
+    const cut = draftReducer(tour, { type: 'removeLink', sceneId: 'kitchen', index: 1 });
+    expect([...cutOffRooms(draftProblems(cut))]).toEqual(['bath']);
+    const fixed = draftReducer(cut, { type: 'putLink', sceneId: 'hall', to: 'bath', index: 1, at });
+    expect(cutOffRooms(draftProblems(fixed)).size).toBe(0);
+  });
+});
+
 describe('nextHotspotId', () => {
   it('skips ids already used', () => {
     const used = {
@@ -110,7 +163,7 @@ describe('placement', () => {
   const kitchen = find(tour, 'kitchen');
 
   it('selects the door just placed', () => {
-    expect(placement('door', kitchen, 'hall', at)?.item).toEqual({ kind: 'link', index: 1 });
+    expect(placement('door', kitchen, 'hall', at)?.item).toEqual({ kind: 'link', index: 0 });
   });
 
   it('places nothing without a mode, a target, or room left', () => {

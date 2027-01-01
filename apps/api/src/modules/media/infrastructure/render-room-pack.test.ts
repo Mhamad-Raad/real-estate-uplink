@@ -148,6 +148,15 @@ describe('a room pack', () => {
     await expect(work).rejects.toThrow('storage is down');
   });
 
+  it("is not disturbed by Node's own messages from the thread, as under `node --watch`", async () => {
+    vi.stubEnv('WATCH_REPORT_DEPENDENCIES', '1');
+    try {
+      expect((await render(await roomPack())).size).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('ends as an error of this one job when the thread itself fails', async () => {
     // Faces this large cannot be made at all, as when the machine is out of memory.
     const facts = { faceSize: 2 ** 27, tileSize: 2 ** 27, overlap: 1 };

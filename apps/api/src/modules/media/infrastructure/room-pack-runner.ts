@@ -9,6 +9,9 @@ const TIME_LIMIT_MS = 10 * 60 * 1000;
 /** Pixels are kept outside the heap; what is left in it is small. */
 const HEAP_LIMIT_MB = 256;
 
+/** Under `node --watch` (`pnpm dev`) Node reports each file the thread loads on the same channel. */
+const isOurs = (message: object): message is FromThread => 'type' in message;
+
 /**
  * Renders a room pack in a thread, so that the worker keeps sending emails and watching backups
  * meanwhile. The files come back here to be stored. Whatever happens in the thread ends as an error
@@ -24,7 +27,8 @@ export const renderRoomPackInThread: ImageProcessor['roomPack'] = async (pack, f
   const timer = setTimeout(() => {
     reject(new Error('Rendering the room took too long.'));
   }, TIME_LIMIT_MS);
-  thread.on('message', (message: FromThread) => {
+  thread.on('message', (message: object) => {
+    if (!isOurs(message)) return;
     switch (message.type) {
       case 'file': {
         const { id, path, body, contentType } = message;

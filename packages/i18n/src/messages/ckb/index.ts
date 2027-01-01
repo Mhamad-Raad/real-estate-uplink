@@ -18,6 +18,7 @@ import { dashboardOverview } from './dashboard-overview.ts';
 import { dashboardHouses } from './dashboard-houses.ts';
 import { dashboardHousesTable } from './dashboard-houses-table.ts';
 import { dashboardTours } from './dashboard-tours.ts';
+import { dashboardTourImport } from './dashboard-tour-import.ts';
 import { dashboardSubmissions } from './dashboard-submissions.ts';
 import { dashboardLeads } from './dashboard-leads.ts';
 import { dashboardHomeSections } from './dashboard-home-sections.ts';
@@ -50,6 +51,7 @@ export const ckbParts = {
   dashboardHouses,
   dashboardHousesTable,
   dashboardTours,
+  dashboardTourImport,
   dashboardSubmissions,
   dashboardLeads,
   dashboardHomeSections,

@@ -160,7 +160,7 @@ Estimates are working days for one developer with coding agents.
       request.
 - [ ] `packages/tour-viewer` final: tiles adapter, transitions, gyroscope, door markers, room list,
       info points, low-memory mode, no-WebGL gallery fallback, typed bridge for the WebView.
-- [ ] Dashboard tour editor on real data; preview identical to mobile.
+- [x] Dashboard tour editor on real data; preview identical to mobile.
 - [ ] Mobile tour screen on real data (staging).
 - **Done when:** the photographer builds a 6–10 room tour in under 20 minutes and it plays smoothly on
   the mid-range Android.

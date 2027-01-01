@@ -233,7 +233,6 @@ export const dashboardHouses = {
     tour: {
       heading: 'گەشتی 360°',
       noneTitle: 'هێشتا گەشتی نییە',
-      noneBody: 'لە دەستکاریکەری گەشتدا ژوورەکان زیاد بکە.',
       rooms: 'ژوورەکان: {{rooms}}',
       statusLabel: 'باری گەشت',
     },

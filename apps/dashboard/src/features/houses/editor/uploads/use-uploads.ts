@@ -3,11 +3,12 @@
 import {
   isRefusedByApi,
   isUplinkApiError,
+  type StaffMediaApi,
   useFileArrived,
   useRefreshListingMedia,
   useUplinkApi,
 } from '@uplink/api-client';
-import { type SentContentType, mediaRuleCodes, type StaffMedia } from '@uplink/contracts';
+import { mediaRuleCodes, type SentContentType, type StaffMedia } from '@uplink/contracts';
 import { isolate } from '@uplink/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,9 +16,9 @@ import { useLeaveGuard } from '@/lib/use-leave-guard';
 import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { checkFile, type UploadKind } from './file-check';
-import { sendFile } from './send-file';
+import { sendFile } from '@/lib/uploads/send-file';
 import type { UploadProblem } from './upload-problem';
-import type { UploadQueue, UploadRow } from './upload-queue';
+import type { SendRequest, UploadQueue, UploadRow } from './upload-queue';
 
 export type RefusedFile = { readonly name: string; readonly problem: UploadProblem };
 type Checked = { readonly file: File; readonly contentType: SentContentType };
@@ -40,6 +41,20 @@ const checkAll = async (picked: readonly File[], kind: UploadKind) => {
     else good.push({ file, contentType: result.contentType });
   }
   return { good, refused };
+};
+
+const targetOf = (
+  api: StaffMediaApi,
+  listingId: string,
+  kind: UploadKind,
+  { file, contentType }: SendRequest,
+) => {
+  const sent = { contentType, bytes: file.size };
+  const startUpload = () =>
+    kind === 'document'
+      ? api.startAgreementUpload(listingId, sent)
+      : api.startMediaUpload(listingId, { kind, ...sent });
+  return { api, startUpload };
 };
 
 /** Clears a file from the house that was cancelled, and says so when it stays. */
@@ -90,7 +105,7 @@ const useQueue = (listingId: string, kind: UploadKind) => {
     queue.current ??= new Queue({
       send: async (request) => {
         try {
-          return await sendFile({ api: api.staff, listingId, kind }, request);
+          return await sendFile(targetOf(api.staff, listingId, kind, request), request);
         } catch (error) {
           // The house may have been taken from this photographer; reading it again tells.
           if (isRefusedByApi(error)) refresh();

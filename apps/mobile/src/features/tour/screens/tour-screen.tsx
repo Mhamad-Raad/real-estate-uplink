@@ -52,9 +52,14 @@ const TourContent = ({ code }: { readonly code: string }) => {
   const { t } = useTranslation();
   const locale = useLocale();
   const tour = useTour(code, locale);
-  if (tour.data) return <TourStage key={code} code={code} tour={tour.data} />;
-  if (tour.isError) {
-    const failure = readFailure(tour.error);
+  const failure = tour.isError ? readFailure(tour.error) : null;
+  // As on the house page: old data stays when a refresh fails, unless the API says it is gone.
+  if (tour.data && failure !== 'missing') {
+    return (
+      <TourStage key={code} code={code} tour={tour.data} onReload={() => void tour.refetch()} />
+    );
+  }
+  if (failure !== null) {
     return (
       <Waiting code={code}>
         {failure === 'missing' ? (

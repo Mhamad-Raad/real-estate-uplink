@@ -9,6 +9,8 @@ import { AppText, TopBar } from '@/ui';
 
 export type LegalSection = { readonly title: string; readonly body: string };
 
+const GAP_UNDER_BAR = space[4];
+
 type LegalPageProps = {
   readonly title: string;
   readonly lead: string;
@@ -27,7 +29,7 @@ export const LegalPage = ({ title, lead, sections, footer }: LegalPageProps) => 
     scrollY.set(event.contentOffset.y);
   });
   // The top bar floats over the page, so the words start below it.
-  const top = insets.top + minTouchTarget + space[3] + space[4];
+  const top = insets.top + minTouchTarget + space[3] + GAP_UNDER_BAR;
   return (
     <View style={styles.page}>
       <Animated.ScrollView
@@ -60,6 +62,7 @@ export const LegalPage = ({ title, lead, sections, footer }: LegalPageProps) => 
       <TopBar
         title={title}
         scrollY={scrollY}
+        raiseAfter={GAP_UNDER_BAR}
         onBack={() => {
           leave(router, '/');
         }}

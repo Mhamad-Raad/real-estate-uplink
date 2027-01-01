@@ -65,7 +65,14 @@ export class FakeViewer extends EventTarget {
   };
   /** How long the first images of the rooms next door take. Set before a room arrives. */
   preloading: Promise<void> = Promise.resolve();
-  readonly textureLoader = { preloadPanorama: () => this.preloading };
+  readonly preloaded: string[] = [];
+  readonly textureLoader = {
+    preloadPanorama: (panorama: { readonly baseUrl: string }) => {
+      this.preloaded.push(panorama.baseUrl);
+      return this.preloading;
+    },
+    loadImage: () => Promise.resolve(document.createElement('img')),
+  };
   readonly position = { yaw: 0.5, pitch: 0.25 };
   zoomLevel = 0;
   readonly loads: Load[] = [];

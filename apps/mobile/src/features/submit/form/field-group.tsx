@@ -13,7 +13,7 @@ type FieldGroupProps = {
 /** A label, the controls under it, a hint and the problem the form found, if any. */
 export const FieldGroup = ({ label, hint, error, children }: FieldGroupProps) => (
   <View style={styles.group}>
-    <AppText variant="caption" tone="text3">
+    <AppText variant="caption" tone="text2">
       {label}
     </AppText>
     {children}

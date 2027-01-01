@@ -18,12 +18,12 @@ const DEBUG_FILES = ['debug', 'debugOptimized'].map((type) => `app/src/${type}/$
 
 const HEADER = '<?xml version="1.0" encoding="utf-8"?>';
 
-const LOCAL_ONLY = `${HEADER}
+const THIS_COMPUTER = ['localhost', '127.0.0.1', '10.0.2.2'];
+
+const onlyFor = (hosts: ReadonlySet<string>) => `${HEADER}
 <network-security-config>
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="false">localhost</domain>
-    <domain includeSubdomains="false">127.0.0.1</domain>
-    <domain includeSubdomains="false">10.0.2.2</domain>
+${[...hosts].map((host) => `    <domain includeSubdomains="false">${host}</domain>`).join('\n')}
   </domain-config>
 </network-security-config>
 `;
@@ -43,15 +43,20 @@ const writeResource = async (root: string, path: string, xml: string) => {
 };
 
 /**
- * Lets team builds load plain http from this computer only (the tour spike's test panoramas).
- * Everything else stays https-only.
+ * Lets team builds load plain http from this computer only (the tour spike's test panoramas), and
+ * from `apiHost` when the build talks to an API on the local network. Everything else stays
+ * https-only.
  */
-export const withLocalCleartext: ConfigPlugin = (config) => {
+export const withLocalCleartext: ConfigPlugin<{ readonly apiHost: string | undefined }> = (
+  config,
+  { apiHost },
+) => {
+  const hosts = new Set(apiHost === undefined ? THIS_COMPUTER : [...THIS_COMPUTER, apiHost]);
   const withFiles = withDangerousMod(config, [
     'android',
     async (modConfig) => {
       const root = modConfig.modRequest.platformProjectRoot;
-      await writeResource(root, MAIN_FILE, LOCAL_ONLY);
+      await writeResource(root, MAIN_FILE, onlyFor(hosts));
       await Promise.all(DEBUG_FILES.map((path) => writeResource(root, path, DEBUG_ANYWHERE)));
       return modConfig;
     },

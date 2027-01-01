@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["EXPO_PUBLIC_SHOW_KIT"]
+      "env": ["EXPO_PUBLIC_SHOW_KIT", "EXPO_PUBLIC_API_URL"]
     }
   }
 }

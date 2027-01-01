@@ -26,7 +26,7 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
-  the upload words (`dashboard-uploads.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+  the upload words (`dashboard-uploads.ts`), adding a tour (`dashboard-tour-import.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the backup emails
   (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
@@ -44,8 +44,10 @@ Facts only. No secrets, keys, passwords or personal data.
   rule errors in words (#77)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
-  pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
-  on samples (Iteration 5 connects it). The dashboard houses table, the editor, photo order and the new
+  pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app reads
+  them when built with `EXPO_PUBLIC_API_URL` (`apps/mobile/src/mocks/real-public.ts`), and runs on samples
+  without it. Only team builds take the address, and there the contact and submit forms fail, until their
+  routes exist. The dashboard houses table, the editor, photo order and the new
   "Add a house" page (`/houses/new`) use the API when it is configured. Photo and agreement uploads are in
   the photos tab (#94, `features/houses/editor/uploads`): `e2e:api` sends real files, publishes the house
   and finds it in the public list
@@ -53,7 +55,8 @@ Facts only. No secrets, keys, passwords or personal data.
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
   counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
-  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement; PDF
+  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement, and one on
+  the public bucket (or its media domain) that lets it GET: the tour editor fetches panoramas as data; PDF
   agreements are kept as sent (no metadata strip); the CDN may keep a removed photo for up to a year until we
   clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
@@ -189,6 +192,12 @@ Facts only. No secrets, keys, passwords or personal data.
   (`room-pack-runner.ts`): about 6 s a room on two fast cores, and up to 20 s expected on a small server.
   The largest room needs almost 800 MB, so the worker gets at least 1 GB. A constant imported into a loop
   over pixels is five times slower in Vitest (looked up each time): copy it to the file, as `projection.ts` does.
+- 2027-01-01: to walk through an imported tour on a phone: `pnpm demo` (docs/DEMO.md). To check it beside your own
+  local data, set `COMPOSE_PROJECT_NAME`, and remove that project's containers and volumes afterwards.
+- 2027-01-01: Hermes has no `Array.prototype.toSorted`: the app crashed on start while every test passed. Copy the
+  list and use `sort`. Tests of the app now run without it and the rest Hermes lacks (the list is in `jest.setup.ts`).
+- 2027-01-01: under `node --watch` Node posts its own `watch:import` messages on a worker thread's channel, so a
+  `message` handler must skip what is not ours, and must not throw: that ends the whole process.
 - 2026-12-30: the panorama library shares one request per image across the page. A room opened right after
   its request was cancelled joins the cancelled one and never arrives, so `keepNewestLoad`
   (`packages/tour-viewer/src/steady-loading.ts`) asks once more (#89, seen in `next dev`, which mounts twice).
@@ -657,6 +666,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `mutate` (React Query drops those once the row is gone), and move the focus with `lib/focus-near.ts`
 - `useLeaveGuard` may be used several times on one page: `use-leave-guard.ts` keeps them in one set and asks
   once. `setHistoryGuard` still has a single slot, so nothing else may call it
+- Dashboard tour import: `features/tour-import`. `export-folder.ts` finds `pano.xml` and hands out files by path,
+  `rooms-to-send.ts` checks that every file the API asked for is there before anything goes up,
+  `room-sender.ts` packs and sends two rooms at a time with `lib/uploads/send-file.ts`. Going on after a
+  reload is picking the same folder: the API answers the running import for the same text. Browser tests
+  write a made-up folder with `e2e/tour-folder.ts`. The proxy's larger body limits
+  (`lib/api-proxy-body.ts`) must match `TOUR_BODIES` in the API
 - Media rule codes: `not_uploading` means the API has the whole file; `upload_expired` means an upload over an
   hour old, which has to start again. The dashboard proxy waits 85 s for `…/complete`, 30 s for the rest
 - `e2e:api` uses three ports from `E2E_PORT`: dashboard, API, storage. The storage is MinIO behind https
@@ -731,8 +746,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   written in and not as parameters. Areas are left joins and the photo check is a scalar subquery on purpose:
   with inner joins or `exists` Postgres sorted the whole city (`public-listings-plans.test.ts`, 5,000 houses).
 - Photo and tour URLs share one rule (`packages/contracts/src/shared/media-url.ts`): https, and plain http only
-  on this computer (`localhost`, `127.0.0.1`, `10.0.2.2` for the Android emulator), so uploads on the local
-  stack show. Production still refuses to start unless `MEDIA_PUBLIC_ORIGIN` is https.
+  on this computer (`localhost`, `127.0.0.1`, `10.0.2.2` for the Android emulator) or at a private network
+  address (`192.168.…`, `10.…`, `172.16–31.…`), so uploads on the local stack show, also on a phone. Production still refuses to start unless `MEDIA_PUBLIC_ORIGIN` is https.
 - Place refusals name their rule in `details.rule` (`submissionPlaceRuleCodes` in contracts: `area_missing`,
   `area_archived`, `area_not_in_city`, `city_not_offered`); the app's submit flow sends the owner back to
   the area on any of them, and on `NOT_FOUND` from older servers (`features/submit/place-refusal.ts`).
@@ -795,11 +810,11 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
-- With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
-  team and the activity log, so sample links between them and real houses do not match. A real house has no
-  tour, and its History tab lists only price changes until the log has a route.
+- With the API on, the dashboard still shows samples for submissions, leads, home sections, overview,
+  team and the activity log, so sample links between them and real houses do not match. A real house's
+  History tab lists only price changes until the log has a route.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
-  test: house steps are in `e2e/api/houses-flow.ts`.
+  test: house steps are in `e2e/api/houses-flow.ts`, files in `uploads-flow.ts`, the tour in `tour-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
@@ -867,6 +882,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   A screen that another one covers, or that a swipe back starts to close, stays mounted: anything drawn over
   the app or about to open a screen stops with `useOnLeave` (`src/lib/use-on-leave.ts`). The router opens a
   screen a moment after `push`, so guard double taps with a flag as well as `isFocused()`.
+
+- Look at every screen (mobile): `e2e/walk-ckb.yaml`, `walk-ar.yaml` and `walk-en.yaml` open every screen in one
+  language and take a picture of each (about 8 minutes a run). Set light or dark on the phone first, and add new
+  screens to the parts in `e2e/walk/`. Pictures land in `~/.maestro/tests/<run>/<flow>/takeScreenshot`.
+- Text on the phone (mobile): Android ignores `writingDirection`, so `AppText` puts an invisible mark in front of
+  Kurdish and Arabic lines that start with Latin letters, and lets words wrap after a hyphen
+  (`src/ui/android-text.ts`). Android icons are letters too, so `Icon` divides their size by the text size. Coloured text over a photo gets
+  a solid pill, not glass, and text on a sheet is `text2`: `text3` on iOS glass falls under 4.5:1.
+- Keyboard (mobile): `automaticallyAdjustKeyboardInsets` does nothing on Android. Wrap a scroll view that holds
+  text fields in `KeyboardRoom` (`src/ui/keyboard-room.tsx`), or the keyboard covers the field on a small phone.
+- Status bar (mobile): `StatusBarCover` hides what scrolls under the clock on the tab screens. A `Modal` on iOS
+  keeps the status bar it opened with, unless `StatusBar` changes after `onShow` (`photo-viewer.tsx`).
 
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`

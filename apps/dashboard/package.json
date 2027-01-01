@@ -55,6 +55,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@uplink/config": "workspace:*",
+    "@uplink/pano2vr": "workspace:*",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "catalog:",
     "jsdom": "^31.3.0",

@@ -25,13 +25,26 @@ describe('photo and tour addresses', () => {
     'http://127.0.0.1:59000/uplink-media-public/media/a/600.webp',
     'http://localhost:59000/uplink-media-public/media/a/600.webp',
     'http://10.0.2.2:59000/uplink-media-public/media/a/600.webp',
+    'http://192.168.1.20:4100/uplink-media-public/media/a/600.webp',
+    'http://10.1.2.3:4100/a.webp',
+    'http://172.16.0.9:4100/a.webp',
+    'http://172.31.255.255:4100/a.webp',
   ])('may be %s', (url) => {
     expect([isPhotoUrl(url), isTourUrl(url)]).toEqual([true, true]);
   });
 
   it.each([
     'http://media.example.com/a.webp',
-    'http://192.168.1.20:59000/a.webp',
+    // Outside the private ranges, not whole addresses, or a name that only starts like one.
+    'http://8.8.8.8/a.webp',
+    'http://172.15.0.1/a.webp',
+    'http://172.32.0.1/a.webp',
+    'http://192.169.1.20/a.webp',
+    'http://192.168.1/a.webp',
+    'http://192.168.1.256/a.webp',
+    'http://192.168.1.020/a.webp',
+    'http://192.168.1.20.example.com/a.webp',
+    'http://169.254.169.254/a.webp',
     'http://127.0.0.1.example.com/a.webp',
     'http://localhost.example.com/a.webp',
     'http://example.com/127.0.0.1/a.webp',

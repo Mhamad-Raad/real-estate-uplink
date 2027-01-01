@@ -20,10 +20,17 @@ const setup = (change: (staff: StaffApi) => Partial<StaffApi> = () => ({})) => {
   const controller = new AbortController();
   const send = (mediaId?: string) =>
     sendFile(
-      { api: staff, listingId: HOUSE, kind: 'photo' },
+      {
+        api: staff,
+        startUpload: () =>
+          staff.startMediaUpload(HOUSE, {
+            kind: 'photo',
+            contentType: 'image/jpeg',
+            bytes: file.size,
+          }),
+      },
       {
         file,
-        contentType: 'image/jpeg',
         signal: controller.signal,
         onStarted,
         onProgress,

@@ -4,6 +4,7 @@ import { normalizeSearchText } from '@uplink/i18n';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { PgInsertValue, PgTable } from 'drizzle-orm/pg-core';
 import type { Database } from '../client.ts';
+import { isLocalAddress } from '../local-address.ts';
 import {
   areas,
   homeSections,
@@ -44,12 +45,6 @@ export type SeedTarget = {
   readonly seedSamples: string | undefined;
 };
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
-
-// A connection string can name its server in the query too (`?host=…`), which wins over the host
-// part, so such an address never counts as local.
-const HOST_PARAMS = ['host', 'hostaddr'];
-
 const isLocal = (databaseUrl: string) => {
   let url: URL;
   try {
@@ -59,7 +54,7 @@ const isLocal = (databaseUrl: string) => {
     // Not chained: the parse error repeats the address, and the address holds the password.
     throw new SeedRefusedError('DATABASE_MIGRATION_URL is not a valid URL.');
   }
-  return LOCAL_HOSTS.has(url.hostname) && !HOST_PARAMS.some((name) => url.searchParams.has(name));
+  return isLocalAddress(url);
 };
 
 /**

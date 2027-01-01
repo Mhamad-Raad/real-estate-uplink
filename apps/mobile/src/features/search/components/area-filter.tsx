@@ -54,7 +54,7 @@ export const AreaFilter = ({ cityId, filters, onChange }: AreaFilterProps) => {
           }}
         />
       )}
-      {areas.data && shown.length === 0 && <AppText tone="text3">{t('search.areaNone')}</AppText>}
+      {areas.data && shown.length === 0 && <AppText tone="text2">{t('search.areaNone')}</AppText>}
       <ChoiceChips
         label={t('search.area')}
         choices={shown.map((area) => ({ value: area.id, label: pickText(area.name, locale) }))}
