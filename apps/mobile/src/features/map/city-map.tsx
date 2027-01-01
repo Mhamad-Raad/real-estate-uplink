@@ -1,9 +1,8 @@
 import { Camera, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
-import { createMapStyle } from '@uplink/map-style';
-import { useMemo, type Ref } from 'react';
+import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { useLocale } from '@/lib/locale';
+import { useMapStyle } from '@/lib/map-style';
 import { useTheme } from '@/lib/theme';
 import { ErrorState, LogoGridLoader } from '@/ui';
 import { MapAttribution } from './map-attribution';
@@ -43,7 +42,6 @@ const CityMapView = ({
 }: CityMapProps) => {
   const { t } = useTranslation();
   const { color } = useTheme();
-  const locale = useLocale();
   const { map, camera, source, onPinsPress, onMapPress } = useMapActions({
     ref,
     pins,
@@ -52,8 +50,7 @@ const CityMapView = ({
     onClusterOpen,
   });
   const load = useMapLoad();
-  // The palette changes only with the mode, so the style is rebuilt only then or on a new language.
-  const mapStyle = useMemo(() => createMapStyle(color, locale), [color, locale]);
+  const mapStyle = useMapStyle();
 
   const retry = () => {
     load.retry();

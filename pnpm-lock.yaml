@@ -859,6 +859,12 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.17.0(jiti@2.7.0)(supports-color@7.2.0)
+      fontkit:
+        specifier: ^3.1.1
+        version: 3.1.1
+      pbf:
+        specifier: ^5.2.1
+        version: 5.2.1
       typescript:
         specifier: 'catalog:'
         version: 6.0.3

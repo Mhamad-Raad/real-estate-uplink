@@ -2,6 +2,7 @@ import type { ExpoConfig } from 'expo/config';
 import { themes } from '@uplink/design-tokens';
 import { fontPlugin } from './fonts.config.ts';
 import { withLocalCleartext, withoutLocalCleartext } from './local-cleartext.config.ts';
+import { withMapGlyphs } from './map-glyphs.config.ts';
 import { parseApiUrl, plainHttpHost } from './src/lib/api-url.ts';
 
 // The splash is dark in both modes.
@@ -81,6 +82,8 @@ const isTeamBuild = process.env.EXPO_PUBLIC_SHOW_KIT === '1';
 // Checked here, so a wrong address stops the build and not the app on a phone.
 const apiUrl = parseApiUrl(process.env.EXPO_PUBLIC_API_URL, { isTeamBuild });
 
+const withGlyphs = withMapGlyphs(config);
+
 export default isTeamBuild
-  ? withLocalCleartext(config, { apiHost: plainHttpHost(apiUrl) })
-  : withoutLocalCleartext(config);
+  ? withLocalCleartext(withGlyphs, { apiHost: plainHttpHost(apiUrl) })
+  : withoutLocalCleartext(withGlyphs);

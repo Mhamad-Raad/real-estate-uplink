@@ -2,9 +2,10 @@ import type { LayerSpecification } from '@maplibre/maplibre-gl-style-spec';
 import type { Palette } from '@uplink/design-tokens';
 import type { Locale } from '@uplink/i18n';
 import { TILES } from './base-layers.ts';
+import { joinedLetters } from './kurdish-letters.ts';
 import { placeName } from './place-names.ts';
 
-/** OpenFreeMap serves these with Kurdish and Arabic letters (Noto Naskh Arabic) built in. */
+/** The glyph files have these names; the Kurdish and Arabic letters in them are Noto Naskh Arabic. */
 export const FONTS = { regular: ['Noto Sans Regular'], bold: ['Noto Sans Bold'] } as const;
 
 type Stop = readonly [zoom: number, size: number];
@@ -42,7 +43,7 @@ const label = (
   minzoom,
   filter: ['in', ['get', 'class'], ['literal', [...classes]]],
   layout: {
-    'text-field': placeName(locale),
+    'text-field': joinedLetters(placeName(locale)),
     'text-font': [...(isBold ? FONTS.bold : FONTS.regular)],
     'text-size': ['interpolate', ['linear'], ['zoom'], ...size[0], ...size[1]],
     'text-padding': 4,

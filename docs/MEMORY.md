@@ -15,7 +15,7 @@ Facts only. No secrets, keys, passwords or personal data.
   launch (#64); every dashboard page (#44, #45) and its speed check in CI (#49, job "Dashboard speed", a
   required check on `main`); on the mobile app Home, search and results (#39), house page, contact sheet
   and saved houses (#40), the 360° tour (#41), List your house, Settings, About, Privacy and Terms (#42),
-  motion and haptics (#43, `feat/i1-motion-haptics`)
+  motion and haptics (#43, `feat/i1-motion-haptics`); Kurdish letters join on the map in both apps (#130)
 - **Next task:** preview builds (#46), then the real-phone checks (#47)
 - **Tours come as Pano2VR output folders (owner, 2026-12-25), not as loose 360° photos:** Iteration 4 builds
   the dashboard import around that folder (#101, changes PLAN §8)
@@ -429,8 +429,16 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   approximate location only. Its iOS purpose text is an owner item (see "Where we are").
 - 2026-12-21: the Android app still declares approximate location (`ACCESS_COARSE_LOCATION`), from the map
   library. The store privacy form must say so.
-- 2026-12-21: map tiles and fonts come from `tiles.openfreemap.org`, which sees the phone's IP and the area
-  viewed. The privacy policy and store privacy forms must list it (PLAN §10).
+- 2027-01-01: map labels swap ێ ڵ ڕ ە ڤ and ڵا for stand-in letters that only our glyph files draw right
+  (`packages/map-style/src/kurdish-letters.ts`, why: DECISIONS). Use `createMapStyle` only with those files,
+  or Urdu and Uyghur letters show. A new map label with Kurdish text of ours goes through `joinedLetters()`.
+  Once MapLibre Native shapes right-to-left `font-faces` text (maplibre-native #4513), this can go.
+- 2027-01-01: the app carries the glyph files (`map-glyphs.config.ts`): run `expo prebuild` before the next
+  build, or the map fails to load. One unreadable glyph file leaves a tile undrawn on the phone, so the
+  plugin writes an empty file for every range we do not ship. A name in another script (none around
+  Slemani and Erbil today) shows blank there: add its range to `GLYPH_RANGES` and make the files again.
+- 2026-12-21: map tiles come from `tiles.openfreemap.org` (the dashboard's map fonts too), which sees the
+  phone's IP and the area viewed. The privacy policy and store privacy forms must list it (PLAN §10).
 - 2026-12-21: pins drawn by the map are not reachable with a screen reader. The list view stays the accessible
   path.
 - 2026-12-22: in the dashboard, `notFound()` in a page under `app/(shell)` answers 200, because its
