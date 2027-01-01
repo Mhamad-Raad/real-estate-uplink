@@ -6,11 +6,15 @@ import {
   type UplinkApi,
 } from '@uplink/api-client';
 import { type AppConfig, appConfigSchema } from '@uplink/contracts';
+import { configuredApiUrl } from './configured-api';
 import { reportError } from './report-error';
 import { storage } from './storage';
 
 /** The last good app config: our own numbers, cities and settings, the same for everyone. */
 const KEY = 'app-config';
+
+/** A key for each API, so a build for another one never shows the numbers and cities of the last. */
+const keyFor = (apiUrl: string | undefined) => (apiUrl === undefined ? KEY : `${KEY} ${apiUrl}`);
 
 const safeJson = (text: string): unknown => {
   try {
@@ -22,18 +26,19 @@ const safeJson = (text: string): unknown => {
 };
 
 /** The kept copy, or undefined. One that another app version wrote, or that broke, is dropped. */
-export const readAppConfigCopy = (): AppConfig | undefined => {
-  const stored = storage.getString(KEY);
+export const readAppConfigCopy = (apiUrl = configuredApiUrl): AppConfig | undefined => {
+  const key = keyFor(apiUrl);
+  const stored = storage.getString(key);
   if (stored === undefined) return undefined;
   const parsed = appConfigSchema.safeParse(safeJson(stored));
   if (parsed.success) return parsed.data;
-  storage.remove(KEY);
+  storage.remove(key);
   return undefined;
 };
 
-const writeCopy = (config: AppConfig) => {
+const writeCopy = (key: string, config: AppConfig) => {
   try {
-    storage.set(KEY, JSON.stringify(config));
+    storage.set(key, JSON.stringify(config));
   } catch (error) {
     // A phone with no space left keeps the copy it has. The fresh config is still used, as it may
     // hold a new number or ask for an update, so this is reported and not thrown.
@@ -42,13 +47,13 @@ const writeCopy = (config: AppConfig) => {
 };
 
 /** The same API, which also keeps every app config it answers with on the phone. */
-export const keepAppConfig = <Api extends UplinkApi>(api: Api): Api => ({
+export const keepAppConfig = <Api extends UplinkApi>(api: Api, apiUrl = configuredApiUrl): Api => ({
   ...api,
   public: {
     ...api.public,
     getAppConfig: async (options) => {
       const config = await api.public.getAppConfig(options);
-      writeCopy(config);
+      writeCopy(keyFor(apiUrl), config);
       return config;
     },
   },

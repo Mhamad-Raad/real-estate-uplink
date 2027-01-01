@@ -38,6 +38,7 @@ describe('tourSchema', () => {
     'http://127.0.0.1:8790/hall/base.jpg',
     'http://localhost:8790/hall/base.jpg',
     'http://10.0.2.2:8790/hall/base.jpg',
+    'http://192.168.1.20:8790/hall/base.jpg',
     'https://media.example.com/hall/base.jpg?v=2',
   ])('accepts media at %s', (baseUrl) => {
     expect(tourSchema.safeParse(withTiles({ baseUrl })).success).toBe(true);
@@ -45,7 +46,7 @@ describe('tourSchema', () => {
 
   it.each([
     'http://media.example.com/hall/base.jpg',
-    'http://192.168.1.20:8790/hall/base.jpg',
+    'http://8.8.8.8:8790/hall/base.jpg',
     'https://user:secret@media.example.com/hall/base.jpg',
     'https://user@media.example.com/hall/base.jpg',
     'http://user@127.0.0.1:8790/hall/base.jpg',

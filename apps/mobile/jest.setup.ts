@@ -12,6 +12,22 @@ jest.mock('expo-network', () => ({
 
 setUpTests();
 
+// Node has these and the phones' engine (Hermes 260318099.0.5) does not, so without this only a
+// phone would notice. Look again when React Native brings a newer Hermes.
+const MISSING_IN_HERMES = [
+  [Array, 'fromAsync'],
+  [Array.prototype, 'toSorted'],
+  [RegExp, 'escape'],
+  [Intl, 'PluralRules'],
+  [Intl, 'Locale'],
+  [Intl, 'ListFormat'],
+  [Intl, 'RelativeTimeFormat'],
+  [Intl, 'DisplayNames'],
+  [Intl, 'Segmenter'],
+  [Intl.NumberFormat.prototype, 'formatToParts'],
+] as const;
+for (const [owner, name] of MISSING_IN_HERMES) Reflect.deleteProperty(owner, name);
+
 // The first test of a file also loads and compiles the app, which takes long on a busy CI machine.
 jest.setTimeout(20_000);
 
