@@ -17,12 +17,19 @@ const saveTour = (store: SampleStore, listingId: string, request: SaveTourReques
   if (current) checkVersion(current, version);
   const at = store.now().toISOString();
   const saved: StaffTour = current
-    ? { ...current, ...tour, version: version + 1, updatedAt: at }
+    ? {
+        ...current,
+        ...tour,
+        hasUnpublishedChanges: current.status === 'published',
+        version: version + 1,
+        updatedAt: at,
+      }
     : {
         ...tour,
         id: store.newId('tour'),
         listingId,
         status: 'draft',
+        hasUnpublishedChanges: false,
         version: 1,
         publishedAt: null,
         updatedAt: at,
@@ -58,6 +65,7 @@ const changeTourStatus = (
   const saved: StaffTour = {
     ...current,
     status,
+    hasUnpublishedChanges: false,
     version: version + 1,
     publishedAt: status === 'published' ? at : current.publishedAt,
     updatedAt: at,

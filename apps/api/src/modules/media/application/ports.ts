@@ -1,3 +1,4 @@
+import type { CubeFacts } from '@uplink/pano2vr';
 import type {
   ContentType,
   Media,
@@ -172,6 +173,12 @@ export type PhotoOutput = EncodedFile & {
 };
 
 /**
+ * What the API read in the tour's own file about a room's tiles, stored when the import began. The
+ * worker believes these, never the pack.
+ */
+export type RoomPackFacts = CubeFacts;
+
+/**
  * The image library. Every output is re-encoded from the pixels with no metadata (no EXIF, no
  * GPS), turned upright first. It throws `MediaRejection('image_unreadable')` for a file it
  * cannot read.
@@ -193,6 +200,16 @@ export type ImageProcessor = {
       readonly levels: readonly { readonly width: number }[];
     },
     maxPixels: number,
+    write: (path: string, file: EncodedFile) => Promise<void>,
+  ) => Promise<void>;
+  /**
+   * Puts the tiles of a room pack together into one panorama, covers the floor below the camera
+   * and writes the same files as `panorama` does. A pack that is damaged, or whose tiles are not
+   * what `facts` say, is refused as `image_unreadable`.
+   */
+  readonly roomPack: (
+    pack: Uint8Array,
+    facts: RoomPackFacts,
     write: (path: string, file: EncodedFile) => Promise<void>,
   ) => Promise<void>;
   /** A scanned agreement, as a clean JPEG. */
