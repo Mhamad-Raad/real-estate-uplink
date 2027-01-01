@@ -5,7 +5,7 @@ import { createTranslator } from '@uplink/i18n/messages';
 import type { StaffTour } from '@uplink/contracts';
 import type { ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useTourEditor } from './use-tour-editor';
 
 const setUp = async () => {
@@ -134,6 +134,127 @@ describe('useTourEditor', () => {
     rerender({ tour: newer });
     expect(result.current.hasConflict).toBe(false);
     expect(result.current.isDirty).toBe(false);
+  });
+
+  it('takes the version of its own publish or hide, and keeps what was typed meanwhile', async () => {
+    const { listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(false);
+    });
+    expect(result.current.hasConflict).toBe(false);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isDirty).toBe(false);
+    });
+    expect(result.current.hasConflict).toBe(false);
+    expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby');
+  });
+
+  it('does not save during its own publish or hide, nor the other way round', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { staff } = api;
+    const soon = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const [save, change] = [staff.saveTour.bind(staff), staff.changeTourStatus.bind(staff)];
+    const saveTour = vi.spyOn(staff, 'saveTour').mockImplementation(async (...args) => {
+      await soon();
+      return save(...args);
+    });
+    const changeTourStatus = vi
+      .spyOn(staff, 'changeTourStatus')
+      .mockImplementation(async (...args) => {
+        await soon();
+        return change(...args);
+      });
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(true);
+    });
+    expect(result.current.canSave).toBe(false);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(false);
+    });
+    expect(saveTour).not.toHaveBeenCalled();
+    expect(result.current.canSave).toBe(true);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    act(() => {
+      result.current.onChangeStatus('published');
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(changeTourStatus).toHaveBeenCalledTimes(1);
+    expect(result.current.hasConflict).toBe(false);
+  });
+
+  it('drops the conflict once the newer tour is taken', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result, rerender } = renderHook(
+      ({ tour }) => useTourEditor(listingId, tour, () => Promise.resolve(tour)),
+      { wrapper, initialProps: { tour: first } },
+    );
+    const newer = await api.staff.changeTourStatus(listingId, {
+      version: first.version,
+      status: 'draft',
+    });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    await waitFor(() => {
+      expect(result.current.hasConflict).toBe(true);
+    });
+    rerender({ tour: newer });
+    expect(result.current.hasConflict).toBe(false);
+  });
+
+  it('saves a draft with a room no door leads to, and nothing with a room without a name', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    const doorsTo = (id: string) =>
+      result.current.draft.scenes.flatMap((scene) =>
+        scene.links.flatMap(({ to }, index) => (to === id ? [{ sceneId: scene.id, index }] : [])),
+      );
+    act(() => {
+      for (const door of doorsTo('kitchen'))
+        result.current.dispatch({ type: 'removeLink', ...door });
+    });
+    expect(result.current.problems).toContainEqual({ kind: 'unreachable', sceneId: 'kitchen' });
+    expect(result.current.problems.every(({ kind }) => kind === 'unreachable')).toBe(true);
+    expect(result.current.canSave).toBe(true);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isDirty).toBe(false);
+    });
+    const saved = await api.staff.getTour(listingId);
+    expect(saved?.scenes.some(({ links }) => links.some(({ to }) => to === 'kitchen'))).toBe(false);
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'ckb', text: '' });
+    });
+    expect(result.current.canSave).toBe(false);
   });
 
   it('keeps what was typed while a save was running', async () => {

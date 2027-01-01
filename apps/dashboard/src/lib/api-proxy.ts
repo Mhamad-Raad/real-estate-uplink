@@ -1,5 +1,5 @@
 import { type ApiErrorCode, apiErrorSchema } from '@uplink/contracts';
-import { readBody } from './api-proxy-body';
+import { bodyLimitFor, readBody } from './api-proxy-body';
 import { answerHeaders, requestHeaders } from './api-proxy-headers';
 import { type ServerLog, serverLog } from './server-log';
 
@@ -54,8 +54,10 @@ type ProxyOptions = {
 
 type Call = { readonly requestId: string; readonly method: string; readonly path: string };
 
-const bodyOf = async (request: Request) =>
-  request.method === 'GET' || request.method === 'HEAD' ? undefined : readBody(request);
+const bodyOf = async (request: Request, path: string) =>
+  request.method === 'GET' || request.method === 'HEAD'
+    ? undefined
+    : readBody(request, bodyLimitFor(request.method, path));
 
 export const createApiProxy = ({
   origin,
@@ -74,7 +76,7 @@ export const createApiProxy = ({
     const { pathname, search } = new URL(request.url);
     const call = { requestId: crypto.randomUUID(), method: request.method, path: pathname };
     if (!isApiPath(pathname)) return proxyError(404, 'NOT_FOUND', 'No such route', call.requestId);
-    const body = await bodyOf(request);
+    const body = await bodyOf(request, pathname);
     if (body === 'tooLarge') {
       log('warn', 'A request body was too large', { ...call, status: 413 });
       const message = 'The request body is too large';

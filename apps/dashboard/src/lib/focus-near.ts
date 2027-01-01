@@ -14,6 +14,11 @@ export const focusSection = (control: Element) => {
   focusOn(control.closest('section')?.querySelector('h2'));
 };
 
+/** For a button in the page's header that goes, with nothing in its place. */
+export const focusPageTitle = (near: Element) => {
+  focusOn(near.closest('main')?.querySelector('h1'));
+};
+
 /**
  * Where the keyboard goes when the list row holding `control` is taken away: the same place in the
  * row beside it, or the heading of its section. Found before the row goes, as after it there is

@@ -233,7 +233,6 @@ export const dashboardHouses = {
     tour: {
       heading: '360° tour',
       noneTitle: 'No tour yet',
-      noneBody: 'Add the rooms in the tour editor.',
       rooms: 'Rooms: {{rooms}}',
       statusLabel: 'Tour status',
     },
