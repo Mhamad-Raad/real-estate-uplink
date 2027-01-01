@@ -103,7 +103,7 @@ it de-duplicates events and rate-limits public writes together with the IP.
 | Forms | React Hook Form + Zod resolvers from `contracts` |
 | Tables | TanStack Table (server-side paging, sorting, filters) |
 | Ordering | dnd-kit (featured order, tour rooms, photo order) |
-| Uploads | Uppy with AWS S3 multipart plugin → signed part URLs from the API → R2; resumable |
+| Uploads | `@uppy/core` (queue, progress, retry) with our own small uploader → signed part URLs from the API → R2; resumable |
 | Maps | MapLibre GL JS with the same OpenFreeMap tiles and the same style as the app, for pin placement and area shapes |
 | Tour editor | `packages/tour-viewer` in editor mode |
 | Charts | small, for the overview only (follow `dataviz` guidance) |
@@ -249,7 +249,7 @@ policy, and covered by tests.
 1. Dashboard asks `POST /v1/staff/media/uploads` → API creates a `media` row (`uploading`) and returns
    multipart signed URLs (15 min, content-type `image/jpeg|png|webp`, max 80 MB, key
    `raw/<listingId>/<mediaId>`).
-2. Uppy uploads parts directly to R2; on completion the dashboard calls `…/complete`.
+2. The dashboard's uploader sends the parts directly to R2; on completion it calls `…/complete`.
 3. API enqueues `media.process`. Worker: verifies type by magic bytes, checks 2:1 ratio for panoramas,
    strips metadata by re-encoding, writes:
    - photos: AVIF + WebP + JPEG at 480/960/1600/2400 px wide, thumbhash
