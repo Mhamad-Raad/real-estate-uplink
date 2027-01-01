@@ -8,6 +8,7 @@ import {
   createMediaUseCases,
   createMediaWorkerJobs,
 } from './modules/media/application/media-use-cases.ts';
+import type { ImageProcessor } from './modules/media/application/ports.ts';
 import { createDrizzleMediaListings } from './modules/media/infrastructure/drizzle-media-listings.ts';
 import { createDrizzleMediaRepository } from './modules/media/infrastructure/drizzle-media-repository.ts';
 import { createPgBossMediaJobs } from './modules/media/infrastructure/pg-boss-media-jobs.ts';
@@ -18,6 +19,13 @@ import {
   createS3UploadStorage,
   type S3Settings,
 } from './modules/media/infrastructure/s3-media-storage.ts';
+import type { HashText } from './modules/tours/application/read-folder.ts';
+import type { TourDependencies } from './modules/tours/application/tour-access.ts';
+import { createExpireTourImports, createRoomPacks } from './modules/tours/application/tour-jobs.ts';
+import { createTourUseCases } from './modules/tours/application/tour-use-cases.ts';
+import { createDrizzleTourImportRepository } from './modules/tours/infrastructure/drizzle-tour-import-repository.ts';
+import { createDrizzleTourRepository } from './modules/tours/infrastructure/drizzle-tour-repository.ts';
+import { sha256Text } from './modules/tours/infrastructure/hash-text.ts';
 import { createDrizzleTransactions } from './shared/infrastructure/drizzle-transactions.ts';
 import type { Background } from './shared/kernel/background.ts';
 import type { Clock } from './shared/kernel/clock.ts';
@@ -50,13 +58,17 @@ export type MediaWiringOptions = {
   readonly clock: Clock;
 };
 
+/** What the media and tours modules work with. A tour's rooms are files, so both share it. */
+export type FileDependencies = MediaDependencies &
+  Pick<TourDependencies, 'tours' | 'imports'> & { readonly hashText: HashText };
+
 /**
- * The media module's adapters on one database: rows, audit entries and queued jobs share the
+ * The adapters of both modules on one database: rows, audit entries and queued jobs share the
  * open transaction, so a job is sent only when its write commits.
  */
-export const wireMediaDependencies = (options: MediaWiringOptions): MediaDependencies => {
+export const wireMediaDependencies = (options: MediaWiringOptions): FileDependencies => {
   const { db, env, boss, background, clock } = options;
-  const { transactions, executor } = createDrizzleTransactions(db);
+  const { transactions, executor, snapshot } = createDrizzleTransactions(db);
   const settings = s3SettingsOf(env);
   const client = createS3Client(settings);
   return {
@@ -69,15 +81,34 @@ export const wireMediaDependencies = (options: MediaWiringOptions): MediaDepende
     transactions,
     clock,
     background,
+    tours: createDrizzleTourRepository(executor, snapshot),
+    imports: createDrizzleTourImportRepository(executor, snapshot),
+    hashText: sha256Text,
   };
 };
 
-export const wireMedia = (options: MediaWiringOptions) =>
-  createMediaUseCases(wireMediaDependencies(options));
+/** What staff do with a house's files and its tour. */
+export const createFileUseCases = (dependencies: FileDependencies) => ({
+  media: createMediaUseCases(dependencies),
+  tours: createTourUseCases(dependencies),
+});
 
-/** The worker's media jobs: the same adapters, and sharp for the images. */
-export const wireMediaWorker = (options: MediaWiringOptions & { readonly logger: Logger }) =>
-  createMediaWorkerJobs({
+export type FileUseCases = ReturnType<typeof createFileUseCases>;
+
+export const wireFiles = (options: MediaWiringOptions) =>
+  createFileUseCases(wireMediaDependencies(options));
+
+/** The worker's jobs for both: the media jobs build a tour when its last room is ready. */
+export const createFileWorkerJobs = (
+  dependencies: FileDependencies & { readonly images: ImageProcessor; readonly logger: Logger },
+) => ({
+  ...createMediaWorkerJobs({ ...dependencies, roomPacks: createRoomPacks(dependencies) }),
+  expireTourImports: createExpireTourImports(dependencies),
+});
+
+/** The worker's jobs on the same adapters, and sharp for the images. */
+export const wireFileWorker = (options: MediaWiringOptions & { readonly logger: Logger }) =>
+  createFileWorkerJobs({
     ...wireMediaDependencies(options),
     images: createSharpImageProcessor(),
     logger: options.logger,

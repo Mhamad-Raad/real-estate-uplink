@@ -1,4 +1,4 @@
-import { media, tourScenes } from '@uplink/db';
+import { media, tours, tourScenes } from '@uplink/db';
 import { and, asc, eq, inArray, lt, ne, sql } from 'drizzle-orm';
 import { assertNever } from '../../../shared/kernel/assert-never.ts';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
@@ -100,7 +100,22 @@ const reads = (executor: () => Executor): Reads => ({
       .where(ofListing(listingId, kind));
     return row?.next ?? 0;
   },
-  isInTour: async (id) => (await executor().$count(tourScenes, eq(tourScenes.mediaId, id))) > 0,
+  isInTour: async (id) => {
+    const inDraft = executor()
+      .select({ one: sql`1` })
+      .from(tourScenes)
+      .where(eq(tourScenes.mediaId, id));
+    const published = sql`${tours.published} @> ${JSON.stringify({ scenes: [{ mediaId: id }] })}::jsonb`;
+    const shown = executor()
+      .select({ one: sql`1` })
+      .from(tours)
+      .innerJoin(media, eq(media.listingId, tours.listingId))
+      .where(and(eq(media.id, id), published));
+    const { rows } = await executor().execute<{ used: boolean }>(
+      sql`select exists ${inDraft} or exists ${shown} as used`,
+    );
+    return rows[0]?.used ?? false;
+  },
 });
 
 const writes = (executor: () => Executor): Writes => ({

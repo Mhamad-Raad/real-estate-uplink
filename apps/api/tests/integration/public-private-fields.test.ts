@@ -7,12 +7,17 @@ import {
   type ListingWrite,
   mapPinSchema,
   pageSchema,
+  tourSchema,
 } from '@uplink/contracts';
 import { listings, media } from '@uplink/db';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { CITY_ID, NEIGHBOURHOOD_ID } from '../support/area-fixtures.ts';
+import { createDrizzleTourRepository } from '../../src/modules/tours/infrastructure/drizzle-tour-repository.ts';
+import { publish as publishTour } from '../../src/modules/tours/domain/tour.ts';
+import { createDrizzleTransactions } from '../../src/shared/infrastructure/drizzle-transactions.ts';
+import { imagesOf, sceneOf } from '../support/tour-fixtures.ts';
 import { as, houseIn, listingDatabase, uniqueWord } from '../support/listing-database.ts';
 import { ADMIN, AGENT, PHOTOGRAPHER } from '../support/route-database.ts';
 
@@ -32,6 +37,9 @@ const PRIVATE = {
   lat: '35.5673',
   lng: '45.4373',
   photographerName: `Sample ${PHOTOGRAPHER.role}`,
+  draftRoom: 'Secret draft room',
+  folderRoom: 'secret-folder-node',
+  infoText: 'Secret text of an info point',
 };
 
 const write = (overrides: Partial<ListingWrite> = {}): ListingWrite =>
@@ -79,6 +87,37 @@ const review = async (overrides?: Partial<ListingWrite>) => {
   return { ...house, agreementId };
 };
 
+/** A tour customers see, with a draft that has moved on. Its room is named by the house's code. */
+const addTour = async (listingId: string, code: string) => {
+  const { transactions, executor, snapshot } = createDrizzleTransactions(db);
+  const repository = createDrizzleTourRepository(executor, snapshot);
+  const file: typeof media.$inferInsert = {
+    listingId,
+    kind: 'panorama',
+    storageKey: `tours/${code}`,
+    status: 'ready',
+    variants: [{ width: 2048, key: `public/media/${code}/base.jpg` }],
+    tiles: imagesOf(code).tiles,
+  };
+  const [row] = await db.insert(media).values(file).returning({ id: media.id });
+  if (row === undefined) throw new Error('No room file');
+  const room = sceneOf(1, {
+    mediaId: row.id,
+    sourceRoomId: PRIVATE.folderRoom,
+    name: { ckb: code },
+    links: [],
+    hotspots: [
+      { id: 'oven', yaw: 0, pitch: 0, title: { ckb: 'فڕن' }, body: { ckb: PRIVATE.infoText } },
+    ],
+  });
+  await transactions.run(async () => {
+    const draft = await repository.create(listingId, { startSceneId: 'room-1', scenes: [room] });
+    const live = await repository.save(publishTour(draft, true, new Date()));
+    const renamed = live.scenes.map((scene) => ({ ...scene, name: { ckb: PRIVATE.draftRoom } }));
+    await repository.save({ ...live, version: live.version + 1, scenes: renamed });
+  });
+};
+
 const publish = async (overrides?: Partial<ListingWrite>) => {
   const house = await review(overrides);
   await move(house.id, 'published');
@@ -95,6 +134,7 @@ beforeAll(async () => {
     location: { lat: 35.59, lng: 45.41 },
     address: { ckb: 'شەقامی گشتی' },
   });
+  await addTour(hidden.id, hidden.code);
   privatePhotoId = await addPhoto(hidden.id);
   await db.update(media).set({ isPrivate: true }).where(eq(media.id, privatePhotoId));
 });
@@ -140,6 +180,12 @@ const ENDPOINTS: readonly Endpoint[] = [
     holdsHidden: true,
   },
   {
+    route: '/v1/public/listings/{code}/tour',
+    path: () => `/v1/public/listings/${hidden.code}/tour?locale=ckb`,
+    schema: tourSchema,
+    holdsHidden: true,
+  },
+  {
     route: '/v1/public/listings/{code}/similar',
     path: () => `/v1/public/listings/${shown.code}/similar`,
     schema: z.array(listingCardSchema),
@@ -148,7 +194,7 @@ const ENDPOINTS: readonly Endpoint[] = [
 ];
 
 const FIELD_NAMES =
-  /"(owner|ownerName|ownerPhone|phone|internalNotes|notes|ownerAgreementMediaId|photographer|photographers|photographerId|createdBy|updatedBy|updatedAt|version|priceUsdCents|searchText|publicLocation|featured|storageKey|key)"/;
+  /"(owner|ownerName|ownerPhone|phone|internalNotes|notes|ownerAgreementMediaId|photographer|photographers|photographerId|createdBy|updatedBy|updatedAt|version|priceUsdCents|searchText|publicLocation|featured|storageKey|key|baseKey|mediaId|sourceRoomId|isNameByStaff|body)"/;
 
 const expectNothingPrivate = (text: string) => {
   for (const value of Object.values(PRIVATE)) expect(text).not.toContain(value);
@@ -264,14 +310,19 @@ describe('who customers can see', () => {
   it('is a house from the moment it is published until it is archived', async () => {
     const house = await review({ areaId: NEIGHBOURHOOD_ID });
     expect([await statusOf(house.code), await isListed(house.code)]).toEqual([404, false]);
+    await addTour(house.id, house.code);
+    const tourPath = `/v1/public/listings/${house.code}/tour?locale=en`;
+    expect((await send('GET', tourPath)).status).toBe(404);
     await move(house.id, 'published');
     expect([await statusOf(house.code), await isListed(house.code)]).toEqual([200, true]);
+    expect((await send('GET', tourPath)).status).toBe(200);
     await move(house.id, 'sold');
     expect((await detailOf(house.code)).status).toBe('sold');
     expect(await isListed(house.code)).toBe(true);
     await move(house.id, 'archived');
     expect([await statusOf(house.code), await isListed(house.code)]).toEqual([404, false]);
     expect((await send('GET', `/v1/public/listings/${house.code}/similar`)).status).toBe(404);
+    expect((await send('GET', tourPath)).status).toBe(404);
   });
 
   it('is not a deleted house', async () => {

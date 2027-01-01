@@ -50,7 +50,7 @@ export const listingDatabase = async (name: string, options: RouteDatabaseOption
     transactions,
     clock,
   };
-  const useCases = createUseCases(db, clock, inMemoryMedia().useCases).listings;
+  const useCases = createUseCases(db, clock, inMemoryMedia().fileUseCases).listings;
 
   /** A neighbourhood of the test's own, named so its search text holds `word`. */
   const addNeighbourhood = async (word: string) => {

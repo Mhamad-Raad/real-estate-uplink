@@ -39,7 +39,16 @@ import { createBackupRoutes } from './modules/backups/interface/http/backup-rout
 import type { CheckReadiness } from './modules/health/application/check-readiness.ts';
 import { createHealthRoutes } from './modules/health/interface/http/health-routes.ts';
 import type { MediaUseCases } from './modules/media/application/media-use-cases.ts';
+import { presentMediaUpload } from './modules/media/interface/http/media-presenters.ts';
 import { createStaffMediaRoutes } from './modules/media/interface/http/media-routes.ts';
+import { createGetPublicTour } from './modules/tours/application/public-tour.ts';
+import type { TourUseCases } from './modules/tours/application/tour-use-cases.ts';
+import { createDrizzlePublicTours } from './modules/tours/infrastructure/drizzle-public-tours.ts';
+import {
+  createPublicTourRoutes,
+  type GetPublicTour,
+} from './modules/tours/interface/http/public-tour-routes.ts';
+import { createStaffTourRoutes, TOUR_BODIES } from './modules/tours/interface/http/tour-routes.ts';
 import { createGetAppConfig } from './modules/settings/application/get-app-config.ts';
 import {
   createGetStaffSettings,
@@ -68,6 +77,7 @@ import {
   type IdempotencyOptions,
   type IdempotentAnswers,
 } from './shared/http/idempotency.ts';
+import { isPublicHouse } from './modules/listings/infrastructure/public-house-filters.ts';
 import { createListingAnswers } from './modules/listings/interface/http/listing-answer.ts';
 import { createMediaUrl } from './shared/http/media-url.ts';
 import type { Logger } from './shared/kernel/logger.ts';
@@ -109,15 +119,21 @@ export type UseCases = {
   readonly listings: ListingUseCases;
   readonly publicListings: PublicListingUseCases;
   readonly media: MediaUseCases;
+  readonly tours: TourUseCases;
+  readonly getPublicTour: GetPublicTour;
   readonly idempotency: StaffIdempotency;
   readonly getBackupHealth: GetBackupHealth;
 };
 
 /**
- * The use cases on Postgres. Every write and its audit entry share one transaction. The media use
- * cases also need storage and the job queue, so they are wired apart and passed in.
+ * The use cases on Postgres. Every write and its audit entry share one transaction. The media and
+ * tour use cases also need storage and the job queue, so they are wired apart and passed in.
  */
-export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases): UseCases => {
+export const createUseCases = (
+  db: Database,
+  clock: Clock,
+  { media, tours }: Pick<UseCases, 'media' | 'tours'>,
+): UseCases => {
   const { transactions, executor } = createDrizzleTransactions(db);
   const audit = createAuditTrail(createDrizzleAuditLog(executor), clock);
   const areas = createDrizzleAreaRepository(executor);
@@ -144,6 +160,8 @@ export const createUseCases = (db: Database, clock: Clock, media: MediaUseCases)
       getAppConfig: createGetAppConfig(settings, cities),
     },
     media,
+    tours,
+    getPublicTour: createGetPublicTour(createDrizzlePublicTours(executor, isPublicHouse)),
     listings: createListingUseCases({ executor, transactions, audit, clock }),
     publicListings: createPublicListingUseCases({ executor, clock }),
     idempotency: { store: createPostgresIdempotencyStore(executor), transactions, clock },
@@ -199,6 +217,11 @@ const STAFF_AUTH_PER_IP = { name: 'staffAuth.ip', limit: 300, windowSeconds: 60 
 // Media writes per member: a photographer sending 40 photos makes 80 (start and finish each).
 const STAFF_MEDIA_WRITES = { name: 'staffMedia.member', limit: 240, windowSeconds: 60 };
 
+// Tour writes per member: a folder of 60 rooms is 60 sends, some of them twice.
+const STAFF_TOUR_WRITES = { name: 'staffTours.member', limit: 240, windowSeconds: 60 };
+// Each start reads a file of up to 2 MB; a person starts one, or goes on with it, now and then.
+const STAFF_TOUR_IMPORTS = { name: 'staffTours.import', limit: 20, windowSeconds: 60 };
+
 // The auth module's own routes check the session themselves (sign-in has to work signed out).
 const AUTH_MODULE_PATHS = /^\/v1\/staff\/(auth|team)(\/|$)/;
 
@@ -244,6 +267,7 @@ const mountPublicRoutes = (
   };
   const mediaUrl = createMediaUrl(env.MEDIA_PUBLIC_ORIGIN);
   app.route('/', createPublicListingRoutes(useCases.publicListings, houseGuards, mediaUrl));
+  app.route('/', createPublicTourRoutes(useCases.getPublicTour, guard(rules.tour), mediaUrl));
 };
 
 /** The staff routes outside the auth module, behind `requireStaff`. */
@@ -259,6 +283,16 @@ const mountStaffRoutes = (
   app.route('/', createStaffListingRoutes(useCases.listings, guards, mediaUrl));
   const limitMediaWrites = rateLimitWrites(rateLimiter, STAFF_MEDIA_WRITES, byStaffMember);
   app.route('/', createStaffMediaRoutes(useCases.media, mediaUrl, limitMediaWrites));
+  const tourGuards = {
+    writes: rateLimit(rateLimiter, STAFF_TOUR_WRITES, byStaffMember),
+    startImport: rateLimit(rateLimiter, STAFF_TOUR_IMPORTS, byStaffMember),
+  };
+  app.route(
+    '/',
+    createStaffTourRoutes(useCases.tours, tourGuards, mediaUrl, (started) =>
+      presentMediaUpload(mediaUrl, started),
+    ),
+  );
 };
 
 /** The HTTP app with every route and the shared middleware. */
@@ -268,7 +302,7 @@ export const createApp = (dependencies: AppDependencies) => {
   app.use(requestContext({ logger, proxyHops: env.TRUST_PROXY, socketAddress }));
   app.use(securityHeaders());
   app.use('/v1/*', allowOrigins(env.CORS_ORIGINS));
-  app.use('/v1/*', limitBody());
+  app.use('/v1/*', limitBody(TOUR_BODIES));
   app.use('/v1/*', requireJson());
   app.use('/v1/staff/*', requireOrigin([env.DASHBOARD_ORIGIN]));
   if (env.NODE_ENV === 'production') app.use('/v1/staff/*', warnOnceWithoutClientAddress(logger));

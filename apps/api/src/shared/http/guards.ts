@@ -8,12 +8,30 @@ import { errorBody } from './error-body.ts';
 /** Largest JSON body the API reads. Files never pass through the API (signed upload links). */
 export const MAX_BODY_BYTES = 64 * 1024;
 
-export const limitBody = (): MiddlewareHandler<AppEnv> =>
+/** A write that may send more: `path` matches the whole path of the request. */
+export type LargeBody = {
+  readonly method: string;
+  readonly path: RegExp;
+  readonly maxBytes: number;
+};
+
+const limitTo = (maxSize: number): MiddlewareHandler<AppEnv> =>
   bodyLimit({
-    maxSize: MAX_BODY_BYTES,
+    maxSize,
     onError: (c) =>
       c.json(errorBody('PAYLOAD_TOO_LARGE', 'The request body is too large', c.var.requestId), 413),
   });
+
+export const limitBody = (larger: readonly LargeBody[] = []): MiddlewareHandler<AppEnv> => {
+  const usual = limitTo(MAX_BODY_BYTES);
+  const others = larger.map((body) => ({ ...body, limit: limitTo(body.maxBytes) }));
+  return (c, next) => {
+    const other = others.find(
+      ({ method, path }) => method === c.req.method && path.test(c.req.path),
+    );
+    return (other?.limit ?? usual)(c, next);
+  };
+};
 
 const corsFor = (origins: readonly string[]) =>
   cors({

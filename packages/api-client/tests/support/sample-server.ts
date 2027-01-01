@@ -20,6 +20,8 @@ import { isUplinkApiError, UplinkApiError } from '../../src/errors.ts';
 import type { FetchLike } from '../../src/http/index.ts';
 import type { UplinkApi } from '../../src/port.ts';
 import { HOUSE_ROUTE, staffHouseRoutes } from './sample-house-routes.ts';
+import { MEDIA_ROUTE, staffMediaRoutes } from './sample-media-routes.ts';
+import { TOUR_IMPORT_ROUTE, tourRoutes } from './sample-tour-routes.ts';
 
 /** Status codes as the API's error handler picks them. */
 const STATUS: Partial<Record<ApiErrorCode, number>> = {
@@ -92,7 +94,7 @@ const areaRoutes = ({ staff }: Api): Record<string, Route> => ({
     staff.updateSettings(parsed(updateSettingsRequestSchema, body)),
 });
 
-const HOUSE_PATH = /^\/v1\/public\/listings\/([^/]+)(\/similar)?$/;
+const HOUSE_PATH = /^\/v1\/public\/listings\/([^/]+)(\/similar|\/tour)?$/;
 const codeIn = (url: URL) => decodeURIComponent(HOUSE_PATH.exec(url.pathname)?.[1] ?? '');
 
 const publicHouseRoutes = ({ public: api }: Api): Record<string, Route> => ({
@@ -138,7 +140,9 @@ const routeKey = (method: string, path: string) => {
     .replace(
       HOUSE_ROUTE,
       (_, __, rest: string | undefined) => `/v1/staff/listings/:id${rest ?? ''}`,
-    );
+    )
+    .replace(TOUR_IMPORT_ROUTE, (_, __, ___, rest: string) => `/v1/staff/tour-imports/:id/${rest}`)
+    .replace(MEDIA_ROUTE, (_, __, rest: string | undefined) => `/v1/staff/media/:id${rest ?? ''}`);
   return `${method} ${known}`;
 };
 
@@ -150,6 +154,8 @@ export const sampleServer = (api: Api): FetchLike => {
   const routes = {
     ...areaRoutes(api),
     ...staffHouseRoutes(api.staff),
+    ...staffMediaRoutes(api.staff),
+    ...tourRoutes(api),
     ...publicHouseRoutes(api),
     ...authRoutes(api),
   };
@@ -161,7 +167,9 @@ export const sampleServer = (api: Api): FetchLike => {
     const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : undefined;
     try {
       const answer = await route(body, url, new Headers(init.headers));
-      const isCreate = method === 'POST' && /^\/v1\/staff\/(areas|listings)$/.test(url.pathname);
+      if (method === 'DELETE') return new Response(null, { status: 204 });
+      const isCreate =
+        method === 'POST' && /^\/v1\/staff\/(areas|listings|.*\/uploads)$/.test(url.pathname);
       return json(isCreate ? 201 : 200, answer);
     } catch (error) {
       return failed(error, error instanceof RefusedAtEdge ? 400 : undefined);

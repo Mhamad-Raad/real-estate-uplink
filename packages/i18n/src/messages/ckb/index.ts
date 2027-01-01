@@ -6,6 +6,7 @@ import { search } from './search.ts';
 import { map } from './map.ts';
 import { listing } from './listing.ts';
 import { tour } from './tour.ts';
+import { tourImport } from './tour-import.ts';
 import { contact } from './contact.ts';
 import { saved } from './saved.ts';
 import { submit } from './submit.ts';
@@ -26,6 +27,7 @@ import { dashboardActivity } from './dashboard-activity.ts';
 import { backupEmail } from './backup-email.ts';
 import { staffEmail } from './staff-email.ts';
 import { dashboardSettings } from './dashboard-settings.ts';
+import { dashboardUploads } from './dashboard-uploads.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const ckbParts = {
@@ -36,6 +38,7 @@ export const ckbParts = {
   map,
   listing,
   tour,
+  tourImport,
   contact,
   saved,
   submit,
@@ -56,6 +59,7 @@ export const ckbParts = {
   staffEmail,
   backupEmail,
   dashboardSettings,
+  dashboardUploads,
 } as const;
 
 export const ckb = composeMessages(ckbParts);

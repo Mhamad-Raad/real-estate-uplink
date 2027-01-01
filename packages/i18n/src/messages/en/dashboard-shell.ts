@@ -7,8 +7,6 @@ export const dashboardShell = {
     notifications: 'Notifications',
     leaveWarning: 'Leave without saving your changes?',
     sampleNote: 'Sample data: made up, and nothing you change here is saved.',
-    sampleToursNote:
-      'The houses here are real, but their tours are sample data: nothing you change in a tour is saved.',
     nav: {
       label: 'Sections',
       open: 'Open sections',

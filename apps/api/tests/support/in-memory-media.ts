@@ -48,15 +48,23 @@ export class InMemoryMediaStore {
   readonly steps: string[] = [];
   #ids = 0;
   #depth = 0;
+  readonly #others: (() => () => void)[] = [];
+
+  /** Has units of work undo another store too: `keep` remembers it and answers how to go back. */
+  alsoUndo(keep: () => () => void) {
+    this.#others.push(keep);
+  }
 
   readonly transactions: Transactions = {
     run: async (work) => {
       const before = copy(this.state);
+      const undoOthers = this.#others.map((keep) => keep());
       this.#depth += 1;
       try {
         return await work();
       } catch (error) {
         this.state = before;
+        for (const undo of undoOthers) undo();
         throw error;
       } finally {
         this.#depth -= 1;
@@ -66,6 +74,9 @@ export class InMemoryMediaStore {
   };
 
   readonly isInUnitOfWork = () => this.#depth > 0;
+
+  /** The database's clock, for when a file last changed. */
+  now = () => MEDIA_AT;
 
   /** Set to make every audit entry fail, as when the database refuses it. */
   failAudit = false;
@@ -189,7 +200,7 @@ export class InMemoryMediaStore {
         documentKey: null,
         checksum: null,
         createdAt: MEDIA_AT,
-        updatedAt: MEDIA_AT,
+        updatedAt: this.now(),
       };
       this.state.media.set(media.id, row);
       return Promise.resolve(row);
@@ -207,6 +218,7 @@ export class InMemoryMediaStore {
         ...change,
         failure: change.status === 'failed' ? change.failure : null,
         uploadId: change.status === 'processing' ? null : current.uploadId,
+        updatedAt: this.now(),
       };
       this.state.media.set(id, updated);
       return Promise.resolve(updated);
@@ -240,7 +252,7 @@ export class InMemoryMediaStore {
   readonly inTour = new Set<string>();
 
   readonly jobs: MediaJobs = {
-    process: (mediaId) => {
+    process: ({ id: mediaId }) => {
       this.state.jobs.push({ name: 'process', mediaId });
       return Promise.resolve();
     },

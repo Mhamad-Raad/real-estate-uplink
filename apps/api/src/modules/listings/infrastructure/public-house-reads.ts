@@ -1,5 +1,5 @@
 import type { I18nText } from '@uplink/contracts';
-import { areas, listings, media, tours, tourScenes } from '@uplink/db';
+import { areas, listings, media, tours } from '@uplink/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
@@ -21,10 +21,9 @@ import { isShownPhoto } from './public-house-filters.ts';
 const area = alias(areas, 'house_area');
 const city = alias(areas, 'house_city');
 
-/** Rooms in the published tour, worked out only for the houses of the page. */
-const tourSceneCount = sql<number>`(select count(*)::int from ${tourScenes}
-  inner join ${tours} on ${tours.id} = ${tourScenes.tourId}
-  where ${tours.listingId} = ${listings.id} and ${tours.status} = 'published')`;
+/** Rooms in the published copy of the tour, worked out only for the houses of the page. */
+const tourSceneCount = sql<number>`coalesce((select jsonb_array_length(${tours.published} -> 'scenes')
+  from ${tours} where ${tours.listingId} = ${listings.id}), 0)`;
 
 const summaryColumns = {
   id: listings.id,

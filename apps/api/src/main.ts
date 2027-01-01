@@ -15,7 +15,7 @@ import { createLogger } from './shared/infrastructure/logger.ts';
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { createSmtpMailer } from './shared/infrastructure/smtp-mailer.ts';
 import { systemClock } from './shared/kernel/clock.ts';
-import { wireMedia } from './media-wiring.ts';
+import { wireFiles } from './media-wiring.ts';
 import { wireAuth } from './wiring.ts';
 
 const READINESS_TIMEOUT_MS = 2000;
@@ -32,13 +32,13 @@ const start = async (env: Env) => {
   const boss = createJobQueue({ url: env.DATABASE_URL, service: 'api', logger });
   await boss.start();
   await ensureMediaQueues(boss);
-  const media = wireMedia({ db: database.db, env, boss, background, clock: systemClock });
+  const files = wireFiles({ db: database.db, env, boss, background, clock: systemClock });
   const app = createApp({
     env,
     logger,
     socketAddress: (c) => getConnInfo(c).remote.address,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], READINESS_TIMEOUT_MS),
-    useCases: createUseCases(database.db, systemClock, media),
+    useCases: createUseCases(database.db, systemClock, files),
     auth: auth.useCases,
     rateLimiter: auth.limiter,
     resolveActor: createResolveActor(auth.useCases),

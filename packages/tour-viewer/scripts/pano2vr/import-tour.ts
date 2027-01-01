@@ -11,7 +11,7 @@ import {
   type TileLevel,
   type TourWrite,
   tilePath,
-  tourWriteSchema,
+  walkableTourSchema,
 } from '@uplink/contracts';
 import {
   type PanoramaWidth,
@@ -55,7 +55,7 @@ export const tourToWrite = (
 ): TourWrite => {
   const { startSceneId, scenes } = tourFromPano2vr(source, names);
   const media = mediaUrl.replace(/\/+$/, '');
-  return tourWriteSchema.parse({
+  return walkableTourSchema.parse({
     startSceneId,
     scenes: scenes.map(({ id, roomId, name, initialView, links }, index) => {
       if (name === null) throw new Error(`Room ${roomId} has no name. Give one with --names.`);

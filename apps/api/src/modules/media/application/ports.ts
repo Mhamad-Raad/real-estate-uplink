@@ -138,9 +138,20 @@ export type StoredObjects = {
 
 /** The jobs media writes start. Jobs are sent in the open unit of work and commit with it. */
 export type MediaJobs = {
-  readonly process: (mediaId: string) => Promise<void>;
+  readonly process: (media: Pick<Media, 'id' | 'contentType'>) => Promise<void>;
   /** `afterSeconds`: wait first, when the storage may still be writing what must go. */
   readonly purge: (objects: StoredObjects, afterSeconds?: number) => Promise<void>;
+};
+
+/**
+ * The rooms a tour import sends as room packs. The tours module knows how the tiles of each go
+ * together, and builds the tour once the last one is ready.
+ */
+export type RoomPacks = {
+  /** Null when no running import sent this file. */
+  readonly factsOf: (mediaId: string) => Promise<CubeFacts | null>;
+  /** Runs in the unit of work that made the room ready, with its house locked. */
+  readonly roomReady: (listingId: string) => Promise<void>;
 };
 
 export type RawFile = { readonly bytes: Uint8Array; readonly sha256: string };

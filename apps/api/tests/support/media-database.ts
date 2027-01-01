@@ -1,17 +1,17 @@
-import { listings, type Database } from '@uplink/db';
+import { listings, media, type Database } from '@uplink/db';
 import type { PgBoss } from 'pg-boss';
-import {
-  createMediaUseCases,
-  createMediaWorkerJobs,
-  type MediaDependencies,
-} from '../../src/modules/media/application/media-use-cases.ts';
 import {
   createJobQueue,
   ensureMediaQueues,
 } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { createSharpImageProcessor } from '../../src/modules/media/infrastructure/sharp-image-processor.ts';
 import { systemClock } from '../../src/shared/kernel/clock.ts';
-import { wireMediaDependencies } from '../../src/media-wiring.ts';
+import {
+  createFileUseCases,
+  createFileWorkerJobs,
+  type FileDependencies,
+  wireMediaDependencies,
+} from '../../src/media-wiring.ts';
 import { NEIGHBOURHOOD_ID } from './area-fixtures.ts';
 import { inMemoryBackground } from './in-memory-media-storage.ts';
 import { houseRow } from './listing-rows.ts';
@@ -42,16 +42,38 @@ export const addHouse = async (
   return row.id;
 };
 
+/** A house customers see, as it takes: published, with its facts and a photo. */
+export const addPublicHouse = async (db: Database) => {
+  const id = await addHouse(db, {
+    status: 'published',
+    publishedAt: new Date('2026-01-01T00:00:00Z'),
+    bedrooms: 3,
+    bathrooms: 2,
+    floors: 2,
+  });
+  await db.insert(media).values({
+    listingId: id,
+    kind: 'photo',
+    storageKey: `samples/photos/${id}`,
+    status: 'ready',
+    width: 1200,
+    height: 900,
+    variants: [{ width: 600, key: `samples/photos/${id}.jpg` }],
+    isPrivate: false,
+  });
+  return id;
+};
+
 /**
- * The app on a database of the file's own, with the media module on real adapters: Postgres,
+ * The app on a database of the file's own, with the media and tours modules on real adapters: Postgres,
  * the job queue and MinIO. `worker` runs the worker's jobs on the same adapters.
  */
 export const mediaDatabase = async (name: string, minio: Minio) => {
   let boss: PgBoss | undefined;
-  let dependencies: MediaDependencies | undefined;
+  let dependencies: FileDependencies | undefined;
   let appUrl = '';
   const { background, settled } = inMemoryBackground();
-  const mediaOf = async (db: Database, url: string) => {
+  const filesOf = async (db: Database, url: string) => {
     appUrl = url;
     boss = createJobQueue({ url, service: 'api', logger: memoryLogger().logger });
     await boss.start();
@@ -63,13 +85,13 @@ export const mediaDatabase = async (name: string, minio: Minio) => {
       background,
       clock: systemClock,
     });
-    return createMediaUseCases(dependencies);
+    return createFileUseCases(dependencies);
   };
-  const route = await routeDatabase(name, { mediaOf, mediaOrigin: minio.publicOrigin });
+  const route = await routeDatabase(name, { filesOf, mediaOrigin: minio.publicOrigin });
   if (boss === undefined || dependencies === undefined) throw new Error('Media not wired');
   const queue = boss;
   const log = memoryLogger();
-  const worker = createMediaWorkerJobs({
+  const worker = createFileWorkerJobs({
     ...dependencies,
     images: createSharpImageProcessor(),
     logger: log.logger,

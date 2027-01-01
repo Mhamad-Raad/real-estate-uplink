@@ -27,8 +27,13 @@ const guard = (hasChanges: boolean) =>
 const router = vi.fn();
 const confirm = vi.fn<(question?: string) => boolean>();
 
-/** jsdom moves through its history a moment later, as browsers do. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+/**
+ * jsdom moves through its history a moment later, as browsers do, and the guard may move again after
+ * that. Several short waits, as one long one can end before those steps on a busy machine.
+ */
+const settle = async () => {
+  for (let turn = 0; turn < 5; turn++) await new Promise((resolve) => setTimeout(resolve, 10));
+};
 const move = async (steps: number) => {
   window.history.go(steps);
   await settle();

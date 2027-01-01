@@ -14,6 +14,7 @@ const SHARED = [
   [enums.deedType, contracts.deedTypeSchema],
   [enums.featureCode, contracts.featureCodeSchema],
   [enums.tourStatus, contracts.tourStatusSchema],
+  [enums.tourImportStatus, contracts.tourImportStatusSchema],
   [enums.submissionStatus, contracts.submissionStatusSchema],
   [enums.leadChannel, contracts.leadChannelSchema],
   [enums.leadStatus, contracts.leadStatusSchema],
