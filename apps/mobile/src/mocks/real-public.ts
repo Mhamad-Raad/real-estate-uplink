@@ -11,8 +11,8 @@ const SECTION_HOUSES = 10;
 
 /** Their titles and layouts, for every city: the API may have cities the samples do not. */
 const searchedSections = () =>
-  createSamples()
-    .homeSections.toSorted((a, b) => a.sortOrder - b.sortOrder)
+  [...createSamples().homeSections]
+    .sort((a, b) => a.sortOrder - b.sortOrder)
     .flatMap(({ id, type, layout, title }) => {
       const sort = SEARCHED[type];
       return sort === undefined ? [] : [{ section: { id, type, layout, title }, sort }];

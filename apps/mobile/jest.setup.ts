@@ -12,6 +12,9 @@ jest.mock('expo-network', () => ({
 
 setUpTests();
 
+// Node has it and the phones' engine (Hermes) does not, so without this only a phone would notice.
+Reflect.deleteProperty(Array.prototype, 'toSorted');
+
 // The first test of a file also loads and compiles the app, which takes long on a busy CI machine.
 jest.setTimeout(20_000);
 
