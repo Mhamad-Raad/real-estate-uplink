@@ -9,7 +9,7 @@ appId: com.uplinkstudio.realestate
 - tapOn: '${output.words.submit}'
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: 40-submit-owner
-- tapOn: '${output.words.next}'
+- runFlow: next.yaml
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: 40-submit-owner-errors
 - tapOn: { id: submit-name }
@@ -18,14 +18,13 @@ appId: com.uplinkstudio.realestate
 - inputText: '07501234567'
 - takeScreenshot: 40-submit-owner-keyboard
 - tapOn: '${output.words.step}'
-- tapOn: '${output.words.next}'
+- runFlow: next.yaml
 - extendedWaitUntil:
     visible: { id: 'submit-city-[0-9a-f-]{36}' }
     timeout: 5000
 - waitForAnimationToEnd: { timeout: 2000 }
 - runFlow: { file: scroll-shots.yaml, env: { NAME: 41-submit-house, PAGES: 2 } }
-- scrollUntilVisible: { element: '${output.words.next}', timeout: 60000 }
-- tapOn: '${output.words.next}'
+- runFlow: next.yaml
 - waitForAnimationToEnd: { timeout: 2000 }
 - takeScreenshot: 41-submit-house-errors
 - scrollUntilVisible:
@@ -43,8 +42,7 @@ appId: com.uplinkstudio.realestate
 - tapOn: { id: submit-type-house }
 - tapOn: { id: submit-deal-rent }
 - takeScreenshot: 41-submit-house-filled
-- scrollUntilVisible: { element: '${output.words.next}', timeout: 60000 }
-- tapOn: '${output.words.next}'
+- runFlow: next.yaml
 - extendedWaitUntil:
     visible: { id: submit-price }
     timeout: 5000
@@ -54,8 +52,7 @@ appId: com.uplinkstudio.realestate
 - inputText: '1200000'
 - takeScreenshot: 42-submit-price-keyboard
 - tapOn: '${output.words.step}'
-- scrollUntilVisible: { element: '${output.words.next}', timeout: 60000 }
-- tapOn: '${output.words.next}'
+- runFlow: next.yaml
 - extendedWaitUntil:
     visible: { id: submit-consent }
     timeout: 5000

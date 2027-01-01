@@ -1,0 +1,7 @@
+# Goes to the next step of List your house. The last scroll brings the button out from under the tab bar.
+appId: com.uplinkstudio.realestate
+---
+- scrollUntilVisible: { element: '${output.words.next}', timeout: 60000 }
+- scroll
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: '${output.words.next}'
