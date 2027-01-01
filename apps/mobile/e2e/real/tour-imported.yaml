@@ -1,0 +1,40 @@
+# Walks through a tour that was imported in the dashboard, in Kurdish. Not part of `pnpm e2e:mobile`,
+# which runs without a server. Needs `pnpm demo` running, an app built with its address, and the
+# made-up export of 25 rooms imported and published (docs/DEMO.md):
+#   maestro test -e CODE=UPL-0003 apps/mobile/e2e/real/tour-imported.yaml
+appId: com.uplinkstudio.realestate
+---
+- runFlow: ../parts/fresh-launch-no-location.yaml
+- tapOn: 'کوردی'
+- runFlow: ../parts/first-launch-ckb.yaml
+- openLink: uplinkrealestate://house/${CODE}/tour
+# The first room's name shows once its first image has arrived from the storage.
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'Hall 1' }
+    timeout: 30000
+- takeScreenshot: ckb-imported-tour-first-room
+# A room without a name in the export is called by its place in the tour.
+- tapOn: { id: tour-rooms }
+- assertVisible: '.*Hall 1.*لێرەیت.*'
+- takeScreenshot: ckb-imported-tour-rooms
+- tapOn: '.*ژووری 4.*'
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'ژووری 4' }
+    timeout: 20000
+- takeScreenshot: ckb-imported-tour-nameless-room
+# The far end of a long list.
+- tapOn: { id: tour-rooms }
+- scrollUntilVisible:
+    element: '.*ژووری 24.*'
+    timeout: 20000
+- tapOn: '.*ژووری 24.*'
+- extendedWaitUntil:
+    visible: { id: 'tour-room-name', text: 'ژووری 24' }
+    timeout: 20000
+- takeScreenshot: ckb-imported-tour-last-named-room
+# Close leads to the house, which comes from the API too.
+- tapOn: { id: tour-close }
+- extendedWaitUntil:
+    visible: { id: house-page }
+    timeout: 10000
+- takeScreenshot: ckb-imported-tour-closed-to-house

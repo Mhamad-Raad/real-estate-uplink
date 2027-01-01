@@ -1,5 +1,5 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { createQueryClient, UplinkApiProvider } from '@uplink/api-client';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { createQueryClient, UplinkApiError, UplinkApiProvider } from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import {
   encodeTourMessage,
@@ -124,8 +124,8 @@ const show = async (api: SampleApi = createSampleApi()) => {
 };
 
 /** Opens the tour and lets the page show its first room. */
-const showFirstRoom = async () => {
-  await show();
+const showFirstRoom = async (api?: SampleApi) => {
+  await show(api);
   await screen.findByTestId('tour-info');
   await page({ type: 'ready' });
   await page({ type: 'sceneChanged', sceneId: 'hall' });
@@ -298,6 +298,48 @@ describe('TourScreen', () => {
     expect(screen.queryByText('That did not work')).toBeNull();
     await page({ type: 'ready' });
     expect(sent().at(-1)).toMatchObject({ type: 'load', sceneId: 'kitchen' });
+  });
+
+  it('asks for the tour again on Try again, and says so when staff hid it meanwhile', async () => {
+    const api = createSampleApi();
+    const getTour = jest.spyOn(api.public, 'getTour');
+    await showFirstRoom(api);
+    getTour.mockRejectedValueOnce(new UplinkApiError('NOT_FOUND', 'No tour.'));
+    await page({ type: 'error', code: 'panorama', detail: 'gone' });
+    await fireEvent.press(screen.getByText('Try again'));
+    expect(await screen.findByText('We could not find this tour')).toBeTruthy();
+    expect(screen.queryByTestId('tour-rooms')).toBeNull();
+  });
+
+  it('opens a tour that staff replaced in the room the visitor was in', async () => {
+    const api = createSampleApi();
+    const getTour = jest.spyOn(api.public, 'getTour');
+    await showFirstRoom(api);
+    await page({ type: 'sceneChanged', sceneId: 'kitchen' });
+    const old = await api.public.getTour(tourCode(), 'en');
+    const scenes = old.scenes.map((scene) => ({ ...scene, name: `New ${scene.name}` }));
+    getTour.mockResolvedValueOnce({ ...old, scenes });
+    await page({ type: 'error', code: 'panorama', detail: 'gone' });
+    await fireEvent.press(screen.getByText('Try again'));
+    await page({ type: 'ready' });
+    await waitFor(() => {
+      const load = sent().at(-1);
+      if (load?.type !== 'load') throw new Error('The tour is loaded last.');
+      expect(load.sceneId).toBe('kitchen');
+      expect(load.tour.scenes.map(({ name }) => name)).toContain('New Hall');
+    });
+  });
+
+  it('keeps the tour that is on the phone when Try again finds no internet', async () => {
+    const api = createSampleApi();
+    await showFirstRoom(api);
+    api.controls.setFailure('NETWORK');
+    await page({ type: 'error', code: 'panorama', detail: 'offline' });
+    await fireEvent.press(screen.getByText('Try again'));
+    await page({ type: 'ready' });
+    await page({ type: 'sceneChanged', sceneId: 'hall' });
+    expect(screen.getByTestId('tour-room-name').props.children).toBe('Hall');
+    expect(screen.queryByText('That did not work')).toBeNull();
   });
 
   it('shows the house photos when the phone cannot draw the tour', async () => {

@@ -48,7 +48,10 @@ describe('localTourFiles', () => {
         },
       })),
     };
-    provideBundledMedia(sampleMedia);
+    const tourPicture = jest.fn(() => undefined);
+    provideBundledMedia({ ...sampleMedia, tourPicture });
     expect(localTourFiles(real)).toEqual([]);
+    // Asked once a room, not once a tile.
+    expect(tourPicture).toHaveBeenCalledTimes(real.scenes.length);
   });
 });
