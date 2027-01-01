@@ -28,7 +28,7 @@ const LAST = INTRO_PAGES.length - 1;
 /** On a short phone the picture gives way, so the words under it fit without scrolling. */
 const SHORT_PHONE = 700;
 const pictureHeightFor = ({ width, height }: { readonly width: number; readonly height: number }) =>
-  Math.min(height * (height < SHORT_PHONE ? 0.4 : 0.46), width * 1.1);
+  Math.min(height * (height < SHORT_PHONE ? 0.43 : 0.46), width * 1.1);
 
 /** Three short pages after the language, shown once. Skip or finishing moves on to the city. */
 export const IntroScreen = () => {
