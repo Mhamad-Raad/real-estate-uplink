@@ -16,6 +16,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { StoredObjects } from '../../src/modules/media/application/ports.ts';
 import { MEDIA_QUEUES } from '../../src/modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { CITY_ID } from '../support/area-fixtures.ts';
+import { mediaOf } from '../support/media-fixtures.ts';
 import { mediaCalls } from '../support/media-calls.ts';
 import { addHouse, mediaDatabase } from '../support/media-database.ts';
 import { MINIO_IMAGE, startMinio, type Minio } from '../support/minio.ts';
@@ -229,7 +230,7 @@ describe('uploads to storage', () => {
   it('sends no job for a write that was undone', async () => {
     const { transactions, jobs } = env.dependencies;
     const undone = transactions.run(async () => {
-      await jobs.process('00000000-0000-7000-8000-00000000dead');
+      await jobs.process(mediaOf({ id: '00000000-0000-7000-8000-00000000dead' }));
       throw new Error('undo');
     });
     await expect(undone).rejects.toThrow('undo');

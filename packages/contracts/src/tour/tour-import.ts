@@ -11,6 +11,12 @@ export const PANO_XML_MAX_BYTES = 2 * 1024 * 1024;
 /** The largest body of the one route that takes it: the text again as JSON, with its escapes. */
 export const TOUR_IMPORT_MAX_BODY_BYTES = 3 * 1024 * 1024;
 
+/**
+ * The largest body of a tour save. Far above a real tour (25 rooms are about 40 KB), and above what
+ * other writes may send.
+ */
+export const TOUR_SAVE_MAX_BODY_BYTES = 1024 * 1024;
+
 /** Tile files one import may ask for, all rooms together; a tour of 25 rooms has about 3,000. */
 export const TOUR_IMPORT_MAX_FILES = 20_000;
 
@@ -24,7 +30,7 @@ export const tourRuleCodes = [
   /** A room or the whole tour has more tile files than one import takes. */
   'too_many_files',
   'listing_archived',
-  /** The house has an import under way: go on with it, or cancel it first. */
+  /** The house has another folder's import under way: go on with that one, or cancel it first. */
   'import_running',
   /** The import finished, was cancelled or ran out of time. */
   'import_ended',
@@ -87,7 +93,10 @@ export const tourFilePathSchema = z
   .max(200)
   .regex(/^[\w-][\w.-]*(?:\/[\w-][\w.-]*)*$/);
 
-/** What to send: for each room its files, in the order they go into the room pack. */
+/**
+ * What to send: for each room its files, in the order they go into the room pack. Starting again
+ * with the same `pano.xml` while its import runs answers the plan as it stands.
+ */
 export const tourImportPlanSchema = z.strictObject({
   import: tourImportSchema,
   files: z

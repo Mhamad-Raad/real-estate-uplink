@@ -6,7 +6,7 @@ import {
   type QueryKey,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { Page, StaffListing, StaffSettings, StaffTour } from '@uplink/contracts';
+import type { Page, StaffListing, StaffSettings, StaffTour, TourImport } from '@uplink/contracts';
 import { useEffect } from 'react';
 import { queryKeys } from '../query-keys.ts';
 
@@ -21,11 +21,11 @@ import { queryKeys } from '../query-keys.ts';
 export const keepAnswer = async (
   client: QueryClient,
   queryKey: readonly unknown[],
-  answer: StaffListing | StaffTour,
+  answer: StaffListing | StaffTour | TourImport,
 ) => {
   if (client.getQueryData(queryKey) === undefined) return;
   await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData(queryKey, (old?: StaffListing | StaffTour) =>
+  client.setQueryData(queryKey, (old?: StaffListing | StaffTour | TourImport | null) =>
     old === undefined ? undefined : answer,
   );
 };

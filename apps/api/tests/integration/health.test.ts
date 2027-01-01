@@ -25,7 +25,7 @@ const appWith = (url: string) => {
     logger,
     socketAddress: () => undefined,
     checkReadiness: createCheckReadiness([createDatabaseProbe(database.db)], 2000),
-    useCases: createUseCases(database.db, { now: () => new Date() }, inMemoryMedia().useCases),
+    useCases: createUseCases(database.db, { now: () => new Date() }, inMemoryMedia().fileUseCases),
     auth: inMemoryAuth().useCases,
     rateLimiter: inMemoryAuth().limiter,
     resolveActor: () => Promise.resolve(null),

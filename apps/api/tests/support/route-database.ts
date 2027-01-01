@@ -3,7 +3,7 @@ import { createScratchDatabase } from '@uplink/db/testing';
 import { inject } from 'vitest';
 import { createApp, createUseCases } from '../../src/app.ts';
 import type { Area } from '../../src/modules/areas/domain/area.ts';
-import type { MediaUseCases } from '../../src/modules/media/application/media-use-cases.ts';
+import type { FileUseCases } from '../../src/media-wiring.ts';
 import { connectDatabase } from '../../src/shared/infrastructure/database.ts';
 import type { Actor } from '../../src/shared/kernel/permissions/index.ts';
 import { AT, city, governorate, neighbourhood, settingsValues } from './area-fixtures.ts';
@@ -70,13 +70,13 @@ export const addFixtures = async (db: Database) => {
  * member another id, as when someone's role changed.
  */
 export type RouteDatabaseOptions = {
-  /** Builds the media use cases on the database; in memory when left out. */
-  readonly mediaOf?: (db: Database, appUrl: string) => Promise<MediaUseCases>;
+  /** Builds the media and tour use cases on the database; in memory when left out. */
+  readonly filesOf?: (db: Database, appUrl: string) => Promise<FileUseCases>;
   readonly mediaOrigin?: string;
 };
 
 export const routeDatabase = async (name: string, options: RouteDatabaseOptions = {}) => {
-  const mediaOf = options.mediaOf ?? (() => Promise.resolve(inMemoryMedia().useCases));
+  const filesOf = options.filesOf ?? (() => Promise.resolve(inMemoryMedia().fileUseCases));
   const urls = await createScratchDatabase(inject('ownerUrl'), name);
   const { db, close } = connectDatabase(
     { DATABASE_URL: urls.appUrl, DATABASE_POOL_MAX: 6 },
@@ -95,7 +95,7 @@ export const routeDatabase = async (name: string, options: RouteDatabaseOptions 
     logger: memoryLogger().logger,
     socketAddress: () => '203.0.113.7',
     checkReadiness: () => Promise.resolve({ ready: true, components: [] }),
-    useCases: createUseCases(db, { now: () => new Date() }, await mediaOf(db, urls.appUrl)),
+    useCases: createUseCases(db, { now: () => new Date() }, await filesOf(db, urls.appUrl)),
     auth: inMemoryAuth().useCases,
     rateLimiter: () => Promise.resolve(),
     resolveActor: (c) =>

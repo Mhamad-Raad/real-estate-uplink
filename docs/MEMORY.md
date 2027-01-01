@@ -178,6 +178,12 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
   tile folders `l_<n>` count levels from the smallest; every tile has the overlap pixels on all four sides,
   at the edges of the face too. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+- 2026-12-31: tours on the API (#101, `apps/api/src/modules/tours`): the rows are the draft, `tours.published`
+  is what customers get. Migration 0010 removes the sample tours: run `pnpm db:seed` again after it. A write to
+  a tour or import locks its house first, as media writes do. `describeStaffToursContract` runs on the samples
+  and on the real API. The queue looks for stuck jobs once a minute at most (see `media-queues.test.ts`).
+- 2027-01-01: a read of several queries whose answers must agree runs in `snapshot` of
+  `createDrizzleTransactions`; plain `executor()` reads can see half of another write.
 - 2026-12-31: `packages/pano2vr` is the one place that reads an export and stitches rooms: root entry for use
   cases, `/images` for pixels, `/testing` for a made-up export. The API renders room packs in a thread
   (`room-pack-runner.ts`): about 6 s a room on two fast cores, and up to 20 s expected on a small server.

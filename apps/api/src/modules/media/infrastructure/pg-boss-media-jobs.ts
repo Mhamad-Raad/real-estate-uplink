@@ -6,6 +6,7 @@ import type { Executor } from '../../../shared/infrastructure/drizzle-transactio
 import { describeError } from '../../../shared/kernel/describe-error.ts';
 import type { Logger } from '../../../shared/kernel/logger.ts';
 import type { MediaJobs, StoredObjects } from '../application/ports.ts';
+import { ROOM_PACK_TYPE } from '../domain/media.ts';
 import type { MediaWorkerJobs } from '../application/media-use-cases.ts';
 
 export const MEDIA_QUEUES = {
@@ -48,6 +49,13 @@ const QUEUES: readonly (Queue & { readonly name: string })[] = [
   },
 ];
 
+/**
+ * A room pack takes seconds, and its thread is stopped after 10 minutes. So a worker that was killed
+ * over one is noticed soon, and the room is tried once more; then it counts as failed, and staff
+ * can try it again or send it anew, instead of watching it "processing" for hours.
+ */
+const ROOM_PACK_JOB = { expireInSeconds: 12 * 60, retryLimit: 1 } as const;
+
 export type JobQueueOptions = {
   readonly url: string;
   readonly service: 'api' | 'worker';
@@ -89,8 +97,9 @@ export const ensureMediaQueues = async (boss: PgBoss) => {
 export const createPgBossMediaJobs = (boss: PgBoss, executor: () => Executor): MediaJobs => {
   const inTransaction = () => ({ db: fromDrizzle(executor(), sql) });
   return {
-    process: async (mediaId) => {
-      await boss.send(MEDIA_QUEUES.process, { mediaId }, inTransaction());
+    process: async ({ id, contentType }) => {
+      const options = contentType === ROOM_PACK_TYPE ? ROOM_PACK_JOB : {};
+      await boss.send(MEDIA_QUEUES.process, { mediaId: id }, { ...inTransaction(), ...options });
     },
     purge: async (objects, afterSeconds = 0) => {
       const options = { ...inTransaction(), startAfter: afterSeconds };

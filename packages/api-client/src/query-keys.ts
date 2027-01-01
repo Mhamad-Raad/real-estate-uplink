@@ -45,6 +45,7 @@ export const queryKeys = {
         ? ([ROOT, 'staff', 'listing', id, 'photographers'] as const)
         : ([ROOT, 'staff', 'listing', id, 'photographers', photographerId] as const),
     tour: (listingId: string) => [ROOT, 'staff', 'tour', listingId] as const,
+    tourImport: (listingId: string) => [ROOT, 'staff', 'tour-import', listingId] as const,
     submissions: (query?: StaffSubmissionQuery) =>
       query
         ? ([ROOT, 'staff', 'submissions', query] as const)

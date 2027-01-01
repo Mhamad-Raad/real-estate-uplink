@@ -7,6 +7,7 @@ export type {
   SendPartOptions,
   StaffApi,
   StaffMediaApi,
+  StaffTourImportApi,
   UplinkApi,
   WriteOptions,
 } from './port.ts';
@@ -26,3 +27,4 @@ export { useDropTakenListing } from './react/record-cache.ts';
 export * from './react/staff-hooks.ts';
 export * from './react/staff-media-hooks.ts';
 export * from './react/staff-record-hooks.ts';
+export * from './react/tour-import-hooks.ts';

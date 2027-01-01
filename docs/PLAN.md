@@ -30,6 +30,7 @@ real-estate-uplink/
     tour-viewer/     Photo Sphere Viewer wrapper, built two ways:
                        - ESM library for dashboard and web
                        - single-file HTML bundle shipped inside the mobile app for the WebView
+    pano2vr/         reads a Pano2VR folder's pano.xml, and joins and cuts room images (api)
     design-tokens/   tokens as TS objects + generated CSS variables + Tailwind preset
     i18n/            messages (ckb, ar, en), formatters (number, money, area, date, phone),
                      text normalization for search
@@ -169,10 +170,12 @@ apps/api/src/
 | `listings` | id, code (`UPL-0001`, sequence), status, property_type (`house`/`apartment`/`farm`), deal (`sale`/`rent`), payment (`cash`/`installments`), official_price, our_price, currency (`USD`/`IQD`), price_usd_cents (derived for filters), down_payment, monthly_payment, installment_months, rent_period (`monthly`/`yearly`), deposit, bedrooms, bathrooms, size_m2, land_m2, floors, floor_number, year_built, furnished, features (text[] of codes), deed_type, area_id, location (geography Point), public_location (the same point, snapped when hidden; map search uses only this), location_precision (`exact`/`approximate`), address_i18n, title_i18n, description_i18n, search_text (normalized), featured_until, featured_rank, published_at, closed_at (sold or rented), owner_agreement_media_id, created_by, updated_by, version, timestamps, deleted_at |
 | `listing_prices` | listing_id, field, old_value, new_value, currency, deal, rent_period (the basis the change was made in), changed_by, changed_at |
 | `media` | id, listing_id, kind (`photo`/`panorama`/`document`), storage_key, status (`uploading`/`processing`/`ready`/`failed`), width, height, bytes, variants (jsonb), placeholder (thumbhash), sort_order, is_private, checksum |
-| `tours` | id, listing_id, status, start_scene_id, version, published_at |
-| `tour_scenes` | id, tour_id, media_id, name_i18n, floor, sort_order, initial_yaw, initial_pitch, tiles (jsonb: width, cols, rows, levels, base url) |
+| `tours` | id, listing_id (one tour per house), status, start_scene_id, version, published (jsonb), published_version, published_at. The rows below it are the draft staff work on; `published` is the copy customers get |
+| `tour_scenes` | id, tour_id, key, media_id (its `variants` hold the tiles), name_i18n, is_name_by_staff, source_room_id (the room in the Pano2VR folder), floor, sort_order, initial_yaw, initial_pitch |
 | `tour_links` | id, from_scene_id, to_scene_id, yaw, pitch, label_i18n, target_yaw |
 | `tour_hotspots` | id, scene_id, yaw, pitch, title_i18n, body_i18n, icon |
+| `tour_imports` | id, listing_id (one per house), status, folder_hash, start_scene_key, timestamps: the Pano2VR folder being sent, or how the last one ended |
+| `tour_import_rooms` | id, import_id, key, sort_order, source_room_id, name_i18n, media_id, tile layout, start view, links (jsonb): the rooms of a running import |
 | `submissions` | id, reference (`SUB-0001`), owner_name, owner_phone (E.164), area_id, property_type, deal, asking_price, currency, bedrooms, size_m2, notes, consent_at, install_id, status (`new`/`contacted`/`visit_planned`/`converted`/`rejected`), reject_reason, listing_id, assigned_to, timestamps |
 | `leads` | id, listing_id, channel (`call`/`whatsapp`/`callback`), name, phone, preferred_time, install_id, locale, status (`new`/`contacted`/`visit_booked`/`negotiating`/`won`/`lost`), assigned_to, notes, timestamps |
 | `events` | id, type (`view`/`tour_open`/`save`/`share`/`call_tap`/`whatsapp_tap`), listing_id, install_id, created_at; unique per (type, listing, install, hour); partition by month when large |
@@ -234,7 +237,7 @@ listing's own currency.
 | Team and roles | ✓ | – | – | – | – |
 
 Moving a house to `published` (also back from `reserved`) or `rejected` is "Publish", to `archived`
-is "Archive"; the other steps (`draft`, `in_review`, `reserved`, `sold`, `rented`) are "edit houses".
+is "Archive"; publishing and hiding a tour is "Publish" too; the other steps (`draft`, `in_review`, `reserved`, `sold`, `rented`) are "edit houses".
 A house save that changes the price also needs "Set prices", and one that changes the Featured place
 needs "featured".
 
@@ -254,11 +257,20 @@ policy, and covered by tests.
      (512 px tiles; e.g. 8192 width → 16×8; 16384 → 32×16 as a second level) for the
      Photo Sphere Viewer equirectangular tiles adapter
    - all under content-hashed keys (`public/…`), cache `immutable, max-age=31536000`
-4. Tour editor (dashboard) places links/hotspots by clicking on the sphere (yaw/pitch from the viewer),
+4. **Tours come from a Pano2VR output folder** (agreed 2026-12-31). Staff pick the folder on the house's tour
+   page. The API alone reads its `pano.xml` (at most 2 MB, no DOCTYPE), the browser packs each room's tiles
+   into one file and sends it like any upload, and the worker makes the room's `base`, `low` and tiles from
+   it. When every room is ready they become the draft: rooms, doors, names and start views.
+   - The same folder goes on where it stopped; another one is refused until the import is cancelled. An
+     import ends after a day with nothing happening (up to 7 days while a room waits for the worker).
+   - A newer folder replaces the rooms and keeps the names staff wrote.
+   - Files no longer used are deleted at once, or after 24 hours if the tour was ever published.
+5. Tour editor (dashboard) places links/hotspots by clicking on the sphere (yaw/pitch from the viewer),
    sets each scene's start view, orders rooms, previews.
-5. Publish → validation (every scene reachable from start, no link to itself, every scene ready) →
-   `tours.version++` → public payload cached by `(tourId, version)`.
-6. Viewer (`packages/tour-viewer`): loads base instantly, then tiles in view; smooth transition between
+6. Publish → validation (every scene reachable from start, no link to itself, every scene ready; a draft may
+   break these) → `published` is written and `tours.version++`. `GET /v1/public/listings/{code}/tour` serves
+   that copy with an ETag. Names may be English only.
+7. Viewer (`packages/tour-viewer`): loads base instantly, then tiles in view; smooth transition between
    scenes; gyroscope toggle; door markers pulse; room list; info points; low-memory mode caps the tile
    level on devices with little RAM or after a `memoryWarning`; no WebGL → photo gallery fallback.
    Accessible alternative: the room list + gallery with scene names.

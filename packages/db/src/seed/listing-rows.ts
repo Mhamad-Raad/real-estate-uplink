@@ -6,12 +6,14 @@ import {
   type Point,
   type StaffListing,
   type StaffTour,
+  type StaffTourScene,
 } from '@uplink/contracts';
 import { SAMPLE_MEDIA_ORIGIN, sampleId } from '@uplink/contracts/samples';
 import type { GeoPoint } from '../schema/columns.ts';
 import type {
   listings,
   media,
+  PublishedTour,
   tourHotspots,
   tourLinks,
   tours,
@@ -143,7 +145,7 @@ export const agreementRow = (listing: StaffListing): Insert<typeof media> | unde
       };
 
 export type TourRows = {
-  readonly tour: Insert<typeof tours>;
+  readonly tour: Insert<typeof tours> & { readonly id: string };
   readonly panoramas: Insert<typeof media>[];
   readonly scenes: Insert<typeof tourScenes>[];
   readonly links: Insert<typeof tourLinks>[];
@@ -180,19 +182,58 @@ const linkAndHotspotRows = (tour: StaffTour) => {
   };
 };
 
+const panoramaIdOf = (tour: StaffTour, scene: StaffTourScene) =>
+  sampleId(`panorama:${tour.id}:${scene.id}`);
+
+const imagesOf = ({ tiles }: StaffTourScene) => ({
+  baseKey: sampleKey(tiles.baseUrl),
+  tiles: { folderKey: sampleKey(tiles.tilesUrl), levels: tiles.levels },
+});
+
+/** The copy customers get, as publishing makes it. */
+const publishedCopy = (tour: StaffTour): PublishedTour => ({
+  startSceneId: tour.startSceneId,
+  scenes: tour.scenes.map((scene) => ({
+    id: scene.id,
+    mediaId: panoramaIdOf(tour, scene),
+    name: scene.name,
+    initialView: scene.initialView,
+    ...imagesOf(scene),
+    links: scene.links,
+    hotspots: scene.hotspots.map(({ id, yaw, pitch, title }) => ({ id, yaw, pitch, title })),
+  })),
+});
+
+const panoramaRow = (tour: StaffTour, scene: StaffTourScene): Insert<typeof media> => {
+  const { baseKey, tiles } = imagesOf(scene);
+  const width = Math.max(...tiles.levels.map((level) => level.width));
+  return {
+    id: panoramaIdOf(tour, scene),
+    listingId: tour.listingId,
+    kind: 'panorama',
+    storageKey: `samples/panoramas/${tour.id}/${scene.id}`,
+    status: 'ready',
+    width,
+    height: width / 2,
+    variants: [{ width, key: baseKey }],
+    tiles,
+    isPrivate: false,
+  };
+};
+
 export const tourRows = (tour: StaffTour): TourRows => {
+  const isPublished = tour.status === 'published';
   const sceneId = sceneIdOf(tour);
   const scenes = tour.scenes.map((scene, sortOrder) => ({
     id: sceneId(scene.id),
     tourId: tour.id,
     key: scene.id,
-    mediaId: sampleId(`panorama:${tour.id}:${scene.id}`),
+    mediaId: panoramaIdOf(tour, scene),
     nameI18n: scene.name,
     floor: scene.floor,
     sortOrder,
     initialYaw: scene.initialView.yaw,
     initialPitch: scene.initialView.pitch,
-    tiles: scene.tiles,
   }));
   return {
     tour: {
@@ -201,15 +242,10 @@ export const tourRows = (tour: StaffTour): TourRows => {
       status: tour.status,
       publishedAt: date(tour.publishedAt),
       version: tour.version,
+      published: isPublished ? publishedCopy(tour) : null,
+      publishedVersion: isPublished ? tour.version : null,
     },
-    panoramas: scenes.map(({ mediaId, key }) => ({
-      id: mediaId,
-      listingId: tour.listingId,
-      kind: 'panorama',
-      storageKey: `samples/panoramas/${tour.id}/${key}`,
-      status: 'ready',
-      isPrivate: false,
-    })),
+    panoramas: tour.scenes.map((scene) => panoramaRow(tour, scene)),
     scenes,
     ...linkAndHotspotRows(tour),
     startSceneId: sceneId(tour.startSceneId),
