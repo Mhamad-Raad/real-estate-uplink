@@ -61,7 +61,7 @@ describe('renewing the links of an upload', () => {
     expect(await ruleOf(env.useCases.renewUpload(owner, ready.id))).toBe('not_uploading');
     const { started } = await startAndSend(env, 100);
     later(env, 60);
-    expect(await ruleOf(env.useCases.renewUpload(owner, started.media.id))).toBe('not_uploading');
+    expect(await ruleOf(env.useCases.renewUpload(owner, started.media.id))).toBe('upload_expired');
   });
 
   it('checks who asks, like the start does', async () => {

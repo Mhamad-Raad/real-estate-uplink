@@ -81,7 +81,7 @@ export const missingParts = (bytes: number, sent: readonly UploadedPart[]): Uplo
 export const linkSecondsLeft = (startedAt: Date, now: Date) => {
   const age = Math.max(0, Math.ceil((now.getTime() - startedAt.getTime()) / 1000));
   const seconds = Math.min(UPLOAD_LINK_SECONDS, ABANDONED_AFTER_SECONDS - age);
-  if (seconds < 1) throw new MediaRuleError('not_uploading');
+  if (seconds < 1) throw new MediaRuleError('upload_expired');
   return seconds;
 };
 

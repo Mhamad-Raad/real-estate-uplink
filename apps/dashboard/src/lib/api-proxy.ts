@@ -12,6 +12,11 @@ import { type ServerLog, serverLog } from './server-log';
 export const isApiPath = (path: string) => path.startsWith('/v1/staff/') || path === '/v1/docs';
 
 const TIMEOUT_MS = 30_000;
+/** Finishing an upload joins its parts in storage first; just under what the browser waits. */
+const FINISH_TIMEOUT_MS = 85_000;
+const FINISH_PATH = /^\/v1\/staff\/media\/[^/]+\/complete$/;
+
+const timeoutFor = (path: string) => (FINISH_PATH.test(path) ? FINISH_TIMEOUT_MS : TIMEOUT_MS);
 
 /** An answer in the API's own error format, for when the API itself could not answer. */
 export const proxyError = (
@@ -55,7 +60,7 @@ const bodyOf = async (request: Request) =>
 export const createApiProxy = ({
   origin,
   fetch: send = fetch,
-  timeoutMs = TIMEOUT_MS,
+  timeoutMs,
   log = serverLog,
 }: ProxyOptions) => {
   const failed = (call: Call, error: unknown) => {
@@ -84,7 +89,10 @@ export const createApiProxy = ({
         ...(body !== undefined && body.byteLength > 0 && { body }),
         redirect: 'manual',
         cache: 'no-store',
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
+        signal: AbortSignal.any([
+          request.signal,
+          AbortSignal.timeout(timeoutMs ?? timeoutFor(pathname)),
+        ]),
       });
       return new Response(upstream.body, {
         status: upstream.status,

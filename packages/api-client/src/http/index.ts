@@ -2,6 +2,7 @@ import { createHttpClient, type HttpClientOptions } from './http-client.ts';
 import { httpPublicApi } from './public-api.ts';
 import { httpStaffApi } from './staff-admin.ts';
 import { httpStaffAuth } from './staff-auth.ts';
+import { httpMediaApi } from './staff-media.ts';
 
 /**
  * The API over HTTP, for the routes it has so far. Apps add the parts still on the sample
@@ -11,7 +12,7 @@ export const createHttpApi = (options: HttpClientOptions) => {
   const client = createHttpClient(options);
   return {
     public: httpPublicApi(client),
-    staff: httpStaffApi(client),
+    staff: { ...httpStaffApi(client), ...httpMediaApi(client, options.storageFetch) },
     auth: httpStaffAuth(client),
   };
 };

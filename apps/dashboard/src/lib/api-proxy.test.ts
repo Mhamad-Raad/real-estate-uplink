@@ -112,6 +112,24 @@ describe('the staff API proxy', () => {
     expect(await cacheControlOf({})).toBe('private, no-store, no-transform');
   });
 
+  it('waits longer for a finished upload than for other calls', async () => {
+    const { proxy } = proxyWith(
+      ({ init }) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            reject(new DOMException('late', 'TimeoutError'));
+          });
+        }),
+    );
+    const timeouts = vi.spyOn(AbortSignal, 'timeout');
+    void proxy(browserRequest('/v1/staff/areas'));
+    void proxy(browserRequest('/v1/staff/media/m1/complete', { method: 'POST', body: '{}' }));
+    await vi.waitFor(() => {
+      expect(timeouts.mock.calls.flat()).toEqual([30_000, 85_000]);
+    });
+    timeouts.mockRestore();
+  });
+
   it('reaches only the staff routes and the docs', async () => {
     const { proxy, sent } = proxyWith(() => Response.json({}));
     for (const path of [

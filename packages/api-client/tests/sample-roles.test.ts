@@ -1,5 +1,5 @@
 import type { StaffRole } from '@uplink/contracts';
-import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
+import { SAMPLE_EPOCH, sampleListingId } from '@uplink/contracts/samples';
 import { describe, expect, it } from 'vitest';
 import { isUplinkApiError } from '../src/index.ts';
 import { createSampleApi } from '../src/sample/index.ts';
@@ -27,6 +27,41 @@ describe('the sample API acting as a role', () => {
       expect((await staff.getListing(first?.id ?? '')).owner).toBeDefined();
     },
   );
+
+  it('shows a photographer no files of a house that is not theirs', async () => {
+    expect(await codeOf(staffAs('photographer').listListingMedia(sampleListingId(1)))).toBe(
+      'FORBIDDEN',
+    );
+  });
+
+  it('lets a photographer work on the photos of their own house, never on its agreement', async () => {
+    const api = createSampleApi({ now: () => SAMPLE_EPOCH });
+    const theirs = api.actingAs('photographer').staff;
+    const { items } = await api.staff.listListings({}, { limit: 50 });
+    const house = items.find(({ ownerAgreementMediaId }) => ownerAgreementMediaId !== null);
+    const [rebin] = (await api.staff.listTeam()).filter(({ role }) => role === 'photographer');
+    if (!house?.ownerAgreementMediaId || !rebin) throw new Error('No sample house or member');
+    const photo = { kind: 'photo', contentType: 'image/jpeg', bytes: 8 } as const;
+    const agreement = { contentType: 'application/pdf', bytes: 8 } as const;
+    expect(await codeOf(theirs.startMediaUpload(house.id, photo))).toBe('FORBIDDEN');
+
+    const given = await api.staff.assignPhotographer(house.id, {
+      version: house.version,
+      photographerId: rebin.id,
+    });
+    const { media } = await theirs.startMediaUpload(house.id, photo);
+    expect((await theirs.listListingMedia(house.id)).some(({ id }) => id === media.id)).toBe(true);
+    expect((await theirs.listListingMedia(house.id)).some(({ kind }) => kind === 'document')).toBe(
+      false,
+    );
+    expect(await codeOf(theirs.startAgreementUpload(house.id, agreement))).toBe('FORBIDDEN');
+    expect(await codeOf(theirs.readDocument(house.ownerAgreementMediaId))).toBe('FORBIDDEN');
+
+    await api.staff.assignPhotographer(house.id, { version: given.version, photographerId: null });
+    expect(await codeOf(theirs.removeMedia(media.id))).toBe('FORBIDDEN');
+    expect(await codeOf(api.actingAs('viewer').staff.removeMedia(media.id))).toBe('FORBIDDEN');
+    expect(await codeOf(api.staff.removeMedia(media.id))).toBe('resolved');
+  });
 
   it('keeps a photographer to the tours and the count of their own houses', async () => {
     const api = createSampleApi({ now: () => SAMPLE_EPOCH });

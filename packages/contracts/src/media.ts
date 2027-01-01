@@ -39,6 +39,30 @@ export const MEDIA_MAX_BYTES = {
   document: 20 * 1024 * 1024,
 } as const;
 
+/** The agreement in use and the earlier ones of a house, until staff remove those. */
+export const DOCUMENTS_PER_LISTING = 10;
+
+/**
+ * Every rule the API names in `details.rule` when it refuses a write on a file with
+ * `VALIDATION_FAILED`.
+ */
+export const mediaRuleCodes = [
+  'type_not_allowed',
+  'file_too_large',
+  'too_many_files',
+  'listing_archived',
+  'not_uploading',
+  'upload_expired',
+  'upload_incomplete',
+  'not_retryable',
+  'agreement_in_use',
+  'panorama_in_tour',
+  'photos_below_minimum',
+  'photo_order_incomplete',
+  'not_a_document',
+] as const;
+export type MediaRuleCode = (typeof mediaRuleCodes)[number];
+
 export const mediaContentTypeSchema = z.enum([
   'image/jpeg',
   'image/png',
@@ -48,7 +72,7 @@ export const mediaContentTypeSchema = z.enum([
 ]);
 
 /** What a member may say they send. Room packs only go up through a tour import. */
-const sentContentTypeSchema = mediaContentTypeSchema.exclude([ROOM_PACK_CONTENT_TYPE]);
+export const sentContentTypeSchema = mediaContentTypeSchema.exclude([ROOM_PACK_CONTENT_TYPE]);
 
 /** Staff start sending a photo or a 360° room of a house. */
 export const startMediaUploadRequestSchema = z.strictObject({
@@ -134,6 +158,7 @@ export type MediaKind = z.infer<typeof mediaKindSchema>;
 export type MediaStatus = z.infer<typeof mediaStatusSchema>;
 export type MediaFailure = z.infer<typeof mediaFailureSchema>;
 export type MediaContentType = z.infer<typeof mediaContentTypeSchema>;
+export type SentContentType = z.infer<typeof sentContentTypeSchema>;
 export type StartMediaUploadRequest = z.infer<typeof startMediaUploadRequestSchema>;
 export type StartAgreementUploadRequest = z.infer<typeof startAgreementUploadRequestSchema>;
 export type StaffMedia = z.infer<typeof staffMediaSchema>;
