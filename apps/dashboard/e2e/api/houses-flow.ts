@@ -39,6 +39,22 @@ const save = async (page: Page) => {
   await page.getByRole('button', { name: 'Save changes' }).click();
 };
 
+/** The History tab tells the real changes made above, newest first, and not the samples' log. */
+const expectHouseHistory = async (page: Page) => {
+  // The page itself is a section too: the card is the innermost one.
+  const history = page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { name: 'House history' }) })
+    .last();
+  const entries = history.getByRole('listitem').filter({ has: page.locator('time') });
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(0)).toContainText('Price changed');
+  await expect(entries.nth(0)).toContainText(/Our price: from .*\$145,000.* to .*\$140,000/);
+  await expect(entries.nth(1)).toContainText('Changed: Photographer');
+  await expect(entries.nth(2)).toContainText('Created');
+  await expectAccessible(page);
+};
+
 /** A new house is saved, edited from two pages, sent to review and found again. */
 export const addsAndEditsAHouse = async (page: Page, context: BrowserContext) => {
   const code = await addHouse(page);
@@ -70,7 +86,8 @@ export const addsAndEditsAHouse = async (page: Page, context: BrowserContext) =>
 
   await page.goto(`/houses/${code}/history`);
   await expect(page.getByRole('heading', { name: 'Price history' })).toBeVisible();
-  await expect(page.getByText(/Our price.*\$145,000.*\$140,000/)).toBeVisible();
+  await expect(page.getByText(/Our price.*\$145,000.*\$140,000/).first()).toBeVisible();
+  await expectHouseHistory(page);
 
   await page.getByRole('button', { name: 'Change status' }).click();
   await page.getByRole('menuitem', { name: 'Make it In review' }).click();

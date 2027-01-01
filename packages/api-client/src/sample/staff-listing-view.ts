@@ -1,13 +1,20 @@
-import type { Page, StaffListing } from '@uplink/contracts';
+import {
+  type Page,
+  type PublishProblem,
+  type StaffListing,
+  publishProblems,
+} from '@uplink/contracts';
 import { type SampleStore, sampleError } from './store.ts';
 
 /** Who handles the deal, as the API's `listing.viewPrivate`: they see the owner and the notes. */
 const SEES_PRIVATE = new Set(['owner', 'admin', 'agent']);
 const EDITS_HOUSES = SEES_PRIVATE;
 
+export const seesPrivate = (store: SampleStore) => SEES_PRIVATE.has(store.actor.role);
+
 /** A house as the acting member may see it: without the owner and notes unless theirs to see. */
 export const shownListing = (store: SampleStore, listing: StaffListing): StaffListing => {
-  if (SEES_PRIVATE.has(store.actor.role)) return listing;
+  if (seesPrivate(store)) return listing;
   const shown = { ...listing };
   delete shown.owner;
   delete shown.internalNotes;
@@ -45,4 +52,12 @@ export const ensureWorksOnMedia = (store: SampleStore, listing: StaffListing) =>
 
 export const ensureSeesHouse = (store: SampleStore, listing: StaffListing) => {
   if (!seesHouse(store, listing)) throw sampleError('FORBIDDEN', 'This house is not yours to see.');
+};
+
+/** What publishing still needs, the area included: customers no longer see an archived one. */
+export const publishMissing = (store: SampleStore, listing: StaffListing): PublishProblem[] => {
+  const area = store.state.areas.find(({ id }) => id === listing.areaId);
+  // A missing area counts as archived: customers cannot see it either.
+  const archived = area?.archivedAt !== null;
+  return [...publishProblems(listing), ...(archived ? (['area_archived'] as const) : [])];
 };

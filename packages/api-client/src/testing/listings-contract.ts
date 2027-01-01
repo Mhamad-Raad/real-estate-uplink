@@ -9,6 +9,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import type { StaffApi } from '../port.ts';
 import { expectFailure } from './expect-error.ts';
+import { itKeepsTheHistory } from './listing-history-contract.ts';
 
 export type ListingsApi = Pick<
   StaffApi,
@@ -18,6 +19,7 @@ export type ListingsApi = Pick<
   | 'saveListing'
   | 'setListingPrices'
   | 'listListingPrices'
+  | 'listListingHistory'
   | 'featureListing'
   | 'unfeatureListing'
   | 'changeListingStatus'
@@ -305,6 +307,7 @@ export const describeStaffListingsContract = (adapter: string, setup: ListingsCo
     it('saves nothing for a save that changes nothing, and refuses an old version', () =>
       savesWithTheVersionRead(setup));
     it('keeps every price change in the history, newest first', () => keepsThePriceHistory(setup));
+    itKeepsTheHistory(setup);
     it('gives a Featured place only to a house on the market', () =>
       featuresOnlyHousesOnTheMarket(setup));
     it('finds a house by its code or a title word, and pages with a cursor', () =>

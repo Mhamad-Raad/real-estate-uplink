@@ -18,6 +18,7 @@ import type {
   ListingCard,
   ListingDetail,
   ListingFiltersInput,
+  ListingHistoryEntry,
   ListingWrite,
   Locale,
   MapPin,
@@ -133,6 +134,12 @@ export type StaffApi = {
     page: PageRequest,
     options?: CallOptions,
   ): Promise<Page<PriceChange>>;
+  /** Who changed the house, when and what, newest change first. */
+  listListingHistory(
+    id: string,
+    page: PageRequest,
+    options?: CallOptions,
+  ): Promise<Page<ListingHistoryEntry>>;
   /** The first photo is the cover. Answers the new order and the house's version after it. */
   reorderListingPhotos(
     id: string,

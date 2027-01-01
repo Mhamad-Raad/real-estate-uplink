@@ -247,11 +247,13 @@ export const dashboardHouses = {
     },
     history: {
       pricesHeading: 'مێژووی نرخ',
-      pricesOnly: 'ئێستا تەنها گۆڕانی نرخ پیشان دەدرێت. گۆڕانکارییەکانی تر دواتر دێن.',
       heading: 'مێژووی خانوو',
       emptyTitle: 'هێشتا هیچ گۆڕانکارییەک نییە',
       emptyBody: 'هەموو گۆڕانکارییەک لێرە تۆمار دەکرێت.',
       by: 'لەلایەن {{name}}',
+      bySystem: 'لەلایەن سیستەمەکەوە',
+      changed: 'گۆڕدرا: {{parts}}',
+      separator: '، ',
       // No "لە" (from) in front: the status "لە پشکنیندا" already starts with it.
       change: '{{before}} بۆ {{after}}',
       noValue: 'هیچ',
@@ -259,12 +261,9 @@ export const dashboardHouses = {
       actions: {
         create: 'دروستکرا',
         update: 'دەستکاری کرا',
-        delete: 'سڕایەوە',
         change_status: 'بار گۆڕدرا',
         change_price: 'نرخ گۆڕدرا',
         assign: 'سپێردرا',
-        publish: 'بڵاوکرایەوە',
-        sign_in: 'چووە ژوورەوە',
       },
       fields: {
         official: 'نرخی فەرمی',
@@ -276,9 +275,10 @@ export const dashboardHouses = {
         terms: 'شێوەی پارەدان',
         status: 'بار',
         photos: 'ڕیزبەندیی وێنەکان',
+        facts: 'ڕووبەر و ژوورەکان',
+        featured: 'تایبەتکردن',
+        agreement: 'ڕێککەوتنی خاوەن',
       },
-      termsChanged: 'شێوەی پارەدان گۆڕدرا',
-      photosChanged: 'ڕیزبەندیی وێنەکان گۆڕدرا',
     },
   },
 } as const;

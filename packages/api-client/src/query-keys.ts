@@ -37,6 +37,7 @@ export const queryKeys = {
         : ([ROOT, 'staff', 'listings'] as const),
     listing: (id: string) => [ROOT, 'staff', 'listing', id] as const,
     listingPrices: (id: string) => [ROOT, 'staff', 'listing', id, 'prices'] as const,
+    listingHistory: (id: string) => [ROOT, 'staff', 'listing', id, 'history'] as const,
     /** With who has the house, so its own photographer is named again after every change. */
     housePhotographers: (id: string, photographerId?: string | null) =>
       photographerId === undefined

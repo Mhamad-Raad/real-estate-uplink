@@ -23,6 +23,7 @@ import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/sa
 import type { z } from 'zod';
 import { UplinkApiError } from '../errors.ts';
 import type { CallOptions } from '../port.ts';
+import { type KeptHistory, startingHistory } from './starting-history.ts';
 
 export type SentListing = { readonly sent: string } & (
   { readonly id: string } | { readonly refusal: UplinkApiError }
@@ -41,6 +42,8 @@ export type SampleState = {
   activity: ActivityEntry[];
   /** Newest change first, every house together. */
   priceHistory: { readonly listingId: string; readonly change: PriceChange }[];
+  /** What changed on each house, newest first. */
+  listingHistory: KeptHistory[];
   settings: StaffSettings;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
@@ -79,6 +82,7 @@ export const createStore = (
     state: {
       ...samples,
       priceHistory: [],
+      listingHistory: startingHistory(samples.listings, samples.team),
       leadKeys: new Map(),
       submissionKeys: new Map(),
       listingKeys: new Map(),

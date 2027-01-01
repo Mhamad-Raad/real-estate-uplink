@@ -36,6 +36,8 @@ export const staffHouseRoutes = (staff: StaffApi): Record<string, Route> => ({
     staff.saveListing(idIn(url), parsed(saveListingRequestSchema, body)),
   [`GET ${HOUSE}/prices`]: (_, url) =>
     staff.listListingPrices(idIn(url), parsed(pageQuerySchema, paramsOf(url))),
+  [`GET ${HOUSE}/history`]: (_, url) =>
+    staff.listListingHistory(idIn(url), parsed(pageQuerySchema, paramsOf(url))),
   [`PUT ${HOUSE}/prices`]: (body, url) =>
     staff.setListingPrices(idIn(url), parsed(setListingPricesRequestSchema, body)),
   [`POST ${HOUSE}/status`]: (body, url) =>

@@ -25,7 +25,7 @@ Facts only. No secrets, keys, passwords or personal data.
   for example the contact bar's "Call / WhatsApp / Contact" and the WhatsApp greeting)
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
-  (newest there: the new house page, the refusal reasons, the view-only and price history words),
+  (newest there: the new house page, the refusal reasons, the view-only, price history and house history words),
   and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the backup emails
   (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
@@ -763,7 +763,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
 - With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
   team and the activity log, so sample links between them and real houses do not match. A real house has no
-  tour, and its History tab lists only price changes until the log has a route.
+  tour.
+- A house's History tab reads `GET /v1/staff/listings/{id}/history` (`useListingHistory`): the audit rows with
+  entity `listing`, told from what changed. Only the status and the two prices carry values; every other part is
+  named, and the owner and notes only for `listing.viewPrivate`. A new field in `listingSnapshot` needs a word in
+  `PART_OF` (`listing-history.ts`, a test checks it), in contracts and in the tab. Audit rows kept under `media`
+  or `tour` (adding or removing a photo, tour edits) are not in it, and the Activity log page has no route yet.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
   test: house steps are in `e2e/api/houses-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).

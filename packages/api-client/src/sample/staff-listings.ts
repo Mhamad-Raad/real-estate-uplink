@@ -3,7 +3,6 @@ import {
   type ListingWrite,
   type SaveListingRequest,
   type StaffListing,
-  type PublishProblem,
   type StaffListingQuery,
   canChangeListingStatus,
   changeListingStatusRequestSchema,
@@ -12,7 +11,6 @@ import {
   idempotencyKeySchema,
   listingSearchWords,
   listingWriteSchema,
-  publishProblems,
   saveListingRequestSchema,
   staffListingQuerySchema,
 } from '@uplink/contracts';
@@ -20,6 +18,8 @@ import { normalizeSearchText } from '@uplink/i18n';
 import { isUplinkApiError } from '../errors.ts';
 import type { StaffApi } from '../port.ts';
 import { overview } from './overview.ts';
+import { canonical, isSameValue } from './same-value.ts';
+import { keepAdded, keepChanged, sampleHistoryApi } from './staff-listing-history.ts';
 import { samplePhotoOrder } from './staff-listing-photos.ts';
 import { samplePhotographerApi } from './staff-listing-photographer.ts';
 import {
@@ -27,16 +27,15 @@ import {
   ensureSeesHouse,
   ensureWorksOnMedia,
   listingsInReach,
+  publishMissing,
   shownListing,
   shownPage,
 } from './staff-listing-view.ts';
 import {
   activityPriceChanges,
-  canonical,
   checkFeatured,
   checkPrice,
   isOnMarket,
-  isSameValue,
   isUnchanged,
   recordPriceHistory,
   sampleListingPriceWrites,
@@ -67,7 +66,9 @@ const findSeen = (store: SampleStore, id: string) => {
   return listing;
 };
 
+/** Puts a written house in place of the one before, and keeps what changed in its history. */
 export const replaceListing = (store: SampleStore, listing: StaffListing) => {
+  keepChanged(store, findListing(store, listing.id), listing);
   store.state.listings = store.state.listings.map((item) =>
     item.id === listing.id ? listing : item,
   );
@@ -138,6 +139,7 @@ const addListing = (store: SampleStore, fields: ListingWrite): StaffListing => {
   });
   store.state.listings = [listing, ...store.state.listings];
   recordPriceHistory(store, listing.id, null, listing.price);
+  keepAdded(store, listing);
   record(store, {
     action: 'create',
     entity: 'listing',
@@ -222,14 +224,6 @@ const saveListing = (store: SampleStore, id: string, request: SaveListingRequest
   return replaceListing(store, saved);
 };
 
-/** What publishing still needs, the area included: customers no longer see an archived one. */
-const publishMissing = (store: SampleStore, listing: StaffListing): PublishProblem[] => {
-  const area = store.state.areas.find(({ id }) => id === listing.areaId);
-  // A missing area counts as archived: customers cannot see it either.
-  const archived = area?.archivedAt !== null;
-  return [...publishProblems(listing), ...(archived ? (['area_archived'] as const) : [])];
-};
-
 const changeStatus = (store: SampleStore, id: string, request: ChangeListingStatusRequest) => {
   const { version, status } = parseInput(changeListingStatusRequestSchema, request);
   const current = findListing(store, id);
@@ -265,6 +259,7 @@ const changeStatus = (store: SampleStore, id: string, request: ChangeListingStat
 
 const priceWrites = sampleListingPriceWrites(findListing, replaceListing);
 const reorderPhotos = samplePhotoOrder(findListing, replaceListing);
+const historyApi = sampleHistoryApi(findSeen);
 const photographerApi = samplePhotographerApi(findListing, replaceListing);
 
 type ListingsApi = Pick<
@@ -279,6 +274,7 @@ type ListingsApi = Pick<
   | 'featureListing'
   | 'unfeatureListing'
   | 'listListingPrices'
+  | 'listListingHistory'
   | 'reorderListingPhotos'
   | 'assignPhotographer'
   | 'listHousePhotographers'
@@ -293,6 +289,7 @@ export const sampleListingsApi = (store: SampleStore): ListingsApi => {
     });
   return {
     ...photographerApi(store),
+    ...historyApi(store),
     getOverview: (options) => answer(store, options, () => overview(store)),
     listListings: (query, page, options) =>
       answer(store, options, () => shownPage(store, paginate(listListings(store, query), page))),
