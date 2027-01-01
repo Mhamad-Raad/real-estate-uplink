@@ -1,7 +1,7 @@
 # Walks through a tour that was imported in the dashboard, in Kurdish. Not part of `pnpm e2e:mobile`,
 # which runs without a server. Needs `pnpm demo` running, an app built with its address, and the
 # made-up export of 25 rooms imported and published (docs/DEMO.md):
-#   maestro test -e CODE=UPL-0002 apps/mobile/e2e/real/tour-imported.yaml
+#   maestro test -e CODE=UPL-0003 apps/mobile/e2e/real/tour-imported.yaml
 appId: com.uplinkstudio.realestate
 ---
 - runFlow: ../parts/fresh-launch-no-location.yaml

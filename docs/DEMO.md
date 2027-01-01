@@ -36,7 +36,7 @@ stops those too.
 
 1. Open the emails at http://localhost:58025, follow the link in the invitation and choose a password.
 2. Sign in at http://localhost:3000 and turn on two-factor sign-in.
-3. Open a published house, for example `UPL-0002`, and its Tour tab. Add the Pano2VR output folder.
+3. Open 360° tours and choose a house without a tour, for example `UPL-0003`. Add the Pano2VR output folder.
 4. Wait until every room is ready, about 6 s a room. Then publish the tour.
 5. In the app, open the same house and tap the tour.
 
