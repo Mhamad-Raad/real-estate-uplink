@@ -5,8 +5,10 @@ import { listingCodeSchema, type StaffListing } from '@uplink/contracts';
 import { isolateLtr } from '@uplink/i18n';
 import Link from 'next/link';
 import { useTranslation } from 'react-i18next';
-import { useHouseByCode } from '@/lib/use-house-by-code';
+import { useCan } from '@/lib/staff-role';
+import { useDropMissingHouse, useHouseByCode } from '@/lib/use-house-by-code';
 import { buttonStyles, EmptyState, ErrorState, PageHeader, Skeleton } from '@/ui';
+import { TourImport } from '../tour-import';
 import { TourWorkspace } from './tour-workspace';
 
 const EditorSkeleton = () => (
@@ -54,6 +56,7 @@ const ListingTour = ({
 }) => {
   const { t } = useTranslation();
   const tour = useStaffTour(listing.id);
+  const canBuild = useCan('buildTours');
   if (tour.isPending) return <Loading title={title} />;
   if (tour.data === undefined) {
     return (
@@ -67,11 +70,15 @@ const ListingTour = ({
     return (
       <>
         <PageHeader title={title} />
-        <EmptyState
-          title={t('dashboardTours.noTourTitle')}
-          body={t('dashboardTours.noTourBody')}
-          action={<BackLink />}
-        />
+        {canBuild ? (
+          <TourImport listing={listing} tour={null} />
+        ) : (
+          <EmptyState
+            title={t('dashboardTours.noTourTitle')}
+            body={t('dashboardTours.noTourBody')}
+            action={<BackLink />}
+          />
+        )}
       </>
     );
   }
@@ -80,6 +87,7 @@ const ListingTour = ({
       listingId={listing.id}
       code={listing.code}
       saved={tour.data}
+      newerFolder={<TourImport listing={listing} tour={tour.data} />}
       reload={async () => {
         const fresh = await tour.refetch();
         // After a failed read the old tour is still there; taking it would drop the changes.
@@ -108,6 +116,7 @@ export const TourEditorScreen = ({ code }: { readonly code: string }) => {
   const { t } = useTranslation();
   const title = t('dashboardTours.editorTitle', { code: isolateLtr(code) });
   const lookup = useHouseByCode(listingCodeSchema.safeParse(code).success ? code : undefined);
+  useDropMissingHouse(code, lookup);
   switch (lookup.status) {
     case 'looking':
       return <Loading title={title} />;

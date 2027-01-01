@@ -8,6 +8,7 @@ export const MEDIA_RULES = [
   'too_many_files',
   'listing_archived',
   'not_uploading',
+  'upload_expired',
   'upload_incomplete',
   'not_retryable',
   'agreement_in_use',

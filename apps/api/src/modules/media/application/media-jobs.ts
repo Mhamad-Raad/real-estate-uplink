@@ -6,7 +6,7 @@ import type { AuditTrail } from '../../audit/application/audit-trail.ts';
 import { ensureRealType, MAGIC_BYTES } from '../domain/file-type.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
 import { replacesAgreement } from '../domain/media-rules.ts';
-import { mediaSnapshot, type Media, type MediaFailure } from '../domain/media.ts';
+import { mediaSnapshot, ROOM_PACK_TYPE, type Media, type MediaFailure } from '../domain/media.ts';
 import { privatePrefixOf, publicPrefixOf } from '../domain/image-plan.ts';
 import { ABANDONED_AFTER_SECONDS, UPLOAD_LIMITS } from '../domain/upload-rules.ts';
 import type {
@@ -15,12 +15,14 @@ import type {
   MediaJobs,
   MediaListings,
   MediaRepository,
+  RawFile,
   ReadyChanges,
+  RoomPacks,
   StoredObjects,
   UploadStorage,
 } from './ports.ts';
-import { renderMedia } from './render-media.ts';
-import { purgeRemoved } from './staff-media-writes.ts';
+import { renderMedia, renderRoomPack } from './render-media.ts';
+import { KEEP_SEEN_SECONDS, purgeRemoved } from './staff-media-writes.ts';
 
 export type MediaJobDependencies = {
   readonly media: MediaRepository;
@@ -33,6 +35,7 @@ export type MediaJobDependencies = {
   readonly transactions: Transactions;
   readonly clock: Clock;
   readonly logger: Logger;
+  readonly roomPacks: RoomPacks;
 };
 
 const NOTHING: StoredObjects = {
@@ -42,13 +45,27 @@ const NOTHING: StoredObjects = {
   uploads: [],
 };
 
-/** Clears what the worker wrote for a file that was removed meanwhile. */
-const purgeWritten = ({ jobs }: MediaJobDependencies, mediaId: string) =>
-  jobs.purge({
-    ...NOTHING,
-    privatePrefixes: [privatePrefixOf(mediaId)],
-    publicPrefixes: [publicPrefixOf(mediaId)],
-  });
+/**
+ * Clears what the worker wrote for a file that was removed meanwhile. A job can come twice, the
+ * second time after its room was published and replaced: customers may have that room open, so its
+ * public files stay as long as any they have seen. Each clean-up is a job of its own, so this one
+ * neither delays nor hurries the one the removal sent.
+ */
+const purgeWritten = async ({ jobs }: MediaJobDependencies, mediaId: string) => {
+  await jobs.purge({ ...NOTHING, privatePrefixes: [privatePrefixOf(mediaId)] });
+  await jobs.purge({ ...NOTHING, publicPrefixes: [publicPrefixOf(mediaId)] }, KEEP_SEEN_SECONDS);
+};
+
+/**
+ * For a file that was not there to be moved on: clears what this run wrote when it was removed. When
+ * another run of the same job finished first (the queue delivers at least once), its files are these
+ * very files, under the same content-hashed keys, so they stay.
+ */
+const purgeIfRemoved = async (dependencies: MediaJobDependencies, mediaId: string) => {
+  if ((await dependencies.media.findById(mediaId)) === null) {
+    await purgeWritten(dependencies, mediaId);
+  }
+};
 
 /** Under the house lock, moves a file still `processing` on, or answers null when it is not. */
 const settle = async (
@@ -79,14 +96,14 @@ const finishReady = async (
     const settled = await settle(dependencies, current, { status: 'ready', ...ready });
     const { jobs, listings, audit, media } = dependencies;
     if (settled === null) {
-      // Another run of the same job finished first (the queue delivers at least once): its files
-      // are these very files, under the same content-hashed keys, so they stay.
-      if ((await media.findById(current.id)) !== null) return;
-      await purgeWritten(dependencies, current.id);
+      await purgeIfRemoved(dependencies, current.id);
       return;
     }
     // The upload still holds the camera's metadata (location included): it goes now.
     await jobs.purge({ ...NOTHING, privateKeys: [current.storageKey] });
+    if (current.contentType === ROOM_PACK_TYPE) {
+      await dependencies.roomPacks.roomReady(current.listingId);
+    }
     if (current.kind !== 'document') return;
     const currentId = settled.listing.ownerAgreementMediaId;
     const agreement = currentId === null ? null : await media.findById(currentId);
@@ -101,6 +118,25 @@ const finishReady = async (
     });
   });
 
+/** Checks the file is what it was said to be, then renders what its kind shows. */
+const render = async (
+  dependencies: MediaJobDependencies,
+  current: Media,
+  raw: RawFile,
+): Promise<ReadyChanges> => {
+  if (current.contentType === null) throw new MediaRejection('type_not_allowed');
+  const type = ensureRealType(
+    raw.bytes.subarray(0, MAGIC_BYTES),
+    current.contentType,
+    current.kind,
+  );
+  if (type !== ROOM_PACK_TYPE) return renderMedia(dependencies, current, raw, type);
+  const facts = await dependencies.roomPacks.factsOf(current.id);
+  // Its import ended while the pack was on its way; the file goes with it.
+  if (facts === null) throw new MediaRejection('type_not_allowed');
+  return renderRoomPack(dependencies, current, raw, facts);
+};
+
 const fail = async (
   dependencies: MediaJobDependencies,
   current: Media,
@@ -109,8 +145,12 @@ const fail = async (
 ) =>
   dependencies.transactions.run(async () => {
     const settled = await settle(dependencies, current, { status: 'failed', failure });
+    if (settled === null) {
+      await purgeIfRemoved(dependencies, current.id);
+      return;
+    }
     // A refused file is never tried again, so its upload goes; one that may be retried stays.
-    if (settled !== null && !keepUpload) {
+    if (!keepUpload) {
       await dependencies.jobs.purge({ ...NOTHING, privateKeys: [current.storageKey] });
     }
   });
@@ -132,17 +172,11 @@ export const createProcessMedia =
     // Already done, or sent twice: nothing to do.
     if (current.status !== 'processing') return;
     try {
-      if (current.contentType === null) throw new MediaRejection('type_not_allowed');
       const raw = await dependencies.files.readRaw(
         current.storageKey,
         UPLOAD_LIMITS[current.kind].maxBytes,
       );
-      const type = ensureRealType(
-        raw.bytes.subarray(0, MAGIC_BYTES),
-        current.contentType,
-        current.kind,
-      );
-      await finishReady(dependencies, current, await renderMedia(dependencies, current, raw, type));
+      await finishReady(dependencies, current, await render(dependencies, current, raw));
     } catch (error) {
       if (!(error instanceof MediaRejection)) throw error;
       const { failure, cause } = error;
@@ -155,12 +189,19 @@ export const createProcessMedia =
     }
   };
 
-/** The queue gave up on a file after its last retry: it fails, and staff can try it again. */
+/**
+ * The queue gave up on a file after its last retry: it fails, and staff can try it again. When the
+ * file was removed meanwhile, what an attempt that was cut off wrote goes.
+ */
 export const createFailMedia =
   (dependencies: MediaJobDependencies) =>
   async (mediaId: string): Promise<void> => {
     const current = await dependencies.media.findById(mediaId);
-    if (current?.status !== 'processing') return;
+    if (current === null) {
+      await dependencies.transactions.run(() => purgeWritten(dependencies, mediaId));
+      return;
+    }
+    if (current.status !== 'processing') return;
     await fail(dependencies, current, 'processing_failed', true);
   };
 

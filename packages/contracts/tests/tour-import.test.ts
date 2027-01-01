@@ -12,6 +12,7 @@ import {
   startTourRoomUploadRequestSchema,
   tourFilePathSchema,
   tourWriteSchema,
+  walkableTourSchema,
 } from '../src/index.ts';
 import { createSamples } from '../src/samples/index.ts';
 
@@ -58,12 +59,28 @@ describe('tour import shapes', () => {
 });
 
 describe('a tour draft', () => {
-  it('may hold a room no door leads to, which a save may not', () => {
+  it('may hold rooms no door leads to, and be saved so, but not be shown so', () => {
     const [tour] = createSamples(new Date('2026-12-31T00:00:00Z')).tours;
     if (!tour) throw new Error('The samples have tours.');
     const draft = { ...tour, scenes: tour.scenes.map((scene) => ({ ...scene, links: [] })) };
     expect(staffTourSchema.safeParse(draft).success).toBe(true);
     const { startSceneId, scenes } = draft;
-    expect(tourWriteSchema.safeParse({ startSceneId, scenes }).success).toBe(false);
+    expect(tourWriteSchema.safeParse({ startSceneId, scenes }).success).toBe(true);
+    expect(walkableTourSchema.safeParse({ startSceneId, scenes }).success).toBe(false);
+  });
+
+  it('is not saved without its start room, with a door to nowhere, or with a room twice', () => {
+    const [tour] = createSamples(new Date('2026-12-31T00:00:00Z')).tours;
+    const [first] = tour?.scenes ?? [];
+    if (!tour || !first) throw new Error('The samples have tours.');
+    const { startSceneId, scenes } = tour;
+    const door = { yaw: 0, pitch: 0, to: 'attic' };
+    for (const broken of [
+      { startSceneId: 'attic', scenes },
+      { startSceneId, scenes: [{ ...first, links: [door] }, ...scenes.slice(1)] },
+      { startSceneId, scenes: [...scenes, first] },
+    ]) {
+      expect(tourWriteSchema.safeParse(broken).success).toBe(false);
+    }
   });
 });

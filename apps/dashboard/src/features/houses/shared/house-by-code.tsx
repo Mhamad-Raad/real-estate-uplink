@@ -2,7 +2,7 @@
 
 import { listingCodeSchema } from '@uplink/contracts';
 import type { ReactNode } from 'react';
-import { useHouseByCode } from '@/lib/use-house-by-code';
+import { useDropMissingHouse, useHouseByCode } from '@/lib/use-house-by-code';
 
 type HouseByCodeProps = {
   readonly code: string;
@@ -19,6 +19,7 @@ type HouseByCodeProps = {
  */
 export const HouseByCode = ({ code, loading, notFound, error, children }: HouseByCodeProps) => {
   const lookup = useHouseByCode(listingCodeSchema.safeParse(code).success ? code : undefined);
+  useDropMissingHouse(code, lookup);
   switch (lookup.status) {
     case 'looking':
       return loading;

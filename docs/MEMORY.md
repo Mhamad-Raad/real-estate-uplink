@@ -26,7 +26,7 @@ Facts only. No secrets, keys, passwords or personal data.
 - **Owner to review:** the Kurdish and Arabic words of the dashboard sign-in, overview, houses table and
   house editor (`packages/i18n/src/messages/{ckb,ar}/dashboard-{auth,overview,houses,houses-table}.ts`),
   (newest there: the new house page, the refusal reasons, the view-only and price history words),
-  and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
+  the upload words (`dashboard-uploads.ts`), adding a tour (`dashboard-tour-import.ts`), and of the dashboard ops pages (`dashboard-{tours,submissions,leads,home-sections,areas,team,settings,activity}.ts`)
 - **Owner to review:** the Kurdish and Arabic words of the backup emails
   (`packages/i18n/src/messages/{ckb,ar}/backup-email.ts`)
 - **Iteration 2 runs in parallel (owner's choice):** the backend foundation is merged (#63): API skeleton,
@@ -44,16 +44,16 @@ Facts only. No secrets, keys, passwords or personal data.
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app still runs
   on samples (Iteration 5 connects it). The dashboard houses table, the editor, photo order and the new
-  "Add a house" page (`/houses/new`) use the API when it is configured. **Left of #94, on its own branch:**
-  photo upload (Uppy: progress, retry, cancel, limits, processing state), photo removal and cover, the
-  private owner agreement with its short-lived link, their api-client calls, and the end-to-end run that
-  uploads and publishes. Until then a house added on the API cannot be published (it has no photos)
+  "Add a house" page (`/houses/new`) use the API when it is configured. Photo and agreement uploads are in
+  the photos tab (#94, `features/houses/editor/uploads`): `e2e:api` sends real files, publishes the house
+  and finds it in the public list
 - **Media uploads and worker jobs (#92, #93), API and worker side:** photos, rooms and the private owner
   agreement (`apps/api/src/modules/media`). It relies on the `media` → `listings.version` trigger and the
   agreement's `ON DELETE RESTRICT` from migration 0006; its own migration is 0007. The photos it orders and
   counts are the ones the listings module shows (`isShownPhoto`: ready, not private). Open: R2 needs a CORS
-  rule on the private bucket that lets the dashboard PUT parts; PDF agreements are kept as sent (no metadata strip); the dashboard upload
-  (Uppy) and the api-client calls come with #94; the CDN may keep a removed photo for up to a year until we
+  rule on the private bucket that lets the dashboard's address PUT parts and GET the agreement, and one on
+  the public bucket (or its media domain) that lets it GET: the tour editor fetches panoramas as data; PDF
+  agreements are kept as sent (no metadata strip); the CDN may keep a removed photo for up to a year until we
   clear it there on removal (needs the media domain and a Cloudflare token)
 - **Local stack and backups done (#62, local part):** `pnpm db:up` builds our Postgres image (PostGIS plus
   pgBackRest), WAL goes to MinIO as it closes; `pnpm db:backup` takes a full backup, `pnpm db:restore-test`
@@ -183,6 +183,12 @@ Facts only. No secrets, keys, passwords or personal data.
 - 2026-12-24: Pano2VR exports: pan grows to the left, our yaw to the right (yaw = −pan, tilt = pitch);
   tile folders `l_<n>` count levels from the smallest; every tile has the overlap pixels on all four sides,
   at the edges of the face too. Their nadir logo is covered by `--nadir <degrees>` (16 fits both sample tours).
+- 2026-12-31: tours on the API (#101, `apps/api/src/modules/tours`): the rows are the draft, `tours.published`
+  is what customers get. Migration 0010 removes the sample tours: run `pnpm db:seed` again after it. A write to
+  a tour or import locks its house first, as media writes do. `describeStaffToursContract` runs on the samples
+  and on the real API. The queue looks for stuck jobs once a minute at most (see `media-queues.test.ts`).
+- 2027-01-01: a read of several queries whose answers must agree runs in `snapshot` of
+  `createDrizzleTransactions`; plain `executor()` reads can see half of another write.
 - 2026-12-31: `packages/pano2vr` is the one place that reads an export and stitches rooms: root entry for use
   cases, `/images` for pixels, `/testing` for a made-up export. The API renders room packs in a thread
   (`room-pack-runner.ts`): about 6 s a room on two fast cores, and up to 20 s expected on a small server.
@@ -355,6 +361,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   2.5 s and a JavaScript budget per page in `budgets.ts`. It never reuses a server; run it alone (other
   load slows the numbers) with `env -u CI E2E_PORT=<free port>`. A new main page goes into `PAGES`.
   `pnpm --filter @uplink/dashboard perf:api` does the same on the real API (needs Docker), with Areas.
+- 2026-12-31: to empty a cached query, cancel its read first (`cancelQueries`, then `setState`): React Query
+  puts the old data back when a read is stopped, also by a page that goes away (`useDropTakenListing`).
+- 2026-12-31: a query whose first load failed is `isPending` again while it looks again. A page that shows
+  a skeleton for `isPending` then loses its error, the Retry button and the keyboard's place; with a query
+  that asks again by itself, check `data` and `errorUpdateCount` against its value when the page opened
+  (`FilesMissing` in `upload-sections.tsx`).
 - 2026-12-31: in the dashboard's browser code, import nothing by value from `@uplink/api-client/sample` or
   `@uplink/contracts/samples` outside `src/mocks/sample-adapter.ts`: one small helper puts all sample houses
   back in every page (25 KB). Photo addresses have their own entry, `@uplink/contracts/samples/photo-urls`.
@@ -638,6 +650,25 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 
 <!-- Small decisions not big enough for DECISIONS.md: naming, folder patterns, test helpers. -->
 
+- Dashboard uploads: `send-file.ts` talks to the API and storage, `upload-queue.ts` (Uppy core, loaded with
+  the first file) keeps the list, the turns and the retries, the hooks and rows only show them. A signed
+  link never leaves `packages/api-client`: `sendUploadPart` and `readDocument` use it there, and errors never
+  name it
+- A write whose answer takes its own row off the page: use `mutateAsync(...).then(...)`, not callbacks of
+  `mutate` (React Query drops those once the row is gone), and move the focus with `lib/focus-near.ts`
+- `useLeaveGuard` may be used several times on one page: `use-leave-guard.ts` keeps them in one set and asks
+  once. `setHistoryGuard` still has a single slot, so nothing else may call it
+- Dashboard tour import: `features/tour-import`. `export-folder.ts` finds `pano.xml` and hands out files by path,
+  `rooms-to-send.ts` checks that every file the API asked for is there before anything goes up,
+  `room-sender.ts` packs and sends two rooms at a time with `lib/uploads/send-file.ts`. Going on after a
+  reload is picking the same folder: the API answers the running import for the same text. Browser tests
+  write a made-up folder with `e2e/tour-folder.ts`. The proxy's larger body limits
+  (`lib/api-proxy-body.ts`) must match `TOUR_BODIES` in the API
+- Media rule codes: `not_uploading` means the API has the whole file; `upload_expired` means an upload over an
+  hour old, which has to start again. The dashboard proxy waits 85 s for `…/complete`, 30 s for the rest
+- `e2e:api` uses three ports from `E2E_PORT`: dashboard, API, storage. The storage is MinIO behind https
+  (`apps/api/tests/e2e/storage.ts`, a certificate made for each run with `openssl`), as production takes no
+  http media address. Photos come from `storage.localhost`: the contracts refuse an https photo on a bare IP
 - CI actions are pinned to a commit hash with the version in a comment. New CI jobs must also be added
   to the required checks in the `main` branch protection.
 - Merge with `gh pr merge --squash --author-email "$(git config user.email)"`, so the owner's private
@@ -764,16 +795,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   editor's Details tab, saved at once (`PUT /v1/staff/listings/{id}/photographer`, versioned, #116). The names
   come from `GET .../{id}/photographers`, never from the team list, which has emails. The samples follow the
   same rules for houses, photos and tours (their overview keeps the team's inbox numbers) and start with no
-  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house only when the API itself refuses it (`isRefusedByApi`) to a photographer;
-  anyone else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
+  house given; `createSampleApi().actingAs(role)` is the same data as another role sees it. A page drops a house
+  and its files only when the API itself refuses the house (`isRefusedByApi`) to a photographer; a refused file or
+  list of files makes it read the house again, which tells. Anyone
+  else keeps the page and what they typed. A save puts its answer in the cache with `keepAnswer`, which
   first cancels a read under way, so old values cannot come back into a saved form. The dashboard's "Act as" switch changes only the screens.
 - A refused house names its rules (`refusalReasonsOf`); the words are in `dashboardHouses.errors`. A view-only
   role sees the tabs switched off, and `roleMayMoveTo` hides status steps the role may not take.
-- With the API on, the dashboard still shows samples for tours, submissions, leads, home sections, overview,
-  team and the activity log, so sample links between them and real houses do not match. A real house has no
-  tour, and its History tab lists only price changes until the log has a route.
+- With the API on, the dashboard still shows samples for submissions, leads, home sections, overview,
+  team and the activity log, so sample links between them and real houses do not match. A real house's
+  History tab lists only price changes until the log has a route.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
-  test: house steps are in `e2e/api/houses-flow.ts`.
+  test: house steps are in `e2e/api/houses-flow.ts`, files in `uploads-flow.ts`, the tour in `tour-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).
 - Product rules from the owner (details in PLAN §9 and DESIGN): one city at a time from the customer's
   location, types are house, apartment and farm, light and dark mode, and every state on every screen.
@@ -785,7 +818,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
 - A form inside a dashboard `Sheet`: the sheet takes `hasChanges`, the form reports it with `useReportChanges`.
   It also calls `useHoldSheet(isSaving)`, so the sheet cannot be closed before the save has answered.
 - A staff write shows its answer in the cache (`keepAnswer`, `showAnswer`) and reads the lists again without
-  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`.
+  waiting for them; all of them fail at once offline. A new write goes through `useStaffWrite` or `useListingWrite`;
+  files through `useFileArrived` and its neighbours (`staff-media-hooks.ts`), so a slow list never holds up an upload.
 - Dashboard pages still on samples beside the real API are listed, with their calls, in `STILL_SAMPLES` (`src/mocks/real-staff.ts`):
   they show the sample note, and `useIsSampleSection` switches off steps that need real data. When a page's
   calls move to the API, take it out of that list, or it still says it is made up.

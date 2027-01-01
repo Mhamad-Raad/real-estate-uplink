@@ -184,9 +184,7 @@ export const samplePublicApi = (store: SampleStore): PublicApi => ({
   getTour: (code, locale, options) =>
     answer(store, options, () => {
       const { listing } = findPublic(store, code);
-      const tour = store.state.tours.find(
-        ({ id, status }) => id === listing.tourId && status === 'published',
-      );
+      const tour = store.state.publishedTours.get(listing.id);
       if (!tour) throw notFound(`The tour of ${code}`);
       return localizeTour(tour, parseInput(localeSchema, locale));
     }),

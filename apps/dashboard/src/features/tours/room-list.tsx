@@ -9,7 +9,12 @@ import { useTranslation } from 'react-i18next';
 import { useDragAccessibility } from '@/lib/use-drag-accessibility';
 import { Badge, Button, cn, focusRing } from '@/ui';
 
-export type RoomRow = { readonly id: string; readonly name: string };
+export type RoomRow = {
+  readonly id: string;
+  readonly name: string;
+  /** No door leads there from the start room. */
+  readonly isCutOff?: boolean;
+};
 
 type RoomListProps = {
   readonly rooms: readonly RoomRow[];
@@ -70,14 +75,16 @@ const RoomItem = ({
           onSelect(room.id);
         }}
         className={cn(
-          'flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-chip px-3 text-start text-body hover:bg-surface-2',
+          'flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center gap-1 rounded-chip px-3 py-1 text-start text-body hover:bg-surface-2',
           isSelected && 'text-accent',
           focusRing,
         )}
       >
-        <span className="truncate" dir="auto">
+        <span dir="auto" className="max-w-full truncate" title={room.name}>
           {room.name}
         </span>
+        {/* Under the name, which would have no room beside them. */}
+        {room.isCutOff === true && <Badge tone="danger">{t('dashboardTours.rooms.noDoor')}</Badge>}
         {room.id === startId && <Badge tone="accent">{t('dashboardTours.rooms.start')}</Badge>}
       </button>
       {canEdit && (

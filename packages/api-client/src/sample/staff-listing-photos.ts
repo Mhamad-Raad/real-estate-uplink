@@ -2,6 +2,7 @@ import {
   type PhotoOrder,
   type ReorderListingPhotosRequest,
   type StaffListing,
+  type StaffMedia,
   reorderListingPhotosRequestSchema,
 } from '@uplink/contracts';
 import { stamped } from './staff-listing-prices.ts';
@@ -10,11 +11,9 @@ import { type SampleStore, checkVersion, parseInput, record, sampleError } from 
 type Find = (store: SampleStore, id: string) => StaffListing;
 type Replace = (store: SampleStore, listing: StaffListing) => StaffListing;
 
-/** The order as the API answers it: the house's photos as media files, all of them ready. */
-const photoOrderOf = ({ id, version, photos, createdAt, updatedAt }: StaffListing): PhotoOrder => ({
-  listingId: id,
-  version,
-  photos: photos.map((photo, sortOrder) => ({
+/** The house's photos as media files, all of them ready. */
+export const photoFilesOf = ({ id, photos, createdAt, updatedAt }: StaffListing): StaffMedia[] =>
+  photos.map((photo, sortOrder) => ({
     ...photo,
     listingId: id,
     kind: 'photo',
@@ -25,7 +24,12 @@ const photoOrderOf = ({ id, version, photos, createdAt, updatedAt }: StaffListin
     sortOrder,
     createdAt,
     updatedAt,
-  })),
+  }));
+
+const photoOrderOf = (house: StaffListing): PhotoOrder => ({
+  listingId: house.id,
+  version: house.version,
+  photos: photoFilesOf(house),
 });
 
 /** Puts a house's photos in a new order, given how the sample API finds and replaces a house. */

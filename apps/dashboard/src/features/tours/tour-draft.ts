@@ -5,6 +5,7 @@ import {
   type TourWrite,
   type ViewDirection,
   tourWriteSchema,
+  unreachableSceneIds,
 } from '@uplink/contracts';
 import type { EditorItem } from '@uplink/tour-viewer';
 import { withText } from '@/lib/i18n-text';
@@ -20,13 +21,16 @@ export type DraftAction =
       readonly locale: Locale;
       readonly text: string;
     }
+  | { readonly type: 'setFloor'; readonly sceneId: string; readonly floor: number }
   | { readonly type: 'move'; readonly from: number; readonly to: number }
   | { readonly type: 'setStart'; readonly sceneId: string }
   | { readonly type: 'setStartView'; readonly sceneId: string; readonly view: ViewDirection }
   | {
-      readonly type: 'addLink';
+      readonly type: 'putLink';
       readonly sceneId: string;
       readonly to: string;
+      /** The door to move there; a place past the last one adds a door. */
+      readonly index: number;
       readonly at: ViewDirection;
     }
   | { readonly type: 'removeLink'; readonly sceneId: string; readonly index: number }
@@ -61,12 +65,28 @@ export const nextHotspotId = (scene: StaffTourScene) => {
   return `info-${String(number)}`;
 };
 
-/** A room has one door to each other room: placing it again moves it. */
-const addLink = (scene: StaffTourScene, to: string, at: ViewDirection): StaffTourScene => {
+/** Moves the door at `index`, or adds one at the end. No door leads from a room to itself. */
+const putLink = (
+  scene: StaffTourScene,
+  { to, index, at }: Extract<DraftAction, { type: 'putLink' }>,
+): StaffTourScene => {
   if (to === scene.id) return scene;
-  const others = scene.links.filter((link) => link.to !== to);
-  if (others.length >= TOUR_LIMITS.linksPerScene) return scene;
-  return { ...scene, links: [...others, { to, yaw: at.yaw, pitch: at.pitch }] };
+  const link = { to, yaw: at.yaw, pitch: at.pitch };
+  if (index < scene.links.length) {
+    return { ...scene, links: scene.links.map((old, place) => (place === index ? link : old)) };
+  }
+  if (scene.links.length >= TOUR_LIMITS.linksPerScene) return scene;
+  return { ...scene, links: [...scene.links, link] };
+};
+
+/**
+ * Where a door to `to` goes: over the one there is, so staff never make two to one room. A folder may
+ * bring two; then the chosen one moves, or the first.
+ */
+const linkPlace = ({ links }: StaffTourScene, to: string, chosen: EditorItem | undefined) => {
+  if (chosen?.kind === 'link' && links[chosen.index]?.to === to) return chosen.index;
+  const first = links.findIndex((link) => link.to === to);
+  return first === -1 ? links.length : first;
 };
 
 /** A new info point starts without a title; the editor asks for one before the tour can be saved. */
@@ -93,6 +113,8 @@ export const draftReducer = (tour: TourWrite, action: DraftAction): TourWrite =>
         ...scene,
         name: withText(scene.name, action.locale, action.text),
       }));
+    case 'setFloor':
+      return updateScene(tour, action.sceneId, (scene) => ({ ...scene, floor: action.floor }));
     case 'move':
       return { ...tour, scenes: moveItem(tour.scenes, action.from, action.to) };
     case 'setStart':
@@ -101,8 +123,8 @@ export const draftReducer = (tour: TourWrite, action: DraftAction): TourWrite =>
         : tour;
     case 'setStartView':
       return updateScene(tour, action.sceneId, (scene) => ({ ...scene, initialView: action.view }));
-    case 'addLink':
-      return updateScene(tour, action.sceneId, (scene) => addLink(scene, action.to, action.at));
+    case 'putLink':
+      return updateScene(tour, action.sceneId, (scene) => putLink(scene, action));
     case 'removeLink':
       return updateScene(tour, action.sceneId, (scene) => ({
         ...scene,
@@ -133,34 +155,31 @@ export type DraftProblem =
   | { readonly kind: 'unreachable'; readonly sceneId: string }
   | { readonly kind: 'invalid' };
 
-const reachable = (tour: TourWrite) => {
-  const byId = new Map(tour.scenes.map((scene) => [scene.id, scene]));
-  const seen = new Set<string>();
-  const queue = [tour.startSceneId];
-  for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-    if (seen.has(id)) continue;
-    seen.add(id);
-    queue.push(...(byId.get(id)?.links.map(({ to }) => to) ?? []));
-  }
-  return seen;
-};
+/** A room no door leads to can wait: such a draft is saved, only publishing refuses it. */
+export const stopsSave = ({ kind }: DraftProblem) => kind !== 'unreachable';
 
 /**
- * What stops a save, in words staff can act on. The contract has the last word: anything it
- * refuses that is not named here is reported as `invalid`.
+ * What stops a save or publishing, in words staff can act on. The contract has the last word on a
+ * save: anything it refuses that is not named here is reported as `invalid`.
  */
 export const draftProblems = (tour: TourWrite): DraftProblem[] => {
-  const reached = reachable(tour);
-  const named: DraftProblem[] = tour.scenes.flatMap((scene): DraftProblem[] => [
+  const named = tour.scenes.flatMap((scene): DraftProblem[] => [
     ...(scene.name.ckb.trim() === '' ? [{ kind: 'missingName', sceneId: scene.id } as const] : []),
     ...(scene.hotspots.some(({ title }) => title.ckb.trim() === '')
       ? [{ kind: 'missingInfoTitle', sceneId: scene.id } as const]
       : []),
-    ...(reached.has(scene.id) ? [] : [{ kind: 'unreachable', sceneId: scene.id } as const]),
   ]);
-  if (named.length > 0) return named;
-  return tourWriteSchema.safeParse(tour).success ? [] : [{ kind: 'invalid' }];
+  const isInvalid = named.length === 0 && !tourWriteSchema.safeParse(tour).success;
+  return [
+    ...named,
+    ...(isInvalid ? [{ kind: 'invalid' } as const] : []),
+    ...unreachableSceneIds(tour).map((sceneId) => ({ kind: 'unreachable', sceneId }) as const),
+  ];
 };
+
+/** The rooms no door leads to from the start room, as a folder may bring them. */
+export const cutOffRooms = (problems: readonly DraftProblem[]): ReadonlySet<string> =>
+  new Set(problems.flatMap((problem) => (problem.kind === 'unreachable' ? [problem.sceneId] : [])));
 
 /** The parts of a saved tour that staff write, for comparing with the draft. */
 export const writableParts = ({ startSceneId, scenes }: TourWrite): TourWrite => ({
@@ -199,19 +218,19 @@ export const placement = (
   scene: StaffTourScene,
   doorTarget: string | undefined,
   at: ViewDirection,
+  selected?: EditorItem,
 ): { readonly action: DraftAction; readonly item: EditorItem } | undefined => {
   switch (mode) {
     case 'none':
       return undefined;
     case 'door': {
-      const kept = scene.links.filter(({ to }) => to !== doorTarget).length;
-      return doorTarget === undefined ||
-        doorTarget === scene.id ||
-        kept >= TOUR_LIMITS.linksPerScene
+      if (doorTarget === undefined || doorTarget === scene.id) return undefined;
+      const index = linkPlace(scene, doorTarget, selected);
+      return index >= TOUR_LIMITS.linksPerScene
         ? undefined
         : {
-            action: { type: 'addLink', sceneId: scene.id, to: doorTarget, at },
-            item: { kind: 'link', index: kept },
+            action: { type: 'putLink', sceneId: scene.id, to: doorTarget, index, at },
+            item: { kind: 'link', index },
           };
     }
     case 'info':

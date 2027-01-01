@@ -53,70 +53,87 @@ const ensureMayStart = async (
   ensureUploadAllowed(input, await media.countActive(input.listingId, input.kind));
 };
 
-type OpenedUpload = { readonly id: string; readonly storageKey: string; readonly uploadId: string };
+export type OpenedUpload = {
+  readonly id: string;
+  readonly storageKey: string;
+  readonly uploadId: string;
+};
 
-/** Writes the file's row under the house lock, checking again what may have changed meanwhile. */
-const recordUpload = (
-  dependencies: StartUploadDependencies,
+/** Writes the file's row and its audit entry, on the open unit of work, the house locked. */
+export const insertUpload = async (
+  { media, audit }: Pick<StartUploadDependencies, 'media' | 'audit'>,
   context: StaffContext,
   input: StartUploadInput,
   opened: OpenedUpload,
-) =>
-  dependencies.transactions.run(async () => {
-    const { media, listings, audit } = dependencies;
-    await ensureMayStart(
-      dependencies,
-      context,
-      input,
-      await listings.lockForMedia(input.listingId),
-    );
-    const inserted = await media.insert({
-      ...opened,
-      listingId: input.listingId,
-      kind: input.kind,
-      contentType: input.contentType,
-      bytes: input.bytes,
-      sortOrder: await media.nextSortOrder(input.listingId, input.kind),
-      isPrivate: isPrivateKind(input.kind),
-    });
-    await audit.recordStaffWrite(context, {
-      action: 'media.upload.start',
-      entity: 'media',
-      entityId: inserted.id,
-      before: null,
-      after: mediaSnapshot(inserted),
-    });
-    return inserted;
+): Promise<Media> => {
+  const inserted = await media.insert({
+    ...opened,
+    listingId: input.listingId,
+    kind: input.kind,
+    contentType: input.contentType,
+    bytes: input.bytes,
+    sortOrder: await media.nextSortOrder(input.listingId, input.kind),
+    isPrivate: isPrivateKind(input.kind),
   });
+  await audit.recordStaffWrite(context, {
+    action: 'media.upload.start',
+    entity: 'media',
+    entityId: inserted.id,
+    before: null,
+    after: mediaSnapshot(inserted),
+  });
+  return inserted;
+};
+
+/**
+ * Opens an upload in the storage, has `record` write its row (in a unit of work of its own: the
+ * storage is never asked inside one), and answers one signed link per part, valid for 15 minutes.
+ * The caller checks first who may send what.
+ */
+export const openUpload = async (
+  {
+    media,
+    storage,
+    clock,
+    background,
+  }: Pick<StartUploadDependencies, 'media' | 'storage' | 'clock' | 'background'>,
+  input: StartUploadInput,
+  record: (opened: OpenedUpload) => Promise<Media>,
+): Promise<StartedUpload> => {
+  const id = await media.newId();
+  const storageKey = rawKeyOf(input.listingId, id);
+  const uploadId = await storage.start(storageKey, input.contentType);
+  const created = await record({ id, storageKey, uploadId }).catch((error: unknown) => {
+    // No row points at the upload the storage opened: throw it away.
+    background.run('media.abortUpload', () => storage.abort(storageKey, uploadId));
+    throw error;
+  });
+  const parts = await storage.signParts(
+    storageKey,
+    uploadId,
+    missingParts(input.bytes, []),
+    UPLOAD_LINK_SECONDS,
+  );
+  const expiresAt = new Date(clock.now().getTime() + UPLOAD_LINK_SECONDS * 1000);
+  return { media: created, partSize: planParts(input.bytes).partSize, parts, expiresAt };
+};
 
 /**
  * Starts sending a file of a house straight to the private bucket: the API picks the key, the
  * type and each part's exact size are signed, and the size is checked again against the storage's
- * own parts when the upload is finished. Answers one signed link per part, valid for 15 minutes.
- * The storage opens the upload between the first check and the write, outside any transaction.
+ * own parts when the upload is finished. What may have changed while the storage opened the upload
+ * is checked again under the house lock.
  */
 export const createStartUpload =
   (dependencies: StartUploadDependencies) =>
   async (context: StaffContext, input: StartUploadInput): Promise<StartedUpload> => {
-    const { media, listings, storage, clock, background } = dependencies;
+    const { listings, transactions } = dependencies;
     await ensureMayStart(dependencies, context, input, await listings.find(input.listingId));
-    const id = await media.newId();
-    const storageKey = rawKeyOf(input.listingId, id);
-    const uploadId = await storage.start(storageKey, input.contentType);
-    const opened = { id, storageKey, uploadId };
-    const created = await recordUpload(dependencies, context, input, opened).catch(
-      (error: unknown) => {
-        // No row points at the upload the storage opened: throw it away.
-        background.run('media.abortUpload', () => storage.abort(storageKey, uploadId));
-        throw error;
-      },
+    return openUpload(dependencies, input, (opened) =>
+      transactions.run(async () => {
+        const listing = await listings.lockForMedia(input.listingId);
+        await ensureMayStart(dependencies, context, input, listing);
+        return insertUpload(dependencies, context, input, opened);
+      }),
     );
-    const parts = await storage.signParts(
-      storageKey,
-      uploadId,
-      missingParts(input.bytes, []),
-      UPLOAD_LINK_SECONDS,
-    );
-    const expiresAt = new Date(clock.now().getTime() + UPLOAD_LINK_SECONDS * 1000);
-    return { media: created, partSize: planParts(input.bytes).partSize, parts, expiresAt };
   };

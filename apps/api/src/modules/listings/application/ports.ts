@@ -38,8 +38,8 @@ export type ListingRow = { readonly listing: Listing; readonly derived: DerivedC
  *   existing media locks the house first (`select ... for no key update`), even a write to one
  *   file or in one statement: a write that took a file first would wait for the house while a
  *   house-first write waits for that file. A move between houses locks both, the lower id first.
- *   These use cases never lock media. The tours module bumps the version through the guarded
- *   update when it changes a house's tour.
+ *   These use cases never lock media. A tour and the files of its import do not bump it: no house
+ *   write reads or writes them, and they have a version of their own.
  * - `owner_agreement_media_id` is `ON DELETE RESTRICT`: a house's agreement is replaced first, never cleared by a delete.
  * - `photoIds` holds only media with `kind = 'photo'`, `status = 'ready'` and not private, in order, and
  *   `ownerAgreementMediaId` is set only once that document is `ready`.

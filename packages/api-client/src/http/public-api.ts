@@ -6,6 +6,7 @@ import {
   listingSearchParams,
   mapPinSchema,
   pageSchema,
+  tourSchema,
 } from '@uplink/contracts';
 import { z } from 'zod';
 import type { PublicApi } from '../port.ts';
@@ -13,7 +14,13 @@ import { type HttpClient, route } from './http-client.ts';
 
 /** The public routes the API has so far; the rest of `PublicApi` follows as its routes land. */
 export type HttpPublicMethods =
-  'getAppConfig' | 'listAreas' | 'searchListings' | 'listMapPins' | 'getListing' | 'listSimilar';
+  | 'getAppConfig'
+  | 'listAreas'
+  | 'searchListings'
+  | 'listMapPins'
+  | 'getListing'
+  | 'getTour'
+  | 'listSimilar';
 
 const areasSchema = z.array(areaSchema);
 const cardsSchema = z.array(listingCardSchema);
@@ -24,7 +31,10 @@ const houseAt = (code: string, rest = '') => `${LISTINGS}/${encodeURIComponent(c
 
 const houseCalls = (
   client: HttpClient,
-): Pick<PublicApi, 'searchListings' | 'listMapPins' | 'getListing' | 'listSimilar'> => ({
+): Pick<
+  PublicApi,
+  'searchListings' | 'listMapPins' | 'getListing' | 'getTour' | 'listSimilar'
+> => ({
   searchListings: (filters, page, options) =>
     client.call({
       method: 'GET',
@@ -43,6 +53,14 @@ const houseCalls = (
     }),
   getListing: (code, options) =>
     route(client, 'GET', listingDetailSchema)(houseAt(code), undefined, options),
+  getTour: (code, locale, options) =>
+    client.call({
+      method: 'GET',
+      path: houseAt(code, '/tour'),
+      query: { locale },
+      answer: tourSchema,
+      signal: options?.signal,
+    }),
   listSimilar: (code, options) =>
     route(client, 'GET', cardsSchema)(houseAt(code, '/similar'), undefined, options),
 });
