@@ -28,6 +28,14 @@ export const dashboardTours = {
     save: 'Save',
     publish: 'Publish',
     unpublish: 'Hide from customers',
+    hide: {
+      title: 'Hide this tour from customers?',
+      body: 'Customers stop seeing the tour. The version they see now is not kept: when you show the tour again, they get the changed version.',
+      bodyToFix:
+        'Customers stop seeing the tour. The version they see now is not kept: when you show the tour again, they get the changed version. Its problems must be fixed first.',
+      confirm: 'Hide it',
+      keep: 'Keep showing it',
+    },
     preview: 'Preview',
     saved: 'Tour saved',
     published: 'Tour published',

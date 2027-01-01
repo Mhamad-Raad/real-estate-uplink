@@ -64,7 +64,7 @@ const Problems = ({
 
 /** What stops a save and what only stops publishing, named by room, read out as soon as it appears. */
 export const ProblemList = ({ problems, ...rest }: ProblemListProps) => (
-  <div role="status" className="flex flex-col gap-4 empty:hidden">
+  <div role="status" className={problems.length > 0 ? 'flex flex-col gap-4' : 'sr-only'}>
     <Problems before="save" problems={problems.filter(stopsSave)} {...rest} />
     <Problems
       before="publish"

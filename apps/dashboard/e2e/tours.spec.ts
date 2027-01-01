@@ -55,6 +55,26 @@ for (const theme of THEMES) {
   });
 }
 
+/** A name as long as the editor takes, in one piece: nothing may push the page sideways. */
+for (const locale of ['ckb', 'en'] as const) {
+  test(`a long room name stays inside the editor, ${locale}`, async ({ page, context }) => {
+    await setPreferenceCookies(context, { locale });
+    await servePanoramas(page);
+    await page.goto(`/tours/${CODE}`);
+    await page.locator('aside fieldset input').first().fill('W'.repeat(80));
+    await page.locator('aside fieldset input').last().fill('W'.repeat(80));
+    const name = page.locator('aside ol li').first().locator('[title]');
+    await expect(name).toHaveAttribute('title', 'W'.repeat(80));
+    // Cut at its end, not at its start, whatever way the page reads.
+    await expect(name).toHaveCSS('direction', 'ltr');
+    const [scroll, client] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.documentElement.clientWidth,
+    ]);
+    expect(scroll).toBe(client);
+  });
+}
+
 /** A group of tests in English, where the words are easiest to read in a failure. */
 const inEnglish = (title: string, tests: () => void) => {
   test.describe(title, () => {
@@ -198,6 +218,34 @@ inEnglish('publishing', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByRole('button', { name: 'Publish the changes' }).click();
     await expect(page.getByText('Tour published')).toBeVisible();
+  });
+});
+
+inEnglish('hiding', () => {
+  test('asks before hiding a tour with unpublished changes', async ({ page }) => {
+    await openEditor(page);
+    await page.getByLabel('Name in English').fill('Entrance');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('Customers do not see the changes yet')).toBeVisible();
+    const hide = page.getByRole('button', { name: 'Hide from customers' });
+    await hide.click();
+    const dialog = page.getByRole('dialog', { name: 'Hide this tour from customers?' });
+    await expect(dialog).toContainText('they get the changed version');
+    await expect(dialog).not.toContainText('must be fixed first');
+    await expectAccessible(page);
+    await dialog.getByRole('button', { name: 'Keep showing it' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Published', { exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remove the door to Kitchen' }).click();
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByText('All changes saved')).toBeVisible();
+    await hide.click();
+    await expect(dialog).toContainText('must be fixed first');
+    await dialog.getByRole('button', { name: 'Hide it' }).click();
+    await expect(page.getByText('Customers no longer see this tour')).toBeVisible();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
   });
 });
 

@@ -5,7 +5,7 @@ import { createTranslator } from '@uplink/i18n/messages';
 import type { StaffTour } from '@uplink/contracts';
 import type { ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { useTourEditor } from './use-tour-editor';
 
 const setUp = async () => {
@@ -157,6 +157,56 @@ describe('useTourEditor', () => {
     });
     expect(result.current.hasConflict).toBe(false);
     expect(result.current.draft.scenes[0]?.name.en).toBe('Lobby');
+  });
+
+  it('does not save during its own publish or hide, nor the other way round', async () => {
+    const { api, listingId, first, wrapper } = await setUp();
+    const { staff } = api;
+    const soon = () => new Promise((resolve) => setTimeout(resolve, 100));
+    const [save, change] = [staff.saveTour.bind(staff), staff.changeTourStatus.bind(staff)];
+    const saveTour = vi.spyOn(staff, 'saveTour').mockImplementation(async (...args) => {
+      await soon();
+      return save(...args);
+    });
+    const changeTourStatus = vi
+      .spyOn(staff, 'changeTourStatus')
+      .mockImplementation(async (...args) => {
+        await soon();
+        return change(...args);
+      });
+    const { result } = renderHook(() => useLoadedEditor(listingId, first), { wrapper });
+    act(() => {
+      result.current.onChangeStatus('draft');
+    });
+    act(() => {
+      result.current.dispatch({ type: 'rename', sceneId: 'hall', locale: 'en', text: 'Lobby' });
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(true);
+    });
+    expect(result.current.canSave).toBe(false);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isChangingStatus).toBe(false);
+    });
+    expect(saveTour).not.toHaveBeenCalled();
+    expect(result.current.canSave).toBe(true);
+    act(() => {
+      result.current.onSave();
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(true);
+    });
+    act(() => {
+      result.current.onChangeStatus('published');
+    });
+    await waitFor(() => {
+      expect(result.current.isSaving).toBe(false);
+    });
+    expect(changeTourStatus).toHaveBeenCalledTimes(1);
+    expect(result.current.hasConflict).toBe(false);
   });
 
   it('drops the conflict once the newer tour is taken', async () => {

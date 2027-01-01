@@ -76,7 +76,7 @@ const Doors = ({ scene, roomName, selected, canEdit, dispatch, onSelect }: RoomP
               isItem(selected, item) && 'outline-2 outline-accent',
             )}
           >
-            <span className="min-w-0 flex-1 truncate" dir="auto">
+            <span className="min-w-0 flex-1 truncate" dir="auto" title={room}>
               {room}
             </span>
             <SelectButton

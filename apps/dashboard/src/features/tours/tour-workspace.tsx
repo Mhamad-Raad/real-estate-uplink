@@ -61,7 +61,7 @@ const SidePanel = ({
   onSelectRoom,
   onSelectItem,
 }: SidePanelProps) => (
-  <aside className="flex flex-col gap-6" aria-label={roomName(scene.id)}>
+  <aside className="flex min-w-0 flex-col gap-6" aria-label={roomName(scene.id)}>
     <RoomList
       rooms={rooms}
       startId={draft.startSceneId}

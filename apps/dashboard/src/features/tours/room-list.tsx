@@ -80,8 +80,8 @@ const RoomItem = ({
           focusRing,
         )}
       >
-        <span className="max-w-full truncate">
-          <bdi>{room.name}</bdi>
+        <span dir="auto" className="max-w-full truncate" title={room.name}>
+          {room.name}
         </span>
         {/* Under the name, which would have no room beside them. */}
         {room.isCutOff === true && <Badge tone="danger">{t('dashboardTours.rooms.noDoor')}</Badge>}

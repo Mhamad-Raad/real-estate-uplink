@@ -9,6 +9,13 @@ import { refusedRuleOf } from '@/lib/write-error';
 import { toast } from '@/ui';
 import { draftProblems, draftReducer, isSameTour, stopsSave, writableParts } from './tour-draft';
 
+/** One write runs at a time (`isWriting`): each names the version the one before gave the tour. */
+const useWrites = (listingId: string) => {
+  const save = useSaveTour(listingId);
+  const changeStatus = useChangeTourStatus(listingId);
+  return { save, changeStatus, isWriting: save.isPending || changeStatus.isPending };
+};
+
 /**
  * Publishes the saved draft, also over an earlier published one, or hides the tour. `onChanged` gets
  * the tour with its new version, which the next write must name.
@@ -84,15 +91,13 @@ const useRefusedVersion = (version: number) => {
 export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reload) => {
   const { t } = useTranslation();
   const [draft, dispatch] = useReducer(draftReducer, saved, writableParts);
-  const save = useSaveTour(listingId);
-  const changeStatus = useChangeTourStatus(listingId);
-  const isWriting = save.isPending || changeStatus.isPending;
+  const { save, changeStatus, isWriting } = useWrites(listingId);
   const { base, setBase, isStale } = useBase(saved, draft, isWriting, (tour) => {
     dispatch({ type: 'reset', tour: writableParts(tour) });
   });
   const isDirty = !isSameTour(draft, base);
   const problems = useMemo(() => draftProblems(draft), [draft]);
-  const canSave = isDirty && !problems.some(stopsSave);
+  const canSave = isDirty && !isWriting && !problems.some(stopsSave);
 
   useLeaveGuard(isDirty);
 
@@ -114,7 +119,7 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     );
   };
 
-  const onChangeStatus = useStatusChange(changeStatus, base, setBase, onFailure);
+  const changeTo = useStatusChange(changeStatus, base, setBase, onFailure);
 
   const onReload = async () => {
     const fresh = await reload();
@@ -134,7 +139,9 @@ export const useTourEditor = (listingId: string, saved: StaffTour, reload: Reloa
     isSaving: save.isPending,
     isChangingStatus: changeStatus.isPending,
     onSave,
-    onChangeStatus,
+    onChangeStatus: (status: TourStatus) => {
+      if (!isWriting) changeTo(status);
+    },
     onReload,
   };
 };
