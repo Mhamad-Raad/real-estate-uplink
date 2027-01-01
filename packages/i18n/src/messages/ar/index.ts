@@ -8,6 +8,7 @@ import { search } from './search.ts';
 import { map } from './map.ts';
 import { listing } from './listing.ts';
 import { tour } from './tour.ts';
+import { tourImport } from './tour-import.ts';
 import { contact } from './contact.ts';
 import { saved } from './saved.ts';
 import { submit } from './submit.ts';
@@ -19,6 +20,7 @@ import { dashboardOverview } from './dashboard-overview.ts';
 import { dashboardHouses } from './dashboard-houses.ts';
 import { dashboardHousesTable } from './dashboard-houses-table.ts';
 import { dashboardTours } from './dashboard-tours.ts';
+import { dashboardTourImport } from './dashboard-tour-import.ts';
 import { dashboardSubmissions } from './dashboard-submissions.ts';
 import { dashboardLeads } from './dashboard-leads.ts';
 import { dashboardHomeSections } from './dashboard-home-sections.ts';
@@ -28,6 +30,7 @@ import { dashboardActivity } from './dashboard-activity.ts';
 import { backupEmail } from './backup-email.ts';
 import { staffEmail } from './staff-email.ts';
 import { dashboardSettings } from './dashboard-settings.ts';
+import { dashboardUploads } from './dashboard-uploads.ts';
 
 /** One file per feature, so work on different features touches different files. */
 export const arParts = {
@@ -38,6 +41,7 @@ export const arParts = {
   map,
   listing,
   tour,
+  tourImport,
   contact,
   saved,
   submit,
@@ -49,6 +53,7 @@ export const arParts = {
   dashboardHouses,
   dashboardHousesTable,
   dashboardTours,
+  dashboardTourImport,
   dashboardSubmissions,
   dashboardLeads,
   dashboardHomeSections,
@@ -58,6 +63,7 @@ export const arParts = {
   staffEmail,
   backupEmail,
   dashboardSettings,
+  dashboardUploads,
 } as const;
 
 export const ar = composeMessages(arParts) satisfies LocaleMessages<typeof ckb, 'ar'>;

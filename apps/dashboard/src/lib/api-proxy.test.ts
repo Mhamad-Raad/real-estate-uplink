@@ -1,5 +1,9 @@
 // @vitest-environment node
-import { apiErrorSchema } from '@uplink/contracts';
+import {
+  apiErrorSchema,
+  TOUR_IMPORT_MAX_BODY_BYTES,
+  TOUR_SAVE_MAX_BODY_BYTES,
+} from '@uplink/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { createApiProxy } from './api-proxy';
 import { MAX_BODY_BYTES } from './api-proxy-body';
@@ -110,6 +114,24 @@ describe('the staff API proxy', () => {
       'private, no-store, no-transform',
     );
     expect(await cacheControlOf({})).toBe('private, no-store, no-transform');
+  });
+
+  it('waits longer for a finished upload than for other calls', async () => {
+    const { proxy } = proxyWith(
+      ({ init }) =>
+        new Promise((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            reject(new DOMException('late', 'TimeoutError'));
+          });
+        }),
+    );
+    const timeouts = vi.spyOn(AbortSignal, 'timeout');
+    void proxy(browserRequest('/v1/staff/areas'));
+    void proxy(browserRequest('/v1/staff/media/m1/complete', { method: 'POST', body: '{}' }));
+    await vi.waitFor(() => {
+      expect(timeouts.mock.calls.flat()).toEqual([30_000, 85_000]);
+    });
+    timeouts.mockRestore();
   });
 
   it('reaches only the staff routes and the docs', async () => {
@@ -244,6 +266,43 @@ describe('request bodies', () => {
     expect((await proxy(post(streamOf(MAX_BODY_BYTES)))).status).toBe(200);
     expect(new Headers(sent[0]?.init.headers).get('content-length')).toBe(String(MAX_BODY_BYTES));
     expect((sent[0]?.init.body as Uint8Array).byteLength).toBe(MAX_BODY_BYTES);
+  });
+
+  it.each([
+    ['/v1/staff/listings/house-1/tour/imports', 200],
+    ['/v1/staff/listings/house-1/tour/imports/', 413],
+    ['/v1/staff/listings/house-1/tour', 413],
+    ['/v1/staff/listings/a/b/tour/imports', 413],
+    ['/v1/staff/tour-imports/import-1/rooms/room-1/upload', 413],
+  ])('takes the text of a tour folder on its own path only: %s', async (path, status) => {
+    const { proxy } = proxyWith(() => Response.json({}));
+    const send = (size: number) =>
+      proxy(
+        browserRequest(path, {
+          method: 'POST',
+          body: streamOf(size),
+          duplex: 'half',
+        } as RequestInit),
+      );
+    expect((await send(MAX_BODY_BYTES + 1)).status).toBe(status);
+    expect((await send(TOUR_IMPORT_MAX_BODY_BYTES + 1)).status).toBe(413);
+  });
+
+  it('takes a whole tour when it is saved, and nowhere else', async () => {
+    const { proxy } = proxyWith(() => Response.json({}));
+    const save = async (path: string, size: number) =>
+      (
+        await proxy(
+          browserRequest(path, {
+            method: 'PUT',
+            body: streamOf(size),
+            duplex: 'half',
+          } as RequestInit),
+        )
+      ).status;
+    expect(await save('/v1/staff/listings/house-1/tour', TOUR_SAVE_MAX_BODY_BYTES)).toBe(200);
+    expect(await save('/v1/staff/listings/house-1/tour', TOUR_SAVE_MAX_BODY_BYTES + 1)).toBe(413);
+    expect(await save('/v1/staff/listings/house-1/tour/status', MAX_BODY_BYTES + 1)).toBe(413);
   });
 
   it('sends an empty body as length 0', async () => {

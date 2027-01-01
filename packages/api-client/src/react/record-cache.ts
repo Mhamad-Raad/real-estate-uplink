@@ -6,7 +6,7 @@ import {
   type QueryKey,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { Page, StaffListing, StaffSettings, StaffTour } from '@uplink/contracts';
+import type { Page, StaffListing, StaffSettings, StaffTour, TourImport } from '@uplink/contracts';
 import { useEffect } from 'react';
 import { queryKeys } from '../query-keys.ts';
 
@@ -21,11 +21,11 @@ import { queryKeys } from '../query-keys.ts';
 export const keepAnswer = async (
   client: QueryClient,
   queryKey: readonly unknown[],
-  answer: StaffListing | StaffTour,
+  answer: StaffListing | StaffTour | TourImport,
 ) => {
   if (client.getQueryData(queryKey) === undefined) return;
   await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData(queryKey, (old?: StaffListing | StaffTour) =>
+  client.setQueryData(queryKey, (old?: StaffListing | StaffTour | TourImport | null) =>
     old === undefined ? undefined : answer,
   );
 };
@@ -86,17 +86,27 @@ export const useRefreshAround = () => {
 };
 
 /**
- * Drops the copy of a house once `isTaken`: its reader may no longer see it. It stays gone when
- * the next read fails in some other way, until one succeeds. The query itself stays, with its
- * error; removing it would make the page ask again at once, over and over.
+ * Drops the copies of a house, its files and its tour once `isTaken`: their reader may no longer see them.
+ * They stay gone when the next read fails in some other way, until one succeeds. The queries stay,
+ * with their errors; removing them would make the page ask again at once, over and over. A read
+ * under way is stopped first: stopped later, it would put back what was there when it began.
  */
-export const useDropTakenListing = (id: string, isTaken: boolean) => {
+export const useDropTakenListing = (id: string | undefined, isTaken: boolean) => {
   const client = useQueryClient();
   useEffect(() => {
-    if (!isTaken) return;
-    client
-      .getQueryCache()
-      .find({ queryKey: queryKeys.staff.listing(id), exact: true })
-      ?.setState({ data: undefined, dataUpdatedAt: 0 });
+    if (id === undefined || !isTaken) return;
+    for (const queryKey of [
+      queryKeys.staff.listing(id),
+      queryKeys.staff.listingMedia(id),
+      queryKeys.staff.tour(id),
+      queryKeys.staff.tourImport(id),
+    ]) {
+      void client.cancelQueries({ queryKey, exact: true }).then(() => {
+        client
+          .getQueryCache()
+          .find({ queryKey, exact: true })
+          ?.setState({ data: undefined, dataUpdatedAt: 0 });
+      });
+    }
   }, [client, id, isTaken]);
 };

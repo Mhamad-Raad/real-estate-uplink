@@ -11,19 +11,35 @@ import {
   type StaffHomeSection,
   type StaffLead,
   type StaffListing,
+  type StaffMedia,
   type StaffMember,
   type StaffRole,
   type StaffSettings,
   type StaffSubmission,
   type StaffTour,
+  type TourImport,
   cityIdOf,
   pageRequestSchema,
 } from '@uplink/contracts';
 import { SAMPLE_SETTINGS_ID, type Samples, sampleId } from '@uplink/contracts/samples';
+import type { Pano2vrTour } from '@uplink/pano2vr';
 import type { z } from 'zod';
 import { UplinkApiError } from '../errors.ts';
 import type { CallOptions } from '../port.ts';
 import { type KeptHistory, startingHistory } from './starting-history.ts';
+
+/** A file sent to the sample API: what arrived of it, and how often it was looked at since. */
+export type SampleUpload = {
+  readonly media: StaffMedia;
+  readonly parts: ReadonlyMap<number, Blob>;
+  readonly looks: number;
+};
+
+export type SampleTourImport = {
+  readonly tourImport: TourImport;
+  readonly panoXml: string;
+  readonly folder: Pano2vrTour;
+};
 
 export type SentListing = { readonly sent: string } & (
   { readonly id: string } | { readonly refusal: UplinkApiError }
@@ -34,6 +50,10 @@ export type SampleState = {
   areas: StaffArea[];
   listings: StaffListing[];
   tours: StaffTour[];
+  /** What customers see of each published tour, by house, whatever its draft is now. */
+  readonly publishedTours: Map<string, StaffTour>;
+  /** The one import of each house, by house. */
+  readonly tourImports: Map<string, SampleTourImport>;
   hotScores: ReadonlyMap<string, number>;
   homeSections: StaffHomeSection[];
   team: StaffMember[];
@@ -45,6 +65,8 @@ export type SampleState = {
   /** What changed on each house, newest first. */
   listingHistory: KeptHistory[];
   settings: StaffSettings;
+  /** Files sent to this copy; the samples' own photos and agreements are not here. */
+  readonly uploads: Map<string, SampleUpload>;
   readonly leadKeys: Map<string, CreateLeadResponse>;
   readonly submissionKeys: Map<string, CreateSubmissionResponse>;
   /** What each key was sent with: a retry gets the house as it is now, or the same refusal. */
@@ -81,11 +103,18 @@ export const createStore = (
   return {
     state: {
       ...samples,
+      publishedTours: new Map(
+        samples.tours
+          .filter(({ status }) => status === 'published')
+          .map((tour) => [tour.listingId, tour]),
+      ),
+      tourImports: new Map(),
       priceHistory: [],
       listingHistory: startingHistory(samples.listings, samples.team),
       leadKeys: new Map(),
       submissionKeys: new Map(),
       listingKeys: new Map(),
+      uploads: new Map(),
     },
     runtime,
     now,
@@ -198,7 +227,7 @@ export const paginate = <Item>(items: readonly Item[], request: PageRequest): Pa
   };
 };
 
-const wait = (ms: number, signal: AbortSignal | undefined) =>
+export const wait = (ms: number, signal: AbortSignal | undefined) =>
   new Promise<void>((resolve, reject) => {
     if (signal?.aborted) {
       reject(new Error('The call was cancelled.'));
@@ -232,9 +261,7 @@ export const presentContext = (store: SampleStore): PresentContext => ({
   areas: new Map(store.state.areas.map((area) => [area.id, area])),
   now: store.now(),
   tourSceneCounts: new Map(
-    store.state.tours
-      .filter(({ status }) => status === 'published')
-      .map((tour) => [tour.id, tour.scenes.length]),
+    [...store.state.publishedTours.values()].map((tour) => [tour.id, tour.scenes.length]),
   ),
 });
 

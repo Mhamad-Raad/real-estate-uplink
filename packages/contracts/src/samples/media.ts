@@ -1,6 +1,6 @@
 import type { Photo } from '../listing/photo.ts';
 import type { StaffTour, StaffTourScene } from '../tour/staff-tour.ts';
-import { tilePath } from '../tour/tour.ts';
+import { type SceneTiles, tilePath } from '../tour/tour.ts';
 import type { I18nText } from '../shared/text.ts';
 import { SAMPLE_MEDIA_ORIGIN, SAMPLE_PHOTO_FILES, SAMPLE_PHOTO_PATH } from './photo-urls.ts';
 import { sampleId } from './random.ts';
@@ -75,6 +75,13 @@ export const sampleTourFile = (url: string): string | undefined => {
   return SAMPLE_TOUR_FILES.includes(file) ? file : undefined;
 };
 
+/** Where the images of a sample room are, under the code of the house they are shown for. */
+export const sampleRoomTiles = (owner: string, room: SampleTourRoom): SceneTiles => ({
+  baseUrl: `${TOURS_PATH}${owner}/${room}/base.jpg`,
+  tilesUrl: `${TOURS_PATH}${owner}/${room}/tiles`,
+  levels: [SAMPLE_TOUR_LEVEL],
+});
+
 const scene = (
   owner: string,
   rooms: readonly RoomRow[],
@@ -89,11 +96,7 @@ const scene = (
     floor: key === 'bedroom' ? 1 : 0,
     // Facing the way on (in the last room, the way back), or its marker is off a narrow phone.
     initialView: { yaw: (next ? SAMPLE_DOORS.next : SAMPLE_DOORS.previous).yaw, pitch: 0 },
-    tiles: {
-      baseUrl: `${TOURS_PATH}${owner}/${key}/base.jpg`,
-      tilesUrl: `${TOURS_PATH}${owner}/${key}/tiles`,
-      levels: [SAMPLE_TOUR_LEVEL],
-    },
+    tiles: sampleRoomTiles(owner, key),
     links: [
       ...(next ? [{ to: next[0], ...SAMPLE_DOORS.next }] : []),
       ...(previous ? [{ to: previous[0], ...SAMPLE_DOORS.previous }] : []),

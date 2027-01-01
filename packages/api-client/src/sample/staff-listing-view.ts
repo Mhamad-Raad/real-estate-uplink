@@ -50,6 +50,15 @@ export const ensureWorksOnMedia = (store: SampleStore, listing: StaffListing) =>
   ensureSeesHouse(store, listing);
 };
 
+/** Only they decide what customers see. */
+const PUBLISHES = new Set(['owner', 'admin']);
+
+export const ensurePublishes = (store: SampleStore) => {
+  if (!PUBLISHES.has(store.actor.role)) {
+    throw sampleError('FORBIDDEN', 'This role cannot publish.');
+  }
+};
+
 export const ensureSeesHouse = (store: SampleStore, listing: StaffListing) => {
   if (!seesHouse(store, listing)) throw sampleError('FORBIDDEN', 'This house is not yours to see.');
 };

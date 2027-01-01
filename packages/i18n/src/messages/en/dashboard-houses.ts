@@ -221,7 +221,7 @@ export const dashboardHouses = {
       saveOrder: 'Save order',
       saved: 'Photo order saved',
       emptyTitle: 'No photos yet',
-      emptyBody: 'Uploads come later.',
+      emptyBody: 'Photos appear here once they are sent and checked.',
       samples: 'These are sample photos.',
       instructions:
         'Press space to pick up a photo, the arrow keys to move it, space to drop it, or escape to cancel.',
@@ -233,7 +233,6 @@ export const dashboardHouses = {
     tour: {
       heading: '360° tour',
       noneTitle: 'No tour yet',
-      noneBody: 'Add the rooms in the tour editor.',
       rooms: 'Rooms: {{rooms}}',
       statusLabel: 'Tour status',
     },

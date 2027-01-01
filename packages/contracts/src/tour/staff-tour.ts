@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { idSchema, instantSchema, versionSchema } from '../shared/ids.ts';
 import { type Locale, i18nLineSchema, i18nParagraphSchema, pickText } from '../shared/text.ts';
-import { tourGraphProblems } from './tour-graph.ts';
+import { tourDraftProblems, tourGraphProblems } from './tour-graph.ts';
 import {
   TOUR_LIMITS,
   type Tour,
@@ -46,18 +46,28 @@ const tourWriteShape = {
 
 type TourGraphInput = Parameters<typeof tourGraphProblems>[0];
 
-const addGraphProblems = (tour: TourGraphInput, context: z.RefinementCtx) => {
-  for (const message of tourGraphProblems(tour)) {
-    context.addIssue({ code: 'custom', message, input: tour });
-  }
-};
+const refuse =
+  (problemsOf: (tour: TourGraphInput) => string[]) =>
+  (tour: TourGraphInput, context: z.RefinementCtx) => {
+    for (const message of problemsOf(tour)) {
+      context.addIssue({ code: 'custom', message, input: tour });
+    }
+  };
 
-export const tourWriteSchema = z.strictObject(tourWriteShape).superRefine(addGraphProblems);
+/** A draft as staff save it. It may have rooms no door leads to; publishing refuses those. */
+export const tourWriteSchema = z
+  .strictObject(tourWriteShape)
+  .superRefine(refuse(tourDraftProblems));
+
+/** A tour that is shown as it is written, without publishing: every room can be reached too. */
+export const walkableTourSchema = z
+  .strictObject(tourWriteShape)
+  .superRefine(refuse(tourGraphProblems));
 
 /**
  * The tour staff work on: its draft. Saves and imports change only this; customers keep what was
  * published last until the draft is published over it. A draft may have problems still, such as a
- * room no door leads to in the folder it came from; it is fixed before it is saved or published.
+ * room no door leads to in the folder it came from; it is fixed before it is published.
  */
 export const staffTourSchema = z.strictObject({
   ...tourWriteShape,

@@ -55,7 +55,7 @@ const expectHouseHistory = async (page: Page) => {
   await expectAccessible(page);
 };
 
-/** A new house is saved, edited from two pages, sent to review and found again. */
+/** A new house is saved, edited from two pages, sent to review and found again. Answers its code. */
 export const addsAndEditsAHouse = async (page: Page, context: BrowserContext) => {
   const code = await addHouse(page);
   await expect(page.getByRole('textbox', { name: 'Owner name' })).toHaveValue('E2E House Owner');
@@ -100,6 +100,7 @@ export const addsAndEditsAHouse = async (page: Page, context: BrowserContext) =>
   // A house customers may not see yet is not in the public list or at its own address.
   const publicApi = `http://127.0.0.1:${String(API_PORT)}/v1/public/listings`;
   expect((await page.request.get(`${publicApi}/${code}`)).status()).toBe(404);
+  return code;
 };
 
 /** A new photo order is kept, and customers get it. */

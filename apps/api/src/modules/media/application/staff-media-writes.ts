@@ -54,7 +54,7 @@ const queueJoined = (dependencies: MediaWriteDependencies, context: StaffContext
     const { media, jobs, audit } = dependencies;
     const before = await lockUnfinished(dependencies, context, id);
     const processing = changed(await media.changeStatus(id, 'uploading', { status: 'processing' }));
-    await jobs.process(id);
+    await jobs.process(processing);
     await audit.recordStaffWrite(context, {
       action: 'media.upload.complete',
       entity: 'media',
@@ -96,7 +96,7 @@ export const createRetryMedia =
       const processing = changed(
         await media.changeStatus(mediaId, 'failed', { status: 'processing' }),
       );
-      await jobs.process(mediaId);
+      await jobs.process(processing);
       await audit.recordStaffWrite(context, {
         action: 'media.retry',
         entity: 'media',
@@ -118,6 +118,12 @@ const storedObjectsOf = (media: Media): StoredObjects => ({
   uploads: media.uploadId === null ? [] : [{ key: media.storageKey, uploadId: media.uploadId }],
 });
 
+/**
+ * How long files customers may have seen stay once nothing uses them: an app or a cache that still
+ * shows the earlier tour goes on working.
+ */
+export const KEEP_SEEN_SECONDS = 24 * 60 * 60;
+
 /** Longer than a finish and a join it stopped waiting for can still take. */
 const LATE_JOIN_SECONDS = 10 * 60;
 
@@ -125,11 +131,14 @@ const LATE_JOIN_SECONDS = 10 * 60;
  * Clears everything stored for a removed file once the removal commits. An unfinished upload is
  * cleared a little later: a finish may be joining its parts now, even after our wait for it ran
  * out, and the joined file would land after an immediate clean-up with nothing pointing at it.
+ * `keepSeconds`: how long what is stored must stay, for apps that may still show it.
  */
-export const purgeRemoved = (jobs: MediaJobs, removed: Media) =>
-  removed.status === 'uploading'
-    ? jobs.purge(storedObjectsOf(removed), LATE_JOIN_SECONDS)
-    : jobs.purge(storedObjectsOf(removed));
+export const purgeRemoved = (jobs: MediaJobs, removed: Media, keepSeconds = 0) => {
+  const wait = Math.max(keepSeconds, removed.status === 'uploading' ? LATE_JOIN_SECONDS : 0);
+  return wait === 0
+    ? jobs.purge(storedObjectsOf(removed))
+    : jobs.purge(storedObjectsOf(removed), wait);
+};
 
 /**
  * Removes a file and, once that commits, its stored files. The current agreement, a room in the

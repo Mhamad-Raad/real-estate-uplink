@@ -1,6 +1,8 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { expectAccessible, setPreferenceCookies } from '../helpers';
 import { addsAndEditsAHouse, ordersPhotos } from './houses-flow';
+import { sendsFilesAndPublishes } from './uploads-flow';
+import { sendsATourAndPublishes } from './tour-flow';
 import { acceptInvite, fillSignIn, signIn, turnOnTwoFactor } from './owner-flow';
 import { MEDIA_ENV, OWNER_EMAIL } from './setup';
 import { expect, test } from '../test';
@@ -69,7 +71,7 @@ const signOut = async (page: Page) => {
 test('an invited owner sets a password, turns on two-factor, edits areas and houses, and signs out', async ({
   page,
   context,
-}) => {
+}, testInfo) => {
   await setPreferenceCookies(context, { locale: 'en' });
   // Nobody is signed in: the dashboard sends us to sign in.
   await page.goto('/areas');
@@ -116,7 +118,10 @@ test('an invited owner sets a password, turns on two-factor, edits areas and hou
     await expectAccessible(page);
   });
 
-  await test.step('adds and edits a house', () => addsAndEditsAHouse(page, context));
+  const code = await test.step('adds and edits a house', () => addsAndEditsAHouse(page, context));
+  await test.step('sends its files and publishes it', () => sendsFilesAndPublishes(page, code));
+  await test.step('adds its tour from a folder and publishes it', () =>
+    sendsATourAndPublishes(page, code, testInfo.outputPath('output')));
   await test.step('orders the photos', () => ordersPhotos(page));
 });
 

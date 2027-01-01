@@ -219,7 +219,7 @@ export const dashboardHouses = {
       saveOrder: 'حفظ الترتيب',
       saved: 'تم حفظ ترتيب الصور',
       emptyTitle: 'ما في صور بعد',
-      emptyBody: 'رفع الصور يجي لاحقًا.',
+      emptyBody: 'تظهر الصور هنا بعد إرسالها وفحصها.',
       samples: 'هذه صور تجريبية.',
       instructions: 'اضغط المسافة لمسك صورة، والأسهم لتحريكها، والمسافة لوضعها، أو Escape للإلغاء.',
       pickedUp: 'تم مسك الصورة {{from}}.',
@@ -230,7 +230,6 @@ export const dashboardHouses = {
     tour: {
       heading: 'جولة 360°',
       noneTitle: 'ما في جولة بعد',
-      noneBody: 'أضف الغرف في محرر الجولة.',
       rooms: 'الغرف: {{rooms}}',
       statusLabel: 'حالة الجولة',
     },

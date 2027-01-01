@@ -11,7 +11,7 @@ import { featureCodeSchema, propertyTypeSchema } from '../shared/enums.ts';
 import { toUsdCents } from '../shared/money.ts';
 import { i18nLineSchema, i18nParagraphSchema } from '../shared/text.ts';
 import type { StaffTour } from '../tour/staff-tour.ts';
-import { tourWriteSchema } from '../tour/staff-tour.ts';
+import { walkableTourSchema } from '../tour/staff-tour.ts';
 import {
   type SampleContext,
   placeNear,
@@ -49,7 +49,7 @@ export const privateHouseFactsSchema = z.strictObject({
 export const privateSampleHouseSchema = z.strictObject({
   key: z.string().regex(PRIVATE_HOUSE_KEY),
   facts: privateHouseFactsSchema,
-  tour: tourWriteSchema,
+  tour: walkableTourSchema,
   photos: z.array(photoSchema).min(1).max(PHOTO_LIMITS.perListing),
 });
 

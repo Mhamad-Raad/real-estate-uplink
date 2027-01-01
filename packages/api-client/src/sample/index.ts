@@ -5,6 +5,8 @@ import { samplePublicApi } from './public-api.ts';
 import { sampleAdminApi } from './staff-admin.ts';
 import { sampleInboxApi } from './staff-inbox.ts';
 import { sampleListingsApi } from './staff-listings.ts';
+import { sampleMediaApi } from './staff-media.ts';
+import { sampleTourImportsApi } from './staff-tour-imports.ts';
 import { sampleToursApi } from './staff-tours.ts';
 import { actingAs, createStore, type SampleStore } from './store.ts';
 
@@ -41,7 +43,9 @@ const apiOn = (store: SampleStore): SampleApi => ({
   public: samplePublicApi(store),
   staff: {
     ...sampleListingsApi(store),
+    ...sampleMediaApi(store),
     ...sampleToursApi(store),
+    ...sampleTourImportsApi(store),
     ...sampleInboxApi(store),
     ...sampleAdminApi(store),
   },

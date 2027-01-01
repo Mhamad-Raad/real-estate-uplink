@@ -18,11 +18,24 @@ export {
   type ListingsContractWorld,
 } from './listings-contract.ts';
 export {
+  describeStaffMediaContract,
+  type MediaApi,
+  type MediaContractSetup,
+  type MediaContractWorld,
+  sendAgreement,
+} from './media-contract.ts';
+export {
   describePublicListingsContract,
   type PublicListingsApi,
   type PublicListingsContractSetup,
   type PublicListingsContractWorld,
 } from './public-listings-contract.ts';
+export {
+  describeStaffToursContract,
+  type ToursApi,
+  type ToursContractSetup,
+  type ToursContractWorld,
+} from './tours-contract.ts';
 export {
   describeStaffSettingsContract,
   type SettingsApi,

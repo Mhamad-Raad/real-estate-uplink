@@ -1,4 +1,7 @@
+import { ROOM_PACK_CONTENT_TYPE } from '@uplink/contracts';
 import { createDatabase } from '@uplink/db';
+import { sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createMediaUseCases } from '../../src/modules/media/application/media-use-cases.ts';
@@ -12,6 +15,7 @@ import { wireMediaDependencies } from '../../src/media-wiring.ts';
 import { memoryLogger } from '../support/logger.ts';
 import { mediaCalls } from '../support/media-calls.ts';
 import { addHouse, mediaDatabase } from '../support/media-database.ts';
+import { mediaOf } from '../support/media-fixtures.ts';
 import { startMinio, type Minio } from '../support/minio.ts';
 import { OWNER } from '../support/route-database.ts';
 import { cameraJpeg } from '../support/test-images.ts';
@@ -92,6 +96,28 @@ describe('removing an unfinished upload', () => {
   });
 });
 
+describe('a job that comes again after its file was removed', () => {
+  it('neither hurries nor delays the clean-ups already queued for the same folder', async () => {
+    const id = randomUUID();
+    const publicPrefixes = [`public/media/${id}/`];
+    const removed = { privateKeys: [], privatePrefixes: [], publicPrefixes, uploads: [] };
+    const { transactions, jobs } = env.dependencies;
+    const waits = async () => {
+      const queued = await env.boss.findJobs<StoredObjects>(MEDIA_QUEUES.purge, { queued: true });
+      return queued
+        .filter(({ data }) => data.publicPrefixes.includes(publicPrefixes[0] ?? ''))
+        .map((job) => new Date(job.startAfter).getTime() - new Date(job.createdOn).getTime())
+        .map((wait) => Math.round(wait / 1000))
+        .sort((a, b) => a - b);
+    };
+    await transactions.run(() => jobs.purge(removed));
+    await transactions.run(() => jobs.purge(removed, 600));
+    expect(await waits()).toEqual([0, 600]);
+    await env.worker.processMedia(id);
+    expect(await waits()).toEqual([0, 600, 24 * 60 * 60]);
+  });
+});
+
 describe('a storage slower than the database allows a waiting transaction', () => {
   it('neither loses the connection nor the upload', async () => {
     const errors: Error[] = [];
@@ -138,6 +164,35 @@ describe('a storage slower than the database allows a waiting transaction', () =
     } finally {
       await quick.close();
     }
+  });
+});
+
+describe('a worker that is killed over a tour room', () => {
+  /** Thirteen minutes pass without a word of the worker, and the queue is looked after. */
+  const timePasses = async (id: string) => {
+    await env.db.execute(
+      sql`update pgboss.job set started_on = started_on - interval '13 minutes' where id = ${id}`,
+    );
+    await env.db.execute(sql`update pgboss.queue set monitor_claim_on = null, monitor_on = null`);
+    await env.boss.supervise(MEDIA_QUEUES.process);
+    // Its wait before the next try is over too.
+    await env.db.execute(sql`update pgboss.job set start_after = now() where id = ${id}`);
+  };
+
+  it('gets it once more after 12 minutes, and then the room counts as failed', async () => {
+    const mediaId = randomUUID();
+    const { transactions, jobs } = env.dependencies;
+    const room = mediaOf({ id: mediaId, contentType: ROOM_PACK_CONTENT_TYPE });
+    await transactions.run(() => jobs.process(room));
+    for (const attempt of [0, 1]) {
+      const [job] = await env.boss.fetch<{ mediaId: string }>(MEDIA_QUEUES.process, {
+        includeMetadata: true,
+      });
+      expect(job).toMatchObject({ data: { mediaId }, retryCount: attempt });
+      await timePasses(job?.id ?? '');
+    }
+    expect(await env.boss.fetch(MEDIA_QUEUES.process)).toEqual([]);
+    expect(await nextJob(MEDIA_QUEUES.processFailed)).toEqual({ mediaId });
   });
 });
 

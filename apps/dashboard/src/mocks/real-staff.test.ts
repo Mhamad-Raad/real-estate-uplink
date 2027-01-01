@@ -21,7 +21,7 @@ const NEW_HOUSE: ListingWrite = {
 };
 
 describe('the dashboard on the real API', () => {
-  it('sends every house call to the API, and never asks the samples for its tour', async () => {
+  it('sends every house and tour call to the API', async () => {
     const asked: string[] = [];
     const http = createHttpApi({
       baseUrl: '',
@@ -49,6 +49,13 @@ describe('the dashboard on the real API', () => {
       staff.assignPhotographer(HOUSE, { ...at, photographerId: null }),
       staff.listHousePhotographers(HOUSE),
       staff.reorderListingPhotos(HOUSE, { ...at, photoIds: [] }),
+      staff.getTour(HOUSE),
+      staff.saveTour(HOUSE, { ...at, tour: { startSceneId: 'hall', scenes: [] } }),
+      staff.changeTourStatus(HOUSE, { ...at, status: 'published' }),
+      staff.getTourImport(HOUSE),
+      staff.startTourImport(HOUSE, { panoXml: '<tour/>' }),
+      staff.cancelTourImport('an-import'),
+      staff.startTourRoomUpload('an-import', 'a-room', { bytes: 1 }),
     ]);
     const house = `/v1/staff/listings/${HOUSE}`;
     expect(asked).toEqual([
@@ -65,7 +72,13 @@ describe('the dashboard on the real API', () => {
       `PUT ${house}/photographer`,
       `GET ${house}/photographers`,
       `PUT ${house}/media/order`,
+      `GET ${house}/tour`,
+      `PUT ${house}/tour`,
+      `POST ${house}/tour/status`,
+      `GET ${house}/tour/import`,
+      `POST ${house}/tour/imports`,
+      'POST /v1/staff/tour-imports/an-import/cancel',
+      'POST /v1/staff/tour-imports/an-import/rooms/a-room/upload',
     ]);
-    expect(await staff.getTour(HOUSE)).toBeNull();
   });
 });
