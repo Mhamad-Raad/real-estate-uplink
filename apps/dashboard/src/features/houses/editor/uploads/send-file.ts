@@ -1,6 +1,6 @@
 import { isUplinkApiError, type StaffMediaApi, UplinkApiError } from '@uplink/api-client';
 import {
-  type MediaContentType,
+  type SentContentType,
   type MediaRuleCode,
   mediaRuleCodes,
   type MediaUploadLinks,
@@ -17,7 +17,7 @@ type Target = {
 
 type FileToSend = {
   readonly file: File;
-  readonly contentType: MediaContentType;
+  readonly contentType: SentContentType;
   /** An upload that began before: it goes on with the parts that are missing. */
   readonly mediaId?: string;
   readonly signal: AbortSignal;

@@ -1,5 +1,5 @@
 import Uppy, { RestrictionError } from '@uppy/core';
-import type { MediaContentType, StaffMedia } from '@uplink/contracts';
+import type { SentContentType, StaffMedia } from '@uplink/contracts';
 import { createTurns } from './turns';
 import { canTryAgain, type UploadProblem, uploadProblemOf } from './upload-problem';
 
@@ -16,7 +16,7 @@ export type UploadRow = {
 
 export type SendRequest = {
   readonly file: File;
-  readonly contentType: MediaContentType;
+  readonly contentType: SentContentType;
   readonly mediaId?: string;
   readonly signal: AbortSignal;
   readonly onStarted: (mediaId: string) => void;
@@ -38,7 +38,7 @@ type QueueOptions = {
 
 type Item = {
   readonly file: File;
-  readonly contentType: MediaContentType;
+  readonly contentType: SentContentType;
   state: UploadRow['state'];
   problem?: UploadProblem;
   mediaId?: string;
