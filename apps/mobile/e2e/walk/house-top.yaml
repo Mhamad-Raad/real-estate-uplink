@@ -1,0 +1,9 @@
+# The top of one house page, and what comes below it.
+appId: com.uplinkstudio.realestate
+---
+- openLink: 'uplinkrealestate://house/${CODE}'
+- extendedWaitUntil:
+    visible: { id: contact-bar }
+    timeout: 15000
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { PAGES: 3 } }

@@ -103,7 +103,7 @@ export const RangeSlider = ({
   return (
     <View style={styles.slider}>
       <View style={styles.header}>
-        <AppText variant="caption" tone="text3">
+        <AppText variant="caption" tone="text2">
           {label}
         </AppText>
         <AppText variant="bodyStrong" style={styles.values}>

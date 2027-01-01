@@ -50,7 +50,11 @@ appId: com.uplinkstudio.realestate
     timeout: 10000
 - assertVisible: { id: submission-reference, text: '.*SUB-\d{4}.*' }
 - tapOn: 'کۆپی بکە'
-- assertVisible: 'ژمارەکە کۆپی کرا'
+# Android 13 and later show their own message after a copy.
+- runFlow:
+    when: { platform: iOS }
+    commands:
+      - assertVisible: 'ژمارەکە کۆپی کرا'
 - takeScreenshot: ckb-submission-sent
 - scrollUntilVisible:
     element: 'سەرەکی'

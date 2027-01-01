@@ -2,8 +2,9 @@ import type { Photo } from '@uplink/contracts';
 import { screenPadding, space } from '@uplink/design-tokens';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, Modal, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { photoSource } from '@/lib/photo-source';
 import { useReduceMotion } from '@/lib/reduce-motion';
@@ -76,19 +77,29 @@ export const PhotoViewer = ({
   ...props
 }: PhotoViewerProps & { readonly isOpen: boolean }) => {
   const isStill = useReduceMotion();
+  const [isShown, setIsShown] = useState(false);
+  const close = () => {
+    setIsShown(false);
+    props.onClose();
+  };
   return (
     <Modal
       visible={isOpen}
+      testID="photo-viewer-modal"
       animationType={isStill ? 'none' : 'fade'}
       presentationStyle="fullScreen"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={props.onClose}
+      onRequestClose={close}
+      onShow={() => {
+        setIsShown(true);
+      }}
     >
       <AlwaysDark>
-        {/* The photos are always dark, so the status bar is light in both modes. */}
-        <StatusBar style="light" />
-        <ViewerContent {...props} />
+        {/* The photos are always dark, so the status bar is light in both modes. iOS keeps the
+            style from before the viewer unless it changes after the viewer is up. */}
+        {(Platform.OS === 'android' || isShown) && <StatusBar style="light" />}
+        <ViewerContent {...props} onClose={close} />
       </AlwaysDark>
     </Modal>
   );

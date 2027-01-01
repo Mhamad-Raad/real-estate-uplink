@@ -1,8 +1,9 @@
 import { fontFamily, typography, type ColorToken, type TextVariant } from '@uplink/design-tokens';
 import { directionOf, type Locale } from '@uplink/i18n';
-import { Text, type TextProps } from 'react-native';
+import { Platform, Text, type TextProps } from 'react-native';
 import { useLocale } from '@/lib/locale';
 import { useTheme } from '@/lib/theme';
+import { allowBreakAfterHyphen, markRightToLeft } from './android-text';
 
 type AppTextProps = TextProps & {
   readonly variant?: TextVariant;
@@ -11,12 +12,19 @@ type AppTextProps = TextProps & {
   readonly language?: Locale;
 };
 
+/** What Android's own line layout gets wrong is fixed in the words themselves. */
+const forAndroid = (text: string, language: Locale) => {
+  const breakable = allowBreakAfterHyphen(text);
+  return directionOf(language) === 'rtl' ? markRightToLeft(breakable) : breakable;
+};
+
 /** All text in the app. Picks the size and line height that suit the script of the language. */
 export const AppText = ({
   variant = 'body',
   tone = 'text',
   language,
   style,
+  children,
   ...props
 }: AppTextProps) => {
   const { color } = useTheme();
@@ -41,6 +49,10 @@ export const AppText = ({
         },
         style,
       ]}
-    />
+    >
+      {Platform.OS === 'android' && typeof children === 'string'
+        ? forAndroid(children, appLanguage)
+        : children}
+    </Text>
   );
 };

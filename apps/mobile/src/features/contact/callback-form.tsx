@@ -30,7 +30,7 @@ const TimeChips = ({
   const { t } = useTranslation();
   return (
     <View style={styles.field}>
-      <AppText variant="caption" tone="text3">
+      <AppText variant="caption" tone="text2">
         {t('contact.callBack.time')}
       </AppText>
       <View
@@ -137,7 +137,7 @@ export const CallbackForm = ({ code, onDone }: CallbackFormProps) => {
         <AppText variant="title3" accessibilityRole="header">
           {t('contact.callBack.title')}
         </AppText>
-        <AppText tone="text3">{t('contact.callBack.body')}</AppText>
+        <AppText tone="text2">{t('contact.callBack.body')}</AppText>
       </View>
       <ContactFields
         values={values}

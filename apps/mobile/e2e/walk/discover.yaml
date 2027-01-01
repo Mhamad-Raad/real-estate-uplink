@@ -1,0 +1,66 @@
+# Home, the city sheet, results as a list and on the map, and search with every kind of filter.
+appId: com.uplinkstudio.realestate
+---
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 10-home, PAGES: 5 } }
+- openLink: uplinkrealestate://city-sheet
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 11-city-sheet
+- tapOn: { id: 'city-[0-9a-f-]{36}', index: 0 }
+- openLink: uplinkrealestate://results
+- extendedWaitUntil:
+    visible: { id: results-list }
+    timeout: 10000
+- takeScreenshot: 12-results
+- tapOn: { id: results-sort }
+- takeScreenshot: 12-results-sort
+- tapOn: { id: results-sort-option-1 }
+- tapOn: '${output.words.map}'
+- extendedWaitUntil:
+    visible: { id: city-map }
+    timeout: 20000
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 13-map
+- tapOn: '${output.words.list}'
+# The sheet as it opens, then what shows only for installments and only for rent. A swipe down at the
+# top closes the sheet, so each round goes down once and ends with Show.
+- tapOn: { id: results-filters }
+- waitForAnimationToEnd: { timeout: 3000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 14-search, PAGES: 3 } }
+- tapOn: '${output.words.show}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- tapOn: { id: results-filters }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: '${output.words.installments}'
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 15-search-installments, PAGES: 2 } }
+- tapOn: '${output.words.show}'
+- extendedWaitUntil:
+    visible: { id: results-chip-.* }
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 15-results-installments
+- tapOn: { id: results-chip-.*, index: 0 }
+- tapOn: { id: results-filters }
+- waitForAnimationToEnd: { timeout: 3000 }
+- tapOn: { text: '${output.words.rent}', index: 0 }
+- waitForAnimationToEnd: { timeout: 2000 }
+- runFlow: { file: scroll-shots.yaml, env: { NAME: 16-search-rent, PAGES: 2 } }
+- tapOn: '${output.words.show}'
+- extendedWaitUntil:
+    visible: { id: results-chip-deal }
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 2000 }
+- takeScreenshot: 17-results-rent
+# Nothing matches.
+- tapOn: { id: results-filters }
+- tapOn: { id: search-text }
+- inputText: 'zzzz'
+- takeScreenshot: 18-search-keyboard
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: { id: results-chip-q }
+    timeout: 10000
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 18-results-none
+- tapOn: { id: results-back }

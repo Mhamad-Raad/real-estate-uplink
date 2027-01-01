@@ -5,7 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { leave } from '@/lib/leave';
-import { AppText, Button, OfflineBanner, Sheet } from '@/ui';
+import { AppText, Button, KeyboardRoom, OfflineBanner, Sheet } from '@/ui';
 import { CallbackForm } from '../callback-form';
 import { useContactActions } from '../use-contact-actions';
 
@@ -58,30 +58,32 @@ export const ContactSheet = () => {
   const router = useRouter();
   const code = houseCode(useLocalSearchParams<{ code?: string }>().code);
   return (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
-      contentContainerStyle={styles.scroll}
-      testID="contact-sheet"
-    >
-      <Sheet title={t('contact.title')}>
-        <OfflineBanner />
-        <AppText tone="text2">
-          {code === undefined
-            ? t('contact.general')
-            : t('contact.aboutHouse', { code: isolateLtr(code) })}
-        </AppText>
-        <DirectButtons code={code} />
-        {code !== undefined && (
-          <CallbackForm
-            code={code}
-            onDone={() => {
-              leave(router, '/');
-            }}
-          />
-        )}
-      </Sheet>
-    </ScrollView>
+    <KeyboardRoom>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={styles.scroll}
+        testID="contact-sheet"
+      >
+        <Sheet title={t('contact.title')}>
+          <OfflineBanner />
+          <AppText tone="text2">
+            {code === undefined
+              ? t('contact.general')
+              : t('contact.aboutHouse', { code: isolateLtr(code) })}
+          </AppText>
+          <DirectButtons code={code} />
+          {code !== undefined && (
+            <CallbackForm
+              code={code}
+              onDone={() => {
+                leave(router, '/');
+              }}
+            />
+          )}
+        </Sheet>
+      </ScrollView>
+    </KeyboardRoom>
   );
 };
 

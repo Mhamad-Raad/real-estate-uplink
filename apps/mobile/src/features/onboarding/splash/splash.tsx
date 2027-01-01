@@ -68,9 +68,10 @@ const Square = ({ index, time }: SquareProps) => {
 
 /**
  * The first second of every launch: the logo grid builds up and opens into the first screen. It lies
- * over the app, so the screen under it is ready when it fades. Reduce Motion skips it.
+ * over the app, so the screen under it is ready when it fades. Reduce Motion skips it. `onDone` runs once
+ * it is over or skipped, for the status bar, which must be light until then.
  */
-export const Splash = () => {
+export const Splash = ({ onDone }: { readonly onDone: () => void }) => {
   const isStill = useReduceMotion();
   // Decided at launch: a setting read a moment later must not start the splash over a ready screen.
   const [isSkipped] = useState(isStill);
@@ -87,7 +88,11 @@ export const Splash = () => {
   const fade = useAnimatedStyle(() => ({
     opacity: interpolate(time.get(), [OPEN_START, TOTAL], [1, 0], 'clamp'),
   }));
-  if (isSkipped || isStill || isDone) return null;
+  const isOver = isSkipped || isStill || isDone;
+  useEffect(() => {
+    if (isOver) onDone();
+  }, [isOver, onDone]);
+  if (isOver) return null;
   return (
     <Animated.View
       testID="splash"

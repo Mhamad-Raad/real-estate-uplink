@@ -1,6 +1,6 @@
 import { type ColorToken } from '@uplink/design-tokens';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { I18nManager, StyleSheet } from 'react-native';
+import { I18nManager, Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import { useTheme } from '@/lib/theme';
 
 type SymbolNames = Extract<SymbolViewProps['name'], object>;
@@ -51,13 +51,17 @@ type IconProps = {
 /** Decorative: the control or text next to it carries the meaning for screen readers. */
 export const Icon = ({ name, size = 20, tone = 'text' }: IconProps) => {
   const { color } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  // Android draws icons as letters. They would grow with the phone's text size and be cut by the box.
+  const drawnSize = Platform.OS === 'android' ? size / fontScale : size;
   return (
     <SymbolView
       name={ICONS[name]}
-      size={size}
+      size={drawnSize}
       tintColor={color[tone]}
       accessible={false}
       style={[
+        styles.box,
         { width: size, height: size },
         DIRECTIONAL.has(name) && I18nManager.isRTL && styles.mirrored,
       ]}
@@ -65,4 +69,7 @@ export const Icon = ({ name, size = 20, tone = 'text' }: IconProps) => {
   );
 };
 
-const styles = StyleSheet.create({ mirrored: { transform: [{ scaleX: -1 }] } });
+const styles = StyleSheet.create({
+  box: { alignItems: 'center', justifyContent: 'center' },
+  mirrored: { transform: [{ scaleX: -1 }] },
+});

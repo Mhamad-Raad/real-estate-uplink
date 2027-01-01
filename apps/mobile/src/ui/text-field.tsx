@@ -31,7 +31,7 @@ export const TextField = ({
   const { family, size } = typography[isRightToLeft ? 'arabic' : 'latin'].body;
   return (
     <View style={styles.field}>
-      <AppText variant="caption" tone="text3">
+      <AppText variant="caption" tone="text2">
         {label}
       </AppText>
       <TextInput

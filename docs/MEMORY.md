@@ -875,6 +875,18 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   the app or about to open a screen stops with `useOnLeave` (`src/lib/use-on-leave.ts`). The router opens a
   screen a moment after `push`, so guard double taps with a flag as well as `isFocused()`.
 
+- Look at every screen (mobile): `e2e/walk-ckb.yaml`, `walk-ar.yaml` and `walk-en.yaml` open every screen in one
+  language and take a picture of each (about 8 minutes a run). Set light or dark on the phone first, and add new
+  screens to the parts in `e2e/walk/`. Pictures land in `~/.maestro/tests/<run>/<flow>/takeScreenshot`.
+- Text on the phone (mobile): Android ignores `writingDirection`, so `AppText` puts an invisible mark in front of
+  Kurdish and Arabic lines that start with Latin letters, and lets words wrap after a hyphen
+  (`src/ui/android-text.ts`). Android icons are letters too, so `Icon` divides their size by the text size. Coloured text over a photo gets
+  a solid pill, not glass, and text on a sheet is `text2`: `text3` on iOS glass falls under 4.5:1.
+- Keyboard (mobile): `automaticallyAdjustKeyboardInsets` does nothing on Android. Wrap a scroll view that holds
+  text fields in `KeyboardRoom` (`src/ui/keyboard-room.tsx`), or the keyboard covers the field on a small phone.
+- Status bar (mobile): `StatusBarCover` hides what scrolls under the clock on the tab screens. A `Modal` on iOS
+  keeps the status bar it opened with, unless `StatusBar` changes after `onShow` (`photo-viewer.tsx`).
+
 - Search (mobile): filters live in `useFilterStore` (`src/features/search`), in memory only. An unset filter
   is an `undefined` key; filters that cannot go together are dropped with contracts' `filterProblems`
   (`withoutConflicts`). Screens read and set them with `useCityFilters(cityId)`, which drops the picked

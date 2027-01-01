@@ -1,0 +1,40 @@
+# Language, the three intro pages, the city with location refused, then Home.
+appId: com.uplinkstudio.realestate
+---
+- runFlow: ../parts/fresh-launch-no-location.yaml
+- extendedWaitUntil:
+    visible: { id: 'language-${LOCALE}' }
+    timeout: 60000
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 01-language
+- tapOn: { id: 'language-${LOCALE}' }
+- extendedWaitUntil:
+    visible: { id: intro-skip }
+    timeout: 60000
+- waitForAnimationToEnd
+- takeScreenshot: 02-intro-1
+- tapOn: '${output.words.next}'
+- waitForAnimationToEnd
+- takeScreenshot: 02-intro-2
+- tapOn: '${output.words.next}'
+- waitForAnimationToEnd
+- takeScreenshot: 02-intro-3
+- tapOn: '${output.words.start}'
+- extendedWaitUntil:
+    visible: '${output.words.useLocation}'
+    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: 03-city
+- tapOn: '${output.words.useLocation}'
+- runFlow:
+    when: { platform: Android }
+    commands:
+      - tapOn: { id: 'com.android.permissioncontroller:id/permission_deny_button' }
+- extendedWaitUntil:
+    visible: { id: city-locate-problem }
+    timeout: 10000
+- takeScreenshot: 03-city-refused
+- tapOn: { id: 'city-[0-9a-f-]{36}', index: 0 }
+- extendedWaitUntil:
+    visible: { id: home-search }
+    timeout: 60000

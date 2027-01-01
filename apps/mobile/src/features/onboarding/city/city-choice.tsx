@@ -47,7 +47,7 @@ export const CityChoice = ({ onChosen }: CityChoiceProps) => {
           {t(problem)}
         </AppText>
       )}
-      <AppText variant="caption" tone="text3" accessibilityRole="header">
+      <AppText variant="caption" tone="text2" accessibilityRole="header">
         {t('cityPicker.orPick')}
       </AppText>
       {config.isPending && <CityListSkeleton />}
