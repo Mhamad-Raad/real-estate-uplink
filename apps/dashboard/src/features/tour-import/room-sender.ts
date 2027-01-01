@@ -13,8 +13,8 @@ export type SentRoom = {
   readonly bytes: number;
   readonly sentBytes: number;
   readonly problem?: RoomProblem;
-  /** The file it went up as, to tell it from one that was refused before. */
-  readonly mediaId?: string;
+  /** When all of it was there. An import read before that tells of the time before. */
+  readonly sentAt?: number;
 };
 
 type SenderOptions = {
@@ -34,10 +34,19 @@ type Item = {
   sentBytes: number;
   problem?: RoomProblem;
   mediaId?: string;
+  sentAt?: number;
+  /** When the connection was lost, how often in a row, and how much had gone up by then. */
+  lost?: { readonly at: number; readonly times: number; readonly bytes: number };
 };
 
 /** Each room is in memory as a whole while it goes up: about 6 MB, at most 80. */
 const ROOMS_AT_ONCE = 2;
+
+/** A room that lost the connection again without getting any further waits longer for its next try. */
+const FIRST_PAUSE_MS = 15_000;
+const LONGEST_PAUSE_MS = 5 * 60_000;
+const pauseAfter = (times: number) =>
+  times <= 1 ? 0 : Math.min(FIRST_PAUSE_MS * 2 ** (times - 2), LONGEST_PAUSE_MS);
 
 /** A file that was moved, deleted or changed since the folder was picked. */
 class UnreadableFile extends Error {}
@@ -98,6 +107,7 @@ export class RoomSender {
     if (item === undefined || item.state === 'waiting' || item.state === 'sending') return;
     if (item.state === 'sent') {
       delete item.mediaId;
+      delete item.sentAt;
       item.sentBytes = 0;
     }
     this.isSignedOut = false;
@@ -107,10 +117,20 @@ export class RoomSender {
     this.queue(item);
   }
 
-  /** Tries the rooms again that stopped, or only those that lost the connection. */
-  retryAll(only?: RoomProblem) {
-    for (const [id, { problem }] of this.items) {
-      if (problem !== undefined && (only === undefined || problem === only)) this.retry(id);
+  /** Tries every room again that stopped. */
+  retryAll() {
+    for (const [id, { problem }] of this.items) if (problem !== undefined) this.retry(id);
+  }
+
+  /**
+   * Tries the rooms again that lost the connection: all of them when it is known to be back, or with
+   * `readAt`, when the API last answered, those that stopped before that and waited long enough.
+   */
+  goOn(readAt = Infinity) {
+    if (this.isClosed() || this.isSignedOut) return;
+    for (const [id, { problem, lost }] of this.items) {
+      if (problem !== 'offline' || lost === undefined) continue;
+      if (readAt > lost.at + pauseAfter(lost.times)) this.retry(id);
     }
   }
 
@@ -131,14 +151,14 @@ export class RoomSender {
     if (this.isClosed()) return;
     this.options.onChange(
       new Map(
-        [...this.items].map(([id, { room, state, sentBytes, problem, mediaId }]) => [
+        [...this.items].map(([id, { room, state, sentBytes, problem, sentAt }]) => [
           id,
           {
             state,
             bytes: room.bytes,
             sentBytes,
             ...(problem !== undefined && { problem }),
-            ...(mediaId !== undefined && { mediaId }),
+            ...(sentAt !== undefined && { sentAt }),
           },
         ]),
       ),
@@ -156,7 +176,9 @@ export class RoomSender {
     try {
       await this.send(item);
       item.state = 'sent';
+      item.sentAt = Date.now();
       item.sentBytes = item.room.bytes;
+      delete item.lost;
       this.publish();
       // Not waited for: a read can hang for long, and the next room has this one's turn.
       void this.options.onNews();
@@ -171,6 +193,15 @@ export class RoomSender {
   private fail(item: Item, problem: RoomProblem) {
     // The others would each fail the same way.
     if (problem === 'signed_out') this.isSignedOut = true;
+    if (problem === 'offline') {
+      const { lost, sentBytes } = item;
+      const isStuck = lost !== undefined && sentBytes <= lost.bytes;
+      item.lost = {
+        at: Date.now(),
+        times: isStuck ? lost.times + 1 : 1,
+        bytes: Math.max(sentBytes, lost?.bytes ?? 0),
+      };
+    }
     item.state = 'failed';
     item.problem = problem;
     this.publish();
@@ -211,6 +242,8 @@ export class RoomSender {
     } catch (error) {
       // It arrived before: the answer was lost, or another window sent it.
       if (refusedRuleOf(error, tourRuleCodes) !== 'room_already_sent') throw error;
+      // The file the API has is another one than this page knew.
+      delete item.mediaId;
     }
   }
 }

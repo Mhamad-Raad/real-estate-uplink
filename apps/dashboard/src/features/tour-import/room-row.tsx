@@ -40,8 +40,8 @@ export const RoomRow = ({
   return (
     <li className="flex min-h-13 items-center gap-2 rounded-input border border-line bg-surface-2 py-1 ps-4 pe-1">
       <div className="flex min-w-0 grow flex-wrap items-baseline gap-x-3 py-2">
-        <span className="truncate text-body text-text" title={name}>
-          <bdi>{name}</bdi>
+        <span dir="auto" className="truncate text-body text-text" title={name}>
+          {name}
         </span>
         <span className={isBad ? 'text-caption text-danger' : 'text-caption text-text-2'}>
           {stateWords(view)}

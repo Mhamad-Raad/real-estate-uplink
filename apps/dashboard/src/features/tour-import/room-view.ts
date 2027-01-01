@@ -11,18 +11,26 @@ export type RoomView =
 const percentOf = ({ bytes, sentBytes }: SentRoom) =>
   Math.min(100, Math.floor((sentBytes / bytes) * 100));
 
-/** Sent from here, and the import read last does not say so yet: it still tells of the time before. */
-const isJustSent = (room: TourImportRoom, sent: SentRoom | undefined) =>
+/**
+ * Sent from here, and the import says nothing of it yet. A refusal counts only when it was read after
+ * the room was there; before that, it is of an earlier file.
+ */
+const isJustSent = ({ status }: TourImportRoom, sent: SentRoom | undefined, readAt: number) =>
   sent?.state === 'sent' &&
-  (room.status !== 'failed' || (sent.mediaId !== undefined && room.mediaId !== sent.mediaId));
+  (status !== 'failed' || (sent.sentAt !== undefined && readAt <= sent.sentAt));
 
-export const viewOfRoom = (room: TourImportRoom, sent: SentRoom | undefined): RoomView => {
+/** `readAt`: when the import was read that `room` is of. */
+export const viewOfRoom = (
+  room: TourImportRoom,
+  sent: SentRoom | undefined,
+  readAt: number,
+): RoomView => {
   if (room.status === 'ready') return { kind: 'ready' };
   if (room.status === 'processing') return { kind: 'preparing' };
   if (sent?.state === 'waiting') return { kind: 'waiting' };
   if (sent?.state === 'sending') return { kind: 'sending', percent: percentOf(sent) };
   if (sent?.state === 'failed') return { kind: 'stopped', problem: sent.problem ?? 'failed' };
-  if (isJustSent(room, sent)) return { kind: 'preparing' };
+  if (isJustSent(room, sent, readAt)) return { kind: 'preparing' };
   if (room.status === 'failed') {
     return { kind: 'refused', failure: room.failure ?? 'processing_failed' };
   }
@@ -59,8 +67,12 @@ const doneOf = ({ room, view }: ShownRoom, sent: ReadonlyMap<string, SentRoom>) 
 };
 
 /** The whole import in a few numbers. */
-export const summaryOf = ({ rooms }: TourImport, sent: ReadonlyMap<string, SentRoom>) => {
-  const shown = rooms.map((room) => ({ room, view: viewOfRoom(room, sent.get(room.id)) }));
+export const summaryOf = (
+  { rooms }: TourImport,
+  sent: ReadonlyMap<string, SentRoom>,
+  readAt: number,
+) => {
+  const shown = rooms.map((room) => ({ room, view: viewOfRoom(room, sent.get(room.id), readAt) }));
   const ready = shown.filter(isKind('ready')).length;
   const arrived = shown.filter(isKind('ready', 'preparing')).length;
   const done = shown.reduce((sum, room) => sum + doneOf(room, sent), 0);

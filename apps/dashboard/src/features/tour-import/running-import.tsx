@@ -51,7 +51,7 @@ const useAdvice = ({ hasAll, isSending, needsFolder }: ImportSummary) => {
 const Trouble = ({ rooms }: { readonly rooms: number }) => {
   const { t } = useTranslation();
   return (
-    <p role="status" className="text-body text-danger empty:hidden">
+    <p role="status" className={rooms > 0 ? 'text-body text-danger' : 'sr-only'}>
       {rooms > 0 && t('dashboardTourImport.trouble', { rooms: formatNumber(rooms) })}
     </p>
   );
@@ -66,7 +66,7 @@ export const RunningImport = ({
   readonly work: ImportWork;
 }) => {
   const { t } = useTranslation();
-  const summary = summaryOf(running, work.rooms);
+  const summary = summaryOf(running, work.rooms, work.readAt);
   const advice = useAdvice(summary);
   useLeaveGuard(summary.isSending, t('dashboardTourImport.leave'));
   const isStopped = summary.shown.filter(({ view }) => view.kind === 'stopped');

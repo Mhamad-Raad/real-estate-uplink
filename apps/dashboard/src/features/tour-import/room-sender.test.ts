@@ -115,12 +115,61 @@ describe('RoomSender', () => {
     await settled();
     expect(room(first)).toMatchObject({ state: 'failed', problem: 'offline' });
     isOffline = false;
-    sender.retryAll('signed_out');
-    expect(room(first)?.state).toBe('failed');
-    sender.retryAll('offline');
+    sender.goOn();
     await settled();
     expect(room(first)?.state).toBe('sent');
     expect(await statuses()).not.toContain('uploading');
+  });
+
+  it('goes on after a newer read, and waits longer each time it does not help', async () => {
+    const { make, settled, room, first } = await setup(() => ({ sendUploadPart: no('NETWORK') }));
+    const sender = make();
+    sender.start();
+    await settled();
+    const failsAgain = async (readAt: number) => {
+      sender.goOn(readAt);
+      const isTrying = room(first)?.state !== 'failed';
+      await settled();
+      return isTrying;
+    };
+    const now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      // Read before it failed: that says nothing about the connection now.
+      expect(await failsAgain(now - 60_000)).toBe(false);
+      expect(await failsAgain(now + 1)).toBe(true);
+      expect(await failsAgain(now + 14_000)).toBe(false);
+      expect(await failsAgain(now + 16_000)).toBe(true);
+      expect(await failsAgain(now + 29_000)).toBe(false);
+      for (let times = 0; times < 8; times += 1) await failsAgain(now + 3_600_000);
+      // Never longer than five minutes.
+      expect(await failsAgain(now + 299_000)).toBe(false);
+      expect(await failsAgain(now + 301_000)).toBe(true);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('does not go on by itself once the session ended or the import was stopped', async () => {
+    let problem: 'NETWORK' | 'UNAUTHENTICATED' = 'NETWORK';
+    const start = vi.fn(() => no(problem)());
+    const { make, settled, room, first, second } = await setup(() => ({
+      startTourRoomUpload: start,
+    }));
+    const sender = make();
+    sender.start();
+    await settled();
+    problem = 'UNAUTHENTICATED';
+    sender.retry(second);
+    await settled();
+    start.mockClear();
+    sender.goOn();
+    sender.goOn(Date.now() + 1000);
+    expect(room(first)).toMatchObject({ state: 'failed', problem: 'offline' });
+    sender.close();
+    sender.goOn();
+    await Promise.resolve();
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('asks nothing more of the API once the session ended', async () => {

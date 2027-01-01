@@ -28,14 +28,17 @@ const sent = (state: SentRoom['state'], sentBytes: number, more: Partial<SentRoo
 
 describe('viewOfRoom', () => {
   it('shows a room as being prepared from the moment it was sent, before the import says so', () => {
-    const mine = sent('sent', 100, { mediaId: 'new' });
-    expect(viewOfRoom(room('a', { status: 'uploading', mediaId: 'new' }), mine).kind).toBe(
-      'preparing',
-    );
-    // The refusal still on screen is of the file sent before.
+    const mine = sent('sent', 100, { sentAt: 1000 });
+    expect(viewOfRoom(room('a', { status: 'uploading' }), mine, 900).kind).toBe('preparing');
+    // The refusal still on screen was read before this file was there.
     const refused = room('a', { status: 'failed', failure: 'not_panorama', mediaId: 'old' });
-    expect(viewOfRoom(refused, mine).kind).toBe('preparing');
-    expect(viewOfRoom({ ...refused, mediaId: 'new' }, mine).kind).toBe('refused');
+    expect(viewOfRoom(refused, mine, 900).kind).toBe('preparing');
+  });
+
+  it('shows a refusal read after the room was sent, also of a file from another window', () => {
+    const refused = room('a', { status: 'failed', failure: 'not_panorama', mediaId: 'theirs' });
+    expect(viewOfRoom(refused, sent('sent', 100, { sentAt: 1000 }), 1001).kind).toBe('refused');
+    expect(viewOfRoom(refused, sent('sent', 100), 1001).kind).toBe('refused');
   });
 });
 
@@ -53,7 +56,7 @@ describe('how far the whole import is', () => {
       [[room('a', { status: 'ready' }), room('b', { status: 'ready' })], {}],
     ];
     const percents = steps.map(
-      ([rooms, own]) => summaryOf(importOf(...rooms), new Map(Object.entries(own))).percent,
+      ([rooms, own]) => summaryOf(importOf(...rooms), new Map(Object.entries(own)), 0).percent,
     );
     expect(percents).toEqual([0, 34, 49, 50, 75, 100]);
   });
@@ -63,8 +66,8 @@ describe('how far the whole import is', () => {
       room('a', { status: 'ready' }),
       room('b', { status: 'failed', failure: 'not_panorama', mediaId: 'm' }),
     );
-    expect(summaryOf(rooms, new Map()).percent).toBe(50);
-    const mine = new Map([['b', sent('sent', 100, { mediaId: 'm' })]]);
-    expect(summaryOf(rooms, mine)).toMatchObject({ percent: 50, troubled: 1 });
+    expect(summaryOf(rooms, new Map(), 0).percent).toBe(50);
+    const mine = new Map([['b', sent('sent', 100, { sentAt: 1 })]]);
+    expect(summaryOf(rooms, mine, 2)).toMatchObject({ percent: 50, troubled: 1 });
   });
 });

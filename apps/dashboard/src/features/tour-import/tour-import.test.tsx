@@ -144,6 +144,39 @@ describe('adding a tour from a folder', () => {
     }, LONG);
   }, 60_000);
 
+  it('goes on by itself after a short drop that no read noticed', async () => {
+    const { api, listing, show } = await setup();
+    const send = api.staff.sendUploadPart.bind(api.staff);
+    // Each room asks for new links once before it gives up.
+    let drops = 4;
+    const staff = {
+      ...api.staff,
+      sendUploadPart: (...args: Parameters<typeof send>) => {
+        drops -= 1;
+        return drops >= 0 ? Promise.reject(new UplinkApiError('NETWORK', 'no')) : send(...args);
+      },
+    };
+    show(listing, { ...api, staff });
+    await pick(pickedExport());
+    await waitFor(() => {
+      expect(screen.getAllByText(words.roomProblems.offline)).toHaveLength(2);
+    });
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith(words.finished);
+    }, LONG);
+  }, 60_000);
+
+  it('keeps the place for trouble in reach of screen readers while there is none', async () => {
+    const { api, listing, show } = await setup();
+    await api.staff.startTourImport(listing.id, { panoXml: FIXTURE_XML });
+    show();
+    await screen.findByText(words.stopped);
+    const places = screen.getAllByRole('status');
+    expect(
+      places.some(({ textContent, className }) => textContent === '' && className === 'sr-only'),
+    ).toBe(true);
+  });
+
   it('says what is wrong with an empty pano.xml, and with a house archived meanwhile', async () => {
     const { api, listing, show } = await setup();
     const refused = new UplinkApiError('VALIDATION_FAILED', 'no', {
