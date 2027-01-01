@@ -16,7 +16,10 @@ import {
   type HousePhotographer,
 } from '../../src/modules/listings/domain/listing-photographer.ts';
 import type { ListingReadDependencies } from '../../src/modules/listings/application/read-listings.ts';
-import type { ListingPhotos } from '../../src/modules/listings/application/read-ports.ts';
+import type {
+  ListingHistoryReader,
+  ListingPhotos,
+} from '../../src/modules/listings/application/read-ports.ts';
 import type { PlaceArea } from '../../src/modules/listings/domain/listing-place.ts';
 import type { Transactions } from '../../src/shared/kernel/transactions.ts';
 
@@ -151,6 +154,24 @@ export class InMemoryListingStore {
       this.#inUnit(`audit ${entry.action}`);
       this.state.audit.push(entry);
       return Promise.resolve();
+    },
+  };
+
+  /** The house's audit entries, newest first; the actor's name is their id. */
+  readonly history: ListingHistoryReader = {
+    list: (listingId, { limit }) => {
+      const rows = this.state.audit
+        .map(({ actorId, before, after, at, entityId }, index) => ({
+          entityId,
+          id: index + 1,
+          actor: actorId === null ? null : { id: actorId, name: actorId },
+          before,
+          after,
+          at,
+        }))
+        .filter(({ entityId }) => entityId === listingId)
+        .reverse();
+      return Promise.resolve({ items: rows.slice(0, limit), next: null });
     },
   };
 

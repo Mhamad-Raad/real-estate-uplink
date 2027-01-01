@@ -6,6 +6,7 @@ import {
   featureListingRequestSchema,
   housePhotographersSchema,
   idSchema,
+  listingHistoryPageSchema,
   pageQuerySchema,
   pageSchema,
   priceHistoryPageSchema,
@@ -54,7 +55,7 @@ const write = <Body extends z.ZodType>(
     responses: { 200: listing('The house as saved'), ...WRITE_FAILURES },
   });
 
-/** The reads: the Houses table, one house, its price history and who it can go to. */
+/** The reads: the Houses table, one house, its price and change history and who it can go to. */
 export const listingReadSpecs = {
   list: createRoute({
     method: 'get',
@@ -84,6 +85,19 @@ export const listingReadSpecs = {
     request: { params: idParams, query: pageQuerySchema },
     responses: {
       200: jsonContent(priceHistoryPageSchema, 'A page of price changes'),
+      ...READ_FAILURES,
+      404: errorContent('No such house'),
+      422: errorContent('The cursor is not valid for this list'),
+    },
+  }),
+  history: createRoute({
+    method: 'get',
+    path: '/v1/staff/listings/{id}/history',
+    tags: ['listings'],
+    summary: 'Who changed the house, when and what, newest change first',
+    request: { params: idParams, query: pageQuerySchema },
+    responses: {
+      200: jsonContent(listingHistoryPageSchema, 'A page of changes'),
       ...READ_FAILURES,
       404: errorContent('No such house'),
       422: errorContent('The cursor is not valid for this list'),

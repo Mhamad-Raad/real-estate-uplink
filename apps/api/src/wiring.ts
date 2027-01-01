@@ -9,6 +9,7 @@ import {
   createFeatureListing,
   createUnfeatureListing,
 } from './modules/listings/application/feature-listing.ts';
+import { createListListingHistory } from './modules/listings/application/listing-history.ts';
 import {
   createGetStaffListing,
   createListingViews,
@@ -25,6 +26,7 @@ import { createSetListingPrices } from './modules/listings/application/set-listi
 import { createUpdateListing } from './modules/listings/application/update-listing.ts';
 import { createDrizzleHousePhotographers } from './modules/listings/infrastructure/drizzle-house-photographers.ts';
 import { createDrizzleListingAreas } from './modules/listings/infrastructure/drizzle-listing-areas.ts';
+import { createDrizzleListingHistory } from './modules/listings/infrastructure/drizzle-listing-history.ts';
 import { createDrizzleListingPhotos } from './modules/listings/infrastructure/drizzle-listing-photos.ts';
 import { createDrizzleListingRepository } from './modules/listings/infrastructure/drizzle-listing-repository.ts';
 import { createDrizzleListingSearch } from './modules/listings/infrastructure/drizzle-listing-search.ts';
@@ -173,6 +175,10 @@ export const createListingUseCases = (wiring: ModuleWiring): ListingUseCases => 
     getListing: createGetStaffListing(reads),
     listingViews: createListingViews(photos),
     listPriceHistory: createListPriceHistory(reads),
+    listHistory: createListListingHistory({
+      listings,
+      history: createDrizzleListingHistory(executor),
+    }),
     createListing: createCreateListing(writes),
     updateListing: createUpdateListing(writes),
     setListingPrices: createSetListingPrices(writes),
