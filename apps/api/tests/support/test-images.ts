@@ -42,3 +42,38 @@ export const carriesMetadata = async (bytes: Uint8Array) => {
   const leaked = Buffer.from(bytes).includes(GPS_NOTE);
   return meta.exif !== undefined || meta.xmp !== undefined || meta.iptc !== undefined || leaked;
 };
+
+const segment = (marker: number, body: readonly number[]) => [
+  0xff,
+  marker,
+  (body.length + 2) >> 8,
+  (body.length + 2) & 0xff,
+  ...body,
+];
+
+/**
+ * A square grey progressive JPEG that is a few kilobytes for each hundred scans, while decoding goes
+ * over the whole image once for every scan.
+ */
+export const manyScanJpeg = (size: number, scans: number): Uint8Array => {
+  const blocks = Math.ceil(size / 8) ** 2;
+  const side = [size >> 8, size & 0xff];
+  // One code of one bit in each table: "no difference" and "nothing in the next 16,384 blocks".
+  const oneCode = [1, ...Array<number>(15).fill(0)];
+  const start = [
+    ...[0xff, 0xd8],
+    ...segment(0xdb, [0, ...Array<number>(64).fill(1)]),
+    ...segment(0xc2, [8, ...side, ...side, 1, 1, 0x11, 0]),
+    ...segment(0xc4, [0x00, ...oneCode, 0x00]),
+    ...segment(0xc4, [0x10, ...oneCode, 0xe0]),
+    ...segment(0xda, [1, 1, 0, 0, 0, 0]),
+    ...Array<number>(Math.ceil(blocks / 8)).fill(0),
+  ];
+  const runBits = Math.ceil(blocks / 16_384) * 15;
+  const scan = Buffer.from([
+    ...segment(0xda, [1, 1, 0, 1, 63, 0]),
+    ...Array<number>(Math.ceil(runBits / 8)).fill(0),
+  ]);
+  const rest = Array.from({ length: scans - 1 }, () => scan);
+  return Buffer.concat([Buffer.from(start), ...rest, Buffer.from([0xff, 0xd9])]);
+};

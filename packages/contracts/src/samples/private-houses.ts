@@ -115,6 +115,7 @@ const privateTour = (
   id: sampleTourId(number),
   listingId: listing.id,
   status: 'published',
+  hasUnpublishedChanges: false,
   version: 1,
   publishedAt: listing.publishedAt,
   updatedAt: listing.updatedAt,

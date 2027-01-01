@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type CubeFaces,
-  type RawImage,
-  createImage,
-  cubeToEquirect,
-  equirectToFlat,
-  faceAt,
-} from '../../scripts/pano2vr/projection.ts';
+import { type CubeFaces, equirectToFlat, faceAt, stitchRows } from '../../src/images/projection.ts';
+import { type RawImage, createImage } from '../../src/images/raw-image.ts';
 
 const COLOURS = [
   [255, 0, 0],
@@ -53,8 +47,8 @@ describe('faceAt', () => {
   });
 });
 
-describe('cubeToEquirect', () => {
-  const panorama = cubeToEquirect(cube, 64);
+describe('stitchRows', () => {
+  const panorama = stitchRows(cube, 64, 0, 32);
 
   it('is twice as wide as high', () => {
     expect([panorama.width, panorama.height]).toEqual([64, 32]);
@@ -74,7 +68,7 @@ describe('cubeToEquirect', () => {
 });
 
 describe('equirectToFlat', () => {
-  const panorama = cubeToEquirect(cube, 256);
+  const panorama = stitchRows(cube, 256, 0, 128);
   const view = { pitch: 0, fov: Math.PI / 3, width: 30, height: 20 };
 
   it('looks at the front with yaw 0 and turns right as yaw grows', () => {

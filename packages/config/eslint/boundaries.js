@@ -141,7 +141,7 @@ export const apiBoundaries = defineConfig(
   banPackages('domain', '^[^.]', 'The domain imports nothing outside itself and shared/kernel.'),
   banPackages(
     'application',
-    '^(?!\\.|@uplink/(contracts|i18n)(/|$))',
+    '^(?!\\.|@uplink/(contracts|i18n)(/|$)|@uplink/pano2vr$)',
     'Use cases depend on ports. Put the library behind one in infrastructure.',
   ),
 );

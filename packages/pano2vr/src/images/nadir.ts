@@ -1,4 +1,4 @@
-import type { RawImage } from './projection.ts';
+import { CHANNELS, type RawImage } from './raw-image.ts';
 
 export type NadirPatch = {
   /** Everything closer than this to straight down is covered, in degrees. */
@@ -7,7 +7,6 @@ export type NadirPatch = {
   readonly feather: number;
 };
 
-const CHANNELS = 3;
 /** The floor colour is read from a ring this wide just outside the patch, in degrees. */
 const SAMPLE_RING = 4;
 /** The middle of the patch is a little darker, like a shadow under the camera. */

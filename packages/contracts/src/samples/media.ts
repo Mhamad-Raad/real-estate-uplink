@@ -122,6 +122,7 @@ export const sampleTour = (
     id: sampleId(`tour:${owner}`),
     listingId,
     status: 'published',
+    hasUnpublishedChanges: false,
     startSceneId: 'hall',
     scenes: rooms.map((room, index) => scene(owner, rooms, room, index)),
     version: 1,

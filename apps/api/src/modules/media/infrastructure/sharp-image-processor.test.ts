@@ -1,6 +1,11 @@
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
-import { cameraJpeg, carriesMetadata, plainPng } from '../../../../tests/support/test-images.ts';
+import {
+  cameraJpeg,
+  carriesMetadata,
+  manyScanJpeg,
+  plainPng,
+} from '../../../../tests/support/test-images.ts';
 import type { EncodedFile } from '../application/ports.ts';
 import { planPanorama } from '../domain/image-plan.ts';
 import { MediaRejection } from '../domain/media-errors.ts';
@@ -75,6 +80,22 @@ describe('the sharp image processor', () => {
     expect(await failureOf(images.photo(await plainPng(200, 200), [100], 100))).toBe(
       'image_unreadable',
     );
+  });
+
+  it('refuses a JPEG with thousands of scans before decoding it, whatever it is for', async () => {
+    const endless = manyScanJpeg(4096, 20_000);
+    expect(await failureOf(images.photo(endless, [480], LIMIT))).toBe('image_unreadable');
+    expect(await failureOf(images.documentImage(endless, LIMIT))).toBe('image_unreadable');
+    const write = () => Promise.resolve();
+    const plan = planPanorama(4096, 2048);
+    expect(await failureOf(images.panorama(endless, plan, LIMIT, write))).toBe('image_unreadable');
+  });
+
+  it('takes an ordinary progressive photo', async () => {
+    const photo = await sharp(await cameraJpeg(600, 400))
+      .jpeg({ progressive: true })
+      .toBuffer();
+    expect((await images.photo(photo, [480], LIMIT)).outputs).toHaveLength(3);
   });
 
   it('cuts a room into the base, the low version and 512 px tiles', async () => {
