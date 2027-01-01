@@ -177,8 +177,12 @@ inEnglish('publishing', () => {
     await page.getByRole('button', { name: 'Hide from customers' }).click();
     await expect(page.getByText('Customers no longer see this tour')).toBeVisible();
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Publish' }).click();
+    // The button that was pressed is gone; the keyboard goes on from the one in its place.
+    const publish = page.getByRole('button', { name: 'Publish' });
+    await expect(publish).toBeFocused();
+    await publish.press('Enter');
     await expect(page.getByText('Tour published')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
   test('says that customers do not see saved changes, and publishes them', async ({ page }) => {
@@ -246,6 +250,8 @@ inEnglish('hiding', () => {
     await expect(page.getByText('Customers no longer see this tour')).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    // Publishing waits for the door, so its button cannot take the keyboard.
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 });
 
