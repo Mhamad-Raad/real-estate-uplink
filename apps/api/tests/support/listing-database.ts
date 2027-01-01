@@ -102,6 +102,15 @@ export const listingDatabase = async (name: string, options: RouteDatabaseOption
   };
   const versionOf = async (id: string) => (await stampOf(id)).version;
 
+  /** Holds a house's row on the open transaction, as a photo change does. */
+  const lockHouse = async (id: string) => {
+    await executor()
+      .select({ id: listings.id })
+      .from(listings)
+      .where(eq(listings.id, id))
+      .for('no key update');
+  };
+
   const locationOf = async (id: string) => {
     const result = await db.execute<{ same: boolean }>(
       sql`select ST_Equals(location::geometry, public_location::geometry) as same
@@ -120,5 +129,6 @@ export const listingDatabase = async (name: string, options: RouteDatabaseOption
     versionOf,
     stampOf,
     locationOf,
+    lockHouse,
   };
 };

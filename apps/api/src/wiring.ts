@@ -31,6 +31,9 @@ import { createDrizzleListingSearch } from './modules/listings/infrastructure/dr
 import { createDrizzlePriceHistory } from './modules/listings/infrastructure/drizzle-price-history.ts';
 import { createDrizzlePublicHouses } from './modules/listings/infrastructure/drizzle-public-houses.ts';
 import { createSettingsExchangeRate } from './modules/listings/infrastructure/settings-exchange-rate.ts';
+import { createBootstrapSettings } from './modules/settings/application/bootstrap-settings.ts';
+import { createAreasCityDirectory } from './modules/settings/infrastructure/areas-city-directory.ts';
+import { createDrizzleSettingsRepository } from './modules/settings/infrastructure/drizzle-settings-repository.ts';
 import type { AuditTrail } from './modules/audit/application/audit-trail.ts';
 import type { Transactions } from './shared/kernel/transactions.ts';
 import type { Executor } from './shared/infrastructure/drizzle-transactions.ts';
@@ -144,6 +147,22 @@ export const wireAuth = (options: WiringOptions) => {
     sendInvite: createSendInvite(team),
   };
   return { useCases, limiter, owner };
+};
+
+/** What the `bootstrap-settings` script needs on a new database. */
+export const wireSettingsBootstrap = (db: Database, clock: Clock) => {
+  const { transactions, executor } = createDrizzleTransactions(db);
+  const cities = createAreasCityDirectory(executor);
+  return {
+    listReadyCities: cities.allReadyCities,
+    bootstrapSettings: createBootstrapSettings({
+      settings: createDrizzleSettingsRepository(executor),
+      cities,
+      audit: createAuditTrail(createDrizzleAuditLog(executor), clock),
+      transactions,
+      clock,
+    }),
+  };
 };
 
 export type ModuleWiring = {

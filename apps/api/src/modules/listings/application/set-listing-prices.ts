@@ -9,7 +9,7 @@ export type SetListingPricesInput = SetListingPricesRequest & { readonly id: str
 /**
  * Staff set a house's price with the version they read. Each changed field is kept in the price
  * history, and the price in US cents follows today's exchange rate. The same price again saves
- * nothing, even when the rate moved since: the recompute job (#67) follows the rate.
+ * nothing, even when the rate moved since: the worker's recompute follows the rate.
  */
 export const createSetListingPrices =
   (deps: ListingWriteDependencies) =>

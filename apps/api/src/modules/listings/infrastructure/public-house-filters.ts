@@ -5,6 +5,7 @@ import type { Executor } from '../../../shared/infrastructure/drizzle-transactio
 import type { InstallmentLimits, PublicHouseFilter } from '../application/public-read-ports.ts';
 import { PUBLIC_LISTING_STATUSES } from '../domain/vocabulary.ts';
 import { hasWord, inCity } from './listing-search-filters.ts';
+import { usdCentsOf } from './usd-cents.ts';
 
 // Written into the query, not sent as parameters: it has to be the partial indexes' own condition
 // (`PUBLIC` in the schema) for Postgres to use them.
@@ -71,8 +72,7 @@ type AmountColumn = typeof listings.downPayment | typeof listings.monthlyPayment
 const atMostUsd = (column: AmountColumn, max: number | undefined, usdToIqd: number) =>
   max === undefined
     ? undefined
-    : sql`case ${listings.currency} when 'USD' then ${column}
-        else round(${column} * 100::numeric / ${usdToIqd}::int) end <= ${max}::bigint`;
+    : sql`${usdCentsOf(column, sql`${usdToIqd}::int`)} <= ${max}::bigint`;
 
 const withinInstallments = (limits: InstallmentLimits | null) =>
   limits === null

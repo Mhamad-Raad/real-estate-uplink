@@ -64,6 +64,9 @@ export const staffSettingsSchema = z.strictObject({
   updatedBy: idSchema.nullable(),
 });
 
+/** The values staff set, as the first settings of a new database are given. */
+export const settingsValuesSchema = z.strictObject(settingsWriteShape);
+
 export const updateSettingsRequestSchema = z.strictObject({
   ...settingsWriteShape,
   version: versionSchema,

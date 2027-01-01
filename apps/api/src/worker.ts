@@ -1,6 +1,7 @@
 import { wireBackupWatch } from './backup-wiring.ts';
 import { EnvError, loadEnv, type Env } from './config/env.ts';
 import { pruneStaffAuth } from './modules/auth/infrastructure/prune-staff-auth.ts';
+import { recomputeUsdPrices } from './modules/listings/infrastructure/recompute-usd-prices.ts';
 import {
   createJobQueue,
   createReportDeadPurges,
@@ -9,6 +10,7 @@ import {
 } from './modules/media/infrastructure/pg-boss-media-jobs.ts';
 import { createBackground } from './shared/infrastructure/background.ts';
 import { connectDatabase } from './shared/infrastructure/database.ts';
+import type { Executor } from './shared/infrastructure/drizzle-transactions.ts';
 import { createJobLoop, type Job } from './shared/infrastructure/job-loop.ts';
 import { createLogger } from './shared/infrastructure/logger.ts';
 import { pruneIdempotencyKeys } from './shared/infrastructure/postgres-idempotency-store.ts';
@@ -16,11 +18,20 @@ import { pruneRateLimits } from './shared/infrastructure/postgres-rate-limit-sto
 import { onShutdown } from './shared/infrastructure/shutdown.ts';
 import { createSmtpMailer } from './shared/infrastructure/smtp-mailer.ts';
 import { systemClock } from './shared/kernel/clock.ts';
+import type { Logger } from './shared/kernel/logger.ts';
 import { wireFileWorker } from './media-wiring.ts';
 
 const TICK_MS = 60_000;
 // A job still running when the process stops is tried again once it expires (PLAN §5).
 const QUEUE_STOP_MS = 8000;
+
+const usdPricesJob = (db: Executor, logger: Logger): Job => ({
+  id: 'listings.recomputeUsdPrices',
+  run: async () => {
+    const houses = await recomputeUsdPrices(db);
+    if (houses > 0) logger.info({ houses }, 'US prices follow the exchange rate');
+  },
+});
 
 const start = async (env: Env) => {
   const logger = createLogger({ level: env.LOG_LEVEL, service: 'worker' });
@@ -33,8 +44,9 @@ const start = async (env: Env) => {
   await ensureMediaQueues(boss);
   const files = wireFileWorker({ db, env, boss, background, clock: systemClock, logger });
   await workMediaQueues(boss, files, logger);
-  // The job queue runs the feature jobs; the loop keeps the clean-ups.
+  // The job queue runs the feature jobs; the loop keeps the clean-ups and the US prices.
   const jobs: Job[] = [
+    usdPricesJob(db, logger),
     { id: 'rateLimits.prune', run: () => pruneRateLimits(db, systemClock.now()) },
     { id: 'idempotencyKeys.prune', run: () => pruneIdempotencyKeys(db, systemClock.now()) },
     { id: 'staffAuth.prune', run: () => pruneStaffAuth(db, systemClock.now()) },

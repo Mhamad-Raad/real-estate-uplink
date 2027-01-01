@@ -108,8 +108,9 @@ export type ListingPriceHistory = {
 
 /**
  * Dinars for one US dollar, from the settings, for a house's price in US cents. Read without a
- * lock: a rate saved at the same moment is picked up by the recompute job (#67). Throws
- * `ExchangeRateUnavailableError` (503) when the settings were never written (#76).
+ * lock: the worker compares every house with the rate each minute, so a house saved with a rate
+ * that changed meanwhile is corrected then. Throws `ExchangeRateUnavailableError` (503) when the
+ * settings were never written (`bootstrap-settings`).
  */
 export type ExchangeRate = {
   readonly usdToIqd: () => Promise<number>;

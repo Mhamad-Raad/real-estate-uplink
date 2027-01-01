@@ -9,7 +9,7 @@ import { ExchangeRateUnavailableError } from '../domain/listing-errors.ts';
 const EXCHANGE_RATE: SettingKey = 'exchangeRate';
 const storedSchema = z.object({ usdToIqd: usdToIqdSchema });
 
-/** The rate staff set in Settings, read without a lock (the recompute job follows changes, #67). */
+/** The rate staff set in Settings, read without a lock (`recomputeUsdPrices` follows changes). */
 export const createSettingsExchangeRate = (executor: () => Executor): ExchangeRate => ({
   usdToIqd: async () => {
     const [row] = await executor()

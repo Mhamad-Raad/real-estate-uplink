@@ -1,5 +1,8 @@
 import type { GroupChange, Settings, SettingsGroup, SettingsValues } from '../domain/settings.ts';
 
+/** `complete`: every row was there already. `incomplete`: only some were. */
+export type SettingsCreation = 'created' | 'complete' | 'incomplete';
+
 export type SettingsRepository = {
   /** Null until every group has been written once. `lock` holds the rows until the work ends. */
   readonly load: (options: { readonly lock: boolean }) => Promise<Settings | null>;
@@ -13,6 +16,11 @@ export type SettingsRepository = {
     values: SettingsValues,
     changes: readonly (GroupChange & { readonly group: SettingsGroup })[],
   ) => Promise<boolean>;
+  /**
+   * Writes the first row of every group with one stamp; a row that exists is never changed.
+   * Unless it answers `created`, the caller undoes the work.
+   */
+  readonly create: (values: SettingsValues, stamp: GroupChange) => Promise<SettingsCreation>;
 };
 
 /** A city as the app gets it: its name, centre and map view. */
@@ -35,5 +43,11 @@ export type OfferedCity = {
 
 /** Reads cities from the areas: only active cities with a centre and a map view. */
 export type CityDirectory = {
-  readonly readyCities: (ids: readonly string[]) => Promise<OfferedCity[]>;
+  /** With `lock` the cities cannot be archived or changed until the work ends. */
+  readonly readyCities: (
+    ids: readonly string[],
+    options?: { readonly lock: boolean },
+  ) => Promise<OfferedCity[]>;
+  /** Every ready city, on offer or not. */
+  readonly allReadyCities: () => Promise<OfferedCity[]>;
 };

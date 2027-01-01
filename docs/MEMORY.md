@@ -37,11 +37,9 @@ Facts only. No secrets, keys, passwords or personal data.
   `pnpm --filter @uplink/api bootstrap-owner`. The HTTP adapter and the dashboard on the real API
   (#61, #78) are done: with `API_PRIVATE_ORIGIN` set, sign-in (password, code or backup code, two-factor
   setup, reset, invite), sign-out, the session check, Areas and Settings use the API through the
-  dashboard's same-origin `/v1/staff/*`; the rest stays on samples. Open: US prices are not yet
-  recomputed when the exchange rate changes (#67);
-  production settings rows need a one-time bootstrap (#76); the dashboard archives and restores areas,
-  marks archived ones and shows
-  rule errors in words (#77)
+  dashboard's same-origin `/v1/staff/*`; the rest stays on samples. The dashboard archives and restores
+  areas, marks archived ones and shows rule errors in words (#77). The worker keeps US prices on the exchange
+  rate (#67), and `bootstrap-settings` writes a new database's settings (#76)
 - **Iteration 3 started early:** the listings domain, write use cases, Drizzle adapters (migration 0006)
   and staff routes under `/v1/staff/listings` are built (#94, API part). The public house reads (list, map
   pins, house page, similar) and the private-field tests are built too (#95, #96); the mobile app reads
@@ -94,7 +92,13 @@ Facts only. No secrets, keys, passwords or personal data.
        `printf 'Migration login: ' && read -rs DATABASE_MIGRATION_URL && export DATABASE_MIGRATION_URL`
        (type `postgres://uplink:<POSTGRES_PASSWORD>@postgres:5432/uplink_staging`), then
        `c run --rm -e DATABASE_MIGRATION_URL api node apps/api/src/bootstrap-owner.ts --name "…" --email "…"`,
-       then `unset DATABASE_MIGRATION_URL`
+       then `unset DATABASE_MIGRATION_URL`. Sign in and add each city with its centre and map view on the
+       Areas page. A database seeded with samples has cities and settings already, and step 8 refuses
+    8. the settings, once, with the API's own login (the owner gives the numbers and the rate):
+       `c run --rm api node apps/api/src/bootstrap-settings.ts --list-cities` prints the city ids, then the
+       same with `--phone --whatsapp --email --min-ios --min-android --usd-to-iqd` and one `--city <id>` per
+       city, in the order the app shows them. It writes all five rows or none, and refuses once any exists,
+       so a second run changes nothing. Until then the app config answers 503. Production is the same
   - the deploy workflow with the API and dashboard images (not written yet);
   - turn on the outside check: repository variable `STAGING_API_ORIGIN` = `https://<API host>` (GitHub,
     Settings, Actions variables). Until then `.github/workflows/staging-backups.yml` is skipped. Run it once
@@ -288,8 +292,8 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   `/v1/staff/*` route answers 401 there; tests pass a resolver that builds the actor.
 - 2026-12-23: `GET /v1/public/app-config` answers 503 until all five settings rows exist and at least one
   city on offer is ready; staff `GET /v1/staff/settings` answers 404 then. A new database gets them from the
-  seed; production needs them written once (#76). The 503 is logged once per process, as a warning: the
-  "logged once" mark lasts for the life of the process, so each restart logs it again.
+  seed, or from `pnpm --filter @uplink/api bootstrap-settings` (first deploy, step 8).
+  The 503 is logged once per process, as a warning: the "logged once" mark lasts for the life of the process, so each restart logs it again.
 - 2026-12-24: the dashboard serves the staff API same-origin (`app/v1/staff/[...path]/route.ts` →
   `src/lib/api-proxy.ts`) and calls the API at `API_PRIVATE_ORIGIN`; unset, it runs on samples and those
   routes answer 404. Locally, run the API with `TRUST_PROXY=1` and `DASHBOARD_ORIGIN` set to the
@@ -306,8 +310,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   nothing (the two-factor QR code was black on dark). Look at a screenshot in both themes.
 - 2026-12-24: production session cookies are `__Host-uplink.*`; only the known-device cookie is
   `__Secure-` (its path is `/v1/staff/auth`). Tests that read cookie names in production mode use those.
-- 2026-12-23: a new exchange rate does not yet move `price_usd_cents` (#67). The audit entry
-  `settings.update` with `usdToIqd` in its `after` is the record of the change for that job.
+- 2026-12-30: `price_usd_cents` follows the exchange rate within about a minute: every worker tick runs
+  `recomputeUsdPrices`, which compares each house with the rate in the settings and fixes the wrong ones.
+  It is not a queued job on purpose, so a save with the old rate, a run that died or an older API cannot
+  leave a wrong price for good. It never moves `version` or `updated_at`; the audit entry `settings.update`
+  is the record. Tests that change the rate call it themselves. Without a running worker prices stay old.
+  PLAN §6 still says a job recomputes them on a change: its new wording waits for the owner's OK.
 - 2026-12-23: API integration test files whose data no other file may touch (settings are one set per
   database) make their own database with `createScratchDatabase` (`@uplink/db/testing`, through
   `tests/support/route-database.ts`). Each costs one migration run, slow on Apple silicon (emulated).
