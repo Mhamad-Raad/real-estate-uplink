@@ -1,17 +1,29 @@
 import { auditLog, staff } from '@uplink/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { Executor } from '../../../shared/infrastructure/drizzle-transactions.ts';
 import type {
+  ListingHistoryFilter,
   ListingHistoryReader,
   ListingHistoryRecord,
   ListingHistorySlice,
 } from '../application/read-ports.ts';
 import { atMicros, microsOf } from './micros.ts';
 
+/** Whether a snapshot holds one of the fields; null, for no snapshot, counts as not. */
+const holdsOneOf = (snapshot: AnyPgColumn, keys: readonly string[]) => {
+  const names = sql.join(
+    keys.map((key) => sql`${key}`),
+    sql`, `,
+  );
+  return sql`${snapshot} ?| array[${names}]::text[]`;
+};
+
 /** One row more than asked for, to know whether another page follows. */
 export const listingHistoryQuery = (
   executor: Executor,
   listingId: string,
+  { keys }: ListingHistoryFilter,
   { after, limit }: ListingHistorySlice,
 ) =>
   executor
@@ -30,6 +42,7 @@ export const listingHistoryQuery = (
       and(
         eq(auditLog.entity, 'listing'),
         eq(auditLog.entityId, listingId),
+        or(holdsOneOf(auditLog.before, keys), holdsOneOf(auditLog.after, keys)),
         after === null
           ? undefined
           : sql`(${auditLog.at}, ${auditLog.id}) < (${atMicros(after.key)}, ${after.id}::bigint)`,
@@ -44,8 +57,8 @@ const snapshotOf = (value: unknown): ListingHistoryRecord['after'] =>
 
 /** Reads the audit log of houses; rows are written by the audit module. */
 export const createDrizzleListingHistory = (executor: () => Executor): ListingHistoryReader => ({
-  list: async (listingId, slice) => {
-    const rows = await listingHistoryQuery(executor(), listingId, slice);
+  list: async (listingId, filter, slice) => {
+    const rows = await listingHistoryQuery(executor(), listingId, filter, slice);
     const page = rows.slice(0, slice.limit);
     const last = page.at(-1);
     return {

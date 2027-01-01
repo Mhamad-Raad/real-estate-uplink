@@ -1,10 +1,16 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createQueryClient, UplinkApiError, UplinkApiProvider } from '@uplink/api-client';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  createQueryClient,
+  UplinkApiError,
+  UplinkApiProvider,
+  useSetListingPrices,
+} from '@uplink/api-client';
 import { createSampleApi, type SampleApi } from '@uplink/api-client/sample';
 import type { ListingHistoryEntry, StaffListing } from '@uplink/contracts';
 import { SAMPLE_EPOCH } from '@uplink/contracts/samples';
 import type { Locale } from '@uplink/i18n';
 import { messages } from '@uplink/i18n/messages';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TranslatorProvider } from '@/lib/translator-provider';
 import { HistoryTab } from './history-tab';
@@ -17,11 +23,12 @@ const houseIn = async (api: SampleApi): Promise<StaffListing> => {
   return house;
 };
 
-const show = (api: SampleApi, listing: StaffListing, locale: Locale = 'en') =>
+const show = (api: SampleApi, listing: StaffListing, locale: Locale = 'en', beside?: ReactNode) =>
   render(
     <TranslatorProvider locale={locale} words={messages[locale]}>
       <UplinkApiProvider api={api} queryClient={createQueryClient()}>
         <HistoryTab listing={listing} />
+        {beside}
       </UplinkApiProvider>
     </TranslatorProvider>,
   );
@@ -83,6 +90,7 @@ describe('the History tab', () => {
     };
     expect(row(moved).getByText('Status: from Draft to In review')).toBeTruthy();
     expect(row(moved).getByText('by Sample Agent')).toBeTruthy();
+    expect(row(moved).getByText(/24 December 2026, .*13:00/)).toBeTruthy();
     expect(row(edited).getByText(/^Our price: from .*145,000.* to .*140,000/)).toBeTruthy();
     expect(row(edited).getByText('Changed: Owner, Title')).toBeTruthy();
     expect(row(system).getByText('done by the system')).toBeTruthy();
@@ -125,19 +133,21 @@ describe('the History tab', () => {
     expect(read).toHaveBeenCalledTimes(2);
   });
 
-  it('shows a new change after a save', async () => {
+  it('shows a price saved on the page without being opened again', async () => {
     const api = sampleApi();
     const house = await houseIn(api);
-    const { unmount } = show(api, house);
+    const SavePrice = () => {
+      const setPrices = useSetListingPrices(house.id);
+      const price = { ...house.price, ours: 100_000 };
+      const save = () => {
+        setPrices.mutate({ version: house.version, price });
+      };
+      return <button onClick={save}>Save a price</button>;
+    };
+    show(api, house, 'en', <SavePrice />);
     await screen.findByRole('heading', { name: 'House history' });
-    unmount();
-    const { version, price } = house;
-    await act(async () => {
-      await api.staff.setListingPrices(house.id, { version, price: { ...price, ours: 100_000 } });
-    });
-    show(api, await houseIn(api));
-    await waitFor(() => {
-      expect(screen.getByText('Price changed')).toBeTruthy();
-    });
+    expect(screen.queryByText('Price changed')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save a price' }));
+    expect(await screen.findByText('Price changed')).toBeTruthy();
   });
 });

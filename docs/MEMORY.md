@@ -766,9 +766,12 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   tour.
 - A house's History tab reads `GET /v1/staff/listings/{id}/history` (`useListingHistory`): the audit rows with
   entity `listing`, told from what changed. Only the status and the two prices carry values; every other part is
-  named, and the owner and notes only for `listing.viewPrivate`. A new field in `listingSnapshot` needs a word in
-  `PART_OF` (`listing-history.ts`, a test checks it), in contracts and in the tab. Audit rows kept under `media`
-  or `tour` (adding or removing a photo, tour edits) are not in it, and the Activity log page has no route yet.
+  named, and the owner and notes only for `listing.viewPrivate`. The action comes from the parts the reader may
+  see, and a row with none is not listed for them (the query skips it, so pages stay full). A new audited field
+  of a house needs a word in `PART_OF` (`listing-history.ts`, a test checks it), in contracts and in the tab;
+  without one it is not told. Not in it: rows kept under `media`, `tour` or `tourImport` (adding or removing a
+  photo, tour edits, imports), and `tour.rooms.clear`, which is kept under `listing` but only says how many
+  unused files went. The Activity log page has no route yet.
 - `pnpm --filter @uplink/dashboard e2e:api` runs on a database seeded with the samples (`serve.ts`), in one
   test: house steps are in `e2e/api/houses-flow.ts`.
 - Dashboard chart bars mix the accent 80/20 toward purple (`src/features/overview`).

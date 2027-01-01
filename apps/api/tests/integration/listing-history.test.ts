@@ -63,6 +63,47 @@ describe('GET /v1/staff/listings/{id}/history', () => {
     expect(entry).toMatchObject({ actor: null, changes: [{ field: 'agreement' }] });
   });
 
+  it('leaves out the rooms an import cleared away, which are no change to read', async () => {
+    const id = await newHouse();
+    await transactions.run(() =>
+      writes.audit.recordSystemWrite({
+        action: 'tour.rooms.clear',
+        entity: 'listing',
+        entityId: id,
+        before: { rooms: 3 },
+        after: null,
+      }),
+    );
+    for (const role of ['owner', 'viewer']) {
+      const page = await read(id, role, '?limit=1');
+      expect(page.items.map(({ action }) => action)).toEqual(['create']);
+      expect(page.nextCursor).toBeNull();
+    }
+  });
+
+  it('gives a viewer full pages over a long run of changes that are not theirs', async () => {
+    const id = await newHouse();
+    const row = { actorId: AGENT.id, action: 'listing.update', entity: 'listing', entityId: id };
+    const at = (minute: number) => new Date(Date.UTC(2027, 5, 1, 0, minute));
+    const notes = { before: { internalNotes: null }, after: { internalNotes: '[private]' } };
+    const title = { before: { title: 1 }, after: { title: 2 } };
+    await db
+      .insert(auditLog)
+      .values([
+        { ...row, ...title, at: at(0) },
+        ...Array.from({ length: 120 }, (_, n) => ({ ...row, ...notes, at: at(n + 1) })),
+        { ...row, ...title, at: at(200) },
+      ]);
+    const first = await read(id, 'viewer', '?limit=2');
+    expect(first.items.map(({ changes }) => changes)).toEqual([
+      [{ field: 'title' }],
+      [{ field: 'title' }],
+    ]);
+    const rest = await read(id, 'viewer', `?limit=2&cursor=${first.nextCursor ?? ''}`);
+    expect(rest.items.map(({ action }) => action)).toEqual(['create']);
+    expect(rest.nextCursor).toBeNull();
+  });
+
   it('shows a photographer only their own houses, and never that the owner changed', async () => {
     const house = houseIn(uniqueWord());
     const { id } = await useCases.createListing(as(AGENT), house);
@@ -76,7 +117,7 @@ describe('GET /v1/staff/listings/{id}/history', () => {
     await useCases.assignPhotographer(as(AGENT), { id, version: 2, photographerId });
     for (const role of ['photographer', 'viewer']) {
       const { items } = await read(id, role);
-      expect(items[1]).toMatchObject({ action: 'update', changes: [] });
+      expect(items.map(({ action }) => action)).toEqual(['assign', 'create']);
       expect(JSON.stringify(items)).not.toMatch(/internalNotes|owner/i);
     }
     const version = await versionOf(id);
@@ -125,7 +166,12 @@ describe('GET /v1/staff/listings/{id}/history', () => {
         now() - n * interval '1 minute'
       from generate_series(1, 20000) n`);
     for (const after of [null, { key: Date.now() * 1000, id: 1_000_000 }]) {
-      const query = listingHistoryQuery(db, id, { after, limit: 20 });
+      const query = listingHistoryQuery(
+        db,
+        id,
+        { keys: ['title', 'status'] },
+        { after, limit: 20 },
+      );
       const plan = await db.execute<{ 'QUERY PLAN': string }>(sql`explain ${query}`);
       const text = plan.rows.map((row) => row['QUERY PLAN']).join('\n');
       expect(text).toContain('audit_log_entity_entity_id_at_index');

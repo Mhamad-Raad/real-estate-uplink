@@ -6,6 +6,18 @@ import type { ListingsApi, ListingsContractSetup } from './listings-contract.ts'
 const readHistory = async (api: ListingsApi, id: string) =>
   listingHistoryPageSchema.parse(await api.listListingHistory(id, { limit: 50 })).items;
 
+/** The history read one change at a time: hidden changes must leave no empty page behind. */
+const pagesOf = async (api: ListingsApi, id: string) => {
+  const pages = [];
+  let cursor: string | undefined;
+  do {
+    const page = await api.listListingHistory(id, { limit: 1, ...(cursor && { cursor }) });
+    pages.push(page.items);
+    cursor = page.nextCursor ?? undefined;
+  } while (cursor !== undefined);
+  return pages;
+};
+
 /** Every kind of house write is told, newest first, in pages that neither skip nor repeat. */
 const keepsTheHistory = async (setup: ListingsContractSetup) => {
   const { staff, write, newKey } = await setup();
@@ -60,14 +72,29 @@ const keepsPrivatePartsOfTheHistory = async (setup: ListingsContractSetup) => {
   expect(told[0]).toMatchObject({ action: 'assign', changes: [{ field: 'photographer' }] });
   expect(told[1]?.changes).toEqual([{ field: 'owner' }, { field: 'internalNotes' }]);
   expect(JSON.stringify(told)).not.toMatch(/Another Sample Owner|9647500000991|Rings/);
+  // A price changed beside the notes is a price change to those who do not see the notes.
+  const price = { ...house.price, ours: house.price.ours - 100 };
+  const both = { ...listing, price, internalNotes: 'Rings after six.' };
+  await staff.saveListing(id, { version: 3, listing: both });
+  expect((await readHistory(staff, id))[0]?.action).toBe('update');
   for (const api of [viewer, photographer]) {
     const seen = await readHistory(api, id);
-    expect(seen.map((entry) => entry.id)).toEqual(told.map((entry) => entry.id));
-    expect(seen[1]).toMatchObject({ action: 'update', changes: [] });
+    expect(seen.map(({ action }) => action)).toEqual(['change_price', 'assign', 'create']);
+    expect(seen[0]?.changes.map(({ field }) => field)).toEqual(['ours']);
+    expect(await pagesOf(api, id)).toEqual(seen.map((entry) => [entry]));
   }
   // The setups may share one database, and other tests give this photographer their houses.
-  await staff.assignPhotographer(id, { version: 3, photographerId: null });
+  await staff.assignPhotographer(id, { version: 4, photographerId: null });
   await expectFailure(photographer.listListingHistory(id, { limit: 5 }), 'FORBIDDEN');
+};
+
+const tellsANewPhotoOrder = async (setup: ListingsContractSetup) => {
+  const { staff, houseWithPhotos } = await setup();
+  const { id, version, photos } = await staff.getListing(await houseWithPhotos());
+  const photoIds = photos.map((photo) => photo.id).reverse();
+  await staff.reorderListingPhotos(id, { version, photoIds });
+  const [entry] = await readHistory(staff, id);
+  expect(entry).toMatchObject({ action: 'update', changes: [{ field: 'photos' }] });
 };
 
 const hasNoHistoryOfAMissingHouse = async (setup: ListingsContractSetup) => {
@@ -79,6 +106,7 @@ const hasNoHistoryOfAMissingHouse = async (setup: ListingsContractSetup) => {
 /** What the history of a house must tell, and to whom. */
 export const itKeepsTheHistory = (setup: ListingsContractSetup) => {
   it('tells who changed the house and what, newest first', () => keepsTheHistory(setup));
+  it('tells a new order of the photos', () => tellsANewPhotoOrder(setup));
   it('names the owner and the notes in the history only for those who see them', () =>
     keepsPrivatePartsOfTheHistory(setup));
   it('has no history of a house that is not there', () => hasNoHistoryOfAMissingHouse(setup));

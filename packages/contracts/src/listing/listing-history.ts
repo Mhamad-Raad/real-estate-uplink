@@ -52,7 +52,8 @@ export const listingHistoryChangeSchema = z.discriminatedUnion('field', [
 
 /**
  * One saved change of a house. The owner and the internal notes are named, never shown, and only
- * to those who see them on the house; for anyone else such a change has no parts.
+ * to those who see them on the house; for anyone else a change of nothing more is not listed.
+ * Only a new house has no parts.
  */
 export const listingHistoryEntrySchema = z.strictObject({
   id: z.int().min(1),
@@ -77,7 +78,7 @@ const PRICE_FIELDS: ReadonlySet<ListingHistoryChange['field']> = new Set([
   'terms',
 ]);
 
-/** The word for a saved change, from every part that changed, hidden ones included. */
+/** The word for a saved change, from the parts the reader may see: no more may show in it. */
 export const listingHistoryActionOf = (
   changes: readonly ListingHistoryChange[],
 ): ListingHistoryAction => {

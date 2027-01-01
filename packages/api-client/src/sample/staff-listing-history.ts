@@ -82,16 +82,20 @@ export const keepChanged = (store: SampleStore, before: StaffListing, after: Sta
   keep(store, after.id, { ...stampOf(store), action, changes });
 };
 
-/** Newest first, without the parts the house itself would not show this member. */
+/** Told only from the parts the house itself would show this member; none when none are left. */
+const seenEntry = (store: SampleStore, entry: ListingHistoryEntry): ListingHistoryEntry[] => {
+  if (entry.action === 'create' || seesPrivate(store)) return [entry];
+  const changes = entry.changes.filter(({ field }) => !PRIVATE_PARTS.has(field));
+  return changes.length === 0
+    ? []
+    : [{ ...entry, action: listingHistoryActionOf(changes), changes }];
+};
+
+/** Newest first. */
 const historyOf = (store: SampleStore, listingId: string): ListingHistoryEntry[] =>
   store.state.listingHistory
     .filter((kept) => kept.listingId === listingId)
-    .map(({ entry }) => ({
-      ...entry,
-      changes: seesPrivate(store)
-        ? entry.changes
-        : entry.changes.filter(({ field }) => !PRIVATE_PARTS.has(field)),
-    }));
+    .flatMap(({ entry }) => seenEntry(store, entry));
 
 /** The history of houses, given how the sample API finds one the acting member may see. */
 export const sampleHistoryApi =

@@ -2,7 +2,7 @@
 
 import { useListingHistory, useListingPrices } from '@uplink/api-client';
 import type { ListingHistoryEntry, StaffListing } from '@uplink/contracts';
-import { formatDate } from '@uplink/i18n';
+import { formatDateTime } from '@uplink/i18n';
 import { useTranslation } from 'react-i18next';
 import { EmptyState, ErrorState, Skeleton, LoadMore } from '@/ui';
 import { FormSection } from '../form-section';
@@ -22,7 +22,7 @@ const Entry = ({ entry }: { readonly entry: ListingHistoryEntry }) => {
           {t(`dashboardHouses.history.actions.${entry.action}`)}
         </p>
         <time dateTime={entry.at} className="text-caption text-text-3">
-          {formatDate(new Date(entry.at), locale)}
+          {formatDateTime(new Date(entry.at), locale)}
         </time>
       </div>
       <p className="text-caption text-text-3">
@@ -67,7 +67,7 @@ const HouseHistory = ({ listing }: { readonly listing: StaffListing }) => {
     );
   }
   const entries = history.data.pages.flatMap(({ items }) => items);
-  if (entries.length === 0) {
+  if (entries.length === 0 && !history.hasNextPage) {
     // Only once the prices above were read and there are none is it true that nothing changed.
     const hasNoPrices = prices.data?.pages.every(({ items }) => items.length === 0) ?? false;
     if (!hasNoPrices) return null;

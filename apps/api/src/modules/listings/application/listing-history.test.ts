@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { InMemoryListingStore } from '../../../../tests/support/in-memory-listings.ts';
+import {
+  InMemoryListingStore,
+  pageOfRecords,
+} from '../../../../tests/support/in-memory-listings.ts';
 import { cashPrice, NOW, savedListing, staff } from '../../../../tests/support/listing-fixtures.ts';
 import type { StaffRole } from '../../../shared/kernel/permissions/index.ts';
 import { createListListingHistory, PART_OF } from './listing-history.ts';
 import { listingSnapshot } from './listing-audit.ts';
-import type { ListingHistoryRecord } from './read-ports.ts';
+import type { ListingHistoryReader, ListingHistoryRecord } from './read-ports.ts';
 
 const FIRST_PAGE = { after: null, limit: 20 };
 const ACTOR = { id: 'agent-1', name: 'Sample Agent' };
@@ -22,10 +25,10 @@ const world = (...kept: Partial<ListingHistoryRecord>[]) => {
     ...record,
   }));
   const asked: string[] = [];
-  const history = {
-    list: (id: string) => {
+  const history: ListingHistoryReader = {
+    list: (id, { keys }, slice) => {
       asked.push(id);
-      return Promise.resolve({ items, next: null });
+      return Promise.resolve(pageOfRecords(items, keys, slice));
     },
   };
   const list = createListListingHistory({ listings: store.listings, history });
@@ -44,6 +47,8 @@ describe('the history of a house', () => {
     const told = Object.keys(listingSnapshot(savedListing()));
     const valued = ['status', 'price'];
     expect(told.filter((key) => !valued.includes(key) && !(key in PART_OF))).toEqual([]);
+    // What the media module audits on the house.
+    expect(PART_OF).toMatchObject({ photoIds: 'photos', ownerAgreementMediaId: 'agreement' });
   });
 
   it.each(['owner', 'admin', 'agent'] as const)(
@@ -63,9 +68,21 @@ describe('the history of a house', () => {
     'keeps from %s that the owner or the notes changed',
     async (role) => {
       const ownerOnly = { before: { owner: {} }, after: { owner: {} } };
-      const [both, owner] = await world(PRIVATE_EDIT, ownerOnly).changesFor(role);
-      expect(both?.changes).toEqual([{ field: 'title' }]);
-      expect(owner).toMatchObject({ action: 'update', changes: [] });
+      const entries = await world(PRIVATE_EDIT, ownerOnly).changesFor(role);
+      expect(entries.map(({ changes }) => changes)).toEqual([[{ field: 'title' }]]);
+    },
+  );
+
+  it.each(['photographer', 'viewer'] as const)(
+    'calls a price changed beside the notes a price change to %s, as if it were alone',
+    async (role) => {
+      const lower = { ...cashPrice, ours: cashPrice.ours - 100 };
+      const edit = {
+        before: { price: cashPrice, internalNotes: null },
+        after: { price: lower, internalNotes: '[private]' },
+      };
+      expect((await world(edit).changesFor('owner'))[0]?.action).toBe('update');
+      expect((await world(edit).changesFor(role))[0]?.action).toBe('change_price');
     },
   );
 
@@ -144,11 +161,25 @@ describe('the history of a house', () => {
     expect(entries[2]?.actor).toBeNull();
   });
 
-  it('leaves out a value it cannot read, and a field it does not know', async () => {
-    const [entry] = await world({
-      before: { status: 'gone', price: 'x', secret: 1 },
-      after: { status: 'draft', price: null, secret: 2 },
-    }).changesFor('owner');
-    expect(entry).toMatchObject({ action: 'update', changes: [] });
+  it('leaves out, for every role, a change with nothing to tell', async () => {
+    const cleared = { actor: null, before: { rooms: 2 }, after: null };
+    const derived = { before: { priceUsdCents: 1 }, after: { priceUsdCents: 2 } };
+    const unreadable = {
+      before: { status: 'gone', price: 1 },
+      after: { status: 'draft', price: 2 },
+    };
+    for (const role of ['owner', 'admin', 'agent', 'photographer', 'viewer'] as const) {
+      expect(await world(cleared, derived, unreadable).changesFor(role)).toEqual([]);
+    }
+  });
+
+  it('reads on past a page with nothing to tell, to the end of the log', async () => {
+    const unreadable = { before: { status: 'gone' }, after: { status: 'draft' } };
+    const title = { before: { title: 1 }, after: { title: 2 } };
+    const { list, house } = world(unreadable, unreadable, title, unreadable);
+    const first = await list(staff('owner'), house.id, { after: null, limit: 1 });
+    expect(first.items.map(({ id }) => id)).toEqual([3]);
+    const rest = await list(staff('owner'), house.id, { after: first.next, limit: 1 });
+    expect(rest).toEqual({ items: [], next: null });
   });
 });

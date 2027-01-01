@@ -120,10 +120,14 @@ export type HistoryPage<Item> = {
   readonly next: ListingHistoryPosition | null;
 };
 
+/** Only rows that touch one of these audited fields are read. */
+export type ListingHistoryFilter = { readonly keys: readonly string[] };
+
 /** What the audit log holds about one house, newest first. Permissions are the use case's. */
 export type ListingHistoryReader = {
   readonly list: (
     listingId: string,
+    filter: ListingHistoryFilter,
     slice: ListingHistorySlice,
   ) => Promise<HistoryPage<ListingHistoryRecord>>;
 };

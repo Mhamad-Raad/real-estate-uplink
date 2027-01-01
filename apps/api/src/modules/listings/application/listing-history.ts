@@ -27,7 +27,8 @@ export type ListingHistoryView = Pick<ListingHistoryRecord, 'id' | 'actor' | 'at
 
 /**
  * The audited fields the history names, and by which word; null for those that only follow
- * another change. The status and the price are told with their values instead.
+ * another change. The status and the price are told with their values instead. A field that is
+ * not here is not told: the `rooms` of an import's cleared files are left out on purpose.
  */
 export const PART_OF: Readonly<Record<string, ListingHistoryPart | null>> = {
   code: null,
@@ -92,20 +93,47 @@ const changesOf = (before: Snapshot, after: Snapshot): ListingHistoryChange[] =>
   ];
 };
 
-const viewOf = (
+const isSeen = (field: ListingHistoryChange['field'], showsPrivate: boolean) =>
+  showsPrivate || !PRIVATE_PARTS.has(field);
+
+/** The audited fields this reader may hear of: a row with none of them is not read at all. */
+const keysFor = (showsPrivate: boolean): string[] => [
+  'status',
+  'price',
+  ...Object.entries(PART_OF).flatMap(([key, part]) =>
+    part !== null && isSeen(part, showsPrivate) ? [key] : [],
+  ),
+];
+
+/** One entry, told only from what this reader may see; none when nothing is left to tell. */
+const viewsOf = (
   { id, actor, at, before, after }: ListingHistoryRecord,
   showsPrivate: boolean,
-): ListingHistoryView => {
+): ListingHistoryView[] => {
   // A new house has no earlier state: its first entry says only that it was added.
-  if (before === null) return { id, actor, at, action: 'create', changes: [] };
-  const changes = changesOf(before, after ?? {});
-  return {
-    id,
-    actor,
-    at,
-    action: listingHistoryActionOf(changes),
-    changes: showsPrivate ? changes : changes.filter(({ field }) => !PRIVATE_PARTS.has(field)),
-  };
+  if (before === null) return [{ id, actor, at, action: 'create', changes: [] }];
+  const changes = changesOf(before, after ?? {}).filter(({ field }) => isSeen(field, showsPrivate));
+  if (changes.length === 0) return [];
+  return [{ id, actor, at, action: listingHistoryActionOf(changes), changes }];
+};
+
+/** Rows that turn out to hold nothing to tell are rare, so a page is full after one read or two. */
+const MAX_READS = 10;
+
+const readPage = async (
+  read: (slice: ListingHistorySlice) => Promise<HistoryPage<ListingHistoryRecord>>,
+  { after, limit }: ListingHistorySlice,
+  showsPrivate: boolean,
+): Promise<HistoryPage<ListingHistoryView>> => {
+  const items: ListingHistoryView[] = [];
+  let next = after;
+  for (let reads = 0; reads < MAX_READS; reads += 1) {
+    const page = await read({ after: next, limit: limit - items.length });
+    items.push(...page.items.flatMap((record) => viewsOf(record, showsPrivate)));
+    next = page.next;
+    if (next === null || items.length === limit) break;
+  }
+  return { items, next };
 };
 
 type HistoryDependencies = {
@@ -114,8 +142,8 @@ type HistoryDependencies = {
 };
 
 /**
- * Who changed a house, when and what, newest first, for anyone who may see the house. That the
- * owner or the notes changed is told only to those who see them on the house.
+ * Who changed a house, when and what, newest first, for anyone who may see the house. Only those
+ * who see the owner and the notes on the house learn that they changed, or that anything did.
  */
 export const createListListingHistory =
   ({ listings, history }: HistoryDependencies) =>
@@ -130,6 +158,6 @@ export const createListListingHistory =
     const showsPrivate = can(context.actor, 'listing.viewPrivate', {
       assigneeId: listing.photographerId,
     });
-    const page = await history.list(id, slice);
-    return { items: page.items.map((record) => viewOf(record, showsPrivate)), next: page.next };
+    const keys = keysFor(showsPrivate);
+    return readPage((part) => history.list(id, { keys }, part), slice, showsPrivate);
   };
