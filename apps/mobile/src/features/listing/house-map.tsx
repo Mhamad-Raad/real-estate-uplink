@@ -1,11 +1,10 @@
 import { Camera, GeoJSONSource, Layer, Map as MapLibreMap } from '@maplibre/maplibre-react-native';
 import type { PublicLocation } from '@uplink/contracts';
 import { radius, space } from '@uplink/design-tokens';
-import { createMapStyle } from '@uplink/map-style';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { useLocale } from '@/lib/locale';
+import { useMapStyle } from '@/lib/map-style';
 import { createStyles, useTheme } from '@/lib/theme';
 import { AppText, Button, useToast } from '@/ui';
 import { circlePolygon } from './circle-polygon';
@@ -88,10 +87,7 @@ const StillMap = ({
   readonly location: PublicLocation;
   readonly onFailed: () => void;
 }) => {
-  const { color } = useTheme();
-  const locale = useLocale();
-  // The palette changes only with the mode, so the style is rebuilt only then or on a new language.
-  const mapStyle = useMemo(() => createMapStyle(color, locale), [color, locale]);
+  const mapStyle = useMapStyle();
   const { lng, lat } = location.point;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>

@@ -3,11 +3,12 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Point } from '@uplink/contracts';
 import { themes } from '@uplink/design-tokens';
-import { createMapStyle } from '@uplink/map-style';
+import { createMapStyle, OPENFREEMAP_GLYPHS } from '@uplink/map-style';
 import { Map as MapLibreMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { useScheme } from '../use-scheme';
 import { useLocale } from '@/lib/use-locale';
+import { withKurdishGlyphs } from './map-glyphs';
 
 type LocationMapProps = {
   /** Where the pin is now; undefined while the typed position is not valid. */
@@ -67,7 +68,8 @@ export const LocationMap = ({
     try {
       created = new MapLibreMap({
         container: element,
-        style: createMapStyle(themes[firstScheme].color, firstLocale),
+        style: createMapStyle(themes[firstScheme].color, firstLocale, OPENFREEMAP_GLYPHS),
+        transformRequest: withKurdishGlyphs,
         center: [center.lng, center.lat],
         zoom: ZOOM,
       });
@@ -117,7 +119,7 @@ export const LocationMap = ({
     const look = `${scheme}:${locale}`;
     if (look === drawn.current) return;
     drawn.current = look;
-    map.current?.setStyle(createMapStyle(themes[scheme].color, locale));
+    map.current?.setStyle(createMapStyle(themes[scheme].color, locale, OPENFREEMAP_GLYPHS));
   }, [scheme, locale]);
 
   useEffect(() => {

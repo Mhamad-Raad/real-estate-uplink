@@ -1,1 +1,1 @@
-{ "extends": "@uplink/config/tsconfig/node.json", "include": ["src", "tests"] }
+{ "extends": "@uplink/config/tsconfig/node.json", "include": ["src", "scripts", "tests"] }
