@@ -833,7 +833,7 @@ Example: 2026-12-28 — Expo X needs Y in app.config.ts, or the iOS build fails 
   screens to the parts in `e2e/walk/`. Pictures land in `~/.maestro/tests/<run>/<flow>/takeScreenshot`.
 - Text on the phone (mobile): Android ignores `writingDirection`, so `AppText` puts an invisible mark in front of
   Kurdish and Arabic lines that start with Latin letters, and lets words wrap after a hyphen
-  (`src/ui/android-text.ts`). Coloured text over a photo gets
+  (`src/ui/android-text.ts`). Android icons are letters too, so `Icon` divides their size by the text size. Coloured text over a photo gets
   a solid pill, not glass, and text on a sheet is `text2`: `text3` on iOS glass falls under 4.5:1.
 - Status bar (mobile): `StatusBarCover` hides what scrolls under the clock on the tab screens. A `Modal` on iOS
   keeps the status bar it opened with, unless `StatusBar` changes after `onShow` (`photo-viewer.tsx`).
